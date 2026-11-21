@@ -91,6 +91,7 @@ else ifeq ($(KIND),zig)
 else
 	@mkdir -p "$(SRC_DIR)/$(PROJECT)"
 	@cp templates/main.c templates/constraints.h "$(SRC_DIR)/$(PROJECT)/"
+	@sed "s/<project>/$(PROJECT)/g" templates/README.md > "$(SRC_DIR)/$(PROJECT)/README.md"
 	@echo "Created C project '$(PROJECT)' in $(SRC_DIR)/$(PROJECT)/"
 	@echo "Run it with: make run PROJECT=$(PROJECT)"
 endif
