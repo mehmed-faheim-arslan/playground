@@ -1,0 +1,44 @@
+# Beej's Guide to C — local copy with Exercises & Projects
+
+Offline copy of [Beej's Guide to C Programming](https://beej.us/guide/bgc/)
+(HTML split edition, downloaded 2026-11-27 as `bgc.zip`) with a locally written
+**"Exercises & Projects" section appended to every chapter**, styled after
+K.N. King's chapter-end exercise sets and cross-referenced with
+`../Programming & Systems Roadmap v2.md` (same folder as this guide).
+
+## Layout
+
+- `bgc/` — the guide, one HTML file per chapter. Open `bgc/index.html` in a browser.
+- `bgc/exercises-index.html` — one-page map: every chapter, its drills/exercises/project, time estimate, roadmap link.
+- `bgc.zip` — pristine upstream download (re-extract to reset).
+- `exercises_data_a.py` / `_b.py` / `_c.py` — all exercise/project content (chapters 2–12, 13–24, 25–41).
+- `inject_exercises.py` — inserts the sections into `bgc/*.html` (idempotent; skips already-injected files).
+- `exercises_index.py` — regenerates `bgc/exercises-index.html` from the data files.
+
+## Editing / regenerating
+
+```bash
+python3 inject_exercises.py   # after editing exercises_data_*.py
+python3 exercises_index.py    # after editing data or chapter titles
+```
+
+## Conventions used in the added sections
+
+- **Drills** — minutes each, do them all.
+- **Exercises** — one sitting each.
+- **⭐ Project** (key chapters) — MVP list, extensions, and done-when criteria,
+  with a time estimate and the roadmap stage it belongs to.
+- Chapters marked *stretch/optional* are light-touch; the core path is chapters 2–24.
+- No solutions included — per roadmap rule #6, bring attempts for review instead.
+- Standard build line repeated in every section:
+  `cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined ...`
+
+Running threads to be aware of (deliberate spiral, King-style):
+converter (ch. 3) → function refactor (ch. 4) → const audit (ch. 16);
+hexview (ch. 9) → CLI flags (ch. 18);
+dynarray (ch. 12) → library split (ch. 17) → opaque type (ch. 35);
+contact book (ch. 20) → persistence (ch. 21) → enum menu (ch. 22);
+bitset (ch. 24) feeds Huffman (roadmap #7); BMP tool (ch. 37) closes the loop with hexview.
+
+Guide content © Brian "Beej" Hall, used per the terms on his site; exercise
+content is locally written for personal study.

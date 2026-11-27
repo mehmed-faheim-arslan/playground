@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Zig Project Catalog — distinctive builds for a systems portfolio (local)</title>
+<style>
+  html { color:#1a1a1a; background:#fdfdfd; }
+  body { margin:0 auto; max-width:46em; padding:50px; line-height:1.5;
+         font-family: Georgia, serif; }
+  h1 { border-bottom:3px solid #f7a41d; padding-bottom:.2em; }
+  h2 { margin-top:2.2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+  .tier { color:#666; font-size:.85em; margin-top:-.5em; }
+  code { background:#f4f1ea; padding:0 .3em; border-radius:3px;
+         font-family: ui-monospace, monospace; font-size:.92em; }
+  pre { background:#2d2d2d; color:#e8e8e8; padding:1em; overflow-x:auto;
+        border-radius:6px; font-size:.86em; line-height:1.4; }
+  pre code { background:none; color:inherit; padding:0; }
+  .proj { border:1px solid #ddd; border-radius:8px; padding:1em 1.3em; margin:1.4em 0; }
+  .proj h3 { margin:.1em 0 .2em; }
+  .meta { color:#666; font-size:.88em; margin:.2em 0 .6em; }
+  .why-dist { background:#fdf3e3; border-left:4px solid #f7a41d; padding:.5em .9em;
+              margin:.8em 0; border-radius:0 6px 6px 0; }
+  .phases { background:#f7f7f7; border-radius:6px; padding:.6em 1em; margin:.8em 0; }
+  .phases h4 { margin:.2em 0 .4em; }
+  .phases ol { margin:.2em 0; }
+  .phases li { margin:.35em 0; }
+  .done { color:#2e8b57; }
+  a { color:#b8860b; }
+  .nav { font-size:.9em; color:#666; }
+</style></head><body>
+
+<h1>The Zig Project Catalog</h1>
+<p class="nav">Companion to <a href="tutorial.html">Learning Zig</a> and the
+<a href="index.html">language reference</a>. Aligned with
+<a href="../../Programming%20%26%20Systems%20Roadmap%20v2.md">the roadmap</a>:
+two tracks, one project at a time, MVP first, estimate and record.</p>
+<p><strong>The selection principle:</strong> these are not the projects everyone
+has. No todo app, no chat clone, no CRUD API. The catalog leans into what makes
+Zig <em>Zig</em> — comptime, C interop, raw memory, SIMD, single-binary
+cross-compilation — and into your interest spine (architecture, graphics,
+simulation). Each project is specced the roadmap way: phases with steps,
+extensions, done-when. Estimates are for focused sessions; record your own.</p>
+
+<h2>Tier 0 — the core ladder</h2>
+<p>The learning-path projects, fully specified at their reference sections:
+<strong>calc</strong> (<a href="index.html#Operators">Operators block</a>) →
+<strong>conv</strong> (<a href="index.html#while">while block</a>) →
+<strong>vec</strong> (<a href="index.html#comptime">comptime block</a>) →
+build.zig packaging (<a href="index.html#Zig-Build-System">build block</a>) →
+<strong>hexview-zig</strong> (<a href="index.html#C">C block</a> — the roadmap's
+official Stage-4.5 port). Do these in order; they teach the language. Everything
+below assumes them done.</p>
+
+<h2>Tier 1 — distinctive builds <span class="tier">(1–4 weeks each)</span></h2>
+
+<div class="proj">
+<h3>zregex — a regex engine with a bytecode VM</h3>
+<p class="meta">~2 weeks · language engineering · tests are the whole game here</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> most CVs have never
+implemented a regex engine, and it's the perfect small-compiler shape: tokenizer
+→ parser (recursive descent) → compiler (regex → bytecode) → VM (bytecode →
+matches). Every stage is independently testable, and you can measure yourself
+against real corpora.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Parser:</strong> literals, concatenation, <code>|</code> alternation,
+<code>*</code> <code>+</code> <code>?</code> quantifiers, grouping, character
+classes <code>[a-z]</code>. Output: an AST. Tests: parse trees for ~20 patterns.</li>
+<li><strong>Compiler:</strong> AST → bytecode (Thompson construction: SPLIT,
+JMP, CHAR, MATCH instructions). Tests: bytecode listings for known patterns.</li>
+<li><strong>VM:</strong> backtracking executor. Tests: match/no-match tables.</li>
+<li><strong>Features:</strong> escapes (<code>\d \w \s</code> and negations),
+anchors <code>^ $</code>, counted repeats <code>{m,n}</code> (expand at compile
+time — nice comptime use).</li>
+<li><strong>Grading:</strong> run against a few hundred cases from any regex
+test corpus; document pass rate and the deliberate gaps (backreferences stay
+out — say why in the README).</li>
+</ol></div>
+<p><strong>Extensions:</strong> capture groups with a capture array; a
+subcommand that compiles a pattern and dumps the bytecode (<code>zregex compile
+'a(b|c)*'</code>); NFA-simulation mode and a benchmark against the backtracking
+VM (catastrophic-backtracking demo on <code>(a+)+$</code> — the educational
+payoff).</p>
+<p class="done"><strong>Done when:</strong> corpus pass rate ≥ your stated target;
+README explains Thompson vs backtracking in five sentences; no <code>unreachable</code>
+in the VM without a comment proving why it's safe.</p>
+</div>
+
+<div class="proj">
+<h3>zmalloc — your own allocator, measured against the system one</h3>
+<p class="meta">~2–3 weeks · the gap-drawer project, done properly in Zig</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> 'wrote my own malloc'
+is a systems rite of passage almost nobody actually does. Zig makes it cleaner
+than C ever was: you implement <code>std.mem.Allocator</code>'s interface and
+then EVERY Zig program — yours, std's, anyone's — can run on your heap. That
+last sentence is the entire pitch.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Back store:</strong> grab pages from
+<code>std.heap.page_allocator</code> (your 'sbrk'); never return them.</li>
+<li><strong>Free lists:</strong> block headers with size/flags; size-class bins
+(8,16,24,…,4096) + a large-object path. Splitting on alloc, coalescing on free.</li>
+<li><strong>The interface:</strong> implement <code>alloc/resize/free</code> of
+the <code>Allocator</code> vtable; wire it as a drop-in
+(<code>std.heap.DebugAllocator</code> remains available to audit YOU — beautiful
+symmetry; use it).</li>
+<li><strong>Verification:</strong> a randomized test driver (seeded PRNG):
+random alloc/free/size sequences, checksum payloads, assert no corruption across
+millions of ops in Debug.</li>
+<li><strong>Measurement:</strong> throughput + fragmentation vs
+<code>c_allocator</code> on synthetic workloads; publish the table, lose
+gracefully, write the paragraph about where the gap comes from.</li>
+</ol></div>
+<p><strong>Extensions:</strong> thread safety via one small mutex;
+<code>realloc</code> in-place growth when the next block is free; a debug mode
+with canary bytes and use-after-free detection (DebugAllocator does this —
+read how, then imitate a subset).</p>
+<p class="done"><strong>Done when:</strong> the randomized driver survives
+10M ops in Debug under DebugAllocator auditing; benchmark table in README; the
+'what I learned about real malloc' section written (there will be something
+about alignment — there always is).</p>
+</div>
+
+<div class="proj">
+<h3>zforth — a Forth interpreter</h3>
+<p class="meta">~1–2 weeks · language engineering · an evening per milestone after phase 1</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> Forth is a
+real language most programmers have never touched — stack-based, immediate-mode,
+self-hosting-capable. Implementing one teaches evaluation order, compilation vs
+interpretation, and dictionary data structures, in ~1000 lines. Also it's fun in
+a way few projects are.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Inner interpreter:</strong> the core words
+(<code>DUP DROP SWAP OVER ROT + - * / = &lt; &gt;</code>), a parameter stack, a
+dictionary (linked list of word headers), and the REPL. Test: arithmetic scripts
+with expected stacks.</li>
+<li><strong>Colon definitions:</strong> <code>: SQUARE DUP * ;</code> — the
+compiler: parse, resolve against dictionary, append to the current definition.
+Tests: defining and calling words.</li>
+<li><strong>Control flow:</strong> <code>IF/ELSE/THEN BEGIN/UNTIL DO/LOOP</code>
+compiled as forward-branch patching — your first real compile-time fixup table.
+Tests: counting loops, conditionals.</li>
+<li><strong>Variables and memory:</strong> <code>VARIABLE CREATE , @ !</code>
+with a flat memory array. Tests: store/fetch semantics.</li>
+<li><strong>The demo that makes it real:</strong> a FizzBuzz and a Fibonacci in
+YOUR forth, in the README, next to the words that implement them.</li>
+</ol></div>
+<p><strong>Extensions:</strong> immediate words (<code>[ ] LITERAL</code>);
+a <code>SEE</code> word that decompiles a definition (dump the bytecode/addresses
+— showcases your internals); save/load the dictionary to a file.</p>
+<p class="done"><strong>Done when:</strong> the README FizzBuzz runs; every core
+word has at least one test; you can <code>SEE SQUARE</code> and read the result.</p>
+</div>
+
+<div class="proj">
+<h3>zterm3d — a 3D renderer that draws into your terminal</h3>
+<p class="meta">~2 weeks · graphics branch · visible from day one</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> 'wrote a software
+renderer' appears on some CVs; 'my renderer outputs ASCII art at 60fps in a
+terminal' appears on almost none. It needs no windowing library, no GPU — just
+math, a grid of cells, and ANSI escapes. And it's the graphics branch's linear
+algebra, learned just-in-time as the roadmap prescribes.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Canvas:</strong> a character grid + double-buffered ANSI rendering
+(clear, home cursor, draw). Test: render a static box; screenshot the terminal
+in your README.</li>
+<li><strong>Math kit:</strong> <code>Vec3 Mat4</code> (mul, identity,
+translation, rotation, perspective projection) — pure functions, fully tested.
+This is the just-in-time linear algebra; do it by hand, not via a library.</li>
+<li><strong>The pipeline:</strong> model → world → view → clip → screen; wireframe
+first (project edges, draw lines with Bresenham). Tests: known cube → known
+screen coordinates.</li>
+<li><strong>Rasterization:</strong> filled triangles with barycentric fill and a
+z-buffer; flat shading from a face normal. Tests: one triangle, known colors.</li>
+<li><strong>Motion:</strong> a rotating cube → a loaded OBJ (parse the subset:
+<code>v</code>, <code>f</code> lines) → a small orbiting scene.</li>
+</ol></div>
+<p><strong>Extensions:</strong> ASCII dithering by luminance (' .:-=+*#%@'); a
+camera you steer with WASD; load a raymarched distance-field scene (spheres,
+boxes, blends) — your first taste of real-time implicit surfaces.</p>
+<p class="done"><strong>Done when:</strong> the OBJ viewer runs at interactive
+rates in a real terminal; the math kit has property tests (rotation
+orthogonality, projection of known points); README has a GIF/asciinema.</p>
+</div>
+
+<div class="proj">
+<h3>zisa — a custom CPU: ISA spec + assembler + emulator trio</h3>
+<p class="meta">~3–4 weeks · architecture branch · design a machine, then inhabit it</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> emulators run
+someone else's machine; here you design your own instruction set, write the
+assembler that encodes it, and the emulator that executes it — the full stack
+below the compiler, in miniature. Almost no CV has this; every architecture
+curiosity should.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The ISA spec (a real document!):</strong> 16 registers, word size,
+~32 instructions (arithmetic, loads/stores, branches, jumps, syscall-ish trap).
+Decide encoding (fixed-width vs variable — justify in the spec, one page max,
+roadmap style). This document is the deliverable everything else answers to —
+your first primary-source authorship.</li>
+<li><strong>The assembler:</strong> two-pass (labels, then encode); parse
+<code>MOV R1, 42 / ADD R1, R2 / JMP loop</code>; emit a binary format with a
+magic header (your hexview verifies it). Tests: source → known byte sequences.</li>
+<li><strong>The emulator:</strong> fetch-decode-execute loop, memory array,
+register file, a <code>comptime</code> dispatch table per opcode family
+(exhaustive — the compiler lists opcodes you forgot). Tests: each instruction
+individually; then small programs.</li>
+<li><strong>The software:</strong> write fib and bubble-sort in zisa assembly by
+hand. Painful? Good — phase 5 fixes it.</li>
+<li><strong>The compiler wedge (optional capstone):</strong> a tiny expression
+compiler (your calc project backend!) targeting zisa — constants, arithmetic,
+variables via registers. Suddenly it's a computer that compiles and runs.</li>
+</ol></div>
+<p><strong>Extensions:</strong> a debugger mode (breakpoints, register dump,
+step); cycle counting so programs are 'timed'; a second emulator backend
+compiling zisa → x86-64 via inline asm per opcode (taste of JIT).</p>
+<p class="done"><strong>Done when:</strong> the spec exists as a standalone doc;
+fib runs identically in emulator and (if attempted) nowhere else; the assembler
+round-trips (assemble → disassemble → assemble) byte-identical.</p>
+</div>
+
+<div class="proj">
+<h3>zwasm — a WebAssembly interpreter</h3>
+<p class="meta">~3–4 weeks for the core · systems · big payoff per line</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> WASM is the
+assembly language of the web and of half the sandboxing world, and writing an
+interpreter for it means understanding binaries, validation, stack machines,
+and memory models — deep systems cred that 'built a REST API' can't touch.
+Zig is a superb fit: fixed-width ints everywhere, explicit endianness, cheap
+slices over binary data.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The decoder:</strong> parse the binary format — LEB128 ints, sections
+(Type, Function, Memory, Global, Export, Code). Tests: handcrafted modules
+round-trip through your structures.</li>
+<li><strong>The validator (subset):</strong> type-check a function body —
+operand-stack discipline, local indices, block nesting. This is real
+type-systems work; expect it to take as long as the interpreter.</li>
+<li><strong>The interpreter:</strong> stack machine over i32/i64/f32/f64:
+locals/globals, blocks/loops/if/br, memory load/store with bounds checks,
+<code>call</code>. Start with the integer subset; floats after.</li>
+<li><strong>Run something real:</strong> compile a tiny C program with
+<code>clang --target=wasm32 -nostdlib</code> (or zig cc) and run it under your
+interpreter — the moment a real binary comes alive on your machine is the
+project's payday.</li>
+<li><strong>WASI-lite:</strong> <code>fd_write</code> and <code>proc_exit</code>
+so programs can print. </li>
+</ol></div>
+<p><strong>Extensions:</strong> a tracing mode (per-instruction dump — your
+strace); linear-memory page semantics (grow, max); spec-test runner against the
+official WASM testsuite subset (the honest grade).</p>
+<p class="done"><strong>Done when:</strong> a clang-compiled 'hello from wasm'
+prints through your WASI shim; README has a decode/validate/execute pipeline
+diagram and the gaps list.</p>
+</div>
+
+<div class="proj">
+<h3>zthreads — green threads with context-switch assembly</h3>
+<p class="meta">~3 weeks · the Assembly section's graduation project</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> 'implemented
+userspace threading' is rare air — it requires understanding calling
+conventions, stacks, and register save/restore at the level where a bug is a
+segfault, not an exception. Zig's inline asm + slices over stack buffers make
+it cleaner than the C version anyone rarely writes. (Note: this is exactly the
+'async is regressed' workaround — you're building the primitive yourself.)</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The context switch:</strong> an asm routine that saves callee-saved
+registers to one stack and restores another's — 20 lines of the scariest code
+you've written; test by switching between two plain functions that print, by
+hand.</li>
+<li><strong>Stacks:</strong> allocate per-thread stacks (page_allocator, guard
+concept optional), model a thread as {stack_ptr, state}. Switcher = a tiny
+scheduler loop.</li>
+<li><strong>spawn/yield:</strong> <code>spawn(fn, args)</code> sets up a fresh
+stack per the platform calling convention (args in registers per SysV — this is
+where you learn it for real); <code>yield</code> re-enters the scheduler.</li>
+<li><strong>Channels:</strong> a blocking chan(T) of capacity N — the
+producer/consumer demo with two threads ping-ponging values; deadlock-detection
+is out of scope, but write the README paragraph on what deadlock WOULD look like.</li>
+<li><strong>The M:N boast (optional):</strong> N green threads multiplexed on
+<code>std.Thread</code> OS threads with a shared run queue + one mutex — and a
+benchmark against plain OS threads on a blocking-I/O workload.</li>
+</ol></div>
+<p><strong>Extensions:</strong> a <code>select</code> over multiple channels
+(hard — cap at two); per-thread stacks freed by the reaper thread; an
+io_uring/epoll event loop so sockets yield instead of block (you've built an
+async runtime; say so in the README).</p>
+<p class="done"><strong>Done when:</strong> the producer/consumer demo runs
+10k messages with zero data races (<code>zig test</code> with TSan-equivalent…
+no — with DebugAllocator + careful design; document what you checked); the
+context-switch function has a comment diagram of which registers move where.</p>
+</div>
+
+<div class="proj">
+<h3>zdb — a Bitcask-style log-structured storage engine</h3>
+<p class="meta">~3 weeks · the roadmap's #17, Zig edition</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> it turns
+*Designing Data-Intensive Applications* into running code — append-only log,
+in-memory index, compaction, crash recovery. KV engines appear on strong CVs
+rarely and on great ones with real measurements; you'll have numbers.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The log:</strong> append (key, value) records with CRCs; in-memory
+hash map key→(file, offset, len). Get: seek + read + verify. Tests: round-trip.</li>
+<li><strong>File format v1:</strong> your own header (magic, version) — fixed-width
+fields, endianness explicit (your BMP-tool skills, paying rent again).</li>
+<li><strong>Recovery:</strong> on open, replay the log rebuilding the index;
+a torn tail record (bad CRC after a 'crash') truncates gracefully. Test: kill
+mid-write (simulate by writing a corrupt tail), reopen, lose only the torn record.</li>
+<li><strong>Compaction:</strong> rewrite live entries to a new file, atomically
+swap; trigger by dead-bytes threshold. Tests: write, overwrite 10×, compact,
+measure space reclaimed.</li>
+<li><strong>Benchmarks:</strong> sequential and random write throughput, read
+latency, vs file size — the table goes in the README, next to a two-paragraph
+'explain these numbers with what the log structure does'.</li>
+</ol></div>
+<p><strong>Extensions:</strong> a background compaction thread; snapshots
+(read-only frozen views); TTL on keys (your Redis-lite groundwork).</p>
+<p class="done"><strong>Done when:</strong> the crash-recovery test passes;
+compaction reclaims ≥90% of dead space; benchmark table published; the README
+ties each design decision to the Bitcask paper or DDIA chapter it came from.</p>
+</div>
+
+<h2>Tier 2 — the big capstones <span class="tier">(1–3+ months, phased)</span></h2>
+
+<div class="proj">
+<h3>zkern — a bootable x86-64 kernel in Zig</h3>
+<p class="meta">~2–3 months, hard · the gap drawer's 'bootloader → tiny kernel'</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> a kernel in Zig is
+rare (most hobby kernels are C or Rust), and it's the purest expression of the
+roadmap's systems spine: you own the whole address space, no OS under you, no
+debugger holding your hand. Zig fits beautifully: freestanding targets are
+first-class, <code>@intFromPtr</code> semantics are honest, and the build
+system emits multiboot images directly.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Boot:</strong> Limine bootloader protocol (write your own later if
+the itch persists); kernel as a freestanding <code>zig build</code> target;
+VGA text mode hello from ring 0. First 'my code is the OS' moment.</li>
+<li><strong>Core infrastructure:</strong> GDT, IDT, interrupt handlers in Zig
+with a small asm trampoline; a real panic handler printing registers and a
+stack trace (Zig's <code>@panic</code> machinery is your friend — wire it).</li>
+<li><strong>Memory:</strong> physical frame allocator from the memory map;
+page tables; a kernel heap (arena first, then port your zmalloc — the synergy
+is the point).</li>
+<li><strong>Keyboard + shell:</strong> PS/2 scancode set → line editor → a tiny
+shell (<code>echo</code>, <code>reboot</code>, <code>memstat</code>).</li>
+<li><strong>Ambition fork (pick one):</strong> user mode (ring 3, syscalls via
+<code>syscall/sysret</code>) with a second process · or a ramdisk + a real
+program loader · or PIT/APIC timer + preemptive multitasking.</li>
+</ol></div>
+<p class="done"><strong>Done when:</strong> it boots in QEMU (and hardware if
+you dare) with a persistent shell; every phase has a 'how I verified this'
+note in the README (serial logging is your println — set it up in phase 1).</p>
+</div>
+
+<div class="proj">
+<h3>zgb — a Game Boy emulator in Zig</h3>
+<p class="meta">3–6+ months · architecture branch · the roadmap's #14a, Zig-built</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> emulators are a
+known CV-asset, but a *well-tested* one in Zig stands out — and the test
+culture this bundle drilled exists precisely for this: CPU opcode unit tests,
+PPU scanline golden tests, and Blargg's test ROMs as the external grade.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The SM83 CPU:</strong> full instruction set with flags EXACTLY right;
+memory bus interface; opcode tests per instruction (<code>@embedFile</code> test
+ROMs for integration). Blargg's cpu_instrs ROM must pass.</li>
+<li><strong>Timing:</strong> cycle counts per instruction; timer (DIV/TIMA)
+and interrupt scheduling. Pass instr_timing.</li>
+<li><strong>PPU:</strong> mode machine (OAM/VRAM/HBlank/VBlank) with cycle
+accuracy, background+window rendering per scanline; then sprites; pass
+dmg-acid2 (the rendering grade).</li>
+<li><strong>Input + APU-lite:</strong> joypad; square channels just audible
+enough to recognize a melody (full APU later if the ear demands).</li>
+<li><strong>The frame loop:</strong> raylib via C interop for display/input;
+save states (serialize the whole machine — your struct-layout audit skills);
+fast-forward.</li>
+</ol></div>
+<p class="done"><strong>Done when:</strong> a real game of your childhood is
+playable start-to-finish with sound; dmg-acid2 screenshot matches; the README
+has the per-ROM compatibility table and the 'what accuracy level is this'
+honesty paragraph.</p>
+</div>
+
+<div class="proj">
+<h3>zwasm-full — from interpreter to runtime (the Tier-1 zwasm, grown up)</h3>
+<p class="meta">~2–3 months · takes zwasm + zthreads as prerequisites</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> a WASM runtime
+that can actually run real programs (clang output, WASI, a thread pool) sits in
+the top fraction of one percent of side projects. It's zwasm with an operating
+system grown around it.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Complete the core:</strong> full spec-test pass rate target (≥95% of
+the core testsuite), table/funcref support, data/element segments.</li>
+<li><strong>WASI-complete:</strong> the preview1 surface: files, clocks,
+randomness — enough to run a real program like a WASM build of sqlite's shell.</li>
+<li><strong>Precompile:</strong> decode → validate → YOUR internal bytecode →
+execute; measure against phase-1 interpreter (the compile-layer payoff table).</li>
+<li><strong>The runtime:</strong> zthreads-based pool of workers; a
+supervisor-per-module; memory limits and fuel metering (a sandbox that says
+'out of fuel' — you will have built a policy engine).</li>
+<li><strong>The demo nobody else has:</strong> run the SAME .wasm under your
+runtime on linux AND windows builds with zero source change — cross-compilation
+as the closing argument.</li>
+</ol></div>
+<p class="done"><strong>Done when:</strong> sqlite-shell.wasm runs real queries;
+fuel metering kills a runaway guest cleanly; README architecture diagram +
+spec-test percentage, updated in CI.</p>
+</div>
+
+<hr/>
+<p class="nav">Tier-1 projects assume the <a href="index.html#C">core ladder</a>
+is done. Sequencing suggestion: zregex or zforth first (fast wins, deep tests),
+then one systems piece (zmalloc → zthreads, or zisa if architecture pulls
+harder), then a big capstone. Keep to the roadmap's rule: one learning-track,
+one fun-track, never a third. And keep <code>zig test</code> hot.</p>
+</body></html>
