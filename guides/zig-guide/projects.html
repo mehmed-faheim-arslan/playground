@@ -402,10 +402,655 @@ fuel metering kills a runaway guest cleanly; README architecture diagram +
 spec-test percentage, updated in CI.</p>
 </div>
 
+<h2>Tier 3 — The Weird Shelf <span class="tier">(one-of-a-kind builds; roadmap §12.3)</span></h2>
+<p>Deliberately unique projects — the kind nobody else has on a CV. Full phased
+specs here; the roadmap carries the one-line seeds. Same discipline: estimate,
+MVP first, README with lessons. C or Zig — most are natural in either; the Zig
+idioms assume the tutorial's verified patterns.</p>
+
+<div class="proj">
+<h3>Particle Life</h3>
+<p class="meta">~2 weeks · simulation · the viral-video project</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> simple Newtonian rules
+(particles attract/repel per species) produce cells, organisms, and ecosystems
+that look alive. Tiny code, spellbinding output, and almost nobody builds it.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Core sim:</strong> N particles, S species, species×species matrix of
+attraction coefficients; per-tick force accumulate + integrate (semi-implicit
+Euler is fine). Array-of-structs, your vec skills.</li>
+<li><strong>Renderer:</strong> species-colored circles via raylib, or ASCII
+density map in the terminal. Fixed timestep; decouple sim rate from draw rate.</li>
+<li><strong>The knobs:</strong> config file (or comptime defaults) for matrix,
+counts, radii; a README gallery: 3 parameter sets that produce obviously
+different lifelike behavior.</li>
+<li><strong>Performance pass:</strong> spatial hash grid for neighbor lookup
+(O(n) instead of O(n²)); measure 10k particles before/after.</li>
+</ol></div>
+<p><strong>Extensions:</strong> SIMD the force loop; trails/heatmap mode;
+record a WebM of a long run.</p>
+<p class="done"><strong>Done when:</strong> 10k particles interactive; the
+gallery exists; the O(n)→O(n²) measurement table is in the README.</p>
+</div>
+
+<div class="proj">
+<h3>Falling-sand engine</h3>
+<p class="meta">~1–2 weeks · cellular automata · an entire video genre, a ghost on CVs</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> sand/water/fire/acid
+materials each with simple local rules, composed into mesmerizing physics. The
+most-watched genre of simulation content; vanishingly rare on resumes.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Grid + sand:</strong> cell grid (sand/empty), per-tick update
+downward + diagonal spread, random tie-breaking. Terminal or pixel renderer.</li>
+<li><strong>Materials:</strong> water (flows sideways, equalizes), stone (static),
+fire (rises, has lifetime, converts wood→fire), acid (dissolves neighbors, has
+lifetime), wood. Each material = one function; a material enum drives dispatch.</li>
+<li><strong>Interactivity:</strong> brush (paint material under cursor), pause,
+step. raylib or terminal mouse.</li>
+<li><strong>Bigger canvas:</strong> chunked grid or grid of chunks so 1000×1000
+runs fine; profile the tick loop.</li>
+</ol></div>
+<p><strong>Extensions:</strong> smoke/steam with simple pressure; lava→stone on
+water contact; save/load PNG snapshots (your PNG decoder speaks).</p>
+<p class="done"><strong>Done when:</strong> five materials interacting; brush
+works; 1000×1000 at ≥30 ticks/s.</p>
+</div>
+
+<div class="proj">
+<h3>Evolving soft-body creatures</h3>
+<p class="meta">2–3 weeks core, open-ended after · GA + physics · the Karl Sims 1994 paper, alive</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> genetic algorithm over
+spring-mass physics creatures that evolve locomotion. Reads as "I read papers and
+implement them" — a rare signal.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Physics:</strong> 2D point masses + damped springs, fixed-step
+integrator, ground with friction. Unit tests: a spring settles, a cube drops
+and stops.</li>
+<li><strong>Genome → creature:</strong> genome encodes node graph + spring
+params + oscillating muscle phases; deterministic build function. Same genome,
+same creature, always (test this).</li>
+<li><strong>Evolution:</strong> population of 20–50, evaluate distance-traveled
+fitness, tournament or roulette selection, crossover + Gaussian mutation,
+elitism. Log fitness per generation to CSV.</li>
+<li><strong>Watch it learn:</strong> render best-of-generation; the README gets
+the fitness-over-time plot and a description of WHAT evolved (crawlers? rollers?).</li>
+</ol></div>
+<p><strong>Extensions:</strong> evolvable morphology (add/remove nodes);
+multi-objective fitness (speed + mass efficiency); parallel evaluation across threads.</p>
+<p class="done"><strong>Done when:</strong> 50+ generations produce visibly
+better locomotion than gen 0; determinism test passes; fitness plot published.</p>
+</div>
+
+<div class="proj">
+<h3>Reaction-diffusion / Lenia</h3>
+<p class="meta">~2 weeks · continuous CA · math-bio visuals nobody demos in interviews</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> Gray-Scott or Lenia
+grows lifelike forms (spots, mazes, cell-like colonies) from two coupled PDEs.
+Continuous, beautiful, and almost never implemented.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Gray-Scott:</strong> two chemical fields U/V on a grid, the classic
+equations, explicit Euler at dt≈1.0; Laplacian via 9-point kernel. Parameters:
+Du, Dv, F, k — the interesting part is parameter archaeology.</li>
+<li><strong>Renderer:</strong> V field as intensity/color; terminal heatmap or
+windowed. Seed patterns (center dot, random noise) via brush.</li>
+<li><strong>The gallery:</strong> hunt the classic regimes (coral, mitosis,
+mazes) and record each parameter set in the README with screenshots.</li>
+<li><strong>Lenia (optional):</strong> switch to Lenia's ring kernel + growth
+function for smoother, cell-like life. Bigger kernel = the SIMD/perf excuse.</li>
+</ol></div>
+<p><strong>Extensions:</strong> FFT-based convolution at large grids; multiple
+species (competitive Lenia); record timelapses.</p>
+<p class="done"><strong>Done when:</strong> three named Gray-Scott regimes
+reproduced with parameters; interactive brush; README gallery.</p>
+</div>
+
+<div class="proj">
+<h3>Chiptune tracker + synth</h3>
+<p class="meta">~2 weeks · DSP + parsing · square/triangle/noise, the NES APU productized</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> a text-format music
+player with real synthesis — the DSP skills from CHIP-8's APU, built into a
+tool. Audio projects are near-absent from systems CVs.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The synth core:</strong> sample generation: square, triangle, noise
+(LFSR), with duty cycle, ADSR envelopes, frequency from note number. Pure
+function: <code>render(sample_idx, note, params) f32</code> — unit-test waveforms.</li>
+<li><strong>Mixer:</strong> N channels, mixing + simple low-pass. Offline first:
+render a song to WAV (your file I/O + the RIFF/WAVE header spec — a binary
+format you now write).</li>
+<li><strong>The format:</strong> line-based: notes <code>C-4 01 ..</code>,
+per-channel pattern lists, song = pattern sequence. Parser + tests on a
+handwritten song.</li>
+<li><strong>Realtime (optional):</strong> audio callback ring-buffer; or stay
+offline-WAV and make the tracker a compiler.</li>
+</ol></div>
+<p><strong>Extensions:</strong> vibrato/arpeggio effects column; pulse-width
+sweep; an example song in the README that you composed.</p>
+<p class="done"><strong>Done when:</strong> a 3-channel song parses and renders
+to a WAV you can link in the README; waveform unit tests pass.</p>
+</div>
+
+<div class="proj">
+<h3>FFT spectrum analyzer TUI</h3>
+<p class="meta">~1 week · transforms · the "I know the FFT" badge</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> radix-2 FFT
+implemented from the butterfly up, rendering live frequency bars in a terminal.
+Everyone uses FFT libraries; few can implement one.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>DFT first:</strong> naive O(n²) DFT, test against known signals
+(sine at bin k → single peak; the inverse recovers the signal).</li>
+<li><strong>Radix-2 FFT:</strong> bit-reversal permutation + butterflies,
+iterative. Verify against your DFT for n=2..1024 (equality within epsilon).
+This oracle-testing pattern is the real lesson.</li>
+<li><strong>Input:</strong> read raw audio from a file (or mic) as f32 samples;
+Hann window; 50% overlap.</li>
+<li><strong>The display:</strong> log-magnitude bars in the terminal at 30+ fps;
+test with a generated sweep (frequency rises, bars march right).</li>
+</ol></div>
+<p><strong>Extensions:</strong> waterfall/spectrogram mode (time scrolls down);
+compare your FFT timing vs a library's.</p>
+<p class="done"><strong>Done when:</strong> FFT matches DFT to 1e-6 across sizes;
+live bars respond to real audio; complexity note (why O(n log n)) in the README.</p>
+</div>
+
+<div class="proj">
+<h3>Userspace TCP/IP stack (TUN)</h3>
+<p class="meta">1–2 months · networking · curl a real URL through your own stack</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> Ethernet→ARP→IP→
+ICMP→UDP→TCP→HTTP implemented by you, talking to the real internet. Maybe one
+in ten thousand resumes. The single best "I understand networking" artifact.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>TUN device:</strong> open /dev/net/tun, read/write raw IPv4 packets;
+hexdump them (hexview becomes your debugging tool — note that in the README).</li>
+<li><strong>ARP + ping:</strong> ARP request/reply cache; respond to pings of
+your assigned IP. ICMP echo works against the real world.</li>
+<li><strong>UDP:</strong> send/receive datagrams; then a UDP echo server; then
+a real DNS query to 8.8.8.8 through YOUR stack.</li>
+<li><strong>TCP (the mountain):</strong> handshake, seq/ack, retransmission
+timer, flow control basics, teardown. Test against real hosts with netcat.</li>
+<li><strong>HTTP:</strong> fetch http://example.com through your stack with a
+50-line client. The payday screenshot goes in the README.</li>
+</ol></div>
+<p><strong>Extensions:</strong> checksum offloading options; a tiny router
+mode (two TUN devices, NAT); TCP congestion window experiments.</p>
+<p class="done"><strong>Done when:</strong> the example.com fetch works
+reliably; README documents which RFCs you read (791, 793 at minimum) and the
+deliberate simplifications.</p>
+</div>
+
+<div class="proj">
+<h3>Tiny debugger (ptrace)</h3>
+<p class="meta">3–4 weeks · the "my own gdb subset" project</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> breakpoints,
+single-stepping, register and memory inspection on real processes. Debugger
+authors are a tiny guild; even a subset ends the systems interview.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Attach + wait:</strong> ptrace ATTACH/TRACEME, waitpid loop,
+reading registers (PTRACE_GETREGS); print them on stop.</li>
+<li><strong>Breakpoints:</strong> INT3 (0xCC) patching — save byte, patch, continue,
+restore; verify hitting a known function address stops there.</li>
+<li><strong>Single-step:</strong> PTRACE_SINGLESTEP; implement <code>step</code>
+and <code>continue</code> in a REPL: <code>break 0x401000, regs, step 5</code>.</li>
+<li><strong>Memory:</strong> PEEKDATA/POKEDATA word reads, dumping ranges
+(hexview output format — reuse!).</li>
+<li><strong>Symbols:</strong> run addr2line on /proc/pid/exe for the current
+PC (subprocess + parse, or hand-roll DWARF line tables if ambitious).</li>
+</ol></div>
+<p><strong>Extensions:</strong> watchpoints (DR0–3 debug registers);
+breakpoint by function name via ELF symbol table parsing (your BMP-tool binary
+skills scale up).</p>
+<p class="done"><strong>Done when:</strong> you can set a breakpoint in a
+compiled C program by address, inspect registers when hit, and step through —
+demo session in the README.</p>
+</div>
+
+<div class="proj">
+<h3>strace clone</h3>
+<p class="meta">~1 week · small and disproportionately sharp</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> syscall tracing with
+names and arguments, like the real tool. A week of ptrace that reads as serious
+systems fluency.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Trace loop:</strong> fork + PTRACE_TRACEME, exec target, syscall-enter/exit
+pairs (PTRACE_SYSCALL), print syscall numbers.</li>
+<li><strong>The table:</strong> number→name table for your arch (x86-64 ≈ 300
+entries; generate or trim to the common 60 + fall back to the number).</li>
+<li><strong>Arguments + return:</strong> per-signature formatting for the common
+set (open/openat, read, write, close, mmap, brk, futex, exit): stringify paths
+(PTRACE_PEEKDATA for strings), fd numbers, sizes, return values with errno names.</li>
+<li><strong>Polish:</strong> summary mode (<code>-c</code> counts like real strace);
+attach mode (<code>-p</code>).</li>
+</ol></div>
+<p><strong>Extensions:</strong> path string decoding with PEEKDATA loop;
+colorized output; compare byte-for-byte with real strace on <code>ls</code>.</p>
+<p class="done"><strong>Done when:</strong> <code>./zstrace ls /tmp</code>
+produces output a reviewer would mistake for strace at a glance.</p>
+</div>
+
+<div class="proj">
+<h3>Braille path tracer</h3>
+<p class="meta">2–3 weeks · Monte-Carlo rendering into 2×4-dot Unicode cells</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> real path tracing
+(three spheres + a light, the RTIOW core) rendered progressively into braille
+characters — 2×4 sub-cell resolution per character. Stun factor per line of
+code is off the charts.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The tracer:</strong> port the RTIOW first weekend (spheres, Lambertian,
+one light) — you may already have this from 14b. Keep it float64, deterministic
+seeded rays.</li>
+<li><strong>The canvas:</strong> braille cell = 2×4 dots, each dot a bitmask bit;
+accumulate a luminance buffer, threshold + dither (ordered Bayer) to dots. Tests:
+a diagonal ramp renders the expected dot pattern.</li>
+<li><strong>The loop:</strong> progressive refinement (N samples/frame, redraw
+each pass) until keypress; FPS + sample count in a status line.</li>
+<li><strong>Looks:</strong> gamma 2.2, slight defocus, three spheres scene;
+screenshot the terminal at 10/100/1000 samples — the README's entire argument.</li>
+</ol></div>
+<p><strong>Extensions:</strong> ASCII mode for terminals without braille;
+camera orbiting between passes.</p>
+<p class="done"><strong>Done when:</strong> progressive convergence is visible;
+the three-stage screenshot trio is in the README.</p>
+</div>
+
+<div class="proj">
+<h3>PNG decoder from scratch</h3>
+<p class="meta">2–3 weeks · DEFLATE by hand · compression from the bits up</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> zlib inflate
+(Huffman, LZ77) implemented manually, then unfiltering and a full PNG pipeline.
+People use libpng; almost nobody has written inflate.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Bit reader:</strong> LSB-first bit stream; Huffman code table
+construction from code lengths (the canonical-code algorithm — the subtle part;
+test on hand-built tables).</li>
+<li><strong>Blocks:</strong> stored, fixed-Huffman, then dynamic-Huffman blocks;
+LZ77 window (32KB ring) with length/distance codes; length-extra-bits decoding.</li>
+<li><strong>Verification:</strong> round-trip against <code>zlib-flate</code> /
+python zlib on generated data; then decode a real .zlib stream byte-exact.</li>
+<li><strong>PNG:</strong> chunk walk (IHDR/IDAT/IEND, CRC checking), inflate the
+IDAT stream, then unfilter (all five filters: None/Sub/Up/Average/Paeth — Paeth
+predictor unit-tested), and you have pixels. Write a PPM dump to view.</li>
+<li><strong>Interop:</strong> decode files made by real encoders: photos
+(many dynamic blocks), screenshots (filters), tiny icons (palette!).</li>
+</ol></div>
+<p><strong>Extensions:</strong> encoder (fixed-Huffman only is fine) producing
+valid PNGs real viewers open; interlace support (skip with a documented gap).</p>
+<p class="done"><strong>Done when:</strong> five varied real PNGs decode
+pixel-perfect vs a reference decoder; README has a DEFLATE explainer section
+(tables, windows, why dynamic blocks win).</p>
+</div>
+
+<div class="proj">
+<h3>Tiny Prolog</h3>
+<p class="meta">~2 weeks · unification + backtracking · ~0% on systems CVs</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> a real logic
+programming language: facts, rules, queries, cuts. The paradigm shift from
+imperative/eval-order thinking is permanent and visible in everything you write after.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Terms + parser:</strong> atoms, variables, structures; the classic
+textbook syntax <code>parent(alice, bob).</code> — recursive descent, tests on parse trees.</li>
+<li><strong>Unification:</strong> the Martelli-Montanari algorithm with
+occurs-check; the heart of the language. Property-test: unify(t1,t2) then
+substitute gives identical terms.</li>
+<li><strong>The engine:</strong> depth-first resolution with backtracking over a
+trail of bindings; query loop; yes/no answers and substitution prints
+(<code>X = alice</code>).</li>
+<li><strong>The demos that prove it:</strong> family-tree queries, member/append/
+reverse on lists (cons syntax <code>[H|T]</code>), and — the moment it clicks —
+a tiny expert system (diagnosis rules) in YOUR Prolog, in the README.</li>
+</ol></div>
+<p><strong>Extensions:</strong> cut (<code>!</code>) semantics; arithmetic via
+is/2; a DCG subset for parsing sentences.</p>
+<p class="done"><strong>Done when:</strong> the four list predicates and the
+expert system run; README explains unification vs assignment in five sentences
+(the explanation is the project).</p>
+</div>
+
+<div class="proj">
+<h3>Brainfuck JIT</h3>
+<p class="meta">~1 week · the JIT gateway drug</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> compiling Brainfuck
+to real x86-64 machine code in an RWX buffer — 100× faster than interpreting.
+The smallest possible JIT, and "I wrote a JIT" in week-sized form.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The interpreter:</strong> your existing BF interpreter (or the
+reference card) as the correctness oracle.</li>
+<li><strong>The emitter:</strong> x86-64 encoding by hand for the BF ops:
+inc/dec pointer and cell (your <code>+&gt;-&lt;</code> become single
+<code>add</code>/<code>inc</code> bytes — the "runs are fused" optimization),
+<code>.</code>/<code>,</code> become call stubs to putchar/getchar.</li>
+<li><strong>Memory + syscalls:</strong> mmap RWX (or RW→RX toggle for the
+grown-up version); the cell tape as a static array; <code>call</code> the buffer.</li>
+<li><strong>Loops:</strong> brackets become conditional jumps — forward
+patching stack for <code>[</code>, the classic two-pass or fixup approach;
+verify against the interpreter on programs incl. nested loops.</li>
+<li><strong>The number:</strong> mandelbrot.bf time: interpreter vs JIT; the
+100× table goes in the README.</li>
+</ol></div>
+<p><strong>Extensions:</strong> clear-loop (<code>[-]</code>) → zeroing
+optimization; W^X (write-then-mprotect-RX); register-allocate the tape pointer
+into r12 with spill awareness.</p>
+<p class="done"><strong>Done when:</strong> nested-loop programs match the
+oracle byte-for-byte; the speedup table is published; the README sketches how
+this scales to real JITs (bytecode → IR → machine code).</p>
+</div>
+
+<div class="proj">
+<h3>Your own esolang</h3>
+<p class="meta">1 weekend core · your name on a language</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> most people
+implement languages other people designed. Designing the syntax — the grammar,
+the joke, the philosophy — and shipping spec + parser + interpreter makes it
+unmistakably yours.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The spec (half a page):</strong> syntax, semantics, three example
+programs. Pick a gimmick: stack-based, pattern-rewriting, time-travel state,
+poetry-syntax. Constraints breed creativity.</li>
+<li><strong>Tokenizer + parser:</strong> recursive descent to an AST; the spec's
+three examples parse to trees you snapshot-test.</li>
+<li><strong>Evaluator:</strong> tree-walk interpreter; the examples run and
+produce the spec's stated outputs.</li>
+<li><strong>The README is the language's home:</strong> spec, examples, a
+"design notes" section (what the gimmick taught you), and one sentence on what
+you'd change.</li>
+</ol></div>
+<p><strong>Extensions:</strong> compile it to Brainfuck (then feed your BF JIT —
+the pipeline flex); write a syntax highlighter for your editor.</p>
+<p class="done"><strong>Done when:</strong> spec + implementation + examples in
+one repo; a friend can write a program in your language from the spec alone
+(the real test — try it).</p>
+</div>
+
+<div class="proj">
+<h3>git-on-zdb</h3>
+<p class="meta">2–3 weeks · proof that systems compose</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> git's object model
+( blobs, trees, commits, SHA-1 loose objects) running on YOUR storage engine.
+Two portfolio projects shaking hands — the strongest possible "my projects
+compose" signal.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The object layer:</strong> blob/tree/commit serialization, SHA-1
+over "type len\0content" headers (implement SHA-1 yourself — it's 80 lines and
+your bit-idiom skills); loose object files.</li>
+<li><strong>Plumbing:</strong> <code>hash-object -w</code>, <code>cat-file</code>,
+<code>write-tree</code> from an index you build; compare byte-for-byte with real
+git on the same files.</li>
+<li><strong>The storage engine swap:</strong> objects now live in zdb
+(append-only log + in-memory index); the object-layer interface shouldn't change
+— write the ADR on the boundary you chose.</li>
+<li><strong>Commits + refs:</strong> commit-tree equivalents, HEAD/branch files,
+a <code>log</code> that walks parents. Optional: packfiles — read the spec,
+then decide against implementing (the ADR paragraph on why-not is required).</li>
+</ol></div>
+<p><strong>Extensions:</strong> zlib via your own inflate (PNG decoder synergy);
+fsck equivalent via zdb integrity checks.</p>
+<p class="done"><strong>Done when:</strong> a real git repo's loose objects are
+readable by your tool and your objects by real git; the boundary ADR exists.</p>
+</div>
+
+<div class="proj">
+<h3>zprof — sampling profiler</h3>
+<p class="meta">3–4 weeks · performance cred, built not configured</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> sampling profiler
+with flamegraph output: perf timers or perf_event_open, instruction-pointer
+capture, ELF symbolization, HTML flamegraph. "Built a profiler" is a top-decile
+systems claim.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Sampling:</strong> setitimer/SIGPROF self-profiling first (simplest
+correct path): the signal handler captures PC from ucontext into a big array.
+Test: busy-loop program, samples land in the expected function.</li>
+<li><strong>Symbolization:</strong> parse your own ELF (symbol table from
+<b>.symtab</b>/dynsym — your binary-format skills again), PC→name via sorted
+lookup. Output: flat histogram of functions.</li>
+<li><strong>Callers:</strong> frame-pointer walking (compile targets with
+-fno-omit-frame-pointer; the README must say so) for a tree, not just a histogram.</li>
+<li><strong>The flamegraph:</strong> folded stacks format (<code>a;b;c N</code>)
++ the standalone flamegraph.pl or your own SVG generator (boxes × width,
+aggregated). The SVG of your CHIP-8 emulator profile is the README hero image.</li>
+<li><strong>Numbers:</strong> overhead measurement (sample rate vs distortion);
+compare hot-function ranking against <code>perf</code> on the same binary.</li>
+</ol></div>
+<p><strong>Extensions:</strong> perf_event_open for kernel-visible counters;
+DWARF-based unwinding (honest "too much for v1" note acceptable).</p>
+<p class="done"><strong>Done when:</strong> flamegraph SVG from a real program;
+perf agreement on top-5 functions; overhead documented.</p>
+</div>
+
+<div class="proj">
+<h3>Core War arena</h3>
+<p class="meta">2–3 weeks · game theory as a virtual machine</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> the 1984 game where
+programs battle in shared memory: MARS VM, ICWS'94 redcode, warriors like
+Dwarf and Imp. A piece of computing history almost nobody has implemented —
+and it's a sandbox for strategy experiments.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>MARS core:</strong> memory array of instructions, the ICWS'94
+instruction set subset (MOV/ADD/JMP/SPL/DAT/CMP + modes), process queue per
+warrior, round-robin scheduling. Instruction execution unit-tested per opcode.</li>
+<li><strong>Assembly language:</strong> parse redcode text (<code>MOV 0, 1</code>
+style) to your internal form; labels, EQU, FOR/ROF nice-to-haves.</li>
+<li><strong>The classic warriors:</strong> Dwarf (bomber), Imp (replicator),
+and a scanner; run 1v1 matches — Dwarf should beat Imp most rounds (the
+historical dynamic; verify and explain why in the README).</li>
+<li><strong>The tournament:</strong> M warriors round-robin, K rounds each,
+score table; a tiny visualization (memory as a grid, colors per owner — the
+"war lights up the core" view is the demo).</li>
+</ol></div>
+<p><strong>Extensions:</strong> genetic search over random warriors (reuse your
+GA code from soft-body creatures!); a p-space if you want meta-strategy.</p>
+<p class="done"><strong>Done when:</strong> the three classics fight with
+historically-plausible outcomes; tournament mode works; the README explains
+the strategies in warrior-author terms.</p>
+</div>
+
+<div class="proj">
+<h3>Memory-hierarchy microbench</h3>
+<p class="meta">~1 week · an instrument for knowing your own machine</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> pointer-chase
+latency at sizes crossing L1/L2/L3/DRAM — you produce your machine's actual
+memory-hierarchy curve. lmbench-style knowledge, hand-built, and the plot is
+unmistakably yours.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The chaser:</strong> build a permuted linked list of N pointers
+(random cycle), walk it for fixed iterations; time / walk → latency at working
+set N. Random permutation defeats prefetchers — the subtle point; test
+monotonicity at small sizes.</li>
+<li><strong>The sweep:</strong> N from 4KB to 512MB (powers of 2), several runs,
+record medians; account for clock source (<code>std.time.Timer</code>).</li>
+<li><strong>The plot:</strong> latency vs size, log-log — the staircase of
+cache levels appears. Compare against your CPU's documented specs (README table).</li>
+<li><strong>Bandwidth pair (optional):</strong> memcpy/read bandwidth vs size
+the same way — two curves, one machine, one README.</li>
+</ol></div>
+<p><strong>Extensions:</strong> huge pages (MAP_HUGETLB) effect; multi-threaded
+chase showing contention; TLB-size estimation.</p>
+<p class="done"><strong>Done when:</strong> the staircase plot exists with
+measured vs spec latencies, and the README explains each knee.</p>
+</div>
+
+<div class="proj">
+<h3>4KB demo</h3>
+<p class="meta">2–4 weeks · the demoscene rite of sizecoding</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> a graphical demo —
+procedural scene, synth soundtrack, camera choreography — whose ENTIRE binary
+is under 4096 bytes. Constraints at the level of an art form; the binary IS
+the resume line.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The scene:</strong> raymarched distance fields (spheres/boxes/
+blends — your zterm3d raymarching extension pays off) or a plasma effect if
+you want the gentler path. Windowed via raylib or raw X11/Win32.</li>
+<li><strong>The synth:</strong> a minimal softsynth (your chiptune synth,
+compressed): 4-byte-opcode pattern music, ~2KB total.</li>
+<li><strong>Size discipline:</strong> no libc where avoidable, custom _start,
+import-by-hash on Windows or dynamic syscalls on Linux; measure size after
+every feature (<code>ls -l</code> is your CI).</li>
+<li><strong>The crunch:</strong> compression (kkrunchy-style packers on Windows;
+or self-decompressing stub — your DEFLATE knowledge applies); iterate until
+≤4096 bytes with the scene intact.</li>
+<li><strong>The party:</strong> record a capture; the README is a
+postmortem: bytes breakdown table (scene X, synth Y, stub Z).</li>
+</ol></div>
+<p><strong>Extensions:</strong> 1KB intro after; real demoparty submission
+(online compos count).</p>
+<p class="done"><strong>Done when:</strong> the binary is ≤4096 bytes, runs
+standalone, and the bytes-breakdown postmortem is published.</p>
+</div>
+
+<div class="proj">
+<h3>Live heap visualizer</h3>
+<p class="meta">1–2 weeks · memory made visible · pairs with own-malloc</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> a TUI watching
+YOUR allocator's free lists, fragmentation, and allocation churn in real time
+while a driver hammers it. Memory-visualization tools are rare; one hooked to
+your own allocator is rarer.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The instrumented allocator:</strong> add lightweight event hooks to
+your malloc (alloc(addr,size), free(addr), realloc) writing into a shared ring
+buffer (or snapshotting stats counters).</li>
+<li><strong>The live view:</strong> terminal UI: address-space bar (allocated
+vs free by region), free-list histograms, churn rate over time. Refresh at
+10Hz without flicker.</li>
+<li><strong>The drivers:</strong> three churn patterns: steady, bursty,
+pathological (random sizes → fragmentation). Fragmentation metric defined and
+plotted live.</li>
+<li><strong>The moment it teaches:</strong> run the pathological driver and
+WATCH fragmentation develop; screenshot series in the README with the paragraph
+explaining what your allocator does about it (and what it doesn't).</li>
+</ol></div>
+<p><strong>Extensions:</strong> record/replay event logs (debug a corruption
+weeks later); diff two allocator designs side by side.</p>
+<p class="done"><strong>Done when:</strong> all three drivers visualize
+distinctly; the fragmentation essay exists; overhead of instrumentation is
+measured and under 10%.</p>
+</div>
+
+<div class="proj">
+<h3>CA-driven music</h3>
+<p class="meta">1–2 weeks · a generative-music installation</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> Game of Life or
+Wolfram rules sequencing a tiny synthesizer — live cells become notes. Two of
+your branches (simulation × audio) in one artifact; the result is genuinely
+pleasant to leave running.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The sequencer:</strong> rows of the CA grid map to pitch, columns to
+time; live cells trigger notes through your chiptune synth (WAV offline or
+realtime). Test: known pattern → known note sequence.</li>
+<li><strong>The automata:</strong> Game of Life (the classic) and one Wolfram
+rule for melody-like patterns; seed control (random density, glider guns!).</li>
+<li><strong>The listening room:</strong> run continuously, evolve, and sonify;
+parameter knobs: tempo, scale (pentatonic hides sins), instrument mix.</li>
+<li><strong>The artifact:</strong> a 5-minute recording of the best-evolved
+session in the README, plus the seed and parameters (reproducible art).</li>
+</ol></div>
+<p><strong>Extensions:</strong> reaction-diffusion as a continuous control
+surface (parameters slide instead of switch); MIDI output to real synths.</p>
+<p class="done"><strong>Done when:</strong> a reproducible recording exists and
+strangers can generate their own session from the README instructions.</p>
+</div>
+
+<div class="proj">
+<h3>Deep-zoom Mandelbrot</h3>
+<p class="meta">2–3 weeks · fractals meet arbitrary precision</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> animated Mandelbrot
+zooms that dive orders of magnitude past float64's reach, powered by a
+fixed-point bignum you wrote. The visuals are hypnotic; the math makes float64
+give up and your code keep going.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The zoomer:</strong> float64 zoom first: center tracking, radius
+exponential decay, frame output (PPM/PNG via your own encoder!), 30s of video
+or a live zoomer.</li>
+<li><strong>The wall:</strong> zoom until doubles break (radius &lt; 1e-300);
+the README documents exactly where and why (exponent range, not mantissa).</li>
+<li><strong>The bignum:</strong> fixed-point with i32/i64 limbs: add, sub, mul
+(schoolbook), compare, shift. Property-tests against __int128 / f64 at small
+scales where both work.</li>
+<li><strong>Big-num Mandelbrot:</strong> swap the complex arithmetic to your
+type; zoom continues where doubles died — the README's before/after frame pair
+at the same dive depth is the whole argument.</li>
+<li><strong>Performance:</strong> zoom-period detection (repeat frames when the
+orbit period divides) to skip iterations; SIMD the escape loop.</li>
+</ol></div>
+<p><strong>Extensions:</strong> arbitrary precision via full bigint division;
+GPU port of the float64 path.</p>
+<p class="done"><strong>Done when:</strong> a continuous zoom passes the
+float64 wall with the bignum path; the before/after frames and the
+"where doubles die" explanation are published.</p>
+</div>
+
+<div class="proj">
+<h3>Your own image format</h3>
+<p class="meta">1–2 weeks · design, measure, explain</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> designing a real
+format (header, compression, trade-offs) and defending it against PNG with
+measurements is format-engineering literacy almost nobody demonstrates.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The spec (one page):</strong> magic, header (dims, bit depth,
+channels, filter byte), pixel data compressed with YOUR choice (e.g.,
+per-scanline delta + LZ77 or your DEFLATE encoder — PNG synergy).</li>
+<li><strong>The codec:</strong> encoder + decoder; round-trip tests across
+synthetic + real images (photos, screenshots, gradients — each stresses
+compression differently).</li>
+<li><strong>Interop:</strong> a converter to/from PNG (your decoder + encoder);
+the pipeline is: real PNG → your format → your format → pixels match.</li>
+<li><strong>The measurement:</strong> size vs PNG on a corpus table; you will
+lose — the README's job is the WHY per row (PNG's filters? dynamic Huffman?
+your shortcut?).</li>
+</ol></div>
+<p><strong>Extensions:</strong> add the one feature that beats PNG on one image
+class (e.g., RLE on screenshots); palette mode.</p>
+<p class="done"><strong>Done when:</strong> spec + codec + converter + the
+loss-explanation table all exist; one honest "where mine wins" row.</p>
+</div>
+
+<div class="proj">
+<h3>Bare-metal display on Pico</h3>
+<p class="meta">2–3 weeks · hardware you can hold · needs a ~$10 board</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> bit-banging an LED
+matrix or VGA signal straight from GPIO — no OS, no drivers, you and the
+datasheet. The embedded drawer becomes a blinking, physical thing.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>Blinky + serial:</strong> the embedded hello world: GPIO toggle,
+UART console over USB-serial (your terminal is now the debugger).</li>
+<li><strong>The display:</strong> LED matrix (MAX7219 via SPI, or addressable
+WS2812 bit-bang) — get Game of Life (or a scrolling sine) rendering.</li>
+<li><strong>The driver layer:</strong> framebuffer abstraction in front of the
+hardware; double buffering so animation is smooth.</li>
+<li><strong>The demo that justifies it:</strong> your CHIP-8 emulator (or a
+tiny game) playable on the matrix with a couple of buttons as input.</li>
+<li><strong>The writeup:</strong> timing diagrams (logic analyzer output or
+documented oscilloscope-less reasoning), the datasheet sections you lived in.</li>
+</ol></div>
+<p><strong>Extensions:</strong> VGA (640×480@60Hz from GPIO is a known
+challenge — the sync timing spec is your primary source); sensor input
+(thermometer → on-screen graph).</p>
+<p class="done"><strong>Done when:</strong> a playable demo runs on hardware
+you own; the README has the timing story and a photo of the setup.</p>
+</div>
+
+<div class="proj">
+<h3>Quine relay (C ↔ Zig)</h3>
+<p class="meta">one evening · levity with teeth</p>
+<div class="why-dist"><strong>Why it's distinctive:</strong> a C program that
+prints a Zig program that prints the original C program — fixed point across
+two languages. Tiny, absurd, and a legitimate test of exact output discipline.</div>
+<div class="phases"><h4>Phases</h4><ol>
+<li><strong>The single quine:</strong> classic data-string + format technique
+in C; verify byte-exact output (<code>cmp</code>).</li>
+<li><strong>The relay:</strong> C program's output = valid Zig source; that
+Zig program's output = the C source. Store the other program as data with
+careful escaping — the escaping discipline IS the exercise.</li>
+<li><strong>The fixed point:</strong> <code>cc a.c &amp;&amp; ./a.out &gt; b.zig
+&amp;&amp; zig run b.zig | cmp - a.c</code> — the one-liner in the README, green.</li>
+</ol></div>
+<p><strong>Extensions:</strong> chain a third language; make the intermediate
+output also a valid shell script.</p>
+<p class="done"><strong>Done when:</strong> the one-liner passes and you can
+explain why naive string concatenation fails (quoting levels).</p>
+</div>
+
 <hr/>
 <p class="nav">Tier-1 projects assume the <a href="index.html#C">core ladder</a>
 is done. Sequencing suggestion: zregex or zforth first (fast wins, deep tests),
 then one systems piece (zmalloc → zthreads, or zisa if architecture pulls
-harder), then a big capstone. Keep to the roadmap's rule: one learning-track,
-one fun-track, never a third. And keep <code>zig test</code> hot.</p>
+harder), then a big capstone. Weird Shelf rows (roadmap §12.3) pull only when
+the itch is real — most are fun-track sized and several pair with main-list
+projects. Keep to the roadmap's rule: one learning-track, one fun-track, never
+a third. And keep <code>zig test</code> hot.</p>
 </body></html>

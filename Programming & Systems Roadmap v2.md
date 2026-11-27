@@ -1,6 +1,6 @@
 # My Complete Programming & Systems Engineering Roadmap
 
-> **Version 2.3** — Original roadmap refined with advice on sequencing, Zig/Rust strategy, architect-level knowledge, complementary skills, and the codingchallenges.fyi library. v2.2 integrated the merged C/Zig playground as the daily practice environment. v2.3 adds the master project list (§12), the gap drawer of unique projects for interest-map coverage (§12.2), and the complete codingchallenges.fyi catalog (§13).
+> **Version 2.4** — v2.4 adds the Weird Shelf (§12.3): deliberately one-of-a-kind builds for portfolio distinctiveness, and points the resource list (§10) at the local study bundles in `guides/`. v2.3 added the master project list (§12), the gap drawer (§12.2), and the complete codingchallenges.fyi catalog (§13). v2.2 integrated the merged C/Zig playground as the daily practice environment. Original roadmap refined with advice on sequencing, Zig/Rust strategy, architect-level knowledge, and complementary skills.
 
 ---
 
@@ -345,6 +345,7 @@ Keep early projects self-contained; split into modules only as they grow. `make 
 - **Ray Tracing in One Weekend** — https://raytracing.github.io/
 - **Designing Data-Intensive Applications** — Kleppmann (architect track core)
 - **Coding Challenges** — https://codingchallenges.fyi/ (106 specced projects; see §5)
+- **Local study bundles** — `guides/beej-c-guide` (Beej's C + per-chapter exercises/projects, mapped to §12) and `guides/zig-guide` (tutorial, drilled reference, project catalog); generated companions to this roadmap
 - CHIP-8 spec + test ROMs (first "read the primary source" exercise)
 
 Use resources as references and guides. The central practice is always: build, debug, finish, extend.
@@ -453,6 +454,44 @@ are not extra obligations — stage boundaries decide.
 | Predator-prey ecosystem (genetic algorithms) | Stage 3+ | zero spec, all design judgment; the alife side quest proper | open-ended |
 | Bootloader → tiny kernel | Stage 5 | protected mode, VGA text, keyboard IRQs; the most "I own the machine" project available | months, hard |
 | LC-3 VM | optional | only if CHIP-8 → Game Boy feels too big a jump; ~1 week stepping stone | 1 week |
+
+### 12.3 The Weird Shelf (one-of-a-kind builds)
+
+The gap drawer (§12.2) covers the interest map; this shelf is the opposite
+axis: projects chosen to be *unique* — the kind of build nobody else has on a
+CV. Same discipline applies: stage boundaries decide, pull only when the itch
+is real, MVP first, estimate and record, README with lessons. Rows are
+one-line seeds; the full phased specs (steps, extensions, done-when) live in
+`guides/zig-guide/projects.html` (Tier 3). Expand each into a full plan with the
+Project Loop (§2) when pulled. Most fit either C or Zig.
+
+| Project | Fits | Why unique | Time |
+|---|---|---|---|
+| Particle Life | Stage 3+ | species attraction/repulsion self-organizes into lifelike forms; tiny code, viral visuals, novel even to builders | 2 weeks |
+| Falling-sand engine | Stage 2+ | materials cellular automaton (sand/water/fire/acid); an entire video genre, a ghost on CVs | 1–2 weeks |
+| Evolving soft-body creatures | Stage 3+ | genetic algorithm over spring-mass physics; Karl Sims 1994 alive on your screen | 2–3 weeks core, open-ended after |
+| Reaction-diffusion / Lenia | Stage 3+ | continuous CAs growing lifelike forms; math-bio visuals nobody demos in interviews | 2 weeks |
+| Chiptune tracker + synth | after CHIP-8 APU or standalone | DSP + parsing + audio; text-format songs through square/triangle/noise channels | 2 weeks |
+| FFT spectrum analyzer TUI | Stage 3+ | radix-2 FFT from the butterfly up, live terminal bars; the "I know transforms" badge | 1 week |
+| Userspace TCP/IP stack (TUN) | Stage 4 systems | ARP→IP→ICMP→UDP→TCP→HTTP through your own stack; curl a real URL through it | 1–2 months |
+| Tiny debugger (ptrace) | after tiny-kernel or Stage 4 | breakpoints, single-step, registers, symbolize via addr2line; "my own gdb subset" | 3–4 weeks |
+| strace clone | Stage 2→3 | ptrace syscall tracing with names and args; small and disproportionately sharp | 1 week |
+| Braille path tracer | with 14b or after | Monte-Carlo path tracing into 2×4-dot braille cells; progressive refinement in a terminal | 2–3 weeks |
+| PNG decoder from scratch | Stage 2→3 | DEFLATE/zlib inflate by hand; compression understood from the bits up | 2–3 weeks |
+| Tiny Prolog | after clox | unification + backtracking; logic programming at ~0% occurrence on systems CVs | 2 weeks |
+| Brainfuck JIT | Stage 3+ | BF→x86-64 into RWX memory, 100× speedup demo; the JIT gateway drug | 1 week |
+| Your own esolang | any stage | design the syntax, write the spec, implement parser + interpreter; your name on a language | 1 weekend core |
+| git-on-zdb | after #17 | git's object model running on YOUR storage engine; proof that systems compose | 2–3 weeks |
+| zprof — sampling profiler | Stage 4+ | perf_event_open/timer sampling + ELF symbolization + flamegraph HTML; performance cred, built not configured | 3–4 weeks |
+| Core War arena | Stage 3+ | MARS VM + ICWS'94 redcode subset; programs battling in shared memory; game theory as a virtual machine | 2–3 weeks |
+| Memory-hierarchy microbench | after dslab | pointer-chase latency/bandwidth across L1/L2/DRAM; an instrument for knowing your own machine | 1 week |
+| 4KB demo | Stage 4+ | procedural graphics (+ chiptune) under a hard 4096-byte binary budget; the demoscene rite of sizecoding | 2–4 weeks |
+| Live heap visualizer | after own-malloc (gap drawer) | TUI watching your allocator's free lists and fragmentation under load; memory made visible | 1–2 weeks |
+| CA-driven music | Stage 3+ | Game of Life / Wolfram rules sequencing a tiny synth; a generative-music installation | 1–2 weeks |
+| Deep-zoom Mandelbrot | Stage 3+ | weeks of animated zoom via hand-rolled fixed-point bignum; fractals meet arbitrary precision | 2–3 weeks |
+| Your own image format | Stage 2→3 | spec it, codec it, interoperate with your PNG decoder; measure against PNG and explain the gap | 1–2 weeks |
+| Bare-metal display on Pico | after CHIP-8 | bit-bang an LED matrix or VGA signal from GPIO; hardware you can hold, blinking your Game of Life | 2–3 weeks |
+| Quine relay (C ↔ Zig) | any stage, one evening | a C program that prints a Zig program that prints the C program; levity with teeth | one evening |
 
 ---
 
