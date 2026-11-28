@@ -137,6 +137,12 @@ you get pages of "undefined reference to std::..." Use `g++` (or `gcc
 -lstdc++`, but just use `g++`).
 :::
 
+:::std
+Professional teams pin the language standard (`-std=c++23`, extensions off),
+build with a fixed warning set and `-Werror` in CI, and let `clang-format`
+decide all formatting. Chapter 22 has the full flag list and config files.
+:::
+
 ## Exercises & Projects
 
 ### Drills

@@ -117,6 +117,13 @@ produces a value, which is useful for initializing a `const` with
 multi-step logic. Shadowing (reusing a name from an outer scope) is
 **not allowed** in Zig. That's one less source of confusion.
 
+:::std
+The Language Reference's **Style Guide** sets the naming conventions:
+`TitleCase` for types and type-returning functions, `camelCase` for other
+functions, `snake_case` for variables, fields and namespaces. Tests that
+allocate always use `std.testing.allocator`. Full table in chapter 19.
+:::
+
 ## Exercises & Projects
 
 ### Drills

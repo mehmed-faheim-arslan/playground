@@ -161,6 +161,12 @@ real type with exactly one value. It plays the role of `void`, but because
 it's an actual value it composes better (you'll see `Result<(), Error>` a
 lot).
 
+:::std
+Naming follows **RFC 430**: `snake_case` for variables, functions and
+modules; `UpperCamelCase` for types and traits; `SCREAMING_SNAKE_CASE` for
+constants and statics. The compiler warns on violations.
+:::
+
 ## Exercises & Projects
 
 ### Drills

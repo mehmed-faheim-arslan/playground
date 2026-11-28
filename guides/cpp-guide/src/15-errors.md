@@ -165,6 +165,14 @@ if it's false (in builds without `-DNDEBUG`). Errors are things the world does
 to you: bad input, a missing file. Bugs are things *you* did. Don't handle
 bugs; find them.
 
+:::std
+Policies differ by company, and you must follow the codebase's: the Core
+Guidelines recommend exceptions for errors (**E.2**), while Google's style
+guide and much embedded and game code ban them (`-fno-exceptions`) and use
+error codes or `expected`-style types. Whatever the policy, **E.15** applies:
+throw by value, catch by reference.
+:::
+
 ## Exercises & Projects
 
 ### Drills

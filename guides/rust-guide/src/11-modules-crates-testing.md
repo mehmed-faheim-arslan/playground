@@ -149,6 +149,14 @@ shared library with `common = { path = "../common" }`. `cargo build` and
 - `build.rs` runs before compilation, for generating code or compiling C
   code with the `cc` crate (chapter 20).
 
+:::std
+Rustdoc conventions: one summary sentence, then details, then the standard
+sections `# Examples`, `# Errors`, `# Panics` and `# Safety` (API Guideline
+**C-FAILURE**). Unit tests live in a `#[cfg(test)] mod tests` beside the code,
+integration tests in `tests/`, and every public item has a doc example
+(**C-EXAMPLE**).
+:::
+
 ## Exercises & Projects
 
 ### Drills

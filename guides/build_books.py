@@ -9,7 +9,7 @@ Layout per book (see BOOKS below):
 
 Authoring conventions inside chapter Markdown:
     # Chapter Title                    first line, required
-    :::why / :::watch / :::tip   ...   :::     callouts
+    :::why / :::watch / :::tip / :::std   ...   :::     callouts (std = industry standard)
     ```cpp  ```rust  ```zig             code (checked by verify_books.py)
     ```cpp-err / -nocheck / -frag       intentionally failing / not checked / fragment
     ## Exercises & Projects             everything after this heading is boxed
@@ -43,7 +43,7 @@ BOOKS = {
                 blurb="Zig 0.17.1 for people who learned C first. Every complete example compile-verified."),
 }
 
-CALLOUT_RE = re.compile(r"^:::(why|watch|tip)\s*$(.*?)^:::\s*$", re.M | re.S)
+CALLOUT_RE = re.compile(r"^:::(why|watch|tip|std)\s*$(.*?)^:::\s*$", re.M | re.S)
 FENCE_TAG_RE = re.compile(r"^```([a-z]+)(?:-(err|nocheck|frag))?\s*$", re.M)
 
 
@@ -213,6 +213,29 @@ def build(key):
     print(f"{key}: {len(chapters)} chapters -> {out.relative_to(ROOT)}")
 
 
+# Standalone pages rendered with the same template: (source, output, accent, title, crumb)
+EXTRA_PAGES = [
+    ("beej-c-guide/c-standards.md", "beej-c-guide/bgc/c-standards.html", ("#2563a8", "#79b8ff"),
+     "C Standards and Conventions", "Beej's Guide to C · companion page"),
+]
+
+
+def build_extra():
+    for src, dst, accent, title, crumb in EXTRA_PAGES:
+        s = ROOT / src
+        if not s.exists():
+            continue
+        book = dict(title=title, accent=accent)
+        body = f'<p class="crumb">{html.escape(crumb)}</p>\n<h1>{html.escape(title)}</h1>\n'
+        body += render_md(s.read_text().partition("\n")[2])     # first line is the '# Title'
+        nav_html = ('<div class="nav"><a href="index.html">← Beej\'s Guide contents</a>'
+                    '<a href="exercises-index.html">Exercise map</a><span></span></div>')
+        (ROOT / dst).write_text(page(book, title, body, nav_html))
+        print(f"page: {dst}")
+
+
 if __name__ == "__main__":
     for k in (sys.argv[1:] or BOOKS):
         build(k)
+    if not sys.argv[1:]:
+        build_extra()

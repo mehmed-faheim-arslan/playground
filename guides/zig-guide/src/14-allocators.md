@@ -144,6 +144,14 @@ them strictly:
 3. `errdefer` frees partial work when building something fails (chapter 9).
 4. Every test uses `std.testing.allocator`, so leaks fail CI.
 
+:::std
+Convention across std and serious Zig codebases: a function that allocates
+takes an `std.mem.Allocator` and documents who frees the result.
+`std.testing.checkAllAllocationFailures` tests every out-of-memory path
+automatically. Safety-focused codebases (TigerBeetle's **TigerStyle**) go
+further and allocate everything at startup (chapter 19).
+:::
+
 ## Exercises & Projects
 
 ### Drills

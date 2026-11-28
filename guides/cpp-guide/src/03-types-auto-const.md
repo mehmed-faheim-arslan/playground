@@ -133,6 +133,13 @@ can see which one you meant:
 Rule: use `static_cast` by default; if you need the others, leave a comment
 saying why. Compile with `-Wold-style-cast` to catch C casts sneaking in.
 
+:::std
+C++ Core Guidelines **ES.20** "Always initialize an object" and **Con.1**
+"By default, make objects immutable" are the rules behind brace
+initialization and `const`-by-default. Use named casts only; `-Wold-style-cast`
+and clang-tidy's `cppcoreguidelines-pro-type-cstyle-cast` enforce it.
+:::
+
 ## Exercises & Projects
 
 ### Drills

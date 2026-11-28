@@ -158,6 +158,13 @@ All integrate with `ctest`.
   (`parse(dump(v)) == v`, your BST agrees with `std::map`).
 - **Sanitizer runs** of the whole suite, in CI if you have it.
 
+:::std
+Industry builds use CMake targets with presets, a package manager (vcpkg or
+Conan), GoogleTest or Catch2 under `ctest`, and CI that runs formatting,
+clang-tidy, sanitizers and tests on every pull request. Chapter 22 walks
+through each.
+:::
+
 ## Exercises & Projects
 
 ### Drills

@@ -167,6 +167,13 @@ Put your project's code in a namespace. **Never** write `using namespace std;`
 in a header; in a `.cpp` file it's tolerable for tiny programs but you'll see
 this book doesn't: `std::` is five characters and tells the reader where things live.
 
+:::std
+Core Guidelines **F.16**: pass cheap-to-copy types by value and others by
+`const&` (the table above). **F.20**: prefer return values to output
+parameters. **I.11**: never transfer ownership through a raw pointer or
+reference. Reviewers quote these IDs.
+:::
+
 ## Exercises & Projects
 
 ### Drills

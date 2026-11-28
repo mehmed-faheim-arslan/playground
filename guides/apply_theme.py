@@ -59,7 +59,7 @@ def main():
     theme_own(ROOT / "zig-guide/projects.html", "../assets/guide.css", "zig")
     n = 0
     for f in sorted((ROOT / "beej-c-guide/bgc").glob("*.html")):
-        if f.name == "exercises-index.html":       # generated; links the theme itself
+        if f.name in ("exercises-index.html", "c-standards.html"):   # generated; link the theme themselves
             continue
         theme_upstream(f, "../../assets/guide.css", "c", "g-page g-beej")
         n += 1

@@ -109,6 +109,13 @@ C++ that doesn't need them.
   fuzzers find the inputs you didn't think of
 - Hardening for release: `-D_FORTIFY_SOURCE=3 -fstack-protector-strong`
 
+:::std
+Security-sensitive code follows the **SEI CERT C++** standard; safety-critical
+code (automotive, aerospace, medical) follows **MISRA C++:2023**, enforced by
+a checker in CI with documented deviations. Release builds use the hardening
+flags from the OpenSSF Compiler Options Hardening Guide (chapter 22).
+:::
+
 ## Exercises & Projects
 
 ### Drills

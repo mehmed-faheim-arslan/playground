@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>22. Professional Practice: Standards, Style, and Tooling | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div class="nav"><a href="21-c-interop-capstone.html" title="21. Talking to C, and the Capstone">← Chapter 21</a><a href="index.html">Contents</a><a href="projects.html" title="Project catalog">Project catalog →</a></div>
+<p class="crumb">Modern C++ for C Programmers · Chapter 22</p>
+<h1>22. Professional Practice: Standards, Style, and Tooling</h1>
+<p>Everything so far taught you the language. This chapter is about how C++ is
+written <em>in industry</em>: which standards teams follow, how code is formatted
+and checked, which rules safety-critical companies impose, and what a
+reviewer expects before your code is merged. None of it is optional in a
+professional codebase, and most of it is automated, so learning the tools
+once pays off on every project.</p>
+<h2>The language standard itself</h2>
+<p>C++ is defined by an ISO standard (ISO/IEC 14882), revised every three
+years: C++11, 14, 17, 20, 23 (published 2024), and C++26 next. Compilers
+implement each standard gradually; cppreference.com has a "compiler support"
+table for every feature.</p>
+<p>Professional rules of thumb:</p>
+<ul>
+<li><strong>Pin the standard per project</strong> in the build (<code>set(CMAKE_CXX_STANDARD 23)</code>
+  and <code>CMAKE_CXX_STANDARD_REQUIRED ON</code>), never rely on the compiler default.</li>
+<li><strong>Turn off compiler extensions</strong> (<code>set(CMAKE_CXX_EXTENSIONS OFF)</code>, i.e.
+  <code>-std=c++23</code> rather than <code>-std=gnu++23</code>) unless you need one, so the code
+  stays portable.</li>
+<li><strong>Know your minimum supported compiler.</strong> Libraries document it (for
+  example "GCC 12, Clang 15, MSVC 19.34"); CI tests it.</li>
+</ul>
+<h2>The guidelines everyone cites</h2>
+<table>
+<thead>
+<tr>
+<th>Document</th>
+<th>Who</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>C++ Core Guidelines</strong></td>
+<td>Stroustrup, Sutter and contributors (isocpp.github.io/CppCoreGuidelines)</td>
+<td>The reference for modern C++ style; rules have IDs such as R.11 or C.21 that reviewers quote</td>
+</tr>
+<tr>
+<td><strong>Google C++ Style Guide</strong></td>
+<td>Google</td>
+<td>Opinionated house style used by Chromium, Abseil and many companies; bans exceptions in Google's own code</td>
+</tr>
+<tr>
+<td><strong>LLVM Coding Standards</strong></td>
+<td>LLVM project</td>
+<td>House style for LLVM/Clang, a good example of a large open-source codebase</td>
+</tr>
+<tr>
+<td><strong>SEI CERT C++ Coding Standard</strong></td>
+<td>Carnegie Mellon SEI</td>
+<td>Security-focused rules (memory, integers, exceptions), used in secure-coding audits</td>
+</tr>
+<tr>
+<td><strong>MISRA C++:2023</strong></td>
+<td>MISRA</td>
+<td>Safety-critical rules (automotive, aerospace, medical); superseded AUTOSAR C++14</td>
+</tr>
+<tr>
+<td><strong>JSF AV C++</strong></td>
+<td>Lockheed Martin</td>
+<td>The F-35 coding standard; historically influential, now mostly superseded by MISRA</td>
+</tr>
+</tbody>
+</table>
+<p>You don't memorize these. You read the Core Guidelines' introduction and the
+sections relevant to what you're writing, enable the matching checks in
+<code>clang-tidy</code>, and look rules up when a reviewer cites one. The callouts
+marked <strong>Industry standard</strong> in earlier chapters point at the most important
+rules where they apply.</p>
+<h2>Formatting: clang-format</h2>
+<p>Formatting is not discussed in professional code review; a tool decides.
+<code>clang-format</code> reads a <code>.clang-format</code> file at the repository root:</p>
+<pre><code class="language-yaml"><span class="c1"># .clang-format</span>
+<span class="nt">BasedOnStyle</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LLVM</span><span class="w">        </span><span class="c1"># or Google, Chromium, Mozilla, WebKit, Microsoft</span>
+<span class="nt">IndentWidth</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span>
+<span class="nt">ColumnLimit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+<span class="nt">PointerAlignment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Left</span><span class="w">    </span><span class="c1"># int* p  (Left) vs int *p (Right): pick one, enforce it</span>
+<span class="nt">AllowShortFunctionsOnASingleLine</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Inline</span></code></pre>
+<pre><code class="language-sh">clang-format<span class="w"> </span>-i<span class="w"> </span>src/*.cpp<span class="w"> </span>src/*.hpp<span class="w">          </span><span class="c1"># format in place</span>
+clang-format<span class="w"> </span>--dry-run<span class="w"> </span>--Werror<span class="w"> </span>src/*.cpp<span class="w">    </span><span class="c1"># CI: fail if anything is unformatted</span></code></pre>
+<p>Run it on save in your editor and as a CI check.</p>
+<h2>Naming conventions</h2>
+<p>There is no single standard; consistency within a codebase is the rule
+(Core Guidelines NL.8). The three styles you'll meet most:</p>
+<table>
+<thead>
+<tr>
+<th>Thing</th>
+<th>Standard library / Core Guidelines</th>
+<th>Google</th>
+<th>LLVM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Types</td>
+<td><code>snake_case</code> (<code>std::vector</code>) or <code>PascalCase</code></td>
+<td><code>PascalCase</code></td>
+<td><code>PascalCase</code></td>
+</tr>
+<tr>
+<td>Functions</td>
+<td><code>snake_case</code></td>
+<td><code>PascalCase</code> (<code>AddItem</code>)</td>
+<td><code>camelCase</code></td>
+</tr>
+<tr>
+<td>Variables</td>
+<td><code>snake_case</code></td>
+<td><code>snake_case</code></td>
+<td><code>PascalCase</code></td>
+</tr>
+<tr>
+<td>Data members</td>
+<td><code>snake_case</code></td>
+<td><code>snake_case_</code> (trailing underscore)</td>
+<td><code>PascalCase</code></td>
+</tr>
+<tr>
+<td>Constants</td>
+<td><code>snake_case</code> or <code>kName</code></td>
+<td><code>kConstantName</code></td>
+<td><code>PascalCase</code></td>
+</tr>
+<tr>
+<td>Macros</td>
+<td><code>ALL_CAPS</code> (everyone agrees)</td>
+<td><code>ALL_CAPS</code></td>
+<td><code>ALL_CAPS</code></td>
+</tr>
+<tr>
+<td>Files</td>
+<td><code>.cpp</code>/<code>.hpp</code></td>
+<td><code>.cc</code>/<code>.h</code></td>
+<td><code>.cpp</code>/<code>.h</code></td>
+</tr>
+</tbody>
+</table>
+<p>This book uses the standard-library style with trailing underscores for
+private members, which is a common choice for new projects.</p>
+<h2>Static analysis: clang-tidy and friends</h2>
+<p>Compiler warnings catch a lot; static analyzers catch more. <code>clang-tidy</code>
+implements checks for the Core Guidelines, CERT, Google and modern C++:</p>
+<pre><code class="language-yaml"><span class="c1"># .clang-tidy</span>
+<span class="nt">Checks</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;</span>
+<span class="w">  </span><span class="no">-*,</span>
+<span class="w">  </span><span class="no">bugprone-*,</span>
+<span class="w">  </span><span class="no">cert-*,</span>
+<span class="w">  </span><span class="no">cppcoreguidelines-*,</span>
+<span class="w">  </span><span class="no">modernize-*,</span>
+<span class="w">  </span><span class="no">performance-*,</span>
+<span class="w">  </span><span class="no">readability-*,</span>
+<span class="w">  </span><span class="no">-modernize-use-trailing-return-type,</span>
+<span class="w">  </span><span class="no">-readability-magic-numbers</span>
+<span class="nt">WarningsAsErrors</span><span class="p">:</span><span class="w"> </span><span class="s">'*'</span>
+<span class="nt">HeaderFilterRegex</span><span class="p">:</span><span class="w"> </span><span class="s">'src/.*'</span></code></pre>
+<pre><code class="language-sh">cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-DCMAKE_EXPORT_COMPILE_COMMANDS<span class="o">=</span>ON
+clang-tidy<span class="w"> </span>-p<span class="w"> </span>build<span class="w"> </span>src/*.cpp</code></pre>
+<p>Other tools used in industry: GCC's <code>-fanalyzer</code>, the Clang Static Analyzer
+(<code>scan-build</code>), cppcheck, and commercial tools (Coverity, PVS-Studio,
+SonarQube) in larger companies. Safety-critical teams run a MISRA checker in
+CI and document every deviation.</p>
+<h2>The compiler flags teams actually use</h2>
+<pre><code class="language-sh"><span class="c1"># warnings: as many as the team can keep at zero</span>
+-Wall<span class="w"> </span>-Wextra<span class="w"> </span>-Wpedantic<span class="w"> </span>-Wshadow<span class="w"> </span>-Wconversion<span class="w"> </span>-Wsign-conversion<span class="w"> </span>-Wnon-virtual-dtor
+-Wold-style-cast<span class="w"> </span>-Woverloaded-virtual<span class="w"> </span>-Wnull-dereference<span class="w"> </span>-Wdouble-promotion<span class="w"> </span>-Wformat<span class="o">=</span><span class="m">2</span>
+<span class="c1"># CI: warnings are errors</span>
+-Werror
+<span class="c1"># debug/test builds</span>
+-g<span class="w"> </span>-fsanitize<span class="o">=</span>address,undefined<span class="w"> </span>-D_GLIBCXX_ASSERTIONS
+<span class="c1"># release hardening (OpenSSF compiler-hardening guide)</span>
+-O2<span class="w"> </span>-D_FORTIFY_SOURCE<span class="o">=</span><span class="m">3</span><span class="w"> </span>-fstack-protector-strong<span class="w"> </span>-fstack-clash-protection<span class="w"> </span>-fcf-protection<span class="o">=</span>full</code></pre>
+<p>The OpenSSF "Compiler Options Hardening Guide for C and C++" is the current
+reference for release flags.</p>
+<h2>Testing conventions</h2>
+<ul>
+<li>A test framework: <strong>GoogleTest</strong> (most common in industry), <strong>Catch2</strong>, or
+  <strong>doctest</strong>, registered with <code>ctest</code>.</li>
+<li>Test files mirror source files (<code>src/parser.cpp</code> → <code>tests/parser_test.cpp</code>).</li>
+<li>Every bug fix comes with a regression test that fails before the fix.</li>
+<li>Sanitizer and (for parsers) fuzzing jobs in CI; coverage reports with
+  <code>gcov</code>/<code>llvm-cov</code> to find untested code, not as a target to game.</li>
+</ul>
+<h2>Debugging and profiling toolkit</h2>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gdb</code> / <code>lldb</code></td>
+<td>breakpoints, <code>bt</code>, <code>frame</code>, <code>watch</code>, <code>p expr</code>; <code>catch throw</code> stops where an exception is thrown</td>
+</tr>
+<tr>
+<td>ASan / UBSan / TSan</td>
+<td>memory errors, undefined behavior, data races (chapter 20)</td>
+</tr>
+<tr>
+<td>Valgrind (<code>memcheck</code>, <code>massif</code>, <code>callgrind</code>)</td>
+<td>leaks, heap profiles, call costs, without recompiling</td>
+</tr>
+<tr>
+<td><code>perf</code> + flame graphs</td>
+<td>where the time goes</td>
+</tr>
+<tr>
+<td><code>rr</code></td>
+<td>record a failing run once, then debug it backwards, deterministically</td>
+</tr>
+</tbody>
+</table>
+<p><code>rr</code> deserves a special mention: for intermittent bugs it turns "it crashes
+sometimes" into a recording you can replay and step backwards through.</p>
+<h2>Dependencies and builds</h2>
+<ul>
+<li><strong>CMake</strong> is the de facto build system (chapter 18). Use targets, presets
+  (<code>CMakePresets.json</code>), and out-of-source builds.</li>
+<li><strong>Package managers:</strong> <strong>vcpkg</strong> (Microsoft) and <strong>Conan</strong> are the two in wide
+  use; both integrate with CMake. <code>FetchContent</code> is fine for small projects.</li>
+<li><strong>Project layout:</strong> <code>include/</code> for public headers, <code>src/</code> for
+  implementation, <code>tests/</code>, <code>docs/</code>, <code>cmake/</code>. The "Pitchfork" layout
+  proposal describes this convention in detail.</li>
+</ul>
+<h2>Documentation</h2>
+<ul>
+<li>Public headers carry the API documentation. <strong>Doxygen</strong> comments
+  (<code>/// Brief.</code> or <code>/** ... */</code> with <code>@param</code>, <code>@return</code>, <code>@throws</code>) are the
+  long-standing standard; many projects now generate docs with Doxygen plus
+  Sphinx/Breathe or MkDocs.</li>
+<li>Document <strong>preconditions, ownership, thread safety and exception
+  guarantees</strong> for every public function. Those are exactly the things the
+  type system can't fully express.</li>
+</ul>
+<h2>Releases and collaboration (all languages)</h2>
+<table>
+<thead>
+<tr>
+<th>Convention</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Semantic Versioning 2.0.0</strong></td>
+<td><code>MAJOR.MINOR.PATCH</code>: breaking change, new feature, bug fix</td>
+</tr>
+<tr>
+<td><strong>Keep a Changelog</strong></td>
+<td>a <code>CHANGELOG.md</code> with Added/Changed/Fixed/Removed per release</td>
+</tr>
+<tr>
+<td><strong>Conventional Commits 1.0.0</strong></td>
+<td>commit subjects like <code>fix(parser): reject trailing commas</code></td>
+</tr>
+<tr>
+<td><strong>SPDX identifiers</strong></td>
+<td><code>// SPDX-License-Identifier: MIT</code> at the top of every source file</td>
+</tr>
+<tr>
+<td><strong>EditorConfig</strong></td>
+<td><code>.editorconfig</code> so every editor uses the same indentation and line endings</td>
+</tr>
+<tr>
+<td><strong>CI on every pull request</strong></td>
+<td>build, format check, lint, tests, sanitizers</td>
+</tr>
+</tbody>
+</table>
+<p>For C++ libraries, <strong>ABI compatibility</strong> is part of versioning: changing a
+class's data members or virtual functions breaks binaries compiled against
+the old version even when the source still compiles. Libraries that promise
+a stable ABI use the pimpl idiom and version their shared objects (SONAME).</p>
+<h2>A code-review checklist</h2>
+<p>Before you open a pull request, check your own diff against this list:</p>
+<ol>
+<li>Ownership is visible in the types (no owning raw pointers, R.11/R.20).</li>
+<li>Every resource is managed by RAII; no manual <code>delete</code>, <code>fclose</code>, <code>unlock</code>.</li>
+<li>Rule of zero where possible; otherwise all five special members (C.20/C.21).</li>
+<li><code>const</code> everywhere it applies; parameters passed per F.16.</li>
+<li>Errors handled per the project's policy (exceptions, <code>expected</code>, or codes, consistently).</li>
+<li>No undefined behavior: sanitizers clean, no signed overflow, no dangling views.</li>
+<li>Thread safety documented; shared state protected (CP.2, CP.20).</li>
+<li>Tests cover the change, including the failure paths.</li>
+<li>Formatted, lint-clean, warning-free.</li>
+<li>Public API documented; CHANGELOG updated if behavior changed.</li>
+</ol>
+<h2>What this book doesn't cover</h2>
+<p>Honest limits, so you know where to go next:</p>
+<ul>
+<li><strong>Modules</strong> (<code>import std;</code>, C++20/23): toolchain support is still maturing;
+  learn them when your compiler and CMake versions support them well.</li>
+<li><strong>Coroutines</strong> (C++20): the language feature is low-level; most people use
+  them through a library (cppcoro-style tasks, asio).</li>
+<li><strong>Advanced templates</strong>: CRTP, variadic templates and fold expressions,
+  SFINAE (largely replaced by concepts), template metaprogramming.</li>
+<li><strong>Allocators and <code>std::pmr</code></strong> in depth, <strong>custom iterators and ranges</strong>.</li>
+<li><strong>GUI, networking and async I/O</strong> (Asio is the standard choice for networking).</li>
+</ul>
+<p>Next reading, in order: <em>A Tour of C++</em> (Stroustrup, 3rd edition) for breadth,
+then <em>Effective Modern C++</em> (Meyers; C++14 but still the best explanation of
+moves, smart pointers and type deduction), then <em>C++ Concurrency in Action</em>
+(Williams).</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Add the <code>.clang-format</code> above to a project, break the formatting on purpose, and run the CI form of the check.</li>
+<li>Run <code>clang-tidy</code> with the config above on your chapter 10 BigInt. Fix or justify (with <code>// NOLINT(check-name): reason</code>) every finding.</li>
+<li>Look up Core Guidelines R.11, C.21, F.16, ES.20 and CP.20 and write one sentence each in your own words.</li>
+<li>Build one project with the hardening flags and check the binary with <code>checksec --file=./prog</code> (if installed).</li>
+<li>Find one MISRA C++:2023 rule summary online and say whether your exprlang (chapter 16) would pass it.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write <code>.clang-format</code>, <code>.clang-tidy</code> and <code>.editorconfig</code> files you're happy with and keep them in a template repository for all future C++ projects.</li>
+<li>Add a GitHub Actions workflow to one project with four jobs: format check, clang-tidy, tests under ASan/UBSan, tests in Release.</li>
+<li>Port your test suite for one project to GoogleTest via <code>FetchContent</code>, keeping <code>ctest</code> as the runner.</li>
+<li>Document a library header (Rational or BigInt) with Doxygen comments including preconditions and exception guarantees; generate the HTML.</li>
+<li>Record a failing run of a deliberately flaky multithreaded program with <code>rr</code> and find the bug by stepping backwards.</li>
+</ol>
+<h3 class="project">Project: Standards audit of your C++ portfolio</h3>
+<ul>
+<li><strong>Time:</strong> 1 week.</li>
+<li><strong>Roadmap:</strong> §12.8 "Making a project hire-worthy"; this is the engineering half of that checklist.</li>
+<li><strong>Teaches:</strong> the tooling and conventions every professional C++ codebase uses.</li>
+<li><strong>MVP:</strong><ul>
+<li>Pick your two best C++ projects (for example the ray tracer and the JSON parser).</li>
+<li>Add <code>.clang-format</code>, <code>.clang-tidy</code>, <code>.editorconfig</code>, SPDX headers, a <code>CHANGELOG.md</code>, and a CI workflow (format, lint, sanitizers, tests).</li>
+<li>Bring both to zero warnings with the flag set above and zero clang-tidy findings (or documented suppressions).</li>
+<li>Tag a release <code>v1.0.0</code> following SemVer, with Conventional Commit messages from now on.</li>
+</ul>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Fuzz the JSON parser in CI for 5 minutes per run (libFuzzer with clang).</li>
+<li>Add a coverage report and raise coverage on the parser to 90%+ with meaningful tests.</li>
+<li>Package one library with vcpkg or Conan so another project can consume it.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> a fresh clone passes CI; the README has a "Quality" section listing the standards and tools used; you can explain every suppressed check.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="21-c-interop-capstone.html" title="21. Talking to C, and the Capstone">← Chapter 21</a><a href="index.html">Contents</a><a href="projects.html" title="Project catalog">Project catalog →</a></div>
+</body></html>

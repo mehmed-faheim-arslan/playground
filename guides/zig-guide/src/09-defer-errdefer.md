@@ -128,6 +128,13 @@ reading a function tells you exactly what runs and when. The conventions
 that make this work: types with resources have a `deinit` method; whoever
 calls `init` (or `alloc`, or `open`) writes the `defer x.deinit()`.
 
+:::std
+The standard-library convention: types holding resources expose
+`init`/`deinit`; whoever calls `init` writes `defer x.deinit()` on the next
+line; functions that build and return something use `errdefer` for each
+partial step. Reviewers look for that pairing on every acquisition.
+:::
+
 ## Exercises & Projects
 
 ### Drills

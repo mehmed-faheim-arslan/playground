@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>C Standards and Conventions | C Standards and Conventions</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#2563a8; } @media (prefers-color-scheme: dark) { :root { --accent:#79b8ff; } }</style>
+</head><body class="g-page">
+<div class="nav"><a href="index.html">← Beej's Guide contents</a><a href="exercises-index.html">Exercise map</a><span></span></div>
+<p class="crumb">Beej&#x27;s Guide to C · companion page</p>
+<h1>C Standards and Conventions</h1>
+<p>Beej's guide teaches the language. This page is the professional layer on
+top: which standards C code is written against in industry, how it's
+formatted and checked, which rules safety- and security-critical teams
+follow, and the conventions a reviewer expects. The table at the end maps
+each topic to the Beej chapter where it first applies.</p>
+<h2>The language standard</h2>
+<p>C is defined by ISO/IEC 9899. The versions you'll meet:</p>
+<table>
+<thead>
+<tr>
+<th>Standard</th>
+<th>Year</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C89/C90</td>
+<td>1989</td>
+<td>"ANSI C"; still the target of some embedded compilers</td>
+</tr>
+<tr>
+<td>C99</td>
+<td>1999</td>
+<td><code>//</code> comments, <code>stdint.h</code>, <code>bool</code>, designated initializers, VLAs</td>
+</tr>
+<tr>
+<td>C11</td>
+<td>2011</td>
+<td><code>_Static_assert</code>, <code>_Generic</code>, threads and atomics, anonymous structs</td>
+</tr>
+<tr>
+<td>C17</td>
+<td>2018</td>
+<td>bug-fix release of C11; what this roadmap compiles with (<code>-std=c17</code>)</td>
+</tr>
+<tr>
+<td>C23</td>
+<td>2024</td>
+<td><code>bool</code>/<code>true</code>/<code>false</code>/<code>nullptr</code>/<code>static_assert</code> as keywords, <code>constexpr</code> objects, <code>typeof</code>, <code>#embed</code>, <code>[[attributes]]</code>, <code>0b</code> literals, <code>'</code> digit separators</td>
+</tr>
+</tbody>
+</table>
+<p>GCC 15 and later default to <code>-std=gnu23</code>. Professional rule: <strong>always pass
+the standard explicitly</strong> (<code>-std=c17</code> or <code>-std=c23</code>, without <code>gnu</code> unless
+you need GNU extensions), so the code means the same thing on every
+compiler.</p>
+<p>On Unix, most programs also target <strong>POSIX</strong> (IEEE Std 1003.1, latest
+revision 2024) for files, processes, sockets and threads. Request it
+explicitly with a feature-test macro before any include:
+<code>#define _POSIX_C_SOURCE 200809L</code>.</p>
+<h2>Style guides and formatting</h2>
+<p>There's no single C style. The widely used ones:</p>
+<table>
+<thead>
+<tr>
+<th>Style</th>
+<th>Used by</th>
+<th>Signature</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Linux kernel coding style</strong></td>
+<td>Linux, many systems projects</td>
+<td>tabs (8 wide), 80-column preference, braces K&amp;R style, few typedefs, <code>checkpatch.pl</code> checks it</td>
+</tr>
+<tr>
+<td><strong>GNU Coding Standards</strong></td>
+<td>GNU projects</td>
+<td>2-space indent, braces on their own line, also covers CLI and release conventions</td>
+</tr>
+<tr>
+<td><strong>BSD style(9)</strong></td>
+<td>FreeBSD/OpenBSD</td>
+<td>tabs, K&amp;R braces, very precise rules</td>
+</tr>
+<tr>
+<td><strong>BARR-C:2018</strong></td>
+<td>embedded industry</td>
+<td>Barr Group's embedded C standard, designed to reduce bugs and compatible with MISRA</td>
+</tr>
+</tbody>
+</table>
+<p>Pick one, then let a tool enforce it: <code>clang-format</code> with
+<code>BasedOnStyle: LLVM</code> (or a kernel-style config) and <code>IndentWidth</code>,
+<code>ColumnLimit</code>, <code>BreakBeforeBraces</code> set to your choice, run with
+<code>clang-format --dry-run --Werror</code> in CI.</p>
+<h2>Naming and identifier rules</h2>
+<ul>
+<li>Functions and variables: <code>snake_case</code>. Macros and enum constants:
+  <code>ALL_CAPS</code>. Types: <code>snake_case</code> structs (<code>struct dynarray</code>), optionally
+  with a typedef.</li>
+<li><strong>Prefix every public symbol of a library</strong> (<code>ds_vec_push</code>, <code>hv_dump</code>). C
+  has one global namespace, so prefixes are how libraries avoid collisions.</li>
+<li><strong>Reserved identifiers you must not define</strong> (CERT <strong>DCL37-C</strong>): names
+  starting with an underscore and an uppercase letter (<code>_Foo</code>), any name
+  containing a double underscore, and (in POSIX) names ending in <code>_t</code>. Many
+  codebases use <code>_t</code> for their own typedefs anyway; know that it's
+  technically reserved.</li>
+<li>Header guards (<code>#ifndef MYLIB_VEC_H</code> / <code>#define</code> / <code>#endif</code>) are standard;
+  <code>#pragma once</code> is non-standard but supported by every major compiler.</li>
+<li><code>static</code> for everything not needed outside its file; one header per module
+  exposing only the public API (the opaque-pointer pattern from Beej's
+  incomplete-types chapter).</li>
+</ul>
+<h2>Safety and security standards</h2>
+<table>
+<thead>
+<tr>
+<th>Standard</th>
+<th>Domain</th>
+<th>What it gives you</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SEI CERT C Coding Standard</strong></td>
+<td>security</td>
+<td>rules and recommendations with IDs, used in secure-code audits and by static analyzers</td>
+</tr>
+<tr>
+<td><strong>MISRA C:2023</strong></td>
+<td>safety-critical (automotive, aerospace, medical, rail)</td>
+<td>a restricted subset of C with mandatory/required/advisory rules and a formal deviation process</td>
+</tr>
+<tr>
+<td><strong>NASA/JPL "Power of Ten"</strong> (Holzmann, 2006)</td>
+<td>mission-critical</td>
+<td>ten rules: simple control flow (no <code>goto</code>, no recursion), fixed loop bounds, no dynamic allocation after initialization, short functions, at least two assertions per function, smallest scope for data, check every return value, limited preprocessor use, restricted pointer use, all warnings on with static analysis daily</td>
+</tr>
+<tr>
+<td><strong>MITRE CWE Top 25</strong></td>
+<td>security</td>
+<td>the most dangerous weakness classes; out-of-bounds write/read, use-after-free and integer overflow are perennial C entries</td>
+</tr>
+</tbody>
+</table>
+<p>The CERT C rules you'll apply most often:</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>INT30-C</td>
+<td>ensure that unsigned integer operations do not wrap</td>
+</tr>
+<tr>
+<td>INT32-C</td>
+<td>ensure that operations on signed integers do not result in overflow</td>
+</tr>
+<tr>
+<td>ARR30-C</td>
+<td>do not form or use out-of-bounds pointers or array subscripts</td>
+</tr>
+<tr>
+<td>STR31-C</td>
+<td>guarantee that storage for strings has sufficient space for character data and the null terminator</td>
+</tr>
+<tr>
+<td>EXP33-C</td>
+<td>do not read uninitialized memory</td>
+</tr>
+<tr>
+<td>MEM30-C</td>
+<td>do not access freed memory</td>
+</tr>
+<tr>
+<td>MEM31-C</td>
+<td>free dynamically allocated memory when no longer needed</td>
+</tr>
+<tr>
+<td>ERR33-C</td>
+<td>detect and handle standard library errors</td>
+</tr>
+<tr>
+<td>FIO42-C</td>
+<td>close files when they are no longer needed</td>
+</tr>
+</tbody>
+</table>
+<h2>Compiler warnings, static analysis, hardening</h2>
+<pre><code class="language-sh"><span class="c1"># warnings the team keeps at zero (CI adds -Werror)</span>
+-Wall<span class="w"> </span>-Wextra<span class="w"> </span>-Wpedantic<span class="w"> </span>-Wshadow<span class="w"> </span>-Wconversion<span class="w"> </span>-Wsign-conversion<span class="w"> </span>-Wstrict-prototypes
+-Wmissing-prototypes<span class="w"> </span>-Wformat<span class="o">=</span><span class="m">2</span><span class="w"> </span>-Wcast-align<span class="w"> </span>-Wnull-dereference<span class="w"> </span>-Wdouble-promotion<span class="w"> </span>-Wvla
+<span class="c1"># debug and test builds</span>
+-g<span class="w"> </span>-fsanitize<span class="o">=</span>address,undefined
+<span class="c1"># release hardening (OpenSSF Compiler Options Hardening Guide)</span>
+-O2<span class="w"> </span>-D_FORTIFY_SOURCE<span class="o">=</span><span class="m">3</span><span class="w"> </span>-fstack-protector-strong<span class="w"> </span>-fstack-clash-protection<span class="w"> </span>-fcf-protection<span class="o">=</span>full</code></pre>
+<p>Static analyzers in common use: GCC's <code>-fanalyzer</code>, the Clang Static
+Analyzer (<code>scan-build make</code>), <code>cppcheck</code>, <code>clang-tidy</code> with the <code>cert-*</code> and
+<code>bugprone-*</code> checks; Frama-C and CBMC for formal verification; Coverity and
+PVS-Studio commercially. MISRA projects run a MISRA checker and keep a
+written record of every deviation.</p>
+<h2>Testing and debugging</h2>
+<ul>
+<li>Unit-test frameworks: <strong>Unity</strong> (common in embedded), <strong>CMocka</strong>, <strong>Check</strong>,
+  <strong>Criterion</strong>; run through <code>ctest</code> or a <code>make test</code> target.</li>
+<li>Every bug fix gets a regression test. Parsers and decoders get a fuzzer
+  (libFuzzer or AFL++) and run under ASan/UBSan.</li>
+<li><code>gdb</code> (with <code>watch</code> and <code>bt</code>), Valgrind (<code>memcheck</code>, <code>massif</code>), <code>rr</code> for
+  record-and-replay debugging, <code>strace</code>/<code>ltrace</code> for system and library calls.</li>
+</ul>
+<h2>Command-line tool conventions</h2>
+<p>The roadmap's tools (hexview, wc, cut, sort...) should behave like real Unix
+tools:</p>
+<ul>
+<li>Follow the <strong>POSIX Utility Syntax Guidelines</strong> (<code>getopt</code>: <code>-a -b</code> equals
+  <code>-ab</code>, <code>--</code> ends options); GNU-style <code>--long</code> options with <code>--help</code> and
+  <code>--version</code> are expected on Linux.</li>
+<li>Output to stdout, diagnostics to stderr prefixed with the program name
+  (<code>hexview: cannot open 'x': No such file or directory</code>).</li>
+<li>Exit status 0 on success, 1 on failure, 2 for usage errors (the convention
+  <code>grep</code> and <code>diff</code> use).</li>
+<li>Colour only when <code>isatty(STDOUT_FILENO)</code> is true and the <code>NO_COLOR</code>
+  environment variable is unset.</li>
+<li>Ship a man page for anything you install (written in <code>mdoc</code> or generated
+  with <code>scdoc</code>).</li>
+</ul>
+<h2>Builds, documentation, releases</h2>
+<ul>
+<li><strong>Make</strong> for small projects (keep to POSIX make features if portability
+  matters), <strong>CMake</strong> or <strong>Meson</strong> for larger ones, <code>pkg-config</code> for
+  dependencies. Support <code>PREFIX</code> and <code>DESTDIR</code> in install rules (GNU Coding
+  Standards).</li>
+<li>Document public headers with <strong>Doxygen</strong> comments: preconditions,
+  ownership ("caller frees"), thread safety, error returns.</li>
+<li>Version libraries with <strong>Semantic Versioning</strong> and a matching shared-library
+  <strong>SONAME</strong>; keep a <code>CHANGELOG.md</code>; use Conventional Commit messages and
+  <code>SPDX-License-Identifier</code> lines at the top of each file.</li>
+</ul>
+<h2>A code-review checklist for C</h2>
+<ol>
+<li>Builds warning-free with the flag set above; sanitizer-clean tests.</li>
+<li>Every return value of a library call is checked (ERR33-C), including <code>malloc</code>, <code>fopen</code>, <code>fread</code>, <code>printf</code> where it matters.</li>
+<li>Every allocation has exactly one owner and one free on every path; documented in the header.</li>
+<li>Every array index and pointer offset is provably in bounds (ARR30-C); sizes use <code>size_t</code>.</li>
+<li>Integer arithmetic can't overflow or wrap unexpectedly (INT30-C, INT32-C); conversions are explicit.</li>
+<li>Strings always have room for the terminator (STR31-C); no <code>strcpy</code>/<code>sprintf</code>/<code>gets</code>.</li>
+<li>No reads of uninitialized memory (EXP33-C); structs zero-initialized where it matters.</li>
+<li><code>const</code> on every pointer parameter that isn't written through.</li>
+<li>Public symbols prefixed; everything else <code>static</code>.</li>
+<li>Formatted with the project's <code>clang-format</code>; tests added for the change.</li>
+</ol>
+<h2>Where each topic applies in Beej's guide</h2>
+<table>
+<thead>
+<tr>
+<th>Beej chapter</th>
+<th>Apply</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2 Hello, World!</td>
+<td>pass <code>-std=c17</code> and the warning set from the start</td>
+</tr>
+<tr>
+<td>3 Variables and Statements</td>
+<td>EXP33-C: always initialize; INT32-C: signed overflow is undefined</td>
+</tr>
+<tr>
+<td>5, 11, 23 Pointers I–III</td>
+<td>ARR30-C: bounds; const-correct pointer parameters</td>
+</tr>
+<tr>
+<td>7, 21 Strings I–II</td>
+<td>STR31-C: room for the terminator; avoid <code>strcpy</code>, <code>strcat</code>, <code>sprintf</code>, <code>gets</code></td>
+</tr>
+<tr>
+<td>9 File Input/Output</td>
+<td>ERR33-C: check every call; FIO42-C: close files on every path</td>
+</tr>
+<tr>
+<td>12 Manual Memory Allocation</td>
+<td>MEM30-C, MEM31-C: no use after free, no leaks; ownership documented</td>
+</tr>
+<tr>
+<td>14–15 Types II–III, 37 Fixed Width Integer Types</td>
+<td>INT30-C/INT32-C; explicit conversions with <code>-Wconversion</code></td>
+</tr>
+<tr>
+<td>17 Multifile Projects</td>
+<td>library prefixes, <code>static</code> by default, header guards, DCL37-C reserved names</td>
+</tr>
+<tr>
+<td>18 The Outside Environment</td>
+<td>CLI conventions: options, stderr, exit codes</td>
+</tr>
+<tr>
+<td>19 The C Preprocessor</td>
+<td>parenthesize macro bodies and arguments; prefer <code>static inline</code> functions and <code>enum</code> constants over macros</td>
+</tr>
+<tr>
+<td>39–40 Multithreading, Atomics</td>
+<td>data races are undefined behaviour; run TSan; CERT's CON rules</td>
+</tr>
+</tbody>
+</table>
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Compile a previous project with <code>-std=c17</code>, then <code>-std=c23</code>, then <code>-std=gnu23</code>. Note any differences in warnings.</li>
+<li>Run <code>gcc -fanalyzer</code> and <code>cppcheck --enable=all</code> on your hexview. Fix or justify each finding.</li>
+<li>Find three reserved identifiers (DCL37-C) in code you've written or read, and rename them.</li>
+<li>Check your hexview against the CLI conventions above: does it print errors with the program name? Exit 2 on usage errors?</li>
+<li>Read the ten Power of Ten rules in Holzmann's original paper (search "The Power of Ten: Rules for Developing Safety Critical Code").</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write a <code>.clang-format</code> in kernel style and one in LLVM style; format the same file both ways and decide which you prefer.</li>
+<li>Add the full warning set and <code>-Werror</code> to the playground Makefile's strict target, and fix every warning in your C projects.</li>
+<li>Rewrite your dslab's dynamic-array header with Doxygen comments documenting ownership and error returns; generate the HTML.</li>
+<li>Audit your contact-book project (Beej ch. 20–22 projects) against the CERT rules in the table; write the findings as a short report.</li>
+<li>Apply the Power of Ten rules to your Brainfuck interpreter: fixed tape, bounded loops, assertions, no allocation after start.</li>
+</ol>
+<h3 class="project">Project: Standards audit of your C portfolio</h3>
+<ul>
+<li><strong>Time:</strong> 1 week.</li>
+<li><strong>Roadmap:</strong> §12.8 "Making a project hire-worthy".</li>
+<li><strong>Teaches:</strong> the professional C toolchain and conventions.</li>
+<li><strong>MVP:</strong><ul>
+<li>Pick two finished C projects (hexview and Huffman are natural choices).</li>
+<li>Explicit <code>-std=c17</code>, the warning set, <code>-Werror</code> in a CI build; ASan/UBSan test job; <code>scan-build</code> or <code>-fanalyzer</code> job.</li>
+<li><code>clang-format</code> config and check; SPDX headers; CHANGELOG; man page for the CLI; POSIX-style option parsing and exit codes.</li>
+<li>A short <code>QUALITY.md</code>: which CERT rules you checked and how.</li>
+</ul>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Fuzz the Huffman decompressor with AFL++ or libFuzzer for an hour; add every crash as a regression test.</li>
+<li>Run a MISRA C checker (cppcheck's MISRA add-on works for a subset) and record deviations with reasons.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> CI is green from a fresh clone, and you can defend every suppressed warning in review.</li>
+</ul>
+<div class="nav bottom"><a href="index.html">← Beej's Guide contents</a><a href="exercises-index.html">Exercise map</a><span></span></div>
+</body></html>

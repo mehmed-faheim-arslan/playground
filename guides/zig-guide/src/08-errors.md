@@ -138,6 +138,13 @@ The standard library's JSON parser and the compiler itself do this. The
 error tells you *that* and *what kind*; the diagnostics struct tells you
 *where*.
 
+:::std
+Library convention: spell out error sets at public API boundaries
+(`error{InvalidDigit, Overflow}!u8`) so callers can `switch` exhaustively,
+and keep inferred `!T` for internal functions. Error names are `TitleCase`.
+Never swallow errors with an empty `catch {}`.
+:::
+
 ## Exercises & Projects
 
 ### Drills

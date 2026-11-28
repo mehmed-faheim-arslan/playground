@@ -192,6 +192,14 @@ long Fraction::num() const { return num_; }
 Functions defined *inside* the class body are implicitly `inline` and may live
 in the header.
 
+:::std
+Core Guidelines **C.2**: use `class` when there is an invariant, `struct` when
+the members vary independently. **C.41**: a constructor should create a fully
+initialized object. **C.46**: make single-argument constructors `explicit`.
+Naming is a house style (chapter 22 compares the standard library, Google and
+LLVM conventions); the rule is to be consistent.
+:::
+
 ## Exercises & Projects
 
 ### Drills

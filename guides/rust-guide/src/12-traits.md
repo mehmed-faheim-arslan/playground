@@ -144,6 +144,13 @@ fn main() {
 The standard library uses this everywhere. For example, anything that
 implements `Display` automatically gets `.to_string()`.
 
+:::std
+API Guidelines **C-COMMON-TRAITS** and **C-DEBUG**: public types eagerly
+implement `Debug`, `Clone`, `PartialEq`, `Eq`, `Hash`, `Default` and the
+ordering traits where they make sense, because downstream code can't add them
+later (the orphan rule).
+:::
+
 ## Exercises & Projects
 
 ### Drills

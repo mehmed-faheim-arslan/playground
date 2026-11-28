@@ -118,6 +118,14 @@ an executable, a `run` and a `test` step per project, selected with
 *discovery* at configure time (`b.dependOnDirectoryContents` re-runs it when
 projects are added).
 
+:::std
+`build.zig.zon` carries the package's `.version` (Semantic Versioning),
+`.fingerprint` (its identity; don't change it casually) and
+`.minimum_zig_version`. Dependencies are pinned by content hash with
+`zig fetch --save`. CI runs `zig fmt --check` and `zig build test` on the
+pinned compiler.
+:::
+
 ## Exercises & Projects
 
 ### Drills

@@ -78,6 +78,45 @@ landscape:
 The first embedded project to do is blinky → UART echo → reading a sensor over
 I²C → logging to flash. Then pick from roadmap §12.6.
 
+## Declarative macros: `macro_rules!`
+
+You've used macros since chapter 2 (`println!`, `vec!`, `assert_eq!`). Writing
+your own is occasionally the right tool: when a function can't express it
+(variable numbers of arguments, generating items, small DSLs).
+
+```rust
+macro_rules! square {
+    ($x:expr) => { $x * $x };
+}
+
+macro_rules! hashmap {
+    ($($key:expr => $value:expr),* $(,)?) => {{
+        let mut m = std::collections::HashMap::new();
+        $( m.insert($key, $value); )*
+        m
+    }};
+}
+
+fn main() {
+    println!("{}", square!(1 + 2));     // 9, not 5
+    let ages = hashmap! { "ada" => 36, "alan" => 41, };
+    println!("{} {}", ages["ada"], ages.len());
+}
+```
+
+Compare the C macro `#define SQUARE(x) x * x`, where `SQUARE(1 + 2)` expands
+to `1 + 2 * 1 + 2 == 5`. A Rust macro matches *syntax trees*, not text:
+`$x:expr` captures a whole expression, so the result is 9. Macros are also
+*hygienic*: a variable named `m` inside the macro can't collide with a `m`
+at the call site. `$( ... ),*` repeats a pattern; `$(,)?` allows a trailing
+comma.
+
+Rule of thumb: prefer functions and generics; write a macro only when they
+can't do the job, and keep it small. **Procedural macros** (the
+`#[derive(...)]` kind, written as a separate crate operating on token
+streams with `syn` and `quote`) are the next level; read *The Little Book of
+Rust Macros* when you need them.
+
 ## Async in one paragraph
 
 `async fn` returns a future, a state machine the compiler generates from
@@ -101,6 +140,13 @@ a lot of Rust you designed and wrote yourself.
 Codebases worth reading, roughly from easier to harder: `ripgrep`, `bat`,
 `hyperfine`, `mini-redis` (tokio's teaching example: compare with yours!),
 `rustc`'s `library/alloc/src/vec`, `tokio`, `embassy`.
+
+:::std
+Published crates follow **Semantic Versioning** (Cargo's resolver assumes
+it), declare an MSRV with `rust-version`, keep a CHANGELOG, and check their
+dependencies with `cargo audit` or `cargo deny`. `cargo semver-checks` catches
+accidental breaking changes. Details in chapter 22.
+:::
 
 ## Exercises & Projects
 

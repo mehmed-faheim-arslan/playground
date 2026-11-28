@@ -153,6 +153,13 @@ of its own. Learn threads first (this chapter), build Redis-lite with threads
 (chapter 19), then rebuild it on tokio from the project catalog and compare.
 :::
 
+:::std
+API Guideline **C-SEND-SYNC**: make public types `Send` and `Sync` whenever
+possible, and document when they aren't. Never hold a `Mutex` guard across a
+blocking call or an `.await` (clippy's `await_holding_lock` catches the async
+case).
+:::
+
 ## Exercises & Projects
 
 ### Drills

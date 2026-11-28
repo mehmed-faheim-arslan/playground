@@ -166,6 +166,14 @@ That's your chapter 7 `File` class, written in two lines. Use this for SDL
 windows, sqlite handles, `FILE*`s, OpenSSL contexts, or anything with a
 `create`/`destroy` pair.
 
+:::std
+Core Guidelines **R.11**: avoid calling `new` and `delete` explicitly.
+**R.20**: use `unique_ptr` or `shared_ptr` to represent ownership. **R.21**:
+prefer `unique_ptr` over `shared_ptr` unless ownership is shared. The CERT C++
+standard adds **MEM51-CPP**: properly deallocate dynamically allocated
+resources.
+:::
+
 ## Exercises & Projects
 
 ### Drills

@@ -107,6 +107,12 @@ In the playground, Zig projects live in `src/zig/<name>/main.zig`:
 `make new PROJECT=foo KIND=zig`, then `make run PROJECT=foo`, and
 `make test PROJECT=foo`.
 
+:::std
+Zig code is formatted with `zig fmt` (no configuration; `zig fmt --check`
+in CI), and every project pins its compiler version in `build.zig.zon`
+(`minimum_zig_version`) and in CI. Chapter 19 covers the conventions.
+:::
+
 ## Exercises & Projects
 
 ### Drills

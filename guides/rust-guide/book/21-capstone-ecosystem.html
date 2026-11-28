@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="../../assets/guide.css"/>
 <style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
 </head><body class="g-page">
-<div class="nav"><a href="20-unsafe-ffi.html" title="20. unsafe and Talking to C">← Chapter 20</a><a href="index.html">Contents</a><a href="projects.html" title="Project catalog">Project catalog →</a></div>
+<div class="nav"><a href="20-unsafe-ffi.html" title="20. unsafe and Talking to C">← Chapter 20</a><a href="index.html">Contents</a><a href="22-professional-practice.html" title="22. Professional Practice: Standards, Style, and Tooling">Chapter 22 →</a></div>
 <p class="crumb">Rust for C Programmers · Chapter 21</p>
 <h1>21. Performance, the Ecosystem, and the Capstone</h1>
 <p>You've covered the language. This last chapter covers the things that make
@@ -128,6 +128,38 @@ landscape:</p>
 </ul>
 <p>The first embedded project to do is blinky → UART echo → reading a sensor over
 I²C → logging to flash. Then pick from roadmap §12.6.</p>
+<h2>Declarative macros: <code>macro_rules!</code></h2>
+<p>You've used macros since chapter 2 (<code>println!</code>, <code>vec!</code>, <code>assert_eq!</code>). Writing
+your own is occasionally the right tool: when a function can't express it
+(variable numbers of arguments, generating items, small DSLs).</p>
+<pre><code class="language-rust"><span class="fm">macro_rules!</span><span class="w"> </span><span class="n">square</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="p">(</span><span class="cp">$x</span><span class="p">:</span><span class="nc">expr</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cp">$x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="cp">$x</span><span class="w"> </span><span class="p">};</span>
+<span class="p">}</span>
+
+<span class="fm">macro_rules!</span><span class="w"> </span><span class="n">hashmap</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="p">(</span><span class="cp">$($key</span><span class="p">:</span><span class="nc">expr</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="cp">$value</span><span class="p">:</span><span class="nc">expr</span><span class="p">),</span><span class="o">*</span><span class="w"> </span><span class="cp">$(,</span><span class="p">)</span><span class="o">?</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">collections</span><span class="p">::</span><span class="n">HashMap</span><span class="p">::</span><span class="n">new</span><span class="p">();</span>
+<span class="w">        </span><span class="cp">$(</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">insert</span><span class="p">(</span><span class="cp">$key</span><span class="p">,</span><span class="w"> </span><span class="cp">$value</span><span class="p">);</span><span class="w"> </span><span class="p">)</span><span class="o">*</span>
+<span class="w">        </span><span class="n">m</span>
+<span class="w">    </span><span class="p">}};</span>
+<span class="p">}</span>
+
+<span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">square</span><span class="o">!</span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2</span><span class="p">));</span><span class="w">     </span><span class="c1">// 9, not 5</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">ages</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hashmap</span><span class="o">!</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s">"ada"</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="mi">36</span><span class="p">,</span><span class="w"> </span><span class="s">"alan"</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="mi">41</span><span class="p">,</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">ages</span><span class="p">[</span><span class="s">"ada"</span><span class="p">],</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">len</span><span class="p">());</span>
+<span class="p">}</span></code></pre>
+<p>Compare the C macro <code>#define SQUARE(x) x * x</code>, where <code>SQUARE(1 + 2)</code> expands
+to <code>1 + 2 * 1 + 2 == 5</code>. A Rust macro matches <em>syntax trees</em>, not text:
+<code>$x:expr</code> captures a whole expression, so the result is 9. Macros are also
+<em>hygienic</em>: a variable named <code>m</code> inside the macro can't collide with a <code>m</code>
+at the call site. <code>$( ... ),*</code> repeats a pattern; <code>$(,)?</code> allows a trailing
+comma.</p>
+<p>Rule of thumb: prefer functions and generics; write a macro only when they
+can't do the job, and keep it small. <strong>Procedural macros</strong> (the
+<code>#[derive(...)]</code> kind, written as a separate crate operating on token
+streams with <code>syn</code> and <code>quote</code>) are the next level; read <em>The Little Book of
+Rust Macros</em> when you need them.</p>
 <h2>Async in one paragraph</h2>
 <p><code>async fn</code> returns a future, a state machine the compiler generates from
 your function. <code>.await</code> suspends it until the result is ready. A runtime
@@ -147,6 +179,12 @@ a lot of Rust you designed and wrote yourself.</p>
 <p>Codebases worth reading, roughly from easier to harder: <code>ripgrep</code>, <code>bat</code>,
 <code>hyperfine</code>, <code>mini-redis</code> (tokio's teaching example: compare with yours!),
 <code>rustc</code>'s <code>library/alloc/src/vec</code>, <code>tokio</code>, <code>embassy</code>.</p>
+<div class="std">
+<p>Published crates follow <strong>Semantic Versioning</strong> (Cargo's resolver assumes
+it), declare an MSRV with <code>rust-version</code>, keep a CHANGELOG, and check their
+dependencies with <code>cargo audit</code> or <code>cargo deny</code>. <code>cargo semver-checks</code> catches
+accidental breaking changes. Details in chapter 22.</p>
+</div>
 <section class="ex">
 <h2>Exercises &amp; Projects</h2>
 <h3>Drills</h3>
@@ -189,5 +227,5 @@ a lot of Rust you designed and wrote yourself.</p>
 </ul>
 </section>
 
-<div class="nav bottom"><a href="20-unsafe-ffi.html" title="20. unsafe and Talking to C">← Chapter 20</a><a href="index.html">Contents</a><a href="projects.html" title="Project catalog">Project catalog →</a></div>
+<div class="nav bottom"><a href="20-unsafe-ffi.html" title="20. unsafe and Talking to C">← Chapter 20</a><a href="index.html">Contents</a><a href="22-professional-practice.html" title="22. Professional Practice: Standards, Style, and Tooling">Chapter 22 →</a></div>
 </body></html>

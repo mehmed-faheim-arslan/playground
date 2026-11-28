@@ -144,6 +144,13 @@ library. `cbindgen` writes that header for you. Never let a panic unwind
 into C: catch it with `std::panic::catch_unwind`, or build with
 `panic = "abort"`. It's the same rule as C++ exceptions in the C++ book.
 
+:::std
+Industry practice for `unsafe`: `#![forbid(unsafe_code)]` in every crate that
+doesn't need it; a `// SAFETY:` comment on every `unsafe` block and a
+`# Safety` doc section on every `unsafe fn` (enforced by clippy's
+`undocumented_unsafe_blocks` and `missing_safety_doc`); Miri in CI.
+:::
+
 ## Exercises & Projects
 
 ### Drills

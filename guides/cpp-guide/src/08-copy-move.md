@@ -155,6 +155,13 @@ Person q{n};                  // copied once into the parameter, then moved
 One signature handles both cases optimally. That's the idiom for
 constructors that store their arguments.
 
+:::std
+Core Guidelines **C.20** (rule of zero: if you can avoid defining default
+operations, do) and **C.21** (if you define or delete any copy, move or
+destructor function, define or delete them all). **C.66**: make move
+operations `noexcept`. clang-tidy checks all three.
+:::
+
 ## Exercises & Projects
 
 ### Drills

@@ -169,6 +169,13 @@ borrow checker can't tell that `&mut v[0]` and `&mut v[1]` don't overlap, but
 `split_at_mut` guarantees it (it's implemented with a little `unsafe` inside
 the standard library, which is exactly what `unsafe` is for).
 
+:::std
+The Rust API Guidelines (**C-CALLER-CONTROL**) say: take `&str` and `&[T]`
+when you only read, and take owned `String`/`Vec<T>` only when the function
+stores the value. Clippy's `ptr_arg` lint flags `&String` and `&Vec<T>`
+parameters.
+:::
+
 ## Exercises & Projects
 
 ### Drills

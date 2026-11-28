@@ -126,6 +126,13 @@ for binaries. This book uses **only the standard library** in its examples
 so you learn the language itself. The project catalog lists the crates
 worth knowing.
 
+:::std
+Every Rust project uses `rustfmt` with the default **Rust Style Guide** and
+runs `cargo clippy -- -D warnings` in CI. Lint levels are shared through a
+`[lints]` table in `Cargo.toml` (chapter 22), so the whole team gets the same
+checks.
+:::
+
 ## Exercises & Projects
 
 ### Drills

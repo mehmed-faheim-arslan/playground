@@ -105,6 +105,14 @@ SIMD the target has. In C you'd write intrinsics per architecture. This is
 what makes the Mandelbrot project below fast, and wc's newline counting
 (chapter 10's extension).
 
+:::std
+Ship in **ReleaseSafe** unless a measurement says otherwise, and assert
+invariants with `std.debug.assert` (checked in Debug and ReleaseSafe).
+TigerBeetle's **TigerStyle**, the best-known Zig engineering standard, asks
+for at least two assertions per function on average, bounded loops, and no
+recursion. Chapter 19 summarizes it.
+:::
+
 ## Exercises & Projects
 
 ### Drills

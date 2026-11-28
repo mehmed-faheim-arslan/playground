@@ -161,6 +161,13 @@ error unions (`!T` and `try`) are the same idea. Both languages concluded
 that errors should be values.
 :::
 
+:::std
+Library errors follow API Guideline **C-GOOD-ERR**: a meaningful type that
+implements `std::error::Error`, `Display`, `Debug`, `Send` and `Sync`
+(usually via `thiserror`). Applications typically use `anyhow` with
+`.context("...")`. Many teams deny `clippy::unwrap_used` outside tests.
+:::
+
 ## Exercises & Projects
 
 ### Drills

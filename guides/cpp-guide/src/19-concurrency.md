@@ -187,6 +187,13 @@ you just built it.
    you've read a book about them.
 5. Run TSan.
 
+:::std
+Core Guidelines **CP.2**: avoid data races. **CP.20**: use RAII, never plain
+`lock()`/`unlock()`. **CP.42**: don't wait without a condition. CERT C++'s
+**CON** rules cover the same ground for security audits. Run TSan in CI for
+any concurrent code.
+:::
+
 ## Exercises & Projects
 
 ### Drills

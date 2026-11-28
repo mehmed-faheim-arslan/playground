@@ -295,6 +295,7 @@ Organized by branch — revisit after Stage 4:
 - **Git beyond basics** — rebasing, `git bisect`, reading history as archaeology
 - **Unix environment** — shell fluency as a second language alongside C
 - **DS&A pragmatically** — hash tables, trees, graphs, big-O reasoning for design decisions; not LeetCode grinding
+- **Standards and conventions** — formatter, linter, naming and safety rules for each language (§10 lists where each guide covers them); learn the tools once, apply them on every project
 - **Python as a screwdriver** — test harnesses, data munging, quick prototypes; two afternoons, forever useful
 
 ### The judgment layer
@@ -373,6 +374,31 @@ Keep early projects self-contained; split into modules only as they grow. `make 
 - **Coding Challenges** — https://codingchallenges.fyi/ (106 specced projects; see §5)
 - **Local study bundles** — `guides/beej-c-guide` (Beej's C + per-chapter exercises/projects, mapped to §12); Beej-style tutorial books with exercises and a ⭐ project at the end of every chapter: `guides/cpp-guide/book/`, `guides/rust-guide/book/`, `guides/zig-guide/book/` (each with a project catalog mapping §12 onto that language); plus `guides/zig-guide` (drilled reference, Tier 0–3 catalog). Start at `guides/index.html`
 - CHIP-8 spec + test ROMs (first "read the primary source" exercise)
+
+### Computer-science foundations (read alongside the projects)
+
+The projects teach engineering; these teach the theory that separates a
+strong programmer from a good one. One at a time, 20–30 minutes a day, each
+paired with the phase where it applies (§11):
+
+| Book | Pair with |
+|---|---|
+| *Computer Systems: A Programmer's Perspective* (Bryant & O'Hallaron) | Phases 1–3: data representation, machine code, memory hierarchy, linking |
+| *The Elements of Computing Systems* / **Nand2Tetris** (free course) | the Woz Path W1–W3: gates to CPU to compiler in 12 projects |
+| *Operating Systems: Three Easy Pieces* (Arpaci-Dusseau, free online) | Phases 4–5 and the kernel projects |
+| *The Algorithm Design Manual* (Skiena) | Phase 2 onwards: data structures and algorithm design |
+| *Computer Networking: A Top-Down Approach* (Kurose & Ross) | Phase 7: Redis-lite, NATS-lite, the TCP/IP stack |
+| *Crafting Interpreters* (already in the plan) | Phase 4 |
+| *Designing Data-Intensive Applications* (already in the plan) | Phases 7–8 |
+
+### Standards and conventions
+
+Each guide has a professional-practice section: C at
+`guides/beej-c-guide/bgc/c-standards.html` (C17/C23, POSIX, CERT C, MISRA C,
+Power of Ten), C++ chapter 22 (Core Guidelines, clang-format/clang-tidy,
+CERT C++, MISRA C++), Rust chapter 22 (rustfmt, Clippy, the API Guidelines,
+unsafe-code rules) and Zig chapter 19 (the official style guide, TigerStyle).
+Apply them from the standards-audit projects onward (Phase 8).
 
 Use resources as references and guides. The central practice is always: build, debug, finish, extend.
 
