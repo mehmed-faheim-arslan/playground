@@ -6,39 +6,38 @@
 <link rel="stylesheet" href="../../assets/guide.css"/>
 <style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
 </head><body class="g-page">
-<div class="nav"><a href="08-copy-move.html" title="8. Copy, Move, and the Rules of Zero, Three, and Five">← Chapter 8</a><a href="index.html">Contents</a><a href="10-operators-value-types.html" title="10. Operator Overloading and Value Types">Chapter 10 →</a></div>
-<p class="crumb">Modern C++ for C Programmers · Chapter 9</p>
-<h1>9. Smart Pointers: Ownership You Can See</h1>
+<div style="text-align:center"><span><a href="08-copy-move.html" rel="prev" title="8. Copy, Move, and the Rules of Zero, Three, and Five">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="10-operators-value-types.html" rel="next" title="10. Operator Overloading and Value Types">Next</a></span></div><hr/>
+<h1 data-number="9" id="smart-pointers-ownership-you-can-see"><span class="header-section-number">9</span> Smart Pointers: Ownership You Can See</h1>
 <p>So far our heap memory has hidden inside <code>std::vector</code> and <code>std::string</code>. But
 sometimes you need one object on the heap: a tree node, a big object you
 want to hand around, something polymorphic (chapter 16). In C that's
 <code>malloc</code> + "remember who frees it". In modern C++ it's a smart pointer, and
 the type itself says who frees it.</p>
-<h2><code>std::unique_ptr</code>: one owner</h2>
-<pre><code class="language-cpp"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
-
-<span class="k">struct</span><span class="w"> </span><span class="nc">Monster</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">;</span>
-<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">hp</span><span class="p">;</span>
-<span class="w">    </span><span class="o">~</span><span class="n">Monster</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} freed"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
-<span class="p">};</span>
-
-<span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">Monster</span><span class="o">&gt;</span><span class="w"> </span><span class="n">spawn</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">)</span>
-<span class="p">{</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">Monster</span><span class="o">&gt;</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">name</span><span class="p">),</span><span class="w"> </span><span class="mi">100</span><span class="p">);</span>
-<span class="p">}</span>
-
-<span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span>
-<span class="p">{</span>
-<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">spawn</span><span class="p">(</span><span class="s">"goblin"</span><span class="p">);</span><span class="w">           </span><span class="c1">// m owns the goblin</span>
-<span class="w">    </span><span class="n">m</span><span class="o">-&gt;</span><span class="n">hp</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="mi">30</span><span class="p">;</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} has {} hp"</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="o">-&gt;</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="o">-&gt;</span><span class="n">hp</span><span class="p">);</span>
-
-<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">boss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">m</span><span class="p">);</span><span class="w">           </span><span class="c1">// ownership moves; m is now null</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"m is empty now"</span><span class="p">);</span>
-<span class="p">}</span><span class="w">                                       </span><span class="c1">// boss destroyed -&gt; goblin freed</span></code></pre>
+<h2 data-number="9.1" id="std-unique-ptr-one-owner"><span class="header-section-number">9.1</span> <code>std::unique_ptr</code>: one owner</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Monster</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">hp</span><span class="p">;</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">~</span><span class="n">Monster</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} freed"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">Monster</span><span class="o">&gt;</span><span class="w"> </span><span class="n">spawn</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">)</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">Monster</span><span class="o">&gt;</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">name</span><span class="p">),</span><span class="w"> </span><span class="mi">100</span><span class="p">);</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">spawn</span><span class="p">(</span><span class="s">"goblin"</span><span class="p">);</span><span class="w">           </span><span class="c1">// m owns the goblin</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">m</span><span class="o">-&gt;</span><span class="n">hp</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="mi">30</span><span class="p">;</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} has {} hp"</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="o">-&gt;</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="o">-&gt;</span><span class="n">hp</span><span class="p">);</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">boss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">m</span><span class="p">);</span><span class="w">           </span><span class="c1">// ownership moves; m is now null</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"m is empty now"</span><span class="p">);</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w">                                       </span><span class="c1">// boss destroyed -&gt; goblin freed</span></span></code></pre></div>
 <p>A <code>unique_ptr&lt;T&gt;</code> is a raw pointer with a destructor that calls <code>delete</code>. It's
 <strong>move-only</strong> (copying it would mean two owners, which is the double-free you
 used to debug). It costs nothing: same size as a raw pointer, same speed.</p>
@@ -51,25 +50,25 @@ this idea and makes the compiler <em>check</em> it everywhere.</p>
 </div>
 <p><strong>Always create with <code>std::make_unique&lt;T&gt;(args...)</code></strong>, not <code>new</code>. You should be
 able to grep a modern codebase for <code>new</code> and find almost nothing.</p>
-<h2>A linked list, the C++ way</h2>
-<pre><code class="language-cpp"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span>
-
-<span class="k">struct</span><span class="w"> </span><span class="nc">Node</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="w"> </span><span class="n">next</span><span class="p">;</span>
-<span class="p">};</span>
-
-<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span>
-<span class="p">{</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="w"> </span><span class="n">head</span><span class="p">;</span>
-<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="o">--</span><span class="n">i</span><span class="p">)</span>
-<span class="w">        </span><span class="n">head</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">head</span><span class="p">));</span><span class="w">   </span><span class="c1">// push front</span>
-
-<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">Node</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">head</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="n">p</span><span class="p">;</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">next</span><span class="p">.</span><span class="n">get</span><span class="p">())</span><span class="w">         </span><span class="c1">// observe with raw ptrs</span>
-<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="s">"{} "</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">value</span><span class="p">);</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">""</span><span class="p">);</span>
-<span class="p">}</span><span class="w">   </span><span class="c1">// whole list freed automatically, node by node</span></code></pre>
+<h2 data-number="9.2" id="a-linked-list-the-c-way"><span class="header-section-number">9.2</span> A linked list, the C++ way</h2>
+<div class="sourceCode" id="cb2"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Node</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">value</span><span class="p">;</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="w"> </span><span class="n">next</span><span class="p">;</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="w"> </span><span class="n">head</span><span class="p">;</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="o">--</span><span class="n">i</span><span class="p">)</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">head</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">head</span><span class="p">));</span><span class="w">   </span><span class="c1">// push front</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">Node</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">head</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="n">p</span><span class="p">;</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">next</span><span class="p">.</span><span class="n">get</span><span class="p">())</span><span class="w">         </span><span class="c1">// observe with raw ptrs</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="s">"{} "</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">value</span><span class="p">);</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">""</span><span class="p">);</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w">   </span><span class="c1">// whole list freed automatically, node by node</span></span></code></pre></div>
 <p>Two lessons. First: the list frees itself with zero cleanup code. Second:
 <strong>raw pointers are still fine for observing</strong>. <code>head.get()</code> gives a
 non-owning <code>Node*</code>. The rule isn't "never use raw pointers", it's <strong>"raw
@@ -80,38 +79,38 @@ which destroys its <code>next</code>... A list of a million nodes can overflow t
 For long lists write a destructor that unlinks iteratively. (Classic interview
 follow-up, and the reason linked lists are a famously hard exercise in Rust.)</p>
 </div>
-<h2><code>std::shared_ptr</code>: shared ownership, counted</h2>
+<h2 data-number="9.3" id="std-shared-ptr-shared-ownership-counted"><span class="header-section-number">9.3</span> <code>std::shared_ptr</code>: shared ownership, counted</h2>
 <p>Sometimes there genuinely isn't one owner, for example a texture used by several
 sprites, freed when the last sprite is gone.</p>
-<pre><code class="language-cpp"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span>
-
-<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span>
-<span class="p">{</span>
-<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">tex</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_shared</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">42</span><span class="p">);</span><span class="w">       </span><span class="c1">// refcount 1</span>
-<span class="w">    </span><span class="p">{</span>
-<span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">alias</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tex</span><span class="p">;</span><span class="w">                       </span><span class="c1">// refcount 2 (copyable!)</span>
-<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"count = {}"</span><span class="p">,</span><span class="w"> </span><span class="n">tex</span><span class="p">.</span><span class="n">use_count</span><span class="p">());</span>
-<span class="w">    </span><span class="p">}</span><span class="w">                                           </span><span class="c1">// refcount 1</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"count = {}"</span><span class="p">,</span><span class="w"> </span><span class="n">tex</span><span class="p">.</span><span class="n">use_count</span><span class="p">());</span>
-<span class="p">}</span><span class="w">                                               </span><span class="c1">// refcount 0 -&gt; freed</span></code></pre>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">tex</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_shared</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">42</span><span class="p">);</span><span class="w">       </span><span class="c1">// refcount 1</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">alias</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tex</span><span class="p">;</span><span class="w">                       </span><span class="c1">// refcount 2 (copyable!)</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"count = {}"</span><span class="p">,</span><span class="w"> </span><span class="n">tex</span><span class="p">.</span><span class="n">use_count</span><span class="p">());</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span><span class="w">                                           </span><span class="c1">// refcount 1</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"count = {}"</span><span class="p">,</span><span class="w"> </span><span class="n">tex</span><span class="p">.</span><span class="n">use_count</span><span class="p">());</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w">                                               </span><span class="c1">// refcount 0 -&gt; freed</span></span></code></pre></div>
 <p>It's reference counting: copies increment an atomic counter, destructors
 decrement it, last one frees. That costs something (an extra control block,
 atomic operations), so it's not the default. <strong>Reach for <code>unique_ptr</code> first;
 use <code>shared_ptr</code> only when you can name the reason ownership is shared.</strong></p>
-<h2>Cycles and <code>std::weak_ptr</code></h2>
+<h2 data-number="9.4" id="cycles-and-std-weak-ptr"><span class="header-section-number">9.4</span> Cycles and <code>std::weak_ptr</code></h2>
 <p>Reference counting has one famous failure: if A holds a <code>shared_ptr</code> to B and
 B holds one to A, their counts never reach zero. Leak. The fix is
 <code>std::weak_ptr</code>, a non-owning handle that can check if the object still
 exists:</p>
-<pre><code class="language-cpp"><span class="k">struct</span><span class="w"> </span><span class="nc">TreeNode</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">TreeNode</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">children</span><span class="p">;</span><span class="w">  </span><span class="c1">// parent owns children</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">weak_ptr</span><span class="o">&lt;</span><span class="n">TreeNode</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parent</span><span class="p">;</span><span class="w">                    </span><span class="c1">// child observes parent</span>
-<span class="p">};</span>
-<span class="c1">// later:</span>
-<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">node</span><span class="o">-&gt;</span><span class="n">parent</span><span class="p">.</span><span class="n">lock</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* p is a shared_ptr; parent alive */</span><span class="w"> </span><span class="p">}</span></code></pre>
+<div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">TreeNode</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">TreeNode</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">children</span><span class="p">;</span><span class="w">  </span><span class="c1">// parent owns children</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">weak_ptr</span><span class="o">&lt;</span><span class="n">TreeNode</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parent</span><span class="p">;</span><span class="w">                    </span><span class="c1">// child observes parent</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="c1">// later:</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">node</span><span class="o">-&gt;</span><span class="n">parent</span><span class="p">.</span><span class="n">lock</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* p is a shared_ptr; parent alive */</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
 <p>Rule: ownership should form a <strong>tree</strong> (or DAG). Back-pointers are weak or raw.</p>
-<h2>Passing smart pointers to functions</h2>
+<h2 data-number="9.5" id="passing-smart-pointers-to-functions"><span class="header-section-number">9.5</span> Passing smart pointers to functions</h2>
 <table>
 <thead>
 <tr>
@@ -144,22 +143,22 @@ exists:</p>
 </table>
 <p>Don't pass <code>const std::shared_ptr&lt;T&gt;&amp;</code> everywhere "for speed"; pass <code>T&amp;</code>
 unless the function actually participates in ownership.</p>
-<h2>Custom deleters: RAII for C libraries</h2>
+<h2 data-number="9.6" id="custom-deleters-raii-for-c-libraries"><span class="header-section-number">9.6</span> Custom deleters: RAII for C libraries</h2>
 <p><code>unique_ptr</code> can call any cleanup function, which turns C library handles
 into RAII types in one line:</p>
-<pre><code class="language-cpp"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
-
-<span class="k">struct</span><span class="w"> </span><span class="nc">FileCloser</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">operator</span><span class="p">()(</span><span class="n">std</span><span class="o">::</span><span class="kt">FILE</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fclose</span><span class="p">(</span><span class="n">f</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span>
-<span class="k">using</span><span class="w"> </span><span class="n">FilePtr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">FILE</span><span class="p">,</span><span class="w"> </span><span class="n">FileCloser</span><span class="o">&gt;</span><span class="p">;</span>
-
-<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span>
-<span class="p">{</span>
-<span class="w">    </span><span class="n">FilePtr</span><span class="w"> </span><span class="n">f</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">fopen</span><span class="p">(</span><span class="s">"/etc/hostname"</span><span class="p">,</span><span class="w"> </span><span class="s">"r"</span><span class="p">)};</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
-<span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">line</span><span class="p">[</span><span class="mi">256</span><span class="p">];</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">fgets</span><span class="p">(</span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">get</span><span class="p">()))</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fputs</span><span class="p">(</span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="n">stdout</span><span class="p">);</span>
-<span class="p">}</span></code></pre>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdio&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">FileCloser</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">operator</span><span class="p">()(</span><span class="n">std</span><span class="o">::</span><span class="kt">FILE</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fclose</span><span class="p">(</span><span class="n">f</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="k">using</span><span class="w"> </span><span class="n">FilePtr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">FILE</span><span class="p">,</span><span class="w"> </span><span class="n">FileCloser</span><span class="o">&gt;</span><span class="p">;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">FilePtr</span><span class="w"> </span><span class="n">f</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">fopen</span><span class="p">(</span><span class="s">"/etc/hostname"</span><span class="p">,</span><span class="w"> </span><span class="s">"r"</span><span class="p">)};</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">line</span><span class="p">[</span><span class="mi">256</span><span class="p">];</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">fgets</span><span class="p">(</span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">get</span><span class="p">()))</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fputs</span><span class="p">(</span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="n">stdout</span><span class="p">);</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
 <p>That's your chapter 7 <code>File</code> class, written in two lines. Use this for SDL
 windows, sqlite handles, <code>FILE*</code>s, OpenSSL contexts, or anything with a
 <code>create</code>/<code>destroy</code> pair.</p>
@@ -171,7 +170,7 @@ standard adds <strong>MEM51-CPP</strong>: properly deallocate dynamically alloca
 resources.</p>
 </div>
 <section class="ex">
-<h2>Exercises &amp; Projects</h2>
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
 <h3>Drills</h3>
 <ul>
 <li>Try to copy a <code>unique_ptr</code>. Read the error. Then move it and print whether the source is null.</li>
@@ -214,5 +213,5 @@ resources.</p>
 </ul>
 </section>
 
-<div class="nav bottom"><a href="08-copy-move.html" title="8. Copy, Move, and the Rules of Zero, Three, and Five">← Chapter 8</a><a href="index.html">Contents</a><a href="10-operators-value-types.html" title="10. Operator Overloading and Value Types">Chapter 10 →</a></div>
+<hr/><div style="text-align:center"><span><a href="08-copy-move.html" rel="prev" title="8. Copy, Move, and the Rules of Zero, Three, and Five">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="10-operators-value-types.html" rel="next" title="10. Operator Overloading and Value Types">Next</a></span></div>
 </body></html>

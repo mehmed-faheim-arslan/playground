@@ -6,29 +6,28 @@
 <link rel="stylesheet" href="../../assets/guide.css"/>
 <style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
 </head><body class="g-page">
-<div class="nav"><a href="19-concurrency.html" title="19. Concurrency: Threads, Locks, and Atomics">← Chapter 19</a><a href="index.html">Contents</a><a href="21-c-interop-capstone.html" title="21. Talking to C, and the Capstone">Chapter 21 →</a></div>
-<p class="crumb">Modern C++ for C Programmers · Chapter 20</p>
-<h1>20. Performance, Undefined Behavior, and Knowing the Machine</h1>
+<div style="text-align:center"><span><a href="19-concurrency.html" rel="prev" title="19. Concurrency: Threads, Locks, and Atomics">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="21-c-interop-capstone.html" rel="next" title="21. Talking to C, and the Capstone">Next</a></span></div><hr/>
+<h1 data-number="20" id="performance-undefined-behavior-and-knowing-the-machine"><span class="header-section-number">20</span> Performance, Undefined Behavior, and Knowing the Machine</h1>
 <p>C++ is chosen, over and over, for one reason: when it matters, you can make it
 <em>fast</em>. This chapter is about how, and about the risk that comes with
 that speed: undefined behavior.</p>
-<h2>Rule zero: measure</h2>
+<h2 data-number="20.1" id="rule-zero-measure"><span class="header-section-number">20.1</span> Rule zero: measure</h2>
 <p>Every performance intuition you have is wrong at least a third of the time.
 Measure before and after. Tools:</p>
-<pre><code class="language-sh"><span class="c1"># wall clock and basics</span>
-/usr/bin/time<span class="w"> </span>-v<span class="w"> </span>./prog
-<span class="c1"># where does the time go? (sampling profiler)</span>
-perf<span class="w"> </span>record<span class="w"> </span>-g<span class="w"> </span>./prog<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>perf<span class="w"> </span>report
-<span class="c1"># hardware counters: cache misses, branch misses, instructions per cycle</span>
-perf<span class="w"> </span>stat<span class="w"> </span>-e<span class="w"> </span>cycles,instructions,cache-misses,branch-misses<span class="w"> </span>./prog
-<span class="c1"># what did the compiler generate?</span>
-g++<span class="w"> </span>-O2<span class="w"> </span>-S<span class="w"> </span>-fverbose-asm<span class="w"> </span>-masm<span class="o">=</span>intel<span class="w"> </span>file.cpp<span class="w">     </span><span class="c1"># or godbolt.org</span></code></pre>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1"># wall clock and basics</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>/usr/bin/time<span class="w"> </span>-v<span class="w"> </span>./prog</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="c1"># where does the time go? (sampling profiler)</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>perf<span class="w"> </span>record<span class="w"> </span>-g<span class="w"> </span>./prog<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>perf<span class="w"> </span>report</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="c1"># hardware counters: cache misses, branch misses, instructions per cycle</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>perf<span class="w"> </span>stat<span class="w"> </span>-e<span class="w"> </span>cycles,instructions,cache-misses,branch-misses<span class="w"> </span>./prog</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="c1"># what did the compiler generate?</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>g++<span class="w"> </span>-O2<span class="w"> </span>-S<span class="w"> </span>-fverbose-asm<span class="w"> </span>-masm<span class="o">=</span>intel<span class="w"> </span>file.cpp<span class="w">     </span><span class="c1"># or godbolt.org</span></span></code></pre></div>
 <p>Flame graphs (Brendan Gregg's <code>flamegraph.pl</code> over <code>perf script</code>) turn
 profiles into pictures; put one in the README of every performance project.</p>
 <p>For micro-benchmarks, beware: the optimizer deletes work whose result isn't
 used. Make results observable (print them, or write them to a <code>volatile</code>
 sink), repeat many times, and take the median.</p>
-<h2>What actually makes code fast</h2>
+<h2 data-number="20.2" id="what-actually-makes-code-fast"><span class="header-section-number">20.2</span> What actually makes code fast</h2>
 <p>In rough order of impact:</p>
 <ol>
 <li><strong>Algorithm.</strong> O(n log n) beats a heroically tuned O(n²). Always first.</li>
@@ -45,19 +44,19 @@ sink), repeat many times, and take the median.</p>
    over contiguous arrays auto-vectorize. Check with <code>-fopt-info-vec</code>.</li>
 <li><strong>Copies.</strong> Pass by <code>const &amp;</code>, move, <code>reserve</code>, <code>string_view</code>.</li>
 </ol>
-<h3>Array of structs vs struct of arrays</h3>
-<pre><code class="language-cpp"><span class="k">struct</span><span class="w"> </span><span class="nc">ParticleAoS</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">vx</span><span class="p">,</span><span class="w"> </span><span class="n">vy</span><span class="p">,</span><span class="w"> </span><span class="n">vz</span><span class="p">,</span><span class="w"> </span><span class="n">mass</span><span class="p">;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">alive</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
-<span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">ParticleAoS</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ps</span><span class="p">;</span><span class="w">          </span><span class="c1">// AoS: each particle together</span>
-
-<span class="k">struct</span><span class="w"> </span><span class="nc">ParticlesSoA</span><span class="w"> </span><span class="p">{</span><span class="w">                 </span><span class="c1">// SoA: each field together</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">float</span><span class="o">&gt;</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">vx</span><span class="p">,</span><span class="w"> </span><span class="n">vy</span><span class="p">,</span><span class="w"> </span><span class="n">vz</span><span class="p">,</span><span class="w"> </span><span class="n">mass</span><span class="p">;</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">alive</span><span class="p">;</span>
-<span class="p">};</span></code></pre>
+<h3 data-number="20.2.1" id="array-of-structs-vs-struct-of-arrays"><span class="header-section-number">20.2.1</span> Array of structs vs struct of arrays</h3>
+<div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">ParticleAoS</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">vx</span><span class="p">,</span><span class="w"> </span><span class="n">vy</span><span class="p">,</span><span class="w"> </span><span class="n">vz</span><span class="p">,</span><span class="w"> </span><span class="n">mass</span><span class="p">;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">alive</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">ParticleAoS</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ps</span><span class="p">;</span><span class="w">          </span><span class="c1">// AoS: each particle together</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">ParticlesSoA</span><span class="w"> </span><span class="p">{</span><span class="w">                 </span><span class="c1">// SoA: each field together</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">float</span><span class="o">&gt;</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">z</span><span class="p">,</span><span class="w"> </span><span class="n">vx</span><span class="p">,</span><span class="w"> </span><span class="n">vy</span><span class="p">,</span><span class="w"> </span><span class="n">vz</span><span class="p">,</span><span class="w"> </span><span class="n">mass</span><span class="p">;</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">alive</span><span class="p">;</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
 <p>If your hot loop only updates positions, the SoA version streams through
 exactly the bytes it needs and vectorizes beautifully; AoS drags <code>mass</code> and
 <code>alive</code> through the cache for nothing. This is the core idea of
 <strong>data-oriented design</strong> (Mike Acton's CppCon 2014 talk is required viewing).</p>
-<h2>Undefined behavior: the deal you signed</h2>
+<h2 data-number="20.3" id="undefined-behavior-the-deal-you-signed"><span class="header-section-number">20.3</span> Undefined behavior: the deal you signed</h2>
 <p>The compiler optimizes assuming your program has no UB. When it does, the
 results aren't just a wrong number; they can be "code deleted", "loop runs
 forever", "security hole". C++ inherits all of C's UB and adds some:</p>
@@ -118,9 +117,9 @@ forever", "security hole". C++ inherits all of C's UB and adds some:</p>
 </tbody>
 </table>
 <p>Here's the classic demonstration that UB isn't "just a wrong answer":</p>
-<pre><code class="language-cpp"><span class="kt">bool</span><span class="w"> </span><span class="nf">will_overflow</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// "check" for overflow</span>
-<span class="c1">// At -O2 GCC compiles this to:  return false;</span>
-<span class="c1">// Signed overflow can't happen (it's UB), so x + 1 &lt; x is "always false".</span></code></pre>
+<div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">will_overflow</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// "check" for overflow</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// At -O2 GCC compiles this to:  return false;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="c1">// Signed overflow can't happen (it's UB), so x + 1 &lt; x is "always false".</span></span></code></pre></div>
 <div class="why">
 <p>This is the deepest reason Zig and Rust exist. Zig makes overflow a checked,
 panicking operation in safe builds with explicit wrapping operators (<code>+%</code>).
@@ -129,7 +128,7 @@ Rust makes it a panic in debug and wrapping in release, with explicit
 design. Understanding the table is what lets you appreciate them, and to write
 C++ that doesn't need them.</p>
 </div>
-<h2>The safety toolbox (use all of it)</h2>
+<h2 data-number="20.4" id="the-safety-toolbox-use-all-of-it"><span class="header-section-number">20.4</span> The safety toolbox (use all of it)</h2>
 <ul>
 <li>Warnings: <code>-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion</code></li>
 <li>Debug-mode library checks: <code>-D_GLIBCXX_ASSERTIONS</code> (cheap) or
@@ -148,7 +147,7 @@ a checker in CI with documented deviations. Release builds use the hardening
 flags from the OpenSSF Compiler Options Hardening Guide (chapter 22).</p>
 </div>
 <section class="ex">
-<h2>Exercises &amp; Projects</h2>
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
 <h3>Drills</h3>
 <ul>
 <li>Compile <code>will_overflow</code> at <code>-O0</code> and <code>-O2</code> and compare the assembly.</li>
@@ -192,5 +191,5 @@ flags from the OpenSSF Compiler Options Hardening Guide (chapter 22).</p>
 </ul>
 </section>
 
-<div class="nav bottom"><a href="19-concurrency.html" title="19. Concurrency: Threads, Locks, and Atomics">← Chapter 19</a><a href="index.html">Contents</a><a href="21-c-interop-capstone.html" title="21. Talking to C, and the Capstone">Chapter 21 →</a></div>
+<hr/><div style="text-align:center"><span><a href="19-concurrency.html" rel="prev" title="19. Concurrency: Threads, Locks, and Atomics">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="21-c-interop-capstone.html" rel="next" title="21. Talking to C, and the Capstone">Next</a></span></div>
 </body></html>

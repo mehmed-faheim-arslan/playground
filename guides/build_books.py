@@ -90,21 +90,79 @@ def render_md(md_text):
     out = re.sub(r"<h3>⭐ (Project:[^<]*)</h3>", r'<h3 class="project">\1</h3>', out)
     out = re.sub(r'(<pre(?: class="err")?>)<code class="language-([a-z0-9+]+)">(.*?)</code></pre>',
                  _highlight, out, flags=re.S)
+    out = re.sub(r'<pre><code>(.*?)</code></pre>',      # untagged blocks (program output etc.)
+                 lambda m: _code_block(False, "text", html.unescape(m.group(1))), out, flags=re.S)
     return out.replace("⭐ ", "").replace(" ⭐", "").replace("⭐", "")   # markers are for parsing only
 
 
-_FORMATTER = HtmlFormatter(nowrap=True)
+_BLOCK = [0]          # code-block counter, reset per page (ids cb1, cb2, ...)
+
+
+def _is_program(lang, code):
+    """Complete programs get line numbers, like Beej's listings."""
+    if lang in ("c", "cpp"):
+        return "int main" in code
+    if lang == "rust":
+        return "fn main" in code or "#[test]" in code
+    if lang == "zig":
+        return "pub fn main" in code or re.search(r"^test\s", code, re.M) is not None
+    return False
 
 
 def _highlight(m):
-    """Syntax-highlight one rendered code block with Pygments (short CSS classes,
-    coloured by assets/guide.css)."""
-    pre, lang, body = m.group(1), m.group(2), html.unescape(m.group(3))
+    return _code_block("err" in m.group(1), m.group(2), html.unescape(m.group(3)))
+
+
+def _code_block(err, lang, body):
+    """Render one code block as Pandoc-style markup (the same structure Beej's guide
+    uses), highlighted by Pygments; complete programs are line-numbered."""
+    _BLOCK[0] += 1
+    cb = f"cb{_BLOCK[0]}"
     try:
         lexer = get_lexer_by_name({"sh": "bash", "text": "text"}.get(lang, lang), stripnl=False)
     except ClassNotFound:
-        return m.group(0)
-    return f'{pre}<code class="language-{lang}">{highlight(body, lexer, _FORMATTER).rstrip(chr(10))}</code></pre>'
+        lexer = get_lexer_by_name("text")
+    # Pygments only emits per-line spans when it wraps its output; unwrap its <div><pre>.
+    full = highlight(body.rstrip("\n") + "\n", lexer, HtmlFormatter(linespans=cb))
+    out = full[full.index("<pre>") + 5: full.rindex("</pre>")]
+    out = out.removeprefix("<span></span>")
+    # Pandoc puts the newline *between* line spans; Pygments puts it inside them
+    out = re.sub(r'\n</span>(?=<span id="|$)', '</span>\n', out).rstrip("\n")
+    out = re.sub(rf'<span id="({cb}-\d+)">', r'<span id="\1"><a href="#\1" aria-hidden="true" tabindex="-1"></a>', out)
+    numbered = _is_program(lang, body)
+    classes = ["sourceCode"] + (["numberSource"] if numbered else []) + [lang] + (["numberLines"] if numbered else []) \
+        + (["err"] if err else [])
+    return (f'<div class="sourceCode" id="{cb}"><pre class="{' '.join(classes)}">'
+            f'<code class="sourceCode {lang}">{out}</code></pre></div>')
+
+
+def _slug(text):
+    s = re.sub(r"<[^>]+>", "", text)
+    s = re.sub(r"[^a-z0-9]+", "-", html.unescape(s).lower()).strip("-")
+    return s or "section"
+
+
+def number_sections(body_html, chnum):
+    """Number h2/h3 like Pandoc does for Beej (7.1, 7.1.1); return (html, [(num, id, title)])."""
+    sections, h2, h3, used = [], 0, 0, set()
+
+    def repl(m):
+        nonlocal h2, h3
+        level, inner = m.group(1), m.group(2)
+        if level == "2":
+            h2 += 1; h3 = 0; num = f"{chnum}.{h2}"
+        else:
+            h3 += 1; num = f"{chnum}.{h2}.{h3}"
+        sid = _slug(inner)
+        while sid in used:
+            sid += "-x"
+        used.add(sid)
+        if level == "2":
+            sections.append((num, sid, inner))
+        return (f'<h{level} data-number="{num}" id="{sid}">'
+                f'<span class="header-section-number">{num}</span> {inner}</h{level}>')
+
+    return re.sub(r"<h([23])>(.*?)</h\1>", repl, body_html), sections
 
 
 def page(book, title, body, nav_html=""):
@@ -117,9 +175,9 @@ def page(book, title, body, nav_html=""):
 <link rel="stylesheet" href="../../assets/guide.css"/>
 <style>:root {{ --accent:{light}; }} @media (prefers-color-scheme: dark) {{ :root {{ --accent:{dark}; }} }}</style>
 </head><body class="g-page">
-{nav_html}
+{nav_html}<hr/>
 {body}
-{nav_html.replace('class="nav"', 'class="nav bottom"')}
+<hr/>{nav_html}
 </body></html>
 """
 
@@ -131,11 +189,12 @@ def short(label):
 
 
 def nav(prev, nxt):
-    left = (f'<a href="{prev[0]}" title="{html.escape(prev[1])}">← {html.escape(short(prev[1]))}</a>'
-            if prev else "<span></span>")
-    right = (f'<a href="{nxt[0]}" title="{html.escape(nxt[1])}">{html.escape(short(nxt[1]))} →</a>'
-             if nxt else "<span></span>")
-    return f'<div class="nav">{left}<a href="index.html">Contents</a>{right}</div>'
+    """Beej's navigation bar: Prev | Contents | Next, centered."""
+    left = (f'<span><a href="{prev[0]}" rel="prev" title="{html.escape(prev[1])}">Prev</a> | </span>'
+            if prev else "")
+    right = (f'<span> | <a href="{nxt[0]}" rel="next" title="{html.escape(nxt[1])}">Next</a></span>'
+             if nxt else "")
+    return f'<div style="text-align:center">{left}<a href="index.html">Contents</a>{right}</div>'
 
 
 def load_chapters(src):
@@ -165,21 +224,29 @@ def build(key):
         prev = (chapters[i - 1]["slug"], f"{chapters[i-1]['num']}. {plain(chapters[i-1]['title'])}") if i else None
         nxt = (chapters[i + 1]["slug"], f"{chapters[i+1]['num']}. {plain(chapters[i+1]['title'])}") \
             if i + 1 < len(chapters) else ("projects.html", "Project catalog")
-        body = f'<p class="crumb">{html.escape(book["title"])} · Chapter {ch["num"]}</p>\n'
-        body += f"<h1>{ch['num']}. {inline(ch['title'])}</h1>\n" + render_md(ch["body"])
+        _BLOCK[0] = 0
+        numbered, ch["sections"] = number_sections(render_md(ch["body"]), ch["num"])
+        body = (f'<h1 data-number="{ch["num"]}" id="{_slug(ch["title"])}">'
+                f'<span class="header-section-number">{ch["num"]}</span> {inline(ch["title"])}</h1>\n') + numbered
         if ch["ex"]:
-            body += '\n<section class="ex">\n' + render_md(ch["ex"]) + "\n</section>\n"
+            ex_html = render_md(ch["ex"]).replace("<h2>Exercises &amp; Projects</h2>",
+                                                  '<h2 id="exercises-projects">Exercises &amp; Projects</h2>', 1)
+            body += '\n<section class="ex">\n' + ex_html + "\n</section>\n"
         (out / ch["slug"]).write_text(page(book, f"{ch['num']}. {plain(ch['title'])}", body, nav(prev, nxt)))
 
     # index / table of contents
     intro = (src / "index.md").read_text() if (src / "index.md").exists() else ""
-    toc = ['<ol class="toc" start="%d">' % chapters[0]["num"]] if chapters else ["<ol>"]
+    toc = ['<nav id="TOC"><ul>']
     for ch in chapters:
-        proj = ""
+        toc.append(f'<li><a href="{ch["slug"]}"><span class="toc-section-number">{ch["num"]}</span> '
+                   f'{inline(ch["title"])}</a><ul>')
+        for num, sid, title in ch.get("sections", []):
+            toc.append(f'<li><a href="{ch["slug"]}#{sid}"><span class="toc-section-number">{num}</span> {title}</a></li>')
         if ch["projects"]:
-            proj = ' <span class="proj">Project: ' + "; ".join(html.escape(p) for p in ch["projects"]) + "</span>"
-        toc.append(f'<li><a href="{ch["slug"]}">{inline(ch["title"])}</a>{proj}</li>')
-    toc.append("</ol>")
+            toc.append(f'<li class="toc-project"><a href="{ch["slug"]}#exercises-projects">Project: '
+                       + "; ".join(html.escape(p) for p in ch["projects"]) + "</a></li>")
+        toc.append("</ul></li>")
+    toc.append("</ul></nav>")
     body = f"<h1>{html.escape(book['title'])}</h1>\n<p class='meta'>{html.escape(book['blurb'])} " \
            f"<a href='../../index.html'>All guides</a> · " \
            f"<a href='../../../Programming%20%26%20Systems%20Roadmap%20v2.md'>Roadmap</a></p>\n"
@@ -228,8 +295,8 @@ def build_extra():
         book = dict(title=title, accent=accent)
         body = f'<p class="crumb">{html.escape(crumb)}</p>\n<h1>{html.escape(title)}</h1>\n'
         body += render_md(s.read_text().partition("\n")[2])     # first line is the '# Title'
-        nav_html = ('<div class="nav"><a href="index.html">← Beej\'s Guide contents</a>'
-                    '<a href="exercises-index.html">Exercise map</a><span></span></div>')
+        nav_html = ('<div style="text-align:center"><a href="index.html">Contents</a>'
+                    '<span> | <a href="exercises-index.html">Exercise map</a></span></div>')
         (ROOT / dst).write_text(page(book, title, body, nav_html))
         print(f"page: {dst}")
 

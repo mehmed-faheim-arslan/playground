@@ -6,16 +6,15 @@
 <link rel="stylesheet" href="../../assets/guide.css"/>
 <style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
 </head><body class="g-page">
-<div class="nav"><a href="21-capstone-ecosystem.html" title="21. Performance, the Ecosystem, and the Capstone">← Chapter 21</a><a href="index.html">Contents</a><a href="projects.html" title="Project catalog">Project catalog →</a></div>
-<p class="crumb">Rust for C Programmers · Chapter 22</p>
-<h1>22. Professional Practice: Standards, Style, and Tooling</h1>
+<div style="text-align:center"><span><a href="21-capstone-ecosystem.html" rel="prev" title="21. Performance, the Ecosystem, and the Capstone">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="projects.html" rel="next" title="Project catalog">Next</a></span></div><hr/>
+<h1 data-number="22" id="professional-practice-standards-style-and-tooling"><span class="header-section-number">22</span> Professional Practice: Standards, Style, and Tooling</h1>
 <p>Rust has an unusually strong set of shared conventions: one formatter, one
 linter, one package manager, an official API guideline document, and
 documentation conventions that the whole ecosystem follows. That uniformity
 is one reason Rust code from different companies looks the same. This
 chapter collects those standards in one place; the <strong>Industry standard</strong>
 callouts in earlier chapters point here.</p>
-<h2>The language, editions, and versions</h2>
+<h2 data-number="22.1" id="the-language-editions-and-versions"><span class="header-section-number">22.1</span> The language, editions, and versions</h2>
 <ul>
 <li>Rust has no ISO standard. The language is defined by <strong>The Rust
   Reference</strong> and the compiler, with changes made through public RFCs. (The
@@ -29,15 +28,15 @@ callouts in earlier chapters point here.</p>
   supported Rust version</strong> (MSRV) with <code>rust-version = "1.85"</code> in
   <code>Cargo.toml</code> and test it in CI.</li>
 </ul>
-<h2>Formatting: rustfmt</h2>
+<h2 data-number="22.2" id="formatting-rustfmt"><span class="header-section-number">22.2</span> Formatting: rustfmt</h2>
 <p>There is one official style, described in the <strong>Rust Style Guide</strong>
 (doc.rust-lang.org/style-guide) and implemented by <code>rustfmt</code>. Almost nobody
 configures it; that's the point.</p>
-<pre><code class="language-sh">cargo<span class="w"> </span>fmt<span class="w">            </span><span class="c1"># format the crate</span>
-cargo<span class="w"> </span>fmt<span class="w"> </span>--check<span class="w">    </span><span class="c1"># CI: fail if anything is unformatted</span></code></pre>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>cargo<span class="w"> </span>fmt<span class="w">            </span><span class="c1"># format the crate</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>cargo<span class="w"> </span>fmt<span class="w"> </span>--check<span class="w">    </span><span class="c1"># CI: fail if anything is unformatted</span></span></code></pre></div>
 <p>A <code>rustfmt.toml</code> exists for the rare project that needs one
 (<code>max_width = 100</code>), but the default is the convention.</p>
-<h2>Naming conventions (RFC 430)</h2>
+<h2 data-number="22.3" id="naming-conventions-rfc-430"><span class="header-section-number">22.3</span> Naming conventions (RFC 430)</h2>
 <table>
 <thead>
 <tr>
@@ -84,23 +83,23 @@ The Rust API Guidelines add method-name conventions: <code>as_</code> (cheap bor
 conversion), <code>to_</code> (expensive conversion), <code>into_</code> (consuming conversion),
 no <code>get_</code> prefix on getters (C-CONV, C-GETTER), and <code>iter</code>/<code>iter_mut</code>/
 <code>into_iter</code> for iterators (C-ITER).</p>
-<h2>Linting: Clippy, configured in <code>Cargo.toml</code></h2>
+<h2 data-number="22.4" id="linting-clippy-configured-in-cargo-toml"><span class="header-section-number">22.4</span> Linting: Clippy, configured in <code>Cargo.toml</code></h2>
 <p>Clippy has lint groups: <code>clippy::correctness</code> and <code>clippy::suspicious</code>
 (on by default, real bugs), <code>clippy::style</code>, <code>clippy::complexity</code>,
 <code>clippy::perf</code>, and the opt-in <code>clippy::pedantic</code> and <code>clippy::restriction</code>.
 Since Rust 1.74, lint levels live in <code>Cargo.toml</code>, so every developer and CI
 use the same set:</p>
-<pre><code class="language-toml"><span class="k">[lints.rust]</span>
-<span class="n">unsafe_code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"forbid"</span><span class="w">          </span><span class="c1"># for crates that should never need unsafe</span>
-<span class="n">missing_docs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"warn"</span><span class="w">           </span><span class="c1"># for libraries</span>
-
-<span class="k">[lints.clippy]</span>
-<span class="n">pedantic</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">level</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"warn"</span><span class="p">,</span><span class="w"> </span><span class="n">priority</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">-1</span><span class="w"> </span><span class="p">}</span>
-<span class="n">unwrap_used</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"warn"</span><span class="w">            </span><span class="c1"># restriction lints: opt in one by one</span>
-<span class="n">expect_used</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"warn"</span>
-<span class="n">undocumented_unsafe_blocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"warn"</span></code></pre>
-<pre><code class="language-sh">cargo<span class="w"> </span>clippy<span class="w"> </span>--all-targets<span class="w"> </span>--all-features<span class="w"> </span>--<span class="w"> </span>-D<span class="w"> </span>warnings<span class="w">   </span><span class="c1"># CI</span></code></pre>
-<h2>The Rust API Guidelines</h2>
+<div class="sourceCode" id="cb2"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">[lints.rust]</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="n">unsafe_code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"forbid"</span><span class="w">          </span><span class="c1"># for crates that should never need unsafe</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="n">missing_docs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"warn"</span><span class="w">           </span><span class="c1"># for libraries</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="k">[lints.clippy]</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="n">pedantic</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">level</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"warn"</span><span class="p">,</span><span class="w"> </span><span class="n">priority</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">-1</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="n">unwrap_used</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"warn"</span><span class="w">            </span><span class="c1"># restriction lints: opt in one by one</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="n">expect_used</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"warn"</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="n">undocumented_unsafe_blocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"warn"</span></span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>cargo<span class="w"> </span>clippy<span class="w"> </span>--all-targets<span class="w"> </span>--all-features<span class="w"> </span>--<span class="w"> </span>-D<span class="w"> </span>warnings<span class="w">   </span><span class="c1"># CI</span></span></code></pre></div>
+<h2 data-number="22.5" id="the-rust-api-guidelines"><span class="header-section-number">22.5</span> The Rust API Guidelines</h2>
 <p>The <strong>Rust API Guidelines</strong> (rust-lang.github.io/api-guidelines) are the
 reference for library design, with checklist IDs reviewers cite. The ones
 you'll use first:</p>
@@ -146,29 +145,29 @@ you'll use first:</p>
 </tr>
 </tbody>
 </table>
-<h2>Documentation conventions</h2>
+<h2 data-number="22.6" id="documentation-conventions"><span class="header-section-number">22.6</span> Documentation conventions</h2>
 <p>Rustdoc comments (<code>///</code>) are Markdown, and their examples are compiled and
 run as doc tests (chapter 11). The ecosystem's shape for a public function:</p>
-<pre><code class="language-rust"><span class="sd">/// Parses a port number from a string.</span>
-<span class="sd">///</span>
-<span class="sd">/// Leading and trailing whitespace is ignored.</span>
-<span class="sd">///</span>
-<span class="sd">/// # Errors</span>
-<span class="sd">///</span>
-<span class="sd">/// Returns [`PortError::NotANumber`] if `s` is not a decimal integer and</span>
-<span class="sd">/// [`PortError::OutOfRange`] if it is outside `1..=65535`.</span>
-<span class="sd">///</span>
-<span class="sd">/// # Examples</span>
-<span class="sd">///</span>
-<span class="sd">/// ```</span>
-<span class="sd">/// assert_eq!(mylib::parse_port(" 8080 "), Ok(8080));</span>
-<span class="sd">/// ```</span>
-<span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">parse_port</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">PortError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* ... */</span><span class="w"> </span><span class="p">}</span></code></pre>
+<div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="sd">/// Parses a port number from a string.</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="sd">///</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="sd">/// Leading and trailing whitespace is ignored.</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="sd">///</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="sd">/// # Errors</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="sd">///</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="sd">/// Returns [`PortError::NotANumber`] if `s` is not a decimal integer and</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="sd">/// [`PortError::OutOfRange`] if it is outside `1..=65535`.</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="sd">///</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="sd">/// # Examples</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="sd">///</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="sd">/// ```</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="sd">/// assert_eq!(mylib::parse_port(" 8080 "), Ok(8080));</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="sd">/// ```</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">parse_port</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">PortError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* ... */</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
 <p>One summary sentence, a blank line, details, then the standard sections
 (<code># Examples</code>, <code># Errors</code>, <code># Panics</code>, <code># Safety</code> for <code>unsafe fn</code>). Crate-level
 docs go in <code>//!</code> at the top of <code>lib.rs</code>. Published crates get their docs
 built automatically on docs.rs.</p>
-<h2>Unsafe code standards</h2>
+<h2 data-number="22.7" id="unsafe-code-standards"><span class="header-section-number">22.7</span> Unsafe code standards</h2>
 <ul>
 <li><code>#![forbid(unsafe_code)]</code> (or the <code>[lints]</code> entry above) in every crate that
   doesn't need <code>unsafe</code>, which is most of them.</li>
@@ -179,7 +178,7 @@ built automatically on docs.rs.</p>
   (<code>cargo +nightly miri test</code>).</li>
 <li>The <strong>Rustonomicon</strong> and the <strong>Unsafe Code Guidelines</strong> are the references.</li>
 </ul>
-<h2>Testing and quality tools</h2>
+<h2 data-number="22.8" id="testing-and-quality-tools"><span class="header-section-number">22.8</span> Testing and quality tools</h2>
 <table>
 <thead>
 <tr>
@@ -218,7 +217,7 @@ built automatically on docs.rs.</p>
 </tr>
 </tbody>
 </table>
-<h2>Dependencies and supply chain</h2>
+<h2 data-number="22.9" id="dependencies-and-supply-chain"><span class="header-section-number">22.9</span> Dependencies and supply chain</h2>
 <ul>
 <li>Commit <code>Cargo.lock</code> for applications (and, since 2023, Cargo's guidance is
   that libraries may commit it too).</li>
@@ -229,20 +228,20 @@ built automatically on docs.rs.</p>
 <li>Keep dependencies few and well-maintained; check download counts, recent
   releases and <code>unsafe</code> usage before adding one.</li>
 </ul>
-<h2>Versioning and releases</h2>
+<h2 data-number="22.10" id="versioning-and-releases"><span class="header-section-number">22.10</span> Versioning and releases</h2>
 <p>Cargo assumes <strong>Semantic Versioning</strong>: <code>^1.2.3</code> accepts any compatible
 <code>1.x.y</code>. Breaking a public API without a major version bump breaks other
 people's builds. <code>cargo semver-checks</code> detects accidental breaking changes
 before you publish. Pair it with a <code>CHANGELOG.md</code> (Keep a Changelog format),
 Conventional Commit messages, and SPDX license identifiers in <code>Cargo.toml</code>
 (<code>license = "MIT OR Apache-2.0"</code> is the ecosystem's common dual license).</p>
-<h2>Safety-critical Rust</h2>
+<h2 data-number="22.11" id="safety-critical-rust"><span class="header-section-number">22.11</span> Safety-critical Rust</h2>
 <p>Rust is now used in regulated industries. <strong>Ferrocene</strong> is a
 qualified Rust toolchain for ISO 26262 (automotive) and IEC 61508 (industrial)
 work, and the Rust Foundation's <strong>Safety-Critical Rust Consortium</strong> is
 writing coding guidelines in the style of MISRA. If you aim at automotive or
 aerospace, follow those efforts.</p>
-<h2>A code-review checklist</h2>
+<h2 data-number="22.12" id="a-code-review-checklist"><span class="header-section-number">22.12</span> A code-review checklist</h2>
 <ol>
 <li><code>cargo fmt --check</code> and <code>cargo clippy -- -D warnings</code> clean.</li>
 <li>No <code>unwrap()</code>/<code>expect()</code> on fallible input outside tests and proven invariants (with a message saying why).</li>
@@ -255,7 +254,7 @@ aerospace, follow those efforts.</p>
 <li>New dependencies justified and audited.</li>
 <li>Docs and CHANGELOG updated; SemVer impact considered.</li>
 </ol>
-<h2>What this book doesn't cover</h2>
+<h2 data-number="22.13" id="what-this-book-doesn-t-cover"><span class="header-section-number">22.13</span> What this book doesn't cover</h2>
 <ul>
 <li><strong>Async in depth</strong>: <code>Pin</code>, writing futures by hand, executors, cancellation
   and structured concurrency. Read <em>Asynchronous Programming in Rust</em> and the
@@ -269,7 +268,7 @@ aerospace, follow those efforts.</p>
 Rust, <em>Rust Atomics and Locks</em> (Bos, free online) for concurrency, and <em>The
 Rustonomicon</em> before any serious <code>unsafe</code>.</p>
 <section class="ex">
-<h2>Exercises &amp; Projects</h2>
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
 <h3>Drills</h3>
 <ul>
 <li>Run <code>cargo fmt --check</code> and <code>cargo clippy --all-targets -- -D warnings</code> on three earlier projects. Fix everything.</li>
@@ -308,5 +307,5 @@ Rustonomicon</em> before any serious <code>unsafe</code>.</p>
 </ul>
 </section>
 
-<div class="nav bottom"><a href="21-capstone-ecosystem.html" title="21. Performance, the Ecosystem, and the Capstone">← Chapter 21</a><a href="index.html">Contents</a><a href="projects.html" title="Project catalog">Project catalog →</a></div>
+<hr/><div style="text-align:center"><span><a href="21-capstone-ecosystem.html" rel="prev" title="21. Performance, the Ecosystem, and the Capstone">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="projects.html" rel="next" title="Project catalog">Next</a></span></div>
 </body></html>
