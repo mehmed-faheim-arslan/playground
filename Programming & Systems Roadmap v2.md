@@ -1,6 +1,6 @@
 # My Complete Programming & Systems Engineering Roadmap
 
-> **Version 2.6** — v2.6 adds the step-by-step path (§11: ten phases with study/build/hardware/exit checks, weekly rhythm, progress tracker) and project playbooks (§14: a universal build procedure, templates, and milestone-by-milestone guides for #1–#19, the Woz Path and the big hardware/signal projects). v2.5 added the Woz Path (§12.4), the electronics bench (§12.5), hardware+software builds (§12.6), signal software projects (§12.7), the hire-worthiness checklist (§12.8), a C++ track in §3, and Beej-style tutorial books for C++, Rust and Zig in `guides/`. v2.4 added the Weird Shelf (§12.3): deliberately one-of-a-kind builds for portfolio distinctiveness, and points the resource list (§10) at the local study bundles in `guides/`. v2.3 added the master project list (§12), the gap drawer (§12.2), and the complete codingchallenges.fyi catalog (§13). v2.2 integrated the merged C/Zig playground as the daily practice environment. Original roadmap refined with advice on sequencing, Zig/Rust strategy, architect-level knowledge, and complementary skills.
+> **Version 2.7** — v2.7 adds computer-science foundations (§15: study method, a book and free course per area, a phase schedule, self-checks) and reading great code (§16: method, code-reading reports, a reading ladder, the path to contributing), both wired into every phase of §11. v2.6 added the step-by-step path (§11: ten phases with study/build/hardware/exit checks, weekly rhythm, progress tracker) and project playbooks (§14: a universal build procedure, templates, and milestone-by-milestone guides for #1–#19, the Woz Path and the big hardware/signal projects). v2.5 added the Woz Path (§12.4), the electronics bench (§12.5), hardware+software builds (§12.6), signal software projects (§12.7), the hire-worthiness checklist (§12.8), a C++ track in §3, and Beej-style tutorial books for C++, Rust and Zig in `guides/`. v2.4 added the Weird Shelf (§12.3): deliberately one-of-a-kind builds for portfolio distinctiveness, and points the resource list (§10) at the local study bundles in `guides/`. v2.3 added the master project list (§12), the gap drawer (§12.2), and the complete codingchallenges.fyi catalog (§13). v2.2 integrated the merged C/Zig playground as the daily practice environment. Original roadmap refined with advice on sequencing, Zig/Rust strategy, architect-level knowledge, and complementary skills.
 
 
 ## How to use this document
@@ -9,6 +9,7 @@
 - **About to start a project? Open its playbook in §14** and copy the milestones into the project's `MILESTONES.md`.
 - **Wondering why?** §1–§3 (goal, rules, languages) and §7–§8 (architect and complementary skills).
 - **Looking for what to build next?** §12 (master list, gap drawer, weird shelf, Woz Path, electronics, hardware+software, signal projects) and §13 (codingchallenges catalog).
+- **Theory and code reading:** §15 (computer-science foundations: a book and free course per area, scheduled by phase) and §16 (how to read great code, and what to read when).
 - **Study material:** `guides/index.html`: C (Beej + exercises), Zig, C++ and Rust books, each with a ⭐ project at the end of every chapter.
 
 | § | Section | § | Section |
@@ -20,6 +21,8 @@
 | 5 | Coding Challenges Library | 12 | The Master Project List (12.2–12.8) |
 | 6 | The Interest Map | 13 | The Coding Challenges Catalog |
 | 7 | Architect & Lead Engineer Knowledge | **14** | **Project Playbooks** |
+|  |  | 15 | Computer-Science Foundations |
+|  |  | 16 | Reading Great Code |
 
 ---
 
@@ -375,21 +378,12 @@ Keep early projects self-contained; split into modules only as they grow. `make 
 - **Local study bundles** — `guides/beej-c-guide` (Beej's C + per-chapter exercises/projects, mapped to §12); Beej-style tutorial books with exercises and a ⭐ project at the end of every chapter: `guides/cpp-guide/book/`, `guides/rust-guide/book/`, `guides/zig-guide/book/` (each with a project catalog mapping §12 onto that language); plus `guides/zig-guide` (drilled reference, Tier 0–3 catalog). Start at `guides/index.html`
 - CHIP-8 spec + test ROMs (first "read the primary source" exercise)
 
-### Computer-science foundations (read alongside the projects)
+### Computer-science foundations and code reading
 
-The projects teach engineering; these teach the theory that separates a
-strong programmer from a good one. One at a time, 20–30 minutes a day, each
-paired with the phase where it applies (§11):
-
-| Book | Pair with |
-|---|---|
-| *Computer Systems: A Programmer's Perspective* (Bryant & O'Hallaron) | Phases 1–3: data representation, machine code, memory hierarchy, linking |
-| *The Elements of Computing Systems* / **Nand2Tetris** (free course) | the Woz Path W1–W3: gates to CPU to compiler in 12 projects |
-| *Operating Systems: Three Easy Pieces* (Arpaci-Dusseau, free online) | Phases 4–5 and the kernel projects |
-| *The Algorithm Design Manual* (Skiena) | Phase 2 onwards: data structures and algorithm design |
-| *Computer Networking: A Top-Down Approach* (Kurose & Ross) | Phase 7: Redis-lite, NATS-lite, the TCP/IP stack |
-| *Crafting Interpreters* (already in the plan) | Phase 4 |
-| *Designing Data-Intensive Applications* (already in the plan) | Phases 7–8 |
+The theory behind the projects (systems, OS, algorithms, networking,
+databases, distributed systems, maths) is in **§15**, with a book and a free
+course per area and a phase-by-phase schedule. Reading great codebases, with
+a method and a reading ladder, is **§16**.
 
 ### Standards and conventions
 
@@ -432,8 +426,8 @@ today**.
 |---|---|---|
 | 1–3 (learning track) | the current phase's *Study* chapter(s) → its drills/exercises → the current learning-track project milestone | deliberate practice (rule #1) |
 | 4 (fun track) | the current fun-track project, or the hardware step | keeps motivation alive |
-| 5 (review, ~1 h coding + ~1 h other) | finish the week's milestone, update the README/journal, write one ADR if you made a decision, 20–30 min of DDIA/postmortems | the "finished" habit and architect track |
-| daily, 20–30 min, away from the desk | background reading (§7 trio) | knowledge half of architect skill |
+| 5 (review, ~1 h coding + ~1 h other) | finish the week's milestone, update the README/journal, write one ADR if you made a decision, then ~45 min **reading code** from the phase's list (§16) | the "finished" habit, architect track, taste |
+| daily, 20–30 min, away from the desk | **Mon/Wed/Fri:** the phase's foundations book (§15), with exercises · **Tue/Thu:** DDIA or postmortems (§7) | theory and the knowledge half of architect skill |
 
 End every week by writing three lines in `~/_dev/playground/LOG.md`: *done*,
 *stuck on*, *next session starts with*. The third line removes "where was I?"
@@ -473,6 +467,8 @@ are in §14.
   3. [ ] **#3 wc**: with the codingchallenges test script. Playbook §14.3.
 - **Fun / hardware:** Woz **W1** (transistor gates → 4-bit adder), one weekend on the bench when the kit arrives. Or the Beej chapter-end fun exercises.
 - **Read:** DDIA chapter 1; set up the 20-minute daily reading habit.
+- **Foundations (§15):** CS:APP ch. 1–2 (data representation, integers, floating point); do the §15.4 Phase 1–2 checks at the end.
+- **Code to read (§16):** BusyBox `coreutils/wc.c`, then GNU coreutils `wc.c`, after your own wc works; first `READING.md` report (§16.2).
 - **Exit check:**
   - [ ] hexview diffs clean against `xxd` on empty, 1-byte, 15/16/17-byte and big random files, ASan/UBSan clean.
   - [ ] All three projects have a README with spec, test plan, lessons, estimate vs actual.
@@ -493,6 +489,8 @@ are in §14.
 - **Hardware:** Woz **W2** (555 clock, 74HC161 counter, a hand-minimized 7-segment decoder).
 - **Tool fluency to pick up during this phase:** `git bisect` once on purpose; `valgrind --leak-check=full`; writing a Makefile with automatic dependencies; shell pipelines with `grep/sort/uniq/awk` to test your own tools.
 - **Read:** DDIA chapters 2–3.
+- **Foundations (§15):** CS:APP ch. 3 and 6 (machine-level code, memory hierarchy); Skiena ch. 1–4.
+- **Code to read (§16):** Redis `sds.c` and `dict.c` after dslab; the stb libraries.
 - **Exit check:**
   - [ ] dslab hash table passes a randomized test (10⁵ operations mirrored against a simple reference) under ASan.
   - [ ] Huffman round-trips random binary files of 0 B to 100 MB.
@@ -511,6 +509,8 @@ are in §14.
 - **Fun track:** one raylib game from §13 (Snake or Tetris) to learn raylib *before* CHIP-8 needs it.
 - **Hardware:** start Woz **W3** (breadboard 8-bit CPU). It's a 2–3-month background project from here; do one module (clock, register, ALU, RAM, PC, output, control) every two weeks.
 - **Read:** DDIA chapters 4–5. **First public writeup:** the CHIP-8 README or a blog post: "the hardest bug in my emulator".
+- **Foundations (§15):** Nand2Tetris projects 1–5 (gates to CPU), alongside W3 and CHIP-8; CS:APP ch. 7 (linking).
+- **Code to read (§16):** cJSON after your JSON parser; two open-source CHIP-8 emulators after yours passes the test ROMs.
 - **Exit check:**
   - [ ] CHIP-8 passes the Timendus test suite; five games playable; core has no raylib dependency.
   - [ ] You've read one other CHIP-8 implementation and listed what it did better.
@@ -526,6 +526,8 @@ are in §14.
 - **Hardware:** continue W3; add **W4** (EEPROM programmer) when the CPU needs microcode.
 - **Gap drawer, if the itch is real:** own `malloc` or the thread pool (§12.2).
 - **Read:** DDIA chapters 6–7 (replication, partitioning); CS:APP chapter 9 (virtual memory) alongside clox's GC chapters.
+- **Foundations (§15):** OSTEP part I (virtualization: processes, scheduling, paging) alongside clox's GC chapters; Nand2Tetris 6–8 as a stretch.
+- **Code to read (§16):** Lua 5.4 (`lvm.c`, `lgc.c`) and Wren, compared with your clox; antirez's `kilo`.
 - **Exit check:**
   - [ ] clox runs the book's test suite plus your own tests for your feature.
   - [ ] You can draw clox's architecture from memory: scanner → compiler → chunk → VM → objects/strings/tables → GC.
@@ -544,6 +546,8 @@ are in §14.
   3. [ ] Optional: CHIP-8 core in Zig (book chapter 18 capstone).
 - **Hardware:** [ ] **Embedded: bare-metal Pico** (§12.2): blinky → UART console → data logger, in Zig or C. Then start **W5** (6502 single-board computer).
 - **Read:** DDIA chapters 8–9.
+- **Foundations (§15):** OSTEP parts II–III (concurrency, persistence).
+- **Code to read (§16):** Zig std (`array_list.zig`, `hash_map.zig`, `Io`); TigerBeetle's `TIGER_STYLE.md` and one module.
 - **Exit check:**
   - [ ] hexview-zig byte-identical to xxd; `zig build test` runs unit + golden tests from a fresh clone.
   - [ ] A Pico running your own firmware prints to a serial console.
@@ -561,6 +565,8 @@ are in §14.
 - **Then:** [ ] C++ chapter 20's **memory-hierarchy microbench** on your machine, and use it to make your branch project measurably faster.
 - **Hardware:** **W6** (your monitor ROM) → **W7** (Tiny BASIC in 6502 assembly) on your SBC, at a relaxed pace.
 - **Career:** [ ] first open-source PR (docs or a small bug) to a project you use.
+- **Foundations (§15):** Patterson & Hennessy ch. 4–5 (Game Boy branch) **or** Essence of Linear Algebra + Immersive Linear Algebra (graphics branch); Skiena's graph chapters.
+- **Code to read (§16):** SameBoy or mGBA (Game Boy) **or** tinyrenderer (graphics); {fmt} and Dear ImGui for C++ library design.
 - **Exit check:**
   - [ ] Game Boy: Blargg cpu_instrs + instr_timing pass and Tetris is playable; **or** ray tracer: the final RTIOW image and a BVH speedup table.
   - [ ] A README with a performance table and a flame graph.
@@ -578,6 +584,8 @@ are in §14.
   3. [ ] **#18 NATS-lite**. Playbook §14.3.
 - **Hardware + software:** one §12.6 project. The natural next step is the **Pico PIO logic analyzer**, which you'll use to debug your 6502 SBC.
 - **Read:** DDIA chapters 10–12 finished; read 5 public postmortems and write one paragraph each on "what would have prevented it".
+- **Foundations (§15):** Kurose & Ross ch. 1–3 and Beej's network guide; CMU 15-445 storage and indexing lectures.
+- **Code to read (§16):** Redis `ae.c` and `networking.c` after Redis-lite; tokio's `mini-redis`; ripgrep.
 - **Exit check:**
   - [ ] `redis-benchmark` runs against Redis-lite with results in the README.
   - [ ] Bitcask survives 1,000 kill-9 cycles with zero lost acknowledged writes.
@@ -595,6 +603,8 @@ are in §14.
   3. [ ] One finished Weird Shelf (§12.3) project with a striking demo (4 KB demo, deep-zoom Mandelbrot, evolving creatures).
 - **Hardware:** **W8** (video out) and **W10** (minimum-chip redesign → a fabricated KiCad PCB). This is the board you can bring to an interview.
 - **Portfolio (§12.8):** [ ] six pinned repos chosen for range; [ ] every one opens with a GIF/photo/headline number; [ ] three long-form writeups; [ ] CV lines written as *built X, measured Y, compared against Z*.
+- **Foundations (§15):** the Raft paper and MIT 6.5840 lectures; *Writing a C Compiler* if you pick the compiler project.
+- **Code to read (§16):** chibicc commit by commit; SQLite's `btree.c`; etcd's `raft` package or TigerBeetle's VSR.
 - **Exit check:** a stranger can understand each pinned project in two minutes from the README alone. Ask a friend to try.
 
 ---
@@ -607,6 +617,8 @@ are in §14.
 - [ ] **W11** RISC-V RV32I core on an FPGA, verified with riscv-tests.
 - [ ] **W12** your kernel (Zig or Rust) + your BASIC or Lox running on *your* CPU.
 - [ ] Self-hosting compiler targeting your RISC-V core (§12.7 compiler + assembler + linker).
+- [ ] **Foundations (§15):** MIT 6.1810 xv6 labs; Patterson & Hennessy for W11.
+- [ ] **Code to read (§16):** xv6 end to end, then one Linux subsystem; LLVM, SerenityOS or DuckDB as the large-codebase stretch.
 - From here, the interest map (§6) is the menu. Pick by itch, keep the two-track rule, and finish things.
 
 ---
@@ -635,6 +647,20 @@ Phase 6  [ ] C++ book  [ ] 14a Game Boy  OR  [ ] 14b ray tracer  [ ] microbench 
 Phase 7  [ ] Rust book  [ ] #16 Redis-lite  [ ] #17 Bitcask  [ ] #18 NATS-lite  [ ] logic analyzer
 Phase 8  [ ] #19 editor  [ ] §12.7 distributed  [ ] §12.7 toolchain/OS  [ ] Weird Shelf demo  [ ] W8 [ ] W10 PCB  [ ] portfolio
 Phase 9  [ ] W9  [ ] W11  [ ] W12  [ ] self-hosting compiler on own CPU
+```
+
+Foundations (§15) and code reading (§16), one line per phase:
+
+```
+Phase 1  [ ] CS:APP 1–2                          [ ] read BusyBox + GNU wc      [ ] READING.md #1
+Phase 2  [ ] CS:APP 3, 6   [ ] Skiena 1–4        [ ] read Redis sds/dict, stb
+Phase 3  [ ] Nand2Tetris 1–5   [ ] CS:APP 7      [ ] read cJSON, two CHIP-8s
+Phase 4  [ ] OSTEP part I                        [ ] read Lua, Wren, kilo
+Phase 5  [ ] OSTEP parts II–III                  [ ] read Zig std, TigerBeetle
+Phase 6  [ ] P&H 4–5  OR  [ ] linear algebra     [ ] read SameBoy/mGBA OR tinyrenderer; fmt, ImGui
+Phase 7  [ ] Kurose & Ross 1–3   [ ] 15-445      [ ] read Redis ae/networking, mini-redis, ripgrep
+Phase 8  [ ] Raft + 6.5840                       [ ] read chibicc, SQLite btree, a Raft implementation
+Phase 9  [ ] 6.1810 xv6 labs                     [ ] read xv6, one Linux subsystem
 ```
 
 ---
@@ -1488,3 +1514,185 @@ For anything in §12.3–12.7 or your own ideas:
    written note, not code you keep.
 7. **Plan the showcase:** decide now what the headline number, image or demo
    will be (§12.8). It tells you what to measure along the way.
+
+---
+
+## 15. Computer-Science Foundations
+
+The projects teach engineering: how to build, debug and finish things. This
+section covers the theory underneath them. It's the difference between
+knowing *that* a hash table is fast and knowing *why*, when it isn't, and
+what to use instead. Strong systems programmers have both. You don't need a
+degree's worth up front; you need each piece of theory just before the
+project that uses it, studied actively. §11 schedules it phase by phase;
+this section is the reference.
+
+### 15.1 How to study theory (so it sticks)
+
+1. **One book at a time**, in the daily reading slot (§11.2). Finish it or
+   consciously drop it; never three half-read books.
+2. **Read with a pencil.** After each chapter, write a five-line summary in
+   `NOTES.md` in your own words, and one question you still have.
+3. **Do some exercises from every chapter.** Not all of them: two or three
+   that make you compute, prove or implement something. Reading without
+   exercises feels like learning and mostly isn't.
+4. **Build a tiny artifact** when a chapter describes a mechanism: a cache
+   simulator after the memory-hierarchy chapter, a page-table walk in C
+   after the paging chapter, a heap after the priority-queue chapter. These
+   go in the playground as tries.
+5. **Explain it to someone** (or write it up). If you can't explain why
+   virtual memory needs a TLB in two minutes, re-read that part.
+6. **Optional:** put key facts into a spaced-repetition deck (Anki), 10
+   minutes a day. Numbers worth remembering (cache latencies, page sizes,
+   syscall costs) stick well this way.
+
+### 15.2 The areas, the books, and the free courses
+
+| Area | Primary book | Free course / alternative | Used by |
+|---|---|---|---|
+| **Computer systems** | *Computer Systems: A Programmer's Perspective* (Bryant & O'Hallaron) | CMU 15-213 lectures and labs (bomb lab, attack lab, malloc lab) | everything; especially hexview, dslab, CHIP-8, the microbench |
+| **From gates to compiler** | *The Elements of Computing Systems* (Nisan & Schocken) | **Nand2Tetris** parts 1 and 2 (free, 12 projects) | the Woz Path W1–W3, CHIP-8, custom ISA trio |
+| **Computer architecture** | *Computer Organization and Design, RISC-V Edition* (Patterson & Hennessy) | Onur Mutlu's computer architecture lectures (ETH Zürich, on YouTube) | Game Boy, W11 RISC-V on FPGA, performance work |
+| **Operating systems** | *Operating Systems: Three Easy Pieces* (Arpaci-Dusseau, free online) | MIT 6.1810 (xv6 labs) | clox's GC, allocator, thread pool, kernel projects, container runtime |
+| **Algorithms and data structures** | *The Algorithm Design Manual* (Skiena) | MIT 6.006 lectures; *CLRS* as the reference when you need a proof | dslab, Huffman, minisearch, A*, every later project |
+| **Discrete mathematics** | *Mathematics for Computer Science* (Lehman, Leighton & Meyer, free) | MIT 6.1200 (6.042) lectures | proofs, graphs and counting behind algorithms and compilers |
+| **Compilers and interpreters** | *Crafting Interpreters* (Nystrom) | then *Writing a C Compiler* (Sandler) | clox, exprlang, self-hosting compiler, JIT |
+| **Networking** | *Computer Networking: A Top-Down Approach* (Kurose & Ross) | Stanford CS144 labs (you build TCP); *Beej's Guide to Network Programming* for the sockets API | Redis-lite, NATS-lite, TCP/IP stack, DNS resolver |
+| **Databases** | *Designing Data-Intensive Applications* (Kleppmann) | CMU 15-445 lectures and the BusTub project | Bitcask, LSM tree, git-on-zdb |
+| **Distributed systems** | DDIA part II, then the Raft paper ("In Search of an Understandable Consensus Algorithm") | MIT 6.5840 lectures and Raft labs | Raft KV, deterministic simulation testing, NATS-lite |
+| **Concurrency** | *Rust Atomics and Locks* (Bos, free online) | *The Art of Multiprocessor Programming* (Herlihy & Shavit) as the deep reference | thread pool, parallel grep, order-book engine |
+| **Linear algebra and geometry** | 3Blue1Brown "Essence of Linear Algebra" (videos) | *Immersive Linear Algebra* (free, interactive); *Ray Tracing in One Weekend* | ray tracer, rasterizer, physics, procedural planet |
+| **Signals** | *Understanding Digital Signal Processing* (Lyons) | 3Blue1Brown on Fourier series | FFT analyzer, SDR projects, synth firmware |
+
+A widely used reference for this whole list is **teachyourselfcs.com**, which
+argues for nine core subjects with one book and one course each. The table
+above follows the same idea, picking books that fit this roadmap's projects.
+
+### 15.3 What to study when (summary of §11)
+
+| Phase | Foundations |
+|---|---|
+| 1 | CS:APP ch. 1–2: data representation, integers, floating point |
+| 2 | CS:APP ch. 3 and 6: machine-level code, memory hierarchy · Skiena ch. 1–4: analysis, data structures, sorting |
+| 3 | Nand2Tetris projects 1–5 (gates to CPU), alongside W3 and CHIP-8 · CS:APP ch. 7: linking |
+| 4 | OSTEP part I (virtualization: processes, scheduling, paging) alongside clox's GC · Nand2Tetris 6–8 (assembler, VM) as a stretch |
+| 5 | OSTEP parts II–III (concurrency, persistence) |
+| 6 | Patterson & Hennessy ch. 4–5 (pipelining, caches) for the Game Boy branch, **or** Essence of Linear Algebra + Immersive Linear Algebra for the graphics branch · Skiena graph chapters |
+| 7 | Kurose & Ross ch. 1–3 and Beej's network guide · CMU 15-445 storage and indexing lectures |
+| 8 | Raft paper + MIT 6.5840 lectures · *Writing a C Compiler* (if you choose the compiler project) · *Mathematics for Computer Science* as needed |
+| 9 | MIT 6.1810 xv6 labs · Patterson & Hennessy for W11 |
+
+### 15.4 Self-checks: can you answer these without notes?
+
+Use these as each phase's theory exit check. If you can't, revisit the
+chapter before moving on.
+
+- **Phase 1–2:** Why does `0.1 + 0.2 != 0.3`? What does `-1` look like as a
+  32-bit unsigned value, and why? Why is iterating a 2D array row-by-row
+  faster than column-by-column? What is the amortized cost of `push` on a
+  doubling array, and why?
+- **Phase 3–4:** What happens, step by step, between `./prog` and the first
+  line of `main`? What does a page table do, and what is a TLB miss? How does
+  a mark-and-sweep collector find live objects?
+- **Phase 5–6:** What is a data race, and why is it undefined behaviour and
+  not just a wrong number? What does a pipeline stall cost, and what causes
+  one? (Graphics branch: what is a dot product geometrically, and why does a
+  4×4 matrix represent translation?)
+- **Phase 7–8:** What happens between typing a URL and the first byte of the
+  response? Why does TCP need sequence numbers and a three-way handshake? Why
+  is an LSM tree faster to write than a B-tree, and what does it pay for that?
+  What does Raft guarantee, and what can go wrong with a naive leader
+  election?
+
+---
+
+## 16. Reading Great Code
+
+Writers become good by reading. Programmers are the same, but most never do
+it deliberately. Reading strong codebases teaches what no book can: how real
+projects are structured, how experienced people name things and handle
+errors, which abstractions survive contact with millions of users, and what
+"good enough" looks like. It also makes you faster at the most common task
+in a real job, which is understanding code someone else wrote.
+
+### 16.1 How to read a codebase
+
+Reading a large codebase top to bottom doesn't work. Use this method:
+
+1. **Build it and run its tests first.** If you can't build it, you can't
+   experiment with it.
+2. **Pick one feature and trace it end to end.** For Redis: what happens from
+   the moment `SET key value` arrives on a socket until the reply is sent? For
+   a compiler: follow one expression from source text to machine code.
+3. **Use the debugger as a reading tool.** Set a breakpoint at the entry
+   point of your feature and step through. `bt` shows how you got there.
+4. **Read the data structures before the functions.** The structs and types
+   tell you what the program *is*; functions are what it does to them.
+5. **Use history.** `git log --follow file`, `git blame`, and the pull
+   requests behind changes explain *why* code looks the way it does.
+   Small projects with clean histories (chibicc is the best example) can be
+   read commit by commit, in the order they were written.
+6. **Write as you go:** a diagram of the main components and a list of
+   questions. Answer the questions by experiment (change something, rebuild,
+   see what breaks).
+7. **Make one small change.** Add a command, a flag, a log line. Changing code
+   is how you find out whether you understood it.
+
+### 16.2 The code-reading report
+
+After each phase's reading (§11), write a one- or two-page report in
+`READING.md`:
+
+- **Architecture:** a diagram of the main components and how data flows
+  between them.
+- **Three design decisions** you noticed, and *why* you think they were made.
+- **One technique to steal** for your own projects.
+- **One thing you'd do differently**, and why (this is where judgment grows).
+- **Your small change**, and what it taught you.
+
+Over two years these reports become a record of how your taste developed.
+They're also excellent interview material ("I read Redis's event loop and
+here's what I learned").
+
+### 16.3 The reading ladder
+
+Roughly in order of size. Each entry is paired with the project it
+illuminates; read it **after** your own version works, so you compare
+designs instead of copying one.
+
+| Phase | Codebase | Language | Read for |
+|---|---|---|---|
+| 1 | BusyBox `coreutils/wc.c` and `hexdump`, then GNU coreutils `wc.c` | C | the same tool written small (BusyBox) and industrial (GNU) |
+| 2 | Redis `sds.c` (strings) and `dict.c` (incremental-rehash hash table) | C | dslab: a production hash table and string type |
+| 2 | the stb libraries (`stb_ds.h`, `stb_image.h`) | C | single-header library design, API minimalism |
+| 3 | cJSON | C | your JSON parser compared with a widely used one |
+| 3 | two well-regarded open-source CHIP-8 emulators in C (pick ones with tests and active history) | C | CPU loop structure, quirk handling, frontend separation |
+| 4 | Lua 5.4 (`lvm.c`, `lgc.c`, `lparser.c`), and Wren (Nystrom's VM) | C | clox's design choices compared with two production VMs |
+| 4 | antirez's `kilo` | C | a complete editor in ~1,000 lines (before #19) |
+| 5 | Zig std: `array_list.zig`, `hash_map.zig`, `mem.zig`, `Io` | Zig | idiomatic Zig and comptime in practice |
+| 5 | TigerBeetle: `TIGER_STYLE.md` and one module | Zig | safety-focused engineering at production scale |
+| 6 | SameBoy or mGBA (Game Boy branch), **or** ssloy's *tinyrenderer* (graphics branch) | C / C++ | accurate emulation; a whole rasterizer in a few hundred lines |
+| 6 | {fmt} and Dear ImGui | C++ | modern C++ library design; immediate-mode UI |
+| 7 | Redis networking: `ae.c` (event loop), `networking.c` (RESP) | C | Redis-lite compared with the real thing |
+| 7 | tokio's `mini-redis`, then ripgrep | Rust | idiomatic async Rust; a fast, well-structured CLI |
+| 8 | chibicc, commit by commit | C | how a C compiler grows one feature at a time |
+| 8 | SQLite (`btree.c`, with its excellent comments and docs), musl libc | C | storage engines and a readable libc |
+| 8 | etcd's `raft` package or TigerBeetle's VSR | Go / Zig | consensus as production code |
+| 9 | xv6 (whole kernel, ~10k lines), then one Linux subsystem | C | a complete small OS, then a real one |
+| 9+ | LLVM (one pass), SerenityOS, DuckDB | C++ | very large, well-run C++ codebases |
+
+### 16.4 From reading to contributing
+
+Reading leads naturally to contributing, which is the fastest way to get
+feedback from experienced engineers (and the roadmap's Phase 6 goal):
+
+1. **Docs and typos**: low stakes, teaches the contribution process
+   (fork, branch, PR, review, CI).
+2. **Reproduce a reported bug** and add the information to the issue.
+3. **Fix a "good first issue"**, with a test.
+4. **Review other people's pull requests** in a project you know well; you
+   learn as much from reviewing as from being reviewed.
+5. **Own a small feature** end to end.
+
+Read the project's `CONTRIBUTING.md` first, match its style exactly, keep
+PRs small, and expect review comments. They are free mentoring.
