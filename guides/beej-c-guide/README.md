@@ -17,7 +17,7 @@ K.N. King's chapter-end exercise sets and cross-referenced with
 - `bgc/exercises-index.html` — one-page map: every chapter, its drills/exercises/project, time estimate, roadmap link.
 - `bgc.zip` — pristine upstream download (re-extract to reset).
 - `exercises_data_a.py` / `_b.py` / `_c.py` — all exercise/project content (chapters 2–12, 13–24, 25–41).
-- `inject_exercises.py` — inserts the sections into `bgc/*.html` (idempotent; skips already-injected files).
+- `inject_exercises.py`: inserts or replaces the sections (and their stylesheet) in `bgc/*.html`; re-running with unchanged data produces identical files.
 - `exercises_index.py` — regenerates `bgc/exercises-index.html` from the data files.
 
 ## Editing / regenerating

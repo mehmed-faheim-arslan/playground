@@ -5,7 +5,7 @@ chapter HTML files, and generate exercises-index.html.
 Content lives in exercises_data_{a,b,c}.py (chapter slug -> drills/exercises/project).
 Idempotent: skips files already containing the INJECT_MARK comment.
 """
-import html, importlib.util, sys
+import html, importlib.util, re, sys
 from pathlib import Path
 
 BASE = Path(__file__).parent
@@ -29,10 +29,9 @@ def render_chapter(slug, d):
     out = []
     out.append('<section class="local-exercises">')
     out.append(f"{MARK}")
-    out.append('<hr style="margin-top:3em"/>')
-    opt = ' <span class="opt-tag">(stretch chapter — optional)</span>' if d.get("optional") else ""
+    opt = ' <span class="opt-tag">(stretch chapter, optional)</span>' if d.get("optional") else ""
     out.append(f'<h2 data-number="x" id="exercises-projects">Exercises &amp; Projects{opt}</h2>')
-    out.append('<p><em>Locally added study companion for this chapter — not part of '
+    out.append('<p><em>Locally added study companion for this chapter, not part of '
                'Beej’s guide. Aligned with '
                '<a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">'
                'Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>). '
@@ -57,7 +56,7 @@ def render_chapter(slug, d):
 
     p = d.get("project")
     if p:
-        out.append(f'<h3 data-number="x.3" id="project">⭐ Project: {esc(p["name"])}</h3>')
+        out.append(f'<h3 data-number="x.3" id="project">Project: {esc(p["name"])}</h3>')
         out.append("<dl>")
         out.append(f'<dt>Time</dt><dd>{esc(p["time"])}</dd>')
         out.append(f'<dt>Roadmap link</dt><dd>{p["roadmap"]}</dd>')
@@ -78,15 +77,15 @@ def render_chapter(slug, d):
     elif d.get("note"):
         out.append(f'<h3 data-number="x.3">Note</h3><p>{d["note"]}</p>')
     else:
-        out.append("<p>No project in this chapter — the exercises above are the value.</p>")
+        out.append("<p>No project in this chapter; the exercises above are the focus.</p>")
 
     u = d.get("unlocked")
     if u:
-        out.append('<h3 data-number="x.4" id="unlocked-challenges">🔓 Unlocked: coding challenges</h3>')
+        out.append('<h3 data-number="x.4" id="unlocked-challenges">Unlocked: coding challenges</h3>')
         out.append('<p>These <a href="https://codingchallenges.fyi">codingchallenges.fyi</a> projects are now '
-                   'within reach — the same skills as this chapter, with ready-made test scripts on the site. '
+                   'within reach: the same skills as this chapter, with ready-made test scripts on the site. '
                    'Full spec at each link; must-be-capable-of summarized below. The roadmap rule applies: '
-                   '<strong>pull a challenge when its stage arrives — vending machine, not checklist.</strong></p>')
+                   '<strong>pull a challenge when its stage arrives. Treat the list as a menu, not a checklist.</strong></p>')
         for c in u:
             out.append(f'<div class="challenge"><h4>{esc(c["title"])} '
                        f'<small>(<a href="{c["url"]}">{c["url"].removeprefix("https://")}</a>)</small></h4>')
@@ -106,18 +105,20 @@ def render_chapter(slug, d):
     return "\n".join(out)
 
 CSS = """
-  section.local-exercises { background: #f6f3ee; border: 1px solid #d8cfc0;
-      border-radius: 6px; padding: 0.5em 1.2em 1em; margin: 2em 0; }
-  section.local-exercises h2 { border-bottom: 2px solid #b0a48e; padding-bottom: .2em; }
-  section.local-exercises h3 small { font-weight: normal; font-size: .75em; color: #666; }
-  section.local-exercises dt { font-weight: bold; float: left; clear: left; width: 8em; }
-  section.local-exercises dd { margin: 0 0 .3em 8.5em; }
-  .opt-tag { font-size: .6em; color: #8a6d3b; vertical-align: middle; }
-  .challenge { border-left: 3px solid #8a6d3b; background: #fbf9f4;
-      padding: .4em 1em .6em; margin: 1em 0; }
-  .challenge h4 { margin: .3em 0 .1em; }
-  .challenge h4 small { font-weight: normal; font-size: .75em; }
-  .challenge .cmeta { margin: 0 0 .5em; color: #666; font-size: .9em; }
+  /* local-exercises:start */
+  section.local-exercises { margin:2.4em 0; padding-top:.6em; border-top:2px solid currentColor; }
+  section.local-exercises h3 { font-size:.95em; letter-spacing:.04em; text-transform:uppercase; opacity:.75; }
+  section.local-exercises h3#project { font-size:1.1em; letter-spacing:0; text-transform:none; opacity:1;
+      padding-top:.8em; border-top:1px solid #d0d7de; }
+  section.local-exercises h3 small { font-weight:normal; text-transform:none; letter-spacing:0; }
+  section.local-exercises dt { font-weight:600; float:left; clear:left; width:8em; }
+  section.local-exercises dd { margin:0 0 .3em 8.5em; }
+  .opt-tag { font-size:.6em; opacity:.7; vertical-align:middle; font-weight:normal; }
+  .challenge { border-left:3px solid #d0d7de; padding:.1em 0 .1em 1em; margin:1em 0; }
+  .challenge h4 { margin:.3em 0 .1em; }
+  .challenge h4 small { font-weight:normal; font-size:.75em; }
+  .challenge .cmeta { margin:0 0 .5em; opacity:.7; font-size:.9em; }
+  /* local-exercises:end */
 """
 
 def strip_old(text):
@@ -139,7 +140,13 @@ def inject(slug, section_html):
     text = path.read_text(encoding="utf-8")
     text, stripped = strip_old(text)
     # Add CSS to the head (before first </style>)
-    if "section.local-exercises" not in text:
+    if "local-exercises:start" in text:      # refresh our marked stylesheet
+        text = re.sub(r"\n  /\* local-exercises:start \*/.*?/\* local-exercises:end \*/\n",
+                      lambda m: CSS, text, count=1, flags=re.S)
+    elif "\n  section.local-exercises {" in text:   # first restyle: our old block runs to </style>
+        i = text.find("\n  section.local-exercises {")
+        text = text[:i] + CSS + text[text.find("</style>", i):]
+    elif "section.local-exercises" not in text:
         text = text.replace("</style>", CSS + "</style>", 1)
     # Insert before the footer nav: the BG_NEW_CHAPTER comment + <hr><div ...center...
     anchor = '<hr><div style="text-align:center">'

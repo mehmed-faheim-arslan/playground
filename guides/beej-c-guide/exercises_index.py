@@ -23,7 +23,10 @@ CHAP_TITLES = {}  # filled from chapter files' first <h1>
 
 def chapter_title(slug):
     text = (BGC / slug).read_text(encoding="utf-8")
-    m = re.search(r"<h1[^>]*>(.*?)</h1>", text, re.S)
+    # real chapter headings carry data-number="N"; a CSS comment in Beej's page mentions
+    # "<h1 data-number>" in prose, which a looser pattern would match first
+    m = re.search(r'<h1 data-number="[^"]*"[^>]*>(.*?)</h1>', text, re.S) or \
+        re.search(r"<h1[^>]*>(.*?)</h1>", text, re.S)
     return strip_tags(m.group(1)).strip() if m else slug
 
 def main():
@@ -36,11 +39,11 @@ def main():
         p = d.get("project")
         parts = []
         if p:
-            parts.append(f'⭐ <strong>{html.escape(p["name"])}</strong>')
+            parts.append(f'Project: <strong>{html.escape(p["name"])}</strong>')
         u = d.get("unlocked", [])
         if u:
             names = ", ".join(f'<a href="{c["url"]}">{html.escape(c["title"])}</a>' for c in u)
-            parts.append(f'🔓 {names}')
+            parts.append(f'Challenges: {names}')
         if d.get("optional") and not p:
             parts.append('<em>stretch / optional</em>')
         if not parts:
@@ -53,7 +56,7 @@ def main():
             time = " · ".join(html.escape(c["time"]) for c in u)
             road = " · ".join(strip_tags(c["roadmap"]) for c in u)
         else:
-            time, road = "—", ""
+            time, road = "n/a", ""
         title = chapter_title(slug)
         opt = ' <span class="opt">optional</span>' if d.get("optional") else ""
         rows.append(f"""<tr>
@@ -70,31 +73,43 @@ def main():
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Exercises &amp; Projects Index — Beej's Guide to C (local companion)</title>
+  <title>Exercises &amp; Projects Index | Beej's Guide to C (local companion)</title>
   <style>
-    html {{ color: #1a1a1a; background-color: #fdfdfd; }}
-    body {{ margin: 0 auto; max-width: 60em; padding: 50px; line-height: 1.45; }}
-    h1 {{ border-bottom: 3px solid #b0a48e; padding-bottom: .2em; }}
-    table {{ border-collapse: collapse; width: 100%; font-size: .92em; }}
-    th, td {{ border: 1px solid #d8cfc0; padding: .45em .6em; vertical-align: top; text-align: left; }}
-    th {{ background: #f6f3ee; }}
-    tr:nth-child(even) td {{ background: #faf8f4; }}
-    .num {{ text-align: right; width: 2.5em; }}
-    .counts {{ color: #777; font-size: .85em; }}
-    .opt {{ font-size: .75em; color: #8a6d3b; }}
-    .time {{ white-space: nowrap; }}
-    .road {{ font-size: .85em; color: #555; }}
-    .box {{ background: #f6f3ee; border: 1px solid #d8cfc0; border-radius: 6px;
-           padding: .8em 1.2em; margin: 1.2em 0; }}
-    code {{ background: #eee; padding: 0 .3em; border-radius: 3px; }}
-    pre {{ background: #eee; padding: .8em; overflow-x: auto; border-radius: 4px; }}
-  </style>
+:root {{ --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#fff; --accent:#2f6fb3; --warn:#b42318; }}
+@media (prefers-color-scheme: dark) {{
+  :root {{ --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117; --warn:#ff7b72; }}
+}}
+html {{ background:var(--bg); color:var(--fg); }}
+body {{ margin:0 auto; max-width:62rem; padding:3rem 1.5rem 5rem;
+       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif; }}
+h1, h2, h3, h4 {{ line-height:1.25; font-weight:600; }}
+h1 {{ font-size:2rem; margin:.4rem 0 1.2rem; letter-spacing:-0.01em; }}
+h2 {{ font-size:1.35rem; margin:2.6rem 0 .8rem; }}
+h3 {{ font-size:1.1rem; margin:1.8rem 0 .4rem; }}
+h4 {{ font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:1.4rem 0 .4rem; }}
+a {{ color:var(--accent); text-decoration:none; }}
+a:hover {{ text-decoration:underline; }}
+code {{ font:.86em/1.5 ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; background:var(--code-bg);
+       padding:.1em .35em; border-radius:4px; font-variant-ligatures:none; }}
+pre {{ background:var(--code-bg); border:1px solid var(--line); border-radius:6px; padding:.9rem 1.1rem;
+      overflow-x:auto; font-size:.84rem; line-height:1.5; }}
+pre code {{ background:none; padding:0; font-size:inherit; line-height:inherit; }}
+table {{ border-collapse:collapse; width:100%; font-size:.92rem; margin:0 0 1.4rem; }}
+th, td {{ text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0; border-bottom:1px solid var(--line); }}
+th {{ font-weight:600; border-bottom-width:2px; }}
+.nav, .meta, .tier, .counts {{ color:var(--muted); font-size:.88rem; }}
+
+.box {{ margin:1.2rem 0; padding-left:1rem; border-left:3px solid var(--line); }}
+.opt {{ font-size:.75rem; color:var(--muted); }}
+.time {{ white-space:nowrap; }}
+.num {{ color:var(--muted); }}
+</style>
 </head>
 <body>
 <h1>Exercises &amp; Projects Index</h1>
 <p><strong>A locally added companion to <a href="index.html">Beej's Guide to C Programming</a>.</strong>
 Each chapter page has an <em>“Exercises &amp; Projects”</em> section at the bottom:
-short drills, one-sitting exercises, and — for key chapters — a ⭐ project with MVP,
+short drills, one-sitting exercises, and (for key chapters) a project with MVP,
 extensions, and done-when criteria. Content follows
 <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a>
 (the project-loop rules: MVP first, estimate every project, “compiles” ≠ finished,
@@ -103,12 +118,12 @@ README + tests + lessons learned, strict flags for the finishing pass).</p>
 <div class="box">
 <strong>Standard build line (roadmap §3):</strong>
 <pre>cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</pre>
-<strong>Playground workflow</strong> (roadmap §9): daily tries live in <code>~/_dev/playground</code> —
+<strong>Playground workflow</strong> (roadmap §9): daily tries live in <code>~/_dev/playground</code>:
 <code>make new PROJECT=name</code>, <code>make run PROJECT=name</code>, <code>make test PROJECT=name</code>.
 Stage projects that outgrow a try graduate to their own repo under <code>~/_dev/c/</code>.
 </div>
 
-<p>Chapters marked <span class="opt">optional</span> are stretch material — do the drills,
+<p>Chapters marked <span class="opt">optional</span> are stretch material; do the drills,
 skip the rest until a project needs them. Chapters 2–24 are the core path.</p>
 
 <table>
@@ -121,7 +136,7 @@ skip the rest until a project needs them. Chapters 2–24 are the core path.</p>
 <hr/>
 <p style="color:#777;font-size:.85em">Generated by exercises_index.py from exercises_data_{{a,b,c}}.py.
 Re-run after editing the data files: <code>python3 exercises_index.py</code> (the chapter sections
-themselves are injected by <code>inject_exercises.py</code>). Original guide © Beej — content used
+themselves are injected by <code>inject_exercises.py</code>). Original guide © Beej; content used
 per his distribution terms; all exercise content is locally written.</p>
 </body>
 </html>"""

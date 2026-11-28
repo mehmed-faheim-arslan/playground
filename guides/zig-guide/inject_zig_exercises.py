@@ -28,9 +28,9 @@ def esc(s):
 def render(d):
     out = []
     out.append('<div class="zig-exercises">')
-    opt = ' <span class="opt-tag">(stretch section — optional)</span>' if d.get("optional") else ""
+    opt = ' <span class="opt-tag">(stretch section, optional)</span>' if d.get("optional") else ""
     out.append(f'<h3 id="exercises-{MARK}">Exercises &amp; Projects{opt}</h3>')
-    out.append('<p><em>Locally added study companion for this section — not part of the '
+    out.append('<p><em>Locally added study companion for this section, not part of the '
                'official reference. Aligned with '
                '<a href="../../Programming%20%26%20Systems%20Roadmap%20v2.md">'
                'Programming &amp; Systems Roadmap v2</a> (map: '
@@ -51,7 +51,7 @@ def render(d):
 
     p = d.get("project")
     if p:
-        out.append(f'<h4>⭐ Project: {esc(p["name"])}</h4><dl>')
+        out.append(f'<h4>Project: {esc(p["name"])}</h4><dl>')
         out.append(f'<dt>Time</dt><dd>{esc(p["time"])}</dd>')
         out.append(f'<dt>Roadmap link</dt><dd>{p["roadmap"]}</dd>')
         out.append(f'<dt>Teaches</dt><dd>{esc(p["teaches"])}</dd>')
@@ -73,9 +73,9 @@ def render(d):
 
     u = d.get("unlocked")
     if u:
-        out.append("<h4>🔓 Unlocked: coding challenges (port cards)</h4>")
+        out.append("<h4>Unlocked: coding challenges (port cards)</h4>")
         out.append("<p>Your C guide already specced these; now port them. Same spec, "
-                   "new language — the test scripts on the site are language-neutral.</p>")
+                   "new language; the test scripts on the site are language-neutral.</p>")
         for c in u:
             out.append(f'<div class="challenge"><h5>{esc(c["title"])} '
                        f'<small>(<a href="{c["url"]}">{c["url"].removeprefix("https://")}</a>)</small></h5>')
@@ -94,17 +94,16 @@ def render(d):
     return "\n".join(out)
 
 CSS = """
-  div.zig-exercises { background: #f2f7f2; border: 1px solid #c3d4c3; border-radius: 6px;
-      padding: 0.4em 1.1em 1em; margin: 2.2em 0 1.2em; }
-  div.zig-exercises h3 { margin-top: 0.4em; border-bottom: 2px solid #9db89d; padding-bottom: .2em; }
-  div.zig-exercises h4 small, div.zig-exercises h5 small { font-weight: normal; font-size: .78em; color: #666; }
-  div.zig-exercises dt { font-weight: bold; float: left; clear: left; width: 8em; }
-  div.zig-exercises dd { margin: 0 0 .3em 8.5em; }
-  .opt-tag { font-size: .65em; color: #6a7d3a; vertical-align: middle; }
-  .challenge { border-left: 3px solid #6a7d3a; background: #fbfdf7;
-      padding: .3em 1em .5em; margin: .9em 0; }
-  .challenge h5 { margin: .3em 0 .1em; }
-  .challenge .cmeta { margin: 0 0 .4em; color: #666; font-size: .88em; }
+  div.zig-exercises { margin:2.4em 0 1.2em; padding-top:.6em; border-top:2px solid currentColor; }
+  div.zig-exercises h3 { margin-top:.6em; }
+  div.zig-exercises h4 { font-size:.85em; letter-spacing:.05em; text-transform:uppercase; opacity:.7; margin:1.4em 0 .3em; }
+  div.zig-exercises h4 small, div.zig-exercises h5 small { font-weight:normal; text-transform:none; letter-spacing:0; }
+  div.zig-exercises dt { font-weight:600; float:left; clear:left; width:8em; }
+  div.zig-exercises dd { margin:0 0 .3em 8.5em; }
+  .opt-tag { font-size:.7em; opacity:.7; vertical-align:middle; font-weight:normal; }
+  .challenge { border-left:3px solid #d0d7de; padding:.1em 0 .1em 1em; margin:.9em 0; }
+  .challenge h5 { margin:.3em 0 .1em; }
+  .challenge .cmeta { margin:0 0 .4em; opacity:.7; font-size:.88em; }
 """
 
 H2_RE = re.compile(r'<h2 id="[^"]+"')
@@ -112,7 +111,8 @@ H2_RE = re.compile(r'<h2 id="[^"]+"')
 def strip_old(text):
     # Blocks are always inserted right before an '<h2 id=' (preceded by our
     # separator), so strip from the block open div up to that separator.
-    pat = re.compile(r'\n?<div class="zig-exercises">.*?(?=\n\n\n      <h2 id=")', re.S)
+    # (the separator is consumed too, so re-injection is byte-for-byte idempotent)
+    pat = re.compile(r'<div class="zig-exercises">.*?\n\n\n      (?=<h2 id=")', re.S)
     while True:
         text2 = pat.sub("", text, count=1)
         if text2 == text:
@@ -135,6 +135,8 @@ def main():
     text = REF.read_text(encoding="utf-8")
     if "div.zig-exercises" not in text:
         text = text.replace("</head>", "<style>" + CSS + "</style>\n</head>", 1)
+    else:   # refresh our injected stylesheet (CSS contains no '<')
+        text = re.sub(r"<style>[^<]*div\.zig-exercises[^<]*</style>", lambda m: "<style>" + CSS + "</style>", text, count=1)
     text = strip_old(text)
     ok, fail = [], []
     for sid, d in data.items():
