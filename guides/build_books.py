@@ -12,6 +12,8 @@ Authoring conventions inside chapter Markdown:
     :::why / :::watch / :::tip / :::std   ...   :::     callouts (std = industry standard)
     ```cpp  ```rust  ```zig             code (checked by verify_books.py)
     ```cpp-err / -nocheck / -frag       intentionally failing / not checked / fragment
+    :::good Rule text  ```zig-avoid ...``` ```zig-prefer ...```  why  :::   good-practice idiom
+    1. Step text. *Check: how to verify*   project build steps
     ## Exercises & Projects             everything after this heading is boxed
     ### ⭐ Project: Name                 picked up by the index and the map
 
@@ -44,7 +46,7 @@ BOOKS = {
 }
 
 CALLOUT_RE = re.compile(r"^:::(why|watch|tip|std)\s*$(.*?)^:::\s*$", re.M | re.S)
-FENCE_TAG_RE = re.compile(r"^```([a-z]+)(?:-(err|nocheck|frag))?\s*$", re.M)
+FENCE_TAG_RE = re.compile(r"^```([a-z]+)(?:-(err|nocheck|frag|avoid|prefer))?\s*$", re.M)
 
 
 def inline(title):
@@ -71,8 +73,15 @@ def nest_lists(md_text):
     return "\n".join(out)
 
 
+GOOD_RE = re.compile(r"^:::good[ \t]+(.+?)\s*$(.*?)^:::\s*$", re.M | re.S)
+
+
 def preprocess(md_text):
     md_text = nest_lists(md_text)
+    # :::good Rule  ...  :::   ->  a good-practice block (same look as the C guide's)
+    md_text = GOOD_RE.sub(
+        lambda m: f'<div class="practice" markdown="1">\n<p class="practice-rule" markdown="1">{m.group(1)}</p>\n\n'
+                  f'{m.group(2).strip()}\n\n</div>', md_text)
     md_text = CALLOUT_RE.sub(
         lambda m: f'<div class="{m.group(1)}" markdown="1">\n{m.group(2).strip()}\n\n</div>', md_text)
     # ```cpp-err -> ```cpp-err stays as language class "cpp-err"; fenced_code keeps it.
@@ -88,8 +97,13 @@ def render_md(md_text):
     out = re.sub(r'<code class="language-([a-z]+)-(?:nocheck|frag)">',
                  r'<code class="language-\1">', out)
     out = re.sub(r"<h3>⭐ (Project:[^<]*)</h3>", r'<h3 class="project">\1</h3>', out)
+    out = re.sub(r'<pre><code class="language-([a-z0-9+]+)-(avoid|prefer)">(.*?)</code></pre>',
+                 lambda m: (f'<div class="practice-{m.group(2)}"><span class="practice-label">{m.group(2).title()}</span>'
+                            + _code_block(False, m.group(1), html.unescape(m.group(3)), number=False) + "</div>"),
+                 out, flags=re.S)
     out = re.sub(r'(<pre(?: class="err")?>)<code class="language-([a-z0-9+]+)">(.*?)</code></pre>',
                  _highlight, out, flags=re.S)
+    out = re.sub(r"<em>Check: (.*?)</em>", r'<br/><span class="verify">Check: \1</span>', out)
     out = re.sub(r'<pre><code>(.*?)</code></pre>',      # untagged blocks (program output etc.)
                  lambda m: _code_block(False, "text", html.unescape(m.group(1))), out, flags=re.S)
     return out.replace("⭐ ", "").replace(" ⭐", "").replace("⭐", "")   # markers are for parsing only
@@ -113,7 +127,7 @@ def _highlight(m):
     return _code_block("err" in m.group(1), m.group(2), html.unescape(m.group(3)))
 
 
-def _code_block(err, lang, body):
+def _code_block(err, lang, body, number=True):
     """Render one code block as Pandoc-style markup (the same structure Beej's guide
     uses), highlighted by Pygments; complete programs are line-numbered."""
     _BLOCK[0] += 1
@@ -129,7 +143,7 @@ def _code_block(err, lang, body):
     # Pandoc puts the newline *between* line spans; Pygments puts it inside them
     out = re.sub(r'\n</span>(?=<span id="|$)', '</span>\n', out).rstrip("\n")
     out = re.sub(rf'<span id="({cb}-\d+)">', r'<span id="\1"><a href="#\1" aria-hidden="true" tabindex="-1"></a>', out)
-    numbered = _is_program(lang, body)
+    numbered = number and _is_program(lang, body)
     classes = ["sourceCode"] + (["numberSource"] if numbered else []) + [lang] + (["numberLines"] if numbered else []) \
         + (["err"] if err else [])
     return (f'<div class="sourceCode" id="{cb}"><pre class="{' '.join(classes)}">'

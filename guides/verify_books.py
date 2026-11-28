@@ -22,7 +22,7 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
 DIRS = {"cpp": "cpp-guide", "rust": "rust-guide", "zig": "zig-guide"}
-FENCE = re.compile(r"^```([a-z]+)(?:-(err|nocheck|frag))?[ \t]*\n(.*?)^```", re.M | re.S)
+FENCE = re.compile(r"^```([a-z]+)(?:-(err|nocheck|frag|avoid|prefer))?[ \t]*\n(.*?)^```", re.M | re.S)
 RUSTC = ["mise", "exec", "rust@1.100.1", "--", "rustc"]
 
 
@@ -82,7 +82,7 @@ def main():
                     continue
                 line = text[:m.start()].count("\n") + 1
                 where = f"{md.relative_to(ROOT)}:{line}"
-                if tag in ("nocheck", "frag"):
+                if tag in ("nocheck", "frag", "avoid", "prefer"):
                     skipped += 1
                 elif tag == "err" or entry(lang, code):
                     jobs.append((lang, tag, code, where, tmp))
