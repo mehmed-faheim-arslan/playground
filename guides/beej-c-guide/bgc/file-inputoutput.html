@@ -1282,6 +1282,28 @@
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects</h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Check every I/O call and report errors with the file name and the reason.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">FILE</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fopen</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="s">"rb"</span><span class="p">);</span>
+<span class="n">fread</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">);</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">FILE</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fopen</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="s">"rb"</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">f</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"hexview: %s: %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">strerror</span><span class="p">(</span><span class="n">errno</span><span class="p">));</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">EXIT_FAILURE</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="kt">size_t</span><span class="w"> </span><span class="n">got</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fread</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">got</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">ferror</span><span class="p">(</span><span class="n">f</span><span class="p">))</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* read error, not just EOF */</span><span class="w"> </span><span class="p">}</span></code></pre></div>
+<p class="practice-why">Files go missing, permissions fail, disks fill up (CERT ERR33-C). Users need to know which file and why.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Close what you open on every path, and check <code>fclose</code> after writing.</p>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fclose</span><span class="p">(</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">perror</span><span class="p">(</span><span class="s">"write failed"</span><span class="p">);</span><span class="w">   </span><span class="cm">/* buffered data may not have reached the disk */</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">EXIT_FAILURE</span><span class="p">;</span>
+<span class="p">}</span></code></pre></div>
+<p class="practice-why">Writes are buffered; <code>fclose</code> is where a full disk finally reports an error (CERT FIO42-C).</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Write a program that opens a file for reading that doesn't exist; print <code>errno</code>'s meaning with <code>perror()</code> or <code>strerror(errno)</code>. Never check <code>fopen</code> with a bare <code>if (!f)</code> and silence. Say <em>why</em> it failed.</li>
@@ -1306,6 +1328,15 @@
 <li>Read fixed-size chunks (e.g. 16 bytes) in a loop until short read or EOF.</li>
 <li>Per chunk print: the offset in hex (8 digits, zero-padded), the bytes in hex (two digits each, aligned), then the printable ASCII (bytes 32–126) with <code>.</code> for the rest.</li>
 <li>Handle: missing file (clear <code>perror</code> message, nonzero exit), empty file (print nothing, exit 0), reads that aren't a multiple of 16 (last row partially filled).</li>
+</ol>
+<p><strong>Build it step by step</strong> (commit after each step; don't start the next until the check passes):</p><ol class="steps">
+<li>Write the spec from the roadmap (§4) into the README; create the test files: empty, 1 byte, 15, 16 and 17 bytes, 1 MB random.<br/><span class="verify">Check: <code>ls -l tests/</code> shows all six files.</span></li>
+<li>Open the file from <code>argv[1]</code>; read it in 16-byte chunks with <code>fread</code>; print the total byte count.<br/><span class="verify">Check: The count matches <code>wc -c</code> for every test file.</span></li>
+<li>Print each chunk as hex pairs, grouped like <code>xxd</code>.<br/><span class="verify">Check: The hex part matches <code>xxd</code> by eye.</span></li>
+<li>Add the offset column and the ASCII column (dots for non-printable bytes), padding the last short line.<br/><span class="verify">Check: <code>diff &lt;(xxd f) &lt;(./hexview f)</code> is empty for every test file.</span></li>
+<li>Handle errors: no argument, missing file, a directory, an unreadable file.<br/><span class="verify">Check: Each prints a message with the file name to stderr; exit codes are 2 (usage) or 1.</span></li>
+<li>Write <code>tests/run.sh</code> that runs every comparison and prints PASS/FAIL.<br/><span class="verify">Check: The script prints only PASS.</span></li>
+<li>Finish with the strict flags and sanitizers; complete the README.<br/><span class="verify">Check: Zero warnings, sanitizer-clean, estimate vs actual recorded.</span></li>
 </ol>
 <p><strong>Extensions (pick one or more after the MVP works):</strong></p><ul>
 <li>Configurable row width: prompt the user for 8/16/32.</li>

@@ -1922,6 +1922,25 @@
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects</h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Parenthesize macro parameters and the whole body.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cp">#define SQUARE(x) x * x       </span><span class="cm">/* SQUARE(1 + 2) is 5 */</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cp">#define SQUARE(x) ((x) * (x))</span></code></pre></div>
+<p class="practice-why">Macros substitute text; without parentheses, operator precedence rearranges the expression.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Prefer <code>static inline</code> functions, <code>enum</code> and <code>const</code> over macros.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cp">#define MAX(a, b) ((a) &gt; (b) ? (a) : (b))   </span><span class="cm">/* MAX(i++, j) increments twice */</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">max_int</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></code></pre></div>
+<p class="practice-why">Functions evaluate arguments once, have types, and show up in the debugger.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Wrap multi-statement macros in <code>do { ... } while (0)</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cp">#define LOG_AND_FAIL(msg) fprintf(stderr, msg); return -1</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cp">#define LOG_AND_FAIL(msg) do { fprintf(stderr, "%s\n", msg); return -1; } while (0)</span></code></pre></div>
+<p class="practice-why">Otherwise <code>if (x) LOG_AND_FAIL("x");</code> only guards the first statement.</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Predict, run: <code>#define SQR(x) x * x</code> then <code>SQR(3+4)</code>. Expand by hand (text substitution!) and explain the wrong answer. Fix with parenthesization, and write the rule: parenthesize the macro body <em>and</em> every parameter.</li>

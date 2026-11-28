@@ -1316,6 +1316,22 @@
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects</h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Use <code>size_t</code> for sizes and <code>ptrdiff_t</code> for pointer differences.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">int</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">start</span><span class="p">;</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">ptrdiff_t</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">start</span><span class="p">;</span></code></pre></div>
+<p class="practice-why"><code>int</code> may be too small on 64-bit systems; the standard types are the right width by definition.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Only form pointers inside an array or one past its end.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w"> </span><span class="n">p</span><span class="o">--</span><span class="p">)</span><span class="w">   </span><span class="cm">/* p = a - 1 at the end: undefined */</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="o">--</span><span class="n">p</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/* use *p */</span>
+<span class="p">}</span></code></pre></div>
+<p class="practice-why">Even computing <code>a - 1</code> is undefined behavior; one-past-the-end is the only allowed out-of-range pointer.</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>For <code>int a[5]; int *p = a;</code> print <code>p</code>, <code>p+1</code>, <code>p+2</code>. Then do the same with <code>char c[5]; char *q = c;</code>. Explain why the addresses differ by 4 vs 1: pointer arithmetic is scaled by the pointed-to type.</li>

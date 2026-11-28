@@ -1334,6 +1334,23 @@
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects</h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Check <code>argc</code> before using <code>argv</code>, and print usage to stderr.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">FILE</span><span class="w"> </span><span class="o">*</span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fopen</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="s">"rb"</span><span class="p">);</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">argc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">fprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"usage: %s FILE</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+<span class="p">}</span></code></pre></div>
+<p class="practice-why">Missing arguments otherwise dereference a null pointer. Exit code 2 for usage errors is the Unix convention.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Use <code>EXIT_SUCCESS</code>/<code>EXIT_FAILURE</code> and <code>getopt</code> for options.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">strcmp</span><span class="p">(</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="s">"-n"</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">...</span><span class="w">   </span><span class="cm">/* hand-parsing every combination */</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">int</span><span class="w"> </span><span class="n">opt</span><span class="p">;</span>
+<span class="k">while</span><span class="w"> </span><span class="p">((</span><span class="n">opt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">getopt</span><span class="p">(</span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="n">argv</span><span class="p">,</span><span class="w"> </span><span class="s">"n:s:"</span><span class="p">))</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">-1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></code></pre></div>
+<p class="practice-why"><code>getopt</code> (POSIX) gives users the option syntax they expect (<code>-n4</code>, <code>-n 4</code>, <code>--</code>).</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Print <code>argc</code> and every <code>argv[i]</code> (including index 0). Run with: no args, one arg containing spaces (quoted), an empty-string arg. Understand why <code>argv[argc] == NULL</code> lets you loop without counting.</li>
@@ -1356,6 +1373,12 @@
 <li>Usage: <code>hexview [-c COLS] [-s SKIP] [-l LEN] [FILE]</code>; no FILE (or <code>-</code>) reads stdin.</li>
 <li><code>-c</code> sets bytes per row (default 16, must be 1–64), <code>-s</code> skips N bytes before dumping, <code>-l</code> dumps at most N bytes.</li>
 <li>Bad flag, bad value, or missing file → one-line message to <b>stderr</b>, usage to stderr, exit 1. Successful run exits 0. <code>-h</code> prints usage to stdout, exit 0.</li>
+</ol>
+<p><strong>Build it step by step</strong> (commit after each step; don't start the next until the check passes):</p><ol class="steps">
+<li>List the flags to support (<code>-n</code>, <code>-s</code>, <code>-c</code>) and their exact <code>xxd</code> meanings in the README.<br/><span class="verify">Check: The README has a flags table.</span></li>
+<li>Replace hand-parsed arguments with a <code>getopt</code> loop; keep the old behaviour as the default.<br/><span class="verify">Check: All previous <code>xxd</code> comparisons still pass.</span></li>
+<li>Implement each flag, one at a time, adding test cases for each to <code>tests/run.sh</code>.<br/><span class="verify">Check: <code>diff</code> against <code>xxd</code> with the same flags is empty.</span></li>
+<li>Reject invalid values (negative lengths, non-numbers) with a usage message and exit code 2.<br/><span class="verify">Check: Every invalid combination you can think of fails cleanly.</span></li>
 </ol>
 <p><strong>Extensions (pick one or more after the MVP works):</strong></p><ul>
 <li><code>-e little|big</code> for 16-bit unit display, like <code>xxd -e</code>? (Skip if it fights you; note it as a known gap in the README.)</li>

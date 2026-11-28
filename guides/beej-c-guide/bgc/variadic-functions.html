@@ -1158,6 +1158,21 @@
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects <span class="opt-tag">(stretch chapter, optional)</span></h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Let the compiler check your printf-like functions.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">void</span><span class="w"> </span><span class="nf">log_msg</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">fmt</span><span class="p">,</span><span class="w"> </span><span class="p">...);</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">void</span><span class="w"> </span><span class="nf">log_msg</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">fmt</span><span class="p">,</span><span class="w"> </span><span class="p">...)</span><span class="w"> </span><span class="n">__attribute__</span><span class="p">((</span><span class="n">format</span><span class="p">(</span><span class="n">printf</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)));</span></code></pre></div>
+<p class="practice-why">GCC and Clang then warn about mismatched format strings exactly as they do for <code>printf</code>.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Every <code>va_start</code> has a matching <code>va_end</code>; prefer non-variadic APIs.</p>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">va_list</span><span class="w"> </span><span class="n">ap</span><span class="p">;</span>
+<span class="n">va_start</span><span class="p">(</span><span class="n">ap</span><span class="p">,</span><span class="w"> </span><span class="n">fmt</span><span class="p">);</span>
+<span class="n">vfprintf</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="n">fmt</span><span class="p">,</span><span class="w"> </span><span class="n">ap</span><span class="p">);</span>
+<span class="n">va_end</span><span class="p">(</span><span class="n">ap</span><span class="p">);</span></code></pre></div>
+<p class="practice-why">Variadic arguments have no type checking; use them only for formatting-style APIs.</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Write <code>double average(int n, ...)</code> that takes a count then <code>n</code> doubles. Predict what garbage you get if the caller passes ints instead, then actually do it (in a throwaway file) and see. The va_arg type must match exactly what was passed: the rule.</li>

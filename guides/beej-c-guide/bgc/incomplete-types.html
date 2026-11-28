@@ -1117,6 +1117,18 @@
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects <span class="opt-tag">(stretch chapter, optional)</span></h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Hide a module's representation behind an opaque pointer.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cm">/* header exposes every field; callers poke at them */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">dynarray</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="n">cap</span><span class="p">;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cm">/* header */</span>
+<span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">dynarray</span><span class="w"> </span><span class="n">dynarray</span><span class="p">;</span>
+<span class="n">dynarray</span><span class="w"> </span><span class="o">*</span><span class="nf">da_new</span><span class="p">(</span><span class="kt">void</span><span class="p">);</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">da_free</span><span class="p">(</span><span class="n">dynarray</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">);</span>
+<span class="cm">/* the struct definition lives only in dynarray.c */</span></code></pre></div>
+<p class="practice-why">Callers can't break your invariants or depend on the layout, so you can change it without breaking them.</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Forward-declare <code>struct vec;</code> in a header with only function declarations: the type is incomplete there and complete in the <code>.c</code>. Show <code>sizeof(struct vec)</code> fails in client code but works inside <code>vec.c</code>. This is your dynarray's final form: true information hiding.</li>

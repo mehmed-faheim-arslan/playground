@@ -19,7 +19,37 @@ def load_data():
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
         data.update(m.DATA)
+    spec = importlib.util.spec_from_file_location("exercises_practice", BASE / "exercises_practice.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    for slug, items in m.PRACTICE.items():
+        data[slug]["practice"] = items
+    for slug, steps in m.STEPS.items():
+        data[slug]["project"]["steps"] = steps
     return data
+
+
+def _hl_c(code):
+    """Highlight a C snippet with Pygments (same token classes the books use)."""
+    from pygments import highlight
+    from pygments.formatters import HtmlFormatter
+    from pygments.lexers import CLexer
+    return highlight(code, CLexer(), HtmlFormatter(nowrap=True)).rstrip("\n")
+
+
+def render_practice(items):
+    """Good-practice idioms: rule, avoid/prefer code, and the reason."""
+    out = ['<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>']
+    for it in items:
+        out.append('<div class="practice">')
+        out.append(f'<p class="practice-rule">{it["rule"]}</p>')
+        for label, key in (("Avoid", "avoid"), ("Prefer", "prefer")):
+            if it.get(key):
+                out.append(f'<div class="practice-{key}"><span class="practice-label">{label}</span>'
+                           f'<pre class="sourceCode c"><code class="sourceCode c">{_hl_c(it[key])}</code></pre></div>')
+        out.append(f'<p class="practice-why">{it["why"]}</p>')
+        out.append("</div>")
+    return out
 
 def esc(s):
     return html.escape(s, quote=False)
@@ -40,6 +70,9 @@ def render_chapter(slug, d):
     out.append('<pre class="sourceCode bash"><code class="sourceCode bash">'
                'cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined '
                '-o program src/main.c</code></pre>')
+
+    if d.get("practice"):
+        out.extend(render_practice(d["practice"]))
 
     if d.get("drills"):
         out.append('<h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>')
@@ -67,6 +100,12 @@ def render_chapter(slug, d):
         for s in p["mvp"]:
             out.append(f"<li>{s}</li>")
         out.append("</ol>")
+        if p.get("steps"):
+            out.append('<p><strong>Build it step by step</strong> (commit after each step; '
+                       "don't start the next until the check passes):</p><ol class=\"steps\">")
+            for step, verify in p["steps"]:
+                out.append(f'<li>{step}<br/><span class="verify">Check: {verify}</span></li>')
+            out.append("</ol>")
         out.append("<p><strong>Extensions (pick one or more after the MVP works):</strong></p><ul>")
         for s in p["extensions"]:
             out.append(f"<li>{s}</li>")

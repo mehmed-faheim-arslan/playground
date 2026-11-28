@@ -1220,6 +1220,22 @@
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects</h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Cast to <code>unsigned char</code> before calling <code>&lt;ctype.h&gt;</code> functions.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">isdigit</span><span class="p">(</span><span class="n">c</span><span class="p">))</span><span class="w"> </span><span class="p">...</span><span class="w">           </span><span class="cm">/* c is a plain char */</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">isdigit</span><span class="p">((</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="p">)</span><span class="n">c</span><span class="p">))</span><span class="w"> </span><span class="p">...</span></code></pre></div>
+<p class="practice-why">Passing a negative value other than <code>EOF</code> is undefined behavior, and plain <code>char</code> may be negative.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Parse numbers with <code>strtol</code> and check <code>errno</code> and the end pointer; never <code>atoi</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">atoi</span><span class="p">(</span><span class="n">s</span><span class="p">);</span><span class="w">       </span><span class="cm">/* "12abc" -&gt; 12, "abc" -&gt; 0, overflow -&gt; undefined */</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="n">errno</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">end</span><span class="p">;</span>
+<span class="kt">long</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">strtol</span><span class="p">(</span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">end</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">errno</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">ERANGE</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">*</span><span class="n">end</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="sc">'\0'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* not a valid number */</span><span class="w"> </span><span class="p">}</span></code></pre></div>
+<p class="practice-why"><code>atoi</code> can't report errors at all.</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Implement by hand, then compare against libc: <code>my_strncpy</code>, <code>my_strncat</code>, <code>my_strchr</code>, <code>my_strstr</code> (naive O(n·m) is fine). Write one test each against the real function on tricky inputs: empty strings, needle longer than haystack, match at the very end.</li>
@@ -1242,6 +1258,13 @@
 <li>Extend contact book v0 with <code>save</code> (write CSV) and automatic <code>load</code> at startup.</li>
 <li>CSV format: <code>name,phone,email</code> one per line; names/emails with commas must be quoted per your ch. 21 CSV reader: reuse that code.</li>
 <li>Round-trip guarantee: add 3 contacts, save, quit, relaunch, list: identical output. Corrupt one line in the file by hand; the loader must report the line number and continue with the rest.</li>
+</ol>
+<p><strong>Build it step by step</strong> (commit after each step; don't start the next until the check passes):</p><ol class="steps">
+<li>Define the contact struct and the file format (one contact per line, fields separated by a character that can't appear in them) in the README.<br/><span class="verify">Check: The format is written down before any code.</span></li>
+<li>Implement add and list in memory.<br/><span class="verify">Check: Adding three contacts and listing them works.</span></li>
+<li>Implement save: write every contact to a temporary file, then <code>rename</code> it over the real one.<br/><span class="verify">Check: Killing the program during a save never leaves a half-written file.</span></li>
+<li>Implement load on startup, parsing each line and rejecting malformed ones with a line number.<br/><span class="verify">Check: Add, quit, restart, list shows the same contacts; a corrupted line produces a clear error.</span></li>
+<li>Add search by name (case-insensitive) and delete.<br/><span class="verify">Check: The scripted test session matches the expected output.</span></li>
 </ol>
 <p><strong>Extensions (pick one or more after the MVP works):</strong></p><ul>
 <li>Sort order preserved across saves (save sorted; or store an order field).</li>

@@ -1576,6 +1576,32 @@
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects</h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Initialize every variable where you declare it.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">int</span><span class="w"> </span><span class="n">total</span><span class="p">;</span>
+<span class="cm">/* ... */</span>
+<span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">int</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></code></pre></div>
+<p class="practice-why">Reading an uninitialized local is undefined behavior (CERT EXP33-C) and the bug often hides until optimization changes.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Declare one variable per line, at first use, in the smallest scope.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">q</span><span class="p">;</span><span class="w">      </span><span class="cm">/* q is an int, not a pointer */</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="p">;</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span></code></pre></div>
+<p class="practice-why">The <code>*</code> binds to the name, not the type; one per line removes the trap. Loop-scoped counters can't leak out of the loop.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Name your constants instead of scattering magic numbers.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">len</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">4096</span><span class="p">)</span><span class="w"> </span><span class="p">...</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">enum</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">MAX_LINE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4096</span><span class="w"> </span><span class="p">};</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">len</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">MAX_LINE</span><span class="p">)</span><span class="w"> </span><span class="p">...</span></code></pre></div>
+<p class="practice-why">A named constant documents intent and changes in one place.</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Predict the output, then run: <code>int a = 7, b = 2; printf(&quot;%d %d\n&quot;, a/b, a%b);</code></li>
@@ -1600,6 +1626,14 @@
 <li>Menu loop: convert decimal → binary, → hex, or → octal, or quit.</li>
 <li>Read an unsigned integer (reject non-numeric input and re-prompt; do not loop forever on garbage).</li>
 <li>Print each conversion labeled and aligned. Implement conversions with loops, not printf format tricks (the bit work pays off later).</li>
+</ol>
+<p><strong>Build it step by step</strong> (commit after each step; don't start the next until the check passes):</p><ol class="steps">
+<li>Write the README spec (what it converts, the input rules, the output format) and your time estimate.<br/><span class="verify">Check: The README has no placeholder text left.</span></li>
+<li>Read one unsigned integer with <code>scanf</code>; on bad input, clear the rest of the line and ask again.<br/><span class="verify">Check: <code>abc</code>, <code>12x</code>, an empty line and Ctrl-D never loop forever or crash.</span></li>
+<li>Write decimal to binary with a loop (repeated division, or test each bit from the top).<br/><span class="verify">Check: 0, 1, 255, 256 and <code>UINT_MAX</code> match Python's <code>bin()</code>.</span></li>
+<li>Add octal and hexadecimal, sharing one function that takes the base.<br/><span class="verify">Check: The same numbers match <code>printf '%o %x'</code>.</span></li>
+<li>Add the menu loop and labelled, aligned output.<br/><span class="verify">Check: A scripted session (<code>./conv &lt; tests/in.txt | diff - tests/expected.txt</code>) passes.</span></li>
+<li>Finish: compile with the strict flags and sanitizers, then fill in lessons learned and estimate vs actual.<br/><span class="verify">Check: Zero warnings, sanitizer-clean, README complete.</span></li>
 </ol>
 <p><strong>Extensions (pick one or more after the MVP works):</strong></p><ul>
 <li>Support conversions <em>from</em> binary/hex/octal back to decimal (write your own parser, not <code>strtol</code>: that's chapter 15).</li>

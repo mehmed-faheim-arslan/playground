@@ -1135,6 +1135,33 @@
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects</h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Every header has a guard and includes what it uses.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cm">/* dynarray.h */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">dynarray</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">;</span><span class="w"> </span><span class="p">};</span><span class="w">   </span><span class="cm">/* no guard; needs stddef.h but doesn't include it */</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cp">#ifndef DYNARRAY_H</span>
+<span class="cp">#define DYNARRAY_H</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stddef.h&gt;</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">dynarray</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="n">cap</span><span class="p">;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">da_push</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">dynarray</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">value</span><span class="p">);</span>
+
+<span class="cp">#endif</span></code></pre></div>
+<p class="practice-why">A header should compile on its own and be safe to include twice.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Prefix public names, make everything else <code>static</code>, and keep definitions out of headers.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cm">/* in a header */</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">push</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cm">/* header */</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">da_push</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">dynarray</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">value</span><span class="p">);</span>
+<span class="cm">/* .c file */</span>
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">grow</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">dynarray</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></code></pre></div>
+<p class="practice-why">C has one global namespace: prefixes prevent collisions, and definitions in headers break the one-definition rule when included twice.</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Take a 150-line single-file program, split into <code>.h</code>/<code>.c</code> pairs mechanically. Compile: <code>cc -std=c17 -Wall -Wextra -Wpedantic -c main.c foo.c</code> then link the <code>.o</code>s. List every step the compiler+linker did.</li>
@@ -1157,6 +1184,12 @@
 <li>Layout: <code>include/vec.h</code> (types + function declarations only), <code>src/vec.c</code>, <code>src/main.c</code> (the ch. 12 test driver, unchanged), <code>Makefile</code>, <code>README.md</code>.</li>
 <li>Header has include guards and includes every header its own declarations need (<code>&lt;stddef.h&gt;</code> for <code>size_t</code>).</li>
 <li>Makefile builds a <code>libvec.a</code> and links the test binary against it. <code>make clean &amp;&amp; make</code> from scratch must work on a machine with only <code>cc</code> and <code>make</code>.</li>
+</ol>
+<p><strong>Build it step by step</strong> (commit after each step; don't start the next until the check passes):</p><ol class="steps">
+<li>Move dynarray into <code>dynarray.c</code>/<code>dynarray.h</code> and the tests into <code>test_dynarray.c</code>.<br/><span class="verify">Check: The tests still pass.</span></li>
+<li>Write a Makefile that builds <code>libdynarray.a</code> and links the tests against it, with dependency tracking.<br/><span class="verify">Check: Touching <code>dynarray.h</code> rebuilds both objects; touching only the test rebuilds only the test.</span></li>
+<li>Make every helper <code>static</code>, prefix every public name, add a header guard.<br/><span class="verify">Check: <code>nm libdynarray.a</code> shows only <code>da_</code>-prefixed global symbols.</span></li>
+<li>Use the library from a second program (your word counter or hexview).<br/><span class="verify">Check: The second program builds against the library without copying its source.</span></li>
 </ol>
 <p><strong>Extensions (pick one or more after the MVP works):</strong></p><ul>
 <li>Add a <code>make test</code> target that runs the binary under ASan/UBSan (mirrors the playground's <code>make test</code> idea).</li>

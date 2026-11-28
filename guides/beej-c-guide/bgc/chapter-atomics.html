@@ -1787,6 +1787,15 @@ thread2()
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects <span class="opt-tag">(stretch chapter, optional)</span></h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Use atomics (not <code>volatile</code>) for flags and counters shared between threads.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">volatile</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">done</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdatomic.h&gt;</span>
+<span class="kt">atomic_int</span><span class="w"> </span><span class="n">done</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="n">atomic_store</span><span class="p">(</span><span class="o">&amp;</span><span class="n">done</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span></code></pre></div>
+<p class="practice-why">Only atomics give indivisible operations and ordering between threads. Start with the default (sequentially consistent) ordering; relax it only with a reason.</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Fix the chapter-39 race with <code>atomic_int counter</code> and <code>atomic_fetch_add(&amp;counter, 1)</code>: stable totals, no mutex. Contrast code size and timing with the locked version.</li>

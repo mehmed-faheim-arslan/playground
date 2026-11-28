@@ -1139,6 +1139,28 @@
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects</h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Mark pointer parameters <code>const</code> when the function only reads through them.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">size_t</span><span class="w"> </span><span class="nf">count_vowels</span><span class="p">(</span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">s</span><span class="p">);</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">size_t</span><span class="w"> </span><span class="nf">count_vowels</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">s</span><span class="p">);</span></code></pre></div>
+<p class="practice-why">This is the <code>const</code> that matters: it promises callers their data won't change, lets them pass string literals and <code>const</code> data, and makes the compiler reject accidental writes.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Know what <code>const</code> on a by-value parameter does (and doesn't do).</p>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cm">/* header: callers don't care, so leave it out */</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">clamp</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">lo</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">hi</span><span class="p">);</span>
+
+<span class="cm">/* definition: optional, documents that the copies never change */</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">clamp</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">lo</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">hi</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></code></pre></div>
+<p class="practice-why">A by-value parameter is a private copy, so top-level <code>const</code> doesn't affect the caller at all, and the compiler ignores it when matching declarations. Many style guides use it only in definitions, as a guard against reassigning a parameter by mistake.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Give file-local helpers <code>static</code>, and use <code>(void)</code> for no parameters.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">int</span><span class="w"> </span><span class="nf">helper</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">helper</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></code></pre></div>
+<p class="practice-why"><code>static</code> keeps the name out of the global namespace and lets the compiler warn when it becomes unused.</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Predict, then run: a function that assigns a new value to its parameter. Show that the caller's variable is unchanged. Then pass a pointer instead and show that it <em>does</em> change. Keep both programs.</li>
@@ -1162,6 +1184,13 @@
 <li>Take the chapter-3 converter and give every conversion its own function with a clear signature (e.g. <code>void print_binary(unsigned n)</code>).</li>
 <li><code>main</code> handles only the menu, input validation, and dispatch.</li>
 <li>Add a tiny self-test: call each conversion function from a <code>--selftest</code>-style branch in <code>main</code> and eyeball the output.</li>
+</ol>
+<p><strong>Build it step by step</strong> (commit after each step; don't start the next until the check passes):</p><ol class="steps">
+<li>List every conversion in the chapter-3 converter and give each a function signature in a comment block.<br/><span class="verify">Check: Every piece of logic has a named home before you move any code.</span></li>
+<li>Move one conversion into its own function; rebuild and rerun the scripted session.<br/><span class="verify">Check: Output is byte-identical to before (<code>diff</code> is empty).</span></li>
+<li>Move the rest, one at a time, rerunning the session after each.<br/><span class="verify">Check: Still identical after every move.</span></li>
+<li>Add a <code>--selftest</code> mode that calls each function on known values and prints PASS/FAIL.<br/><span class="verify">Check: <code>./conv --selftest</code> prints only PASS lines.</span></li>
+<li>Make <code>main</code> only parse input and dispatch; add prototypes and <code>static</code> where appropriate.<br/><span class="verify">Check: <code>main</code> fits on one screen; <code>-Wall -Wextra</code> is clean.</span></li>
 </ol>
 <p><strong>Extensions (pick one or more after the MVP works):</strong></p><ul>
 <li>Make input parsing a function too: <code>int read_uint(const char *prompt, unsigned *out)</code> returning success/failure: the out-parameter pattern you'll live on from here to chapter 23.</li>

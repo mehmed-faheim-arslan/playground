@@ -1134,6 +1134,26 @@
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects</h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Use an <code>enum</code> for a set of related constants.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cp">#define RED 0</span>
+<span class="cp">#define GREEN 1</span>
+<span class="cp">#define BLUE 2</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">enum</span><span class="w"> </span><span class="n">color</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">COLOR_RED</span><span class="p">,</span><span class="w"> </span><span class="n">COLOR_GREEN</span><span class="p">,</span><span class="w"> </span><span class="n">COLOR_BLUE</span><span class="p">,</span><span class="w"> </span><span class="n">COLOR_COUNT</span><span class="w"> </span><span class="p">};</span></code></pre></div>
+<p class="practice-why">Enums are scoped by the compiler, visible in the debugger, and a <code>COUNT</code> sentinel sizes lookup tables.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Switch over an enum without a <code>default</code>, so the compiler warns about missing cases.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">case</span><span class="w"> </span><span class="no">COLOR_RED</span><span class="p">:</span><span class="w"> </span><span class="p">...;</span><span class="w"> </span><span class="k">default</span><span class="o">:</span><span class="w"> </span><span class="k">break</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="k">case</span><span class="w"> </span><span class="no">COLOR_RED</span><span class="p">:</span><span class="w">   </span><span class="p">...;</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="k">case</span><span class="w"> </span><span class="no">COLOR_GREEN</span><span class="p">:</span><span class="w"> </span><span class="p">...;</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="k">case</span><span class="w"> </span><span class="no">COLOR_BLUE</span><span class="p">:</span><span class="w">  </span><span class="p">...;</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="k">case</span><span class="w"> </span><span class="no">COLOR_COUNT</span><span class="p">:</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="p">}</span></code></pre></div>
+<p class="practice-why"><code>-Wswitch</code> (in <code>-Wall</code>) then flags every switch you forgot to update when a value is added.</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Declare <code>enum color { RED, GREEN, BLUE };</code> and print <code>RED</code>, <code>GREEN</code>, <code>BLUE</code> numerically. Then assign explicit values (<code>RED = 10</code>) and show <code>GREEN</code> follows. Explain why relying on the auto-follow is fragile across edits.</li>

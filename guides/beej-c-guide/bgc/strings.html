@@ -1166,6 +1166,27 @@
 <h2 data-number="x" id="exercises-projects">Exercises &amp; Projects</h2>
 <p><em>Locally added study companion for this chapter, not part of Beej’s guide. Aligned with <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). Standard build line for everything below:</em></p>
 <pre class="sourceCode bash"><code class="sourceCode bash">cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</code></pre>
+<h3 data-number="x.0" id="good-practice">Good practice <small>(idioms for this chapter)</small></h3>
+<div class="practice">
+<p class="practice-rule">Never use <code>gets</code>; read lines with <code>fgets</code> and strip the newline.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">char</span><span class="w"> </span><span class="n">line</span><span class="p">[</span><span class="mi">100</span><span class="p">];</span>
+<span class="n">gets</span><span class="p">(</span><span class="n">line</span><span class="p">);</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">char</span><span class="w"> </span><span class="n">line</span><span class="p">[</span><span class="mi">100</span><span class="p">];</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fgets</span><span class="p">(</span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="n">stdin</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span>
+<span class="w">    </span><span class="n">line</span><span class="p">[</span><span class="n">strcspn</span><span class="p">(</span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="s">"</span><span class="se">\n</span><span class="s">"</span><span class="p">)]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">'\0'</span><span class="p">;</span></code></pre></div>
+<p class="practice-why"><code>gets</code> can't know the buffer size and was removed from C11. <code>strcspn</code> handles a missing newline too.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Build strings with <code>snprintf</code>, not <code>sprintf</code> or <code>strcpy</code>/<code>strcat</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">char</span><span class="w"> </span><span class="n">path</span><span class="p">[</span><span class="mi">64</span><span class="p">];</span>
+<span class="n">strcpy</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">dir</span><span class="p">);</span>
+<span class="n">strcat</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="s">"/"</span><span class="p">);</span>
+<span class="n">strcat</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span></code></pre></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">char</span><span class="w"> </span><span class="n">path</span><span class="p">[</span><span class="mi">64</span><span class="p">];</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">snprintf</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="s">"%s/%s"</span><span class="p">,</span><span class="w"> </span><span class="n">dir</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">n</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">path</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* too long: handle it */</span><span class="w"> </span><span class="p">}</span></code></pre></div>
+<p class="practice-why"><code>snprintf</code> never writes past the buffer and tells you when the result was truncated (CERT STR31-C).</p>
+</div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>For <code>char s[] = &quot;abc&quot;; char t[3] = {'a','b','c'};</code> print <code>sizeof</code> and <code>strlen</code> of each. Explain both numbers for both arrays.</li>
@@ -1189,6 +1210,12 @@
 <li>Read stdin until EOF and count characters, lines, and words (a word = maximal run of non-whitespace; whitespace = space, <code>\t</code>, <code>\n</code>, handled via <code>isspace</code>).</li>
 <li>Also track the longest line's length and print it.</li>
 <li>Print all counts with labels. Compare against real <code>wc</code> on the same input piped to both.</li>
+</ol>
+<p><strong>Build it step by step</strong> (commit after each step; don't start the next until the check passes):</p><ol class="steps">
+<li>Read stdin line by line with <code>fgets</code> into a fixed buffer.<br/><span class="verify">Check: Echoing the lines reproduces the input exactly (<code>diff</code>).</span></li>
+<li>Count lines, words (whitespace-separated) and bytes.<br/><span class="verify">Check: Counts match <code>wc</code> on several files, including one with no trailing newline.</span></li>
+<li>Handle lines longer than the buffer without splitting a word in two.<br/><span class="verify">Check: A file with a 10,000-character line gives the same counts as <code>wc</code>.</span></li>
+<li>Print the counts in <code>wc</code>'s format.<br/><span class="verify">Check: <code>diff &lt;(wc &lt; f) &lt;(./counter &lt; f)</code> is empty for five test files.</span></li>
 </ol>
 <p><strong>Extensions (pick one or more after the MVP works):</strong></p><ul>
 <li>Print a letter-frequency histogram (a–z, as text bars).</li>
