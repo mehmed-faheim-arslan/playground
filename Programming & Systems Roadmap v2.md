@@ -1,6 +1,25 @@
 # My Complete Programming & Systems Engineering Roadmap
 
-> **Version 2.4** — v2.4 adds the Weird Shelf (§12.3): deliberately one-of-a-kind builds for portfolio distinctiveness, and points the resource list (§10) at the local study bundles in `guides/`. v2.3 added the master project list (§12), the gap drawer (§12.2), and the complete codingchallenges.fyi catalog (§13). v2.2 integrated the merged C/Zig playground as the daily practice environment. Original roadmap refined with advice on sequencing, Zig/Rust strategy, architect-level knowledge, and complementary skills.
+> **Version 2.6** — v2.6 adds the step-by-step path (§11: ten phases with study/build/hardware/exit checks, weekly rhythm, progress tracker) and project playbooks (§14: a universal build procedure, templates, and milestone-by-milestone guides for #1–#19, the Woz Path and the big hardware/signal projects). v2.5 added the Woz Path (§12.4), the electronics bench (§12.5), hardware+software builds (§12.6), signal software projects (§12.7), the hire-worthiness checklist (§12.8), a C++ track in §3, and Beej-style tutorial books for C++, Rust and Zig in `guides/`. v2.4 added the Weird Shelf (§12.3): deliberately one-of-a-kind builds for portfolio distinctiveness, and points the resource list (§10) at the local study bundles in `guides/`. v2.3 added the master project list (§12), the gap drawer (§12.2), and the complete codingchallenges.fyi catalog (§13). v2.2 integrated the merged C/Zig playground as the daily practice environment. Original roadmap refined with advice on sequencing, Zig/Rust strategy, architect-level knowledge, and complementary skills.
+
+
+## How to use this document
+
+- **Starting out or lost? Read §11.** It's the whole plan as an ordered path, starting with where you are now (#1 conv, Phase 1).
+- **About to start a project? Open its playbook in §14** and copy the milestones into the project's `MILESTONES.md`.
+- **Wondering why?** §1–§3 (goal, rules, languages) and §7–§8 (architect and complementary skills).
+- **Looking for what to build next?** §12 (master list, gap drawer, weird shelf, Woz Path, electronics, hardware+software, signal projects) and §13 (codingchallenges catalog).
+- **Study material:** `guides/index.html`: C (Beej + exercises), Zig, C++ and Rust books, each with a ⭐ project at the end of every chapter.
+
+| § | Section | § | Section |
+|---|---|---|---|
+| 1 | The Real Goal | 8 | Complementary Skills |
+| 2 | The Core Rules + Project Loop | 9 | Toolbox + the playground |
+| 3 | Language Strategy (C → Zig → C++ → Rust) | 10 | Learning Resources |
+| 4 | The Milestone Ladder | **11** | **The Step-by-Step Path (start here)** |
+| 5 | Coding Challenges Library | 12 | The Master Project List (12.2–12.8) |
+| 6 | The Interest Map | 13 | The Coding Challenges Catalog |
+| 7 | Architect & Lead Engineer Knowledge | **14** | **Project Playbooks** |
 
 ---
 
@@ -48,7 +67,7 @@ These rules govern everything below. They matter more than any individual projec
 
 ---
 
-## 3. Language Strategy: C → Zig → Rust
+## 3. Language Strategy: C → Zig → C++ → Rust
 
 **Do not learn three languages at once.** Stagger them so each rides on the previous one.
 
@@ -85,6 +104,13 @@ Zig tries slot into the same playground as the C ones: `make new PROJECT=<name> 
 - Payoff is strongest in large codebases, concurrency, safety-critical tooling
 - Weak fit for the small solo hobby projects dominating the next two years
 - Entry route when the time comes: port hexview again (classic ownership workout), or embedded Rust on STM32/Pico
+
+### C++ — the industry track (alongside Zig or right after it)
+
+- The language most existing systems code is written in: game engines, browsers, compilers (LLVM/GCC), databases, trading systems, audio plugins, robotics, and a lot of firmware tooling
+- Learn it **after C**, as "C plus answers to C's pain": RAII, templates, the standard library, `std::expected`. Don't run it at the same time as Zig. Pick whichever a real project needs first
+- Natural first projects: *Ray Tracing in One Weekend* (#14b) is written in C++, and so are most graphics, DSP and HFT references
+- Entry route: `guides/cpp-guide/book/` (21 chapters, each ending in exercises + a project; the ladder ends with a C++ CHIP-8)
 
 **Mental model:** C teaches you the machine. Zig makes the machine pleasant. Rust makes the machine safe. Learn in that order so each one makes sense as an answer to the previous one's pain.
 
@@ -345,24 +371,245 @@ Keep early projects self-contained; split into modules only as they grow. `make 
 - **Ray Tracing in One Weekend** — https://raytracing.github.io/
 - **Designing Data-Intensive Applications** — Kleppmann (architect track core)
 - **Coding Challenges** — https://codingchallenges.fyi/ (106 specced projects; see §5)
-- **Local study bundles** — `guides/beej-c-guide` (Beej's C + per-chapter exercises/projects, mapped to §12) and `guides/zig-guide` (tutorial, drilled reference, project catalog); generated companions to this roadmap
+- **Local study bundles** — `guides/beej-c-guide` (Beej's C + per-chapter exercises/projects, mapped to §12); Beej-style tutorial books with exercises and a ⭐ project at the end of every chapter: `guides/cpp-guide/book/`, `guides/rust-guide/book/`, `guides/zig-guide/book/` (each with a project catalog mapping §12 onto that language); plus `guides/zig-guide` (drilled reference, Tier 0–3 catalog). Start at `guides/index.html`
 - CHIP-8 spec + test ROMs (first "read the primary source" exercise)
 
 Use resources as references and guides. The central practice is always: build, debug, finish, extend.
 
 ---
 
-## 11. Immediate Next Actions
+## 11. The Step-by-Step Path (start here)
 
-1. `cd ~/_dev/playground && make new PROJECT=hexview` — creates `src/c/hexview/` with `main.c`, `constraints.h`, and a README skeleton
-2. Write the one-paragraph spec into `src/c/hexview/README.md`, describing expected behaviour
-3. Write down a time estimate for the MVP
-4. Implement: read one binary file, print offset + hex + ASCII (`make run PROJECT=hexview` to test)
-5. Test with: a text file, an empty file, arbitrary binary data
-6. Compare output against `xxd`
-7. Finish: README, then record what you learned and how wrong the estimate was
-8. For the finishing pass, rebuild with the strict flags from §3 (`-g -fsanitize=address,undefined`) and fix whatever they surface
-9. Start background reading: DDIA, 20–30 min/day
+This is the whole roadmap as one ordered route: what to study, what to
+build, what runs in parallel, and how you know you're ready for the next
+phase. Sections 3–10 explain *why*; §12 lists *what*; §14 says *how to build
+each project step by step*. This section says **in what order, starting
+today**.
+
+### 11.1 Assumptions and pacing
+
+- **Time budget:** about 10–15 hours a week (five sessions of 2–3 hours).
+  At 20+ hours, phases go faster. At 5 hours, double the week counts. The
+  *order* matters more than the speed.
+- **Week counts are estimates, not deadlines** (rule #5). Record what each
+  phase actually took. That record is your best estimation training.
+- **Exit checks are hard gates.** Don't start a phase until the previous one's
+  checklist is ticked. If you're stuck at a gate for more than two extra
+  weeks, see §11.4.
+- **Hardware runs alongside, never instead.** The electronics steps (Woz Path
+  §12.4, bench §12.5) are the fun track for some phases. They don't replace
+  the learning track.
+
+### 11.2 The weekly rhythm
+
+| Session | What | Why |
+|---|---|---|
+| 1–3 (learning track) | the current phase's *Study* chapter(s) → its drills/exercises → the current learning-track project milestone | deliberate practice (rule #1) |
+| 4 (fun track) | the current fun-track project, or the hardware step | keeps motivation alive |
+| 5 (review, ~1 h coding + ~1 h other) | finish the week's milestone, update the README/journal, write one ADR if you made a decision, 20–30 min of DDIA/postmortems | the "finished" habit and architect track |
+| daily, 20–30 min, away from the desk | background reading (§7 trio) | knowledge half of architect skill |
+
+End every week by writing three lines in `~/_dev/playground/LOG.md`: *done*,
+*stuck on*, *next session starts with*. The third line removes "where was I?"
+friction next time.
+
+### 11.3 The phases
+
+Each phase lists: **Goal → Study → Build (learning) → Fun / Hardware →
+Read → Exit check.** Project numbers (#N) refer to §12; playbooks for each
+are in §14.
+
+---
+
+#### Phase 0 — Set up the bench (week 0, ~1 week)
+
+**Goal:** never lose a session to tooling.
+
+1. [ ] Editor with clangd (C/C++) and ZLS (Zig) working; jump-to-definition and inline errors visible.
+2. [ ] `cd ~/_dev/playground && make` builds; `make run PROJECT=constraints_demo` and `make run PROJECT=demo` work.
+3. [ ] Git: playground committed and pushed to a private GitHub repo; you know `add -p`, `commit`, `log --oneline`, `diff`, `stash`, `restore`.
+4. [ ] GDB basics on any small C program: `break`, `run`, `next`, `step`, `print`, `bt`, `watch`. ASan run once on purpose with a deliberate overflow so the report looks familiar.
+5. [ ] Create `LOG.md` (weekly lines), `ESTIMATES.md` (project | estimate | actual | why off), and `ADR/` (one file per decision, template in §14.2).
+6. [ ] Order the starter electronics kit for Phase 1's hardware step: breadboard, jumper wires, assorted resistors/LEDs/capacitors, a handful of 2N3904/2N2222 transistors, 74HC00/74HC04/74HC08/74HC86/74HC161/74HC595, a 555, a multimeter, a 5 V USB breadboard supply. A Raspberry Pi Pico or Pico 2 (cheap) for later.
+
+**Exit check:** you can go from `make new PROJECT=x` to a committed, sanitizer-clean "hello" in under 10 minutes.
+
+---
+
+#### Phase 1 — C fundamentals and small finished programs (weeks 1–6) · Roadmap Stage 1
+
+**Goal:** finish small programs without a tutorial telling you each step.
+
+- **Study:** Beej's C guide chapters 2–12 (`guides/beej-c-guide/bgc/`), all drills, most exercises.
+- **Build (learning track), in order:**
+  1. [ ] **#1 conv**: you are here. `src/c/conv` exists with an empty README. Playbook §14.3.
+  2. [ ] **#2 hexview ⭐**: the first real project. Playbook §14.3.
+  3. [ ] **#3 wc**: with the codingchallenges test script. Playbook §14.3.
+- **Fun / hardware:** Woz **W1** (transistor gates → 4-bit adder), one weekend on the bench when the kit arrives. Or the Beej chapter-end fun exercises.
+- **Read:** DDIA chapter 1; set up the 20-minute daily reading habit.
+- **Exit check:**
+  - [ ] hexview diffs clean against `xxd` on empty, 1-byte, 15/16/17-byte and big random files, ASan/UBSan clean.
+  - [ ] All three projects have a README with spec, test plan, lessons, estimate vs actual.
+  - [ ] You can explain from memory: pointer vs array, `argv`, `fread` return values, why `-Wall -Wextra` matters.
+
+---
+
+#### Phase 2 — Memory, tools, the terminal (weeks 7–16) · Stage 2
+
+**Goal:** build and debug multi-file programs comfortably, with your own data structures.
+
+- **Study:** Beej chapters 13–24 (scope, types II–IV, multifile projects, the outside environment, preprocessor, structs II, strings II, enums, pointers III, bitwise); CS:APP chapters 2–3 skimmed alongside (data representation, machine-level code).
+- **Build (learning track):**
+  1. [ ] **#5 dslab** (2–3 weeks; don't rush): dynarray → linked list → stack/queue → hash table, each with tests. Playbook §14.3.
+  2. [ ] **#6 core-utils** cut → sort → uniq → tr, one per week, sharing a small `common/` module. Playbook §14.3.
+  3. [ ] **#7 Huffman** (bit I/O, own file format). Playbook §14.3.
+- **Fun track:** [ ] **#4 Game of Life** (a weekend) → [ ] **#8 dupefind** (a few days).
+- **Hardware:** Woz **W2** (555 clock, 74HC161 counter, a hand-minimized 7-segment decoder).
+- **Tool fluency to pick up during this phase:** `git bisect` once on purpose; `valgrind --leak-check=full`; writing a Makefile with automatic dependencies; shell pipelines with `grep/sort/uniq/awk` to test your own tools.
+- **Read:** DDIA chapters 2–3.
+- **Exit check:**
+  - [ ] dslab hash table passes a randomized test (10⁵ operations mirrored against a simple reference) under ASan.
+  - [ ] Huffman round-trips random binary files of 0 B to 100 MB.
+  - [ ] You used GDB (not printf) to find at least one real bug, and wrote it up in a README.
+
+---
+
+#### Phase 3 — Interpreter warm-up and the first cool project (weeks 17–26) · Pre-Stage 3 + Stage 2.5
+
+**Goal:** go from CLI tools to *a working virtual computer that plays games*.
+
+- **Build (learning track):**
+  1. [ ] **#9 Brainfuck** (one evening, first primary-spec read).
+  2. [ ] **#10 JSON parser** (1–2 weeks); then read cJSON and write down three design differences.
+  3. [ ] **#11 CHIP-8 ⭐**: own repo under `~/_dev/c/chip8`. Playbook §14.3 (milestones M0–M8).
+- **Fun track:** one raylib game from §13 (Snake or Tetris) to learn raylib *before* CHIP-8 needs it.
+- **Hardware:** start Woz **W3** (breadboard 8-bit CPU). It's a 2–3-month background project from here; do one module (clock, register, ALU, RAM, PC, output, control) every two weeks.
+- **Read:** DDIA chapters 4–5. **First public writeup:** the CHIP-8 README or a blog post: "the hardest bug in my emulator".
+- **Exit check:**
+  - [ ] CHIP-8 passes the Timendus test suite; five games playable; core has no raylib dependency.
+  - [ ] You've read one other CHIP-8 implementation and listed what it did better.
+
+---
+
+#### Phase 4 — Crafting Interpreters (months 7–9) · Stage 3
+
+**Goal:** a working language implementation where you understand every component.
+
+- **Study + build:** [ ] **#12 clox**: *Crafting Interpreters* Part 1 read for concepts, Part 2 typed in C with every chapter's challenges, then **one original feature** of your own design (e.g. `switch`, string interpolation, lists, or `const`). Playbook §14.3.
+- **Fun track (parallel):** [ ] **#13 particle sim / reaction-diffusion**, one weekend per iteration. Or Weird Shelf (§12.3) Falling-sand or Particle Life.
+- **Hardware:** continue W3; add **W4** (EEPROM programmer) when the CPU needs microcode.
+- **Gap drawer, if the itch is real:** own `malloc` or the thread pool (§12.2).
+- **Read:** DDIA chapters 6–7 (replication, partitioning); CS:APP chapter 9 (virtual memory) alongside clox's GC chapters.
+- **Exit check:**
+  - [ ] clox runs the book's test suite plus your own tests for your feature.
+  - [ ] You can draw clox's architecture from memory: scanner → compiler → chunk → VM → objects/strings/tables → GC.
+  - [ ] W3 runs at least a hand-assembled counting program.
+
+---
+
+#### Phase 5 — Zig by porting (months 9–11) · Stage 4.5
+
+**Goal:** a second systems language, learned by fighting only the language.
+
+- **Study:** `guides/zig-guide/book/` chapters 1–18 at a brisk pace (chapter projects are optional where they repeat C work you've already done; do the drills).
+- **Build:**
+  1. [ ] **#15 hexview-zig** (book chapters 15–16): the official port, packaged with `build.zig`, a "C vs Zig" README.
+  2. [ ] Book chapter 17's **port bridge** on your Huffman or JSON project, one file at a time.
+  3. [ ] Optional: CHIP-8 core in Zig (book chapter 18 capstone).
+- **Hardware:** [ ] **Embedded: bare-metal Pico** (§12.2): blinky → UART console → data logger, in Zig or C. Then start **W5** (6502 single-board computer).
+- **Read:** DDIA chapters 8–9.
+- **Exit check:**
+  - [ ] hexview-zig byte-identical to xxd; `zig build test` runs unit + golden tests from a fresh clone.
+  - [ ] A Pico running your own firmware prints to a serial console.
+
+---
+
+#### Phase 6 — Go deep on ONE branch, plus C++ (months 11–15) · Stage 4
+
+**Goal:** one serious, months-long project that proves depth.
+
+- **Study:** `guides/cpp-guide/book/` chapters 1–21. If you choose 14b, do C++ chapters 1–18 *first*, since the ray tracer is chapter 18's project.
+- **Build: pick exactly one** (Stage 4 rule):
+  - [ ] **14a Game Boy emulator** (architecture branch; C or C++). Playbook §14.3, or the Zig Tier 2 spec.
+  - [ ] **14b Ray Tracing in One Weekend → The Next Week → software rasterizer** (graphics branch, C++). Playbook §14.3.
+- **Then:** [ ] C++ chapter 20's **memory-hierarchy microbench** on your machine, and use it to make your branch project measurably faster.
+- **Hardware:** **W6** (your monitor ROM) → **W7** (Tiny BASIC in 6502 assembly) on your SBC, at a relaxed pace.
+- **Career:** [ ] first open-source PR (docs or a small bug) to a project you use.
+- **Exit check:**
+  - [ ] Game Boy: Blargg cpu_instrs + instr_timing pass and Tetris is playable; **or** ray tracer: the final RTIOW image and a BVH speedup table.
+  - [ ] A README with a performance table and a flame graph.
+
+---
+
+#### Phase 7 — Rust and networked systems (months 15–19) · Stage 5 part 1
+
+**Goal:** the architect track turned into running code; the third systems language.
+
+- **Study:** `guides/rust-guide/book/` chapters 1–21 (hexview-rs in chapter 5 is the roadmap's Rust entry route).
+- **Build (in Rust, or C if you prefer; the Rust book builds both):**
+  1. [ ] **#16 Redis-lite** (Rust book chapter 19). Playbook §14.3.
+  2. [ ] **#17 Bitcask** (Rust book chapter 21), with the kill-9 crash harness. Playbook §14.3.
+  3. [ ] **#18 NATS-lite**. Playbook §14.3.
+- **Hardware + software:** one §12.6 project. The natural next step is the **Pico PIO logic analyzer**, which you'll use to debug your 6502 SBC.
+- **Read:** DDIA chapters 10–12 finished; read 5 public postmortems and write one paragraph each on "what would have prevented it".
+- **Exit check:**
+  - [ ] `redis-benchmark` runs against Redis-lite with results in the README.
+  - [ ] Bitcask survives 1,000 kill-9 cycles with zero lost acknowledged writes.
+  - [ ] Three ADRs written for real decisions in these projects.
+
+---
+
+#### Phase 8 — Signal projects and the portfolio (months 19–24) · Stage 5 part 2
+
+**Goal:** a portfolio that gets you hired: range, depth, and things nobody else has.
+
+- **Build:**
+  1. [ ] **#19 Text editor** (kilo-style; read kilo *after*).
+  2. [ ] **Two** projects from §12.7. Pick for range: one *distributed* (Raft KV + deterministic simulation testing) and one *toolchain/OS* (self-hosting C compiler, container runtime, or KVM hypervisor).
+  3. [ ] One finished Weird Shelf (§12.3) project with a striking demo (4 KB demo, deep-zoom Mandelbrot, evolving creatures).
+- **Hardware:** **W8** (video out) and **W10** (minimum-chip redesign → a fabricated KiCad PCB). This is the board you can bring to an interview.
+- **Portfolio (§12.8):** [ ] six pinned repos chosen for range; [ ] every one opens with a GIF/photo/headline number; [ ] three long-form writeups; [ ] CV lines written as *built X, measured Y, compared against Z*.
+- **Exit check:** a stranger can understand each pinned project in two minutes from the README alone. Ask a friend to try.
+
+---
+
+#### Phase 9 — The Woz finale and beyond (year 3+)
+
+**Goal:** own every layer, transistor to interpreter.
+
+- [ ] **W9** Apple II–class emulator (cycle-accurate 6502, Klaus Dormann tests).
+- [ ] **W11** RISC-V RV32I core on an FPGA, verified with riscv-tests.
+- [ ] **W12** your kernel (Zig or Rust) + your BASIC or Lox running on *your* CPU.
+- [ ] Self-hosting compiler targeting your RISC-V core (§12.7 compiler + assembler + linker).
+- From here, the interest map (§6) is the menu. Pick by itch, keep the two-track rule, and finish things.
+
+---
+
+### 11.4 When you're stuck, behind, or bored
+
+| Situation | Do this |
+|---|---|
+| Stuck on a bug > 2 sessions | write the bug up as if for a stranger (expected / actual / tried); half the time the writeup solves it. Then ask for a *hint*, not a fix (rule #6) |
+| Stuck at a phase gate > 2 weeks | shrink: cut the project to a smaller MVP that still passes the exit check's *spirit*, finish it, note the cut in the README, move on |
+| Behind schedule | not a problem by itself. Check `ESTIMATES.md`: if everything takes 2× longer, double all remaining estimates. That's calibration, not failure |
+| Bored with the learning track | swap the fun-track project for something from §12.3, or spend a whole week on the hardware step. Don't start a third project (rule #2) |
+| Tempted by a shiny new project | add it to an `IDEAS.md` with one line of why; revisit at the next phase gate |
+| Lost the thread after a break | open `LOG.md`, read the last "next session starts with", do only that |
+
+### 11.5 Progress tracker (copy into LOG.md and tick as you go)
+
+```
+Phase 0  [ ] bench set up
+Phase 1  [ ] #1 conv  [ ] #2 hexview  [ ] #3 wc                          [ ] W1
+Phase 2  [ ] #4 Life  [ ] #5 dslab  [ ] #6 cut/sort/uniq/tr  [ ] #7 Huffman  [ ] #8 dupefind   [ ] W2
+Phase 3  [ ] #9 BF  [ ] #10 JSON  [ ] #11 CHIP-8                          [ ] W3 started
+Phase 4  [ ] #12 clox (+ own feature)  [ ] #13 particles                  [ ] W3 done  [ ] W4
+Phase 5  [ ] Zig book  [ ] #15 hexview-zig  [ ] port bridge  [ ] Pico bare-metal   [ ] W5
+Phase 6  [ ] C++ book  [ ] 14a Game Boy  OR  [ ] 14b ray tracer  [ ] microbench  [ ] first OSS PR  [ ] W6 [ ] W7
+Phase 7  [ ] Rust book  [ ] #16 Redis-lite  [ ] #17 Bitcask  [ ] #18 NATS-lite  [ ] logic analyzer
+Phase 8  [ ] #19 editor  [ ] §12.7 distributed  [ ] §12.7 toolchain/OS  [ ] Weird Shelf demo  [ ] W8 [ ] W10 PCB  [ ] portfolio
+Phase 9  [ ] W9  [ ] W11  [ ] W12  [ ] self-hosting compiler on own CPU
+```
 
 ---
 
@@ -492,6 +739,143 @@ Project Loop (§2) when pulled. Most fit either C or Zig.
 | Your own image format | Stage 2→3 | spec it, codec it, interoperate with your PNG decoder; measure against PNG and explain the gap | 1–2 weeks |
 | Bare-metal display on Pico | after CHIP-8 | bit-bang an LED matrix or VGA signal from GPIO; hardware you can hold, blinking your Game of Life | 2–3 weeks |
 | Quine relay (C ↔ Zig) | any stage, one evening | a C program that prints a Zig program that prints the C program; levity with teeth | one evening |
+
+### 12.4 The Woz Path (build the whole machine, then make it smaller)
+
+Steve Wozniak's edge was not a language. He understood the machine **from
+the transistor up**, and he kept redesigning with fewer and fewer chips until
+the design got elegant. The Apple I was a 6502, some RAM, a terminal circuit
+and a ROM monitor he wrote by hand. The Apple II added color video produced
+by timing tricks, and Integer BASIC, which he wrote in hand-assembled 6502
+code. Later he built a floppy controller from a handful of chips plus
+software. This path recreates that arc on purpose. It runs parallel to the
+main sequence. Pull the next step whenever the electronics itch is real. Each
+step is a portfolio piece in its own right.
+
+| Step | Build | Fits | What it teaches | Time |
+|---|---|---|---|---|
+| W1 | **Logic from scratch**: NAND/NOR from discrete transistors on a breadboard → half adder → 4-bit ripple-carry adder with LEDs | anytime | what a gate *is*; propagation delay you can measure on a scope | 1–2 weekends |
+| W2 | **74HC-series clock, counter, and 7-segment decoder**: 555 astable clock with single-step button, 74HC161 counter, decoder logic you minimized by hand (Karnaugh maps) | after W1 | sequential logic, debouncing, minimization; the "fewer chips" game begins | 1–2 weeks |
+| W3 | **Breadboard 8-bit CPU** (SAP-1 style, Ben Eater series as reference): registers, ALU, RAM, program counter, microcoded control in EEPROM | after W2, alongside CHIP-8 | the fetch-decode-execute loop in wires; microcode | 2–3 months |
+| W4 | **EEPROM programmer**: Pico/Arduino + shift registers, a host-side CLI in C/Zig/Rust that flashes binary files over serial | with W3 | the first tool chain that touches your own hardware | 1–2 weeks |
+| W5 | **6502 single-board computer**: 65C02 + 32K RAM + 32K EEPROM + 65C22 VIA + 6551 ACIA (or a UART via the VIA), address decoding with as few gates as you can | after W3 | memory maps, address decoding, bus timing, interrupts | 1–2 months |
+| W6 | **Your own monitor ROM** in 6502 assembly: examine/deposit/run memory over serial, Woz Monitor style but designed from scratch, under 256 bytes as a stretch | with W5 | assembly under a byte budget; an interactive system you own end to end | 2–4 weeks |
+| W7 | **Your own BASIC** (integer-only, Tiny BASIC dialect) in 6502 assembly, loaded from your monitor | after W6, after clox (#12) | an interpreter at the lowest level: tokenizer, line store, expression evaluator in 8-bit registers | 1–2 months |
+| W8 | **Video out**: composite or VGA signal timed from logic or a Pico PIO, a text mode for your 6502 SBC (characters from a font ROM) | after W5 | video timing, the trick that made the Apple II | 1 month |
+| W9 | **Apple II–class emulator**: cycle-accurate 6502 core passing Klaus Dormann's functional tests, then the Apple II's odd interleaved video memory, keyboard and speaker | after #14a or W5 | emulating a machine whose hardware you now understand; Woz's design read from the emulator side | 2–3 months |
+| W10 | **Chip-count golf**: redesign your SBC (or a Pong/Breakout-style game in pure logic, the way Woz did Breakout for Atari) with the fewest ICs you can manage, then lay it out as a real PCB in KiCad and get it fabricated | after W5/W8 | design economy, PCB layout, DFM; a board you can hand to an interviewer | 1–2 months |
+| W11 | **CPU on an FPGA**: your own RISC-V RV32I core in Verilog/SystemVerilog on a cheap board (Tang Nano 9K / iCEBreaker), verified with your own testbench and riscv-tests, running C programs you compiled | after W3 + the custom ISA trio (§12.2) | the modern version of W3; directly hireable (CPU/FPGA/verification roles) | 2–3 months |
+| W12 | **Full stack on your own CPU**: your RISC-V core + UART + your tiny kernel (Zig or Rust) + your Lox/BASIC running on it | capstone | every layer, transistor to interpreter, yours | open-ended |
+
+**Safety:** everything on this path is low-voltage DC (5 V / 3.3 V). Use a
+current-limited bench supply. Never power experiments from mains. Leave
+anything above ~30 V (Nixie tubes, CRTs) until you have a mentor or real
+training.
+
+### 12.5 The Electronics Bench (hardware-first builds)
+
+Pure hardware projects, light on code, to build the intuition that makes the
+Woz path and the embedded work click. Start with a multimeter, a breadboard,
+a cheap USB oscilloscope or logic analyzer, and a bench supply.
+
+| Project | Fits | Why unique / what it proves | Time |
+|---|---|---|---|
+| Crystal radio → one-transistor AM receiver | anytime | radio with no battery, then with gain; resonance and LC tuning in your hands | 1 weekend |
+| Relay logic adder (4-bit, clicking audibly) | with W1 | logic you can *hear*; how the first computers felt | 1–2 weekends |
+| Discrete-transistor astable/flip-flop → binary counter | with W1 | memory from two transistors; the scope shows the switching edges | 1 weekend |
+| Op-amp toolkit: amplifier, active filter, Schmitt trigger, oscillator | after W2 | the analog vocabulary every embedded engineer is quietly expected to have | 2 weeks |
+| Analog synth voice: VCO (exponential converter) → VCF (ladder or state-variable) → VCA with an ADSR envelope | after op-amp toolkit | a musical instrument you designed; analog design with a measurable result (tune it to 1 V/oct) | 1–2 months |
+| R-2R ladder DAC + reconstruction filter | after op-amps | how digital becomes analog; feeds the chiptune tracker and video projects | 1 weekend |
+| Switching power supply (buck converter) from a 555 or a discrete controller | after op-amps | power electronics fundamentals: inductors, efficiency you measure | 2 weeks |
+| Theremin (two RF oscillators, heterodyne) | after op-amps | contactless instrument; a beat frequency you can play | 2 weeks |
+| Build your own oscilloscope probe calibrator, function generator, and LC meter | after op-amps | lab instruments built by you, each validated against a real one | 2–3 weeks |
+| First KiCad PCB: any of the above as a fabricated board (JLCPCB/PCBWay, ~$5) | after any | schematic capture → layout → fab → solder → bring-up; a real-world deliverable | 2–3 weeks |
+
+### 12.6 Hardware + Software (where the two halves meet)
+
+Firmware and host software together. These are the most memorable projects
+for embedded, robotics, automotive, aerospace and hardware-startup roles,
+because you can put a physical object on the table and walk through every
+layer. Language fit: C or Zig for bare-metal, Rust (`embassy`, `rp-hal`) for
+safe embedded, C++ for host tools and DSP.
+
+| Project | Fits | Why unique / what it proves | Time |
+|---|---|---|---|
+| **Pico PIO logic analyzer** with a SUMP-protocol host so PulseView/sigrok can drive it, plus your own protocol decoder (UART/I²C/SPI) in the host app | after Pico bare-metal (§12.2) | you build the tool you'd otherwise buy; PIO state machines are rare skills | 3–4 weeks |
+| **CHIP-8 handheld**: your emulator (#11) on a Pico/RP2350 with an SPI LCD, buttons, buzzer, games loaded from SD | after #11 + Pico | software project → physical console; a demo anyone gets instantly | 3–4 weeks |
+| **Software-defined radio from IQ samples** (RTL-SDR dongle, ~$30): write the FM demodulator yourself (no GNU Radio), then decode ADS-B aircraft transponders and plot planes on a map | after FFT analyzer (§12.3) | real DSP on real signals from the sky; very rare on CVs | 1–2 months |
+| **NOAA/Meteor weather-satellite image decoder**: record a pass with a homemade V-dipole, decode APT/LRPT to an image yourself | after SDR | you pull pictures from a satellite with code you wrote; great story | 1 month |
+| **Satellite tracker + antenna rotator**: SGP4 orbit propagation from TLEs (implement it), two servos/steppers point a Yagi | after SDR | orbital mechanics + control + hardware in one | 1–2 months |
+| **Bare-metal RTOS on Cortex-M** (STM32/RP2040): your own context switch in assembly, a preemptive scheduler, mutexes, message queues, a tickless idle | after tiny-kernel or Pico | the most-asked embedded interview topic, built instead of talked about | 1–2 months |
+| **USB keyboard from scratch**: KiCad PCB, key-matrix scanning, debouncing, your own USB HID descriptor/firmware (TinyUSB allowed for the stack at first, own descriptor handling), layers | after first PCB | a product you use every day, every layer yours | 1–2 months |
+| **Self-balancing robot**: IMU fusion (complementary → Kalman filter you derive), PID with tuning plots streamed to a host app | after op-amps or Pico | control theory demonstrated, not claimed; videos sell it | 1–2 months |
+| **Pen plotter + toolchain**: steppers and a frame, your own G-code interpreter firmware with acceleration planning, a host tool converting SVG → optimized paths (TSP ordering) | after Pico | mechanics + firmware + computational geometry | 2 months |
+| **Polyphonic synthesizer firmware**: I²S DAC, MIDI in, wavetable + FM voices, filters written in fixed-point; pairs with the analog synth for a hybrid | after chiptune tracker (§12.3) | real-time DSP under hard deadlines; audio-company bait | 1–2 months |
+| **Tiny ML on a microcontroller**: train a gesture or keyword model with your from-scratch neural net (§12.7), quantize to int8 yourself, run inference on a Pico with an IMU or microphone | after the neural-net project | ML that fits in 256 KB; you did the quantization math | 3–4 weeks |
+| **Hardware random number generator**: avalanche-noise circuit → ADC → von Neumann debiasing → your own implementation of the NIST SP 800-22 statistical tests | after op-amps | analog noise to statistically validated bits; crypto-adjacent and rare | 2–3 weeks |
+| **Floppy flux reader**: drive a PC floppy drive from a Pico, capture raw flux timings with PIO, decode MFM/GCR sectors yourself and recover files from old disks | after logic analyzer | digital archaeology; Woz's floppy controller from the other side | 1–2 months |
+| **CAN bus sniffer** (read-only on your car or a bench ECU): MCP2515/native CAN, decode OBD-II PIDs, live dashboard on the host | after Pico | automotive embedded entry ticket | 3–4 weeks |
+| **LoRa mesh messenger**: two or more nodes, your own routing protocol (flooding → distance-vector), message ACKs, a tiny chat UI | after Pico + networking | radio networking with protocol design you can defend | 1–2 months |
+| **Thermal camera**: MLX90640 sensor, bilinear/bicubic interpolation and a colormap in firmware, frames streamed to a desktop viewer | after Pico | sensor + image processing + UI | 2–3 weeks |
+| **SPICE-lite → bench verification loop**: simulate a circuit in your own simulator (§12.7), build it, measure with your logic analyzer/scope, explain the differences | after SPICE-lite | closes the loop between theory, code and hardware | 2 weeks |
+
+### 12.7 Signal Projects (pure software that stands out)
+
+Software-only builds picked because almost nobody has them, because they
+produce **numbers and demos** an interviewer can check, and because each one
+is the hard core of a real industry. Language fit is noted, but most work in
+any of the four.
+
+| Project | Fits | Why unique / what it proves | Time |
+|---|---|---|---|
+| **Self-hosting C compiler** (chibicc-style, own design): C subset → x86-64 asm, then compile *itself* | after clox (#12) | "my compiler compiles my compiler" is a sentence few people can say | 2–4 months |
+| **Deterministic simulation testing framework**: run a distributed system (your Raft KV below) in a single-threaded simulator with a seeded scheduler, fake network and fake disk; inject faults; replay failures from a seed | after Raft | the FoundationDB/TigerBeetle technique; senior-level distributed-systems signal | 1–2 months |
+| **Raft KV store**: leader election, log replication, snapshots, linearizable reads; test it with your simulator and a Jepsen-style history checker | Stage 5, after #16–#18 | consensus implemented and *proven* with tests | 2–3 months |
+| **Container runtime from scratch**: namespaces, cgroups v2, `pivot_root`, overlayfs, seccomp; run a real Alpine rootfs | Stage 4 systems | "I know what Docker does" with receipts; infra/platform roles | 3–4 weeks |
+| **KVM hypervisor**: use `/dev/kvm` to boot a tiny guest (your bootloader/kernel!), emulate a serial port via port I/O exits | after tiny kernel | virtualization at the API level, very rare | 3–4 weeks |
+| **eBPF observability tool**: trace syscalls or TCP retransmits with your own BPF programs (libbpf/aya), live TUI | after strace clone (§12.3) | the hottest Linux systems skill, demonstrated | 2–3 weeks |
+| **x86-64 assembler + ELF linker**: assemble your compiler's output and link it with no binutils | after self-hosting compiler | the last missing piece of an all-yours toolchain | 1–2 months |
+| **JIT for your Lox**: hot functions compiled to machine code, deoptimization back to bytecode | after clox + BF JIT | runtime engineering, the V8/LuaJIT world | 1–2 months |
+| **Garbage collector lab**: mark-sweep → mark-compact → copying → generational, all on the same interpreter, with pause-time histograms | after clox | memory-management depth with measurements | 1 month |
+| **Chess engine**: bitboards, magic move generation, alpha-beta with transpositions, then a small NNUE; play it on Lichess as a bot and publish its rating | Stage 3+ | an externally verified number (Elo) on your CV | 1–3 months |
+| **CRDT local-first editor**: RGA/Fugue sequence CRDT, sync over WebSocket or P2P, offline edits merge correctly; property-test convergence | Stage 5 | the Figma/Linear/Automerge technology; distributed-data design | 1–2 months |
+| **Neural network + autograd from scratch**: tensors, reverse-mode autodiff, MLP → CNN, train MNIST to >98%, then quantize (feeds TinyML in §12.6) | Stage 3+ (C++ or Rust) | ML internals instead of ML API calls | 3–4 weeks |
+| **Spreadsheet engine**: formula language, dependency graph with topological recalculation, cycle detection, a TUI grid | Stage 3+ | parsing + graphs + incremental computation in one familiar product | 3–4 weeks |
+| **SPICE-lite circuit simulator**: netlist parser, modified nodal analysis, Newton-Raphson for diodes/transistors, transient analysis; compare to ngspice | after BigInt/linear algebra | bridges your electronics bench and numerical methods | 1–2 months |
+| **TrueType font rasterizer**: parse `glyf`/`loca`/`cmap`, flatten quadratic Béziers, anti-aliased scanline fill, kerning; render a paragraph | after PNG decoder | text rendering is everywhere and almost nobody understands it | 3–4 weeks |
+| **Video decoder**: MPEG-1 (or your own simple codec with motion compensation), play a real file in a window | after PNG decoder | codecs from the bits up; media-industry signal | 1–2 months |
+| **ANS entropy coder + LZ77 compressor**: rANS/tANS (the zstd technique), compare ratio and speed with gzip/zstd | after Huffman (#7) | modern compression nobody else on the shortlist has implemented | 3–4 weeks |
+| **Regex → DFA compiler with a JIT backend**: Thompson NFA → subset construction → minimized DFA → x86-64 code | after BF JIT | automata theory turned into raw speed; benchmark vs RE2/PCRE | 1 month |
+| **BitTorrent client**: bencode, tracker, peer wire protocol, piece selection, download a real Linux ISO | Stage 5 | real-world protocol against real peers | 3–4 weeks |
+| **Recursive DNS resolver with DNSSEC validation** | Stage 4 networking | the internet's phone book, resolved from the root servers by you | 3–4 weeks |
+| **Order-book matching engine**: price-time priority, lock-free ingest, latency histogram in nanoseconds, replay real market data | after thread pool (C++/Rust) | the trading-firm interview project, done properly | 3–4 weeks |
+| **Audio plugin (CLAP/VST3) in C++**: a filter or reverb with your own DSP, GUI, and automation, loaded in a real DAW | after chiptune tracker | ships into tools musicians actually use | 1 month |
+| **Real-time fluid sim** (FLIP or position-based fluids) on the CPU with SIMD, later a compute shader | after N-body (§12.2) | physics + performance + visuals | 1 month |
+| **Procedural planet**: noise-based terrain on a cube-sphere, LOD quadtree, atmosphere scattering shader | after software rasterizer | graphics engineering portfolio centerpiece | 1–2 months |
+| **Digital logic simulator with a GUI**: draw gates, simulate with event-driven timing, export to your FPGA's Verilog | with the Woz Path | the software twin of W1–W3 | 3–4 weeks |
+| **Patch-theory version control** (Darcs/Pijul-style): commutative patches, conflict-free merges in more cases than git | after git-on-zdb (§12.3) | version control from first principles; a deep design conversation starter | 1–2 months |
+| **Static analyzer for C**: reuse your compiler's parser, detect use-after-free and leaks on simple paths, report like a linter | after self-hosting compiler | security/tooling signal; reuses your own infrastructure | 1 month |
+
+### 12.8 Making a project hire-worthy (the presentation layer)
+
+A unique project only helps if someone can see in two minutes that it is
+real. Treat this as part of "finished" (rule #3) for anything in §12.3–12.7:
+
+1. **A README that opens with the result**: a GIF, a screenshot, a photo of
+   the hardware, or a headline number ("passes 98% of JSONTestSuite",
+   "1,850 Elo on Lichess", "4.2 GB/s", "boots on my own CPU").
+2. **A benchmark or verification table** against a known reference (xxd,
+   ngspice, zstd, ripgrep, riscv-tests, a test-ROM suite).
+3. **An architecture diagram** and a *decisions* section (the ADRs from
+   rule #7). This is what senior engineers read.
+4. **A "what I'd do next" list.** It shows judgment about scope.
+5. **One write-up** per big project (blog post or long README): the hardest
+   bug and how you found it. Interviewers ask exactly this.
+6. **For hardware**: schematic PDF, KiCad files, BOM with costs, a short
+   video of it working.
+7. **Pin the best six** on your GitHub profile. Pick for range: one systems
+   project, one language/compiler, one graphics/sim, one distributed, one
+   hardware, and one wildcard.
 
 ---
 
@@ -664,3 +1048,417 @@ here (or in the §5 table) — never work top-to-bottom.
 | [mcp-server](https://codingchallenges.fyi/challenges/challenge-mcp-server) | Model Context Protocol server |
 | [rtfm-agent](https://codingchallenges.fyi/challenges/challenge-rtfm-agent) | RAG agent over documentation |
 | [eliza](https://codingchallenges.fyi/challenges/challenge-eliza) | the original chatbot therapist |
+
+---
+
+## 14. Project Playbooks (how to build each project, step by step)
+
+§12 says *what* to build and §11 says *when*. This section says **how**: a
+universal procedure every project follows (§14.1), templates (§14.2), and a
+milestone-by-milestone playbook for every main-sequence project (§14.3), the
+Woz Path (§14.4), and the bigger hardware/signal projects (§14.5).
+
+The playbooks give milestones and **verification steps**, never code (rule
+#6). Each milestone should be a commit that leaves the project working.
+
+### 14.1 The universal procedure
+
+This is the Project Loop (§2) turned into concrete actions and artifacts.
+
+| Step | Do | Artifact | Time |
+|---|---|---|---|
+| 1. Spec | One paragraph: what it does, inputs, outputs, MVP scope, **non-goals** | `README.md` → Spec | 20 min |
+| 2. Reference | Find the oracle you'll test against (a real tool, a spec, a test suite, a reference implementation's *output*) | README → Test plan, first line | 15 min |
+| 3. Estimate | Hours for the MVP, written before coding | `ESTIMATES.md` row | 5 min |
+| 4. Milestones | Copy the playbook's milestones (or write 5–10 of your own); each one must be verifiable | `MILESTONES.md` checklist | 15 min |
+| 5. Walking skeleton | The thinnest end-to-end version: reads real input, produces real (even wrong) output, builds with strict flags | first commit | 1 session |
+| 6. Test harness | The way you'll check correctness *automatically*: a `tests/run.sh` diffing against the oracle, or unit tests | `tests/` | 1 session |
+| 7. Milestones | One at a time; commit when each passes its verification; never two half-done | commits | most of it |
+| 8. Harden | Empty input, huge input, garbage input, missing files, permissions, interrupted I/O; sanitizers on; a fuzzer for parsers | more tests | 10–20% of total |
+| 9. Finish | README complete (build/run, design, test plan, results/benchmarks, lessons, estimate vs actual); ADRs for decisions | README, `ADR/` | 1 session |
+| 10. Retro | Three lines: what went well, what to do differently, what to reuse. Update `ESTIMATES.md` | `LOG.md` | 10 min |
+| 11. Showcase (§12.8 projects only) | GIF/photo/headline number at the top of the README; pin if it makes the six | README | 1 session |
+
+**Rules of thumb inside the procedure**
+
+- If a milestone takes more than three sessions, split it.
+- If you can't describe how to verify a milestone, it isn't a milestone yet.
+- The oracle is everything: `xxd`, `wc`, GNU tools, test ROMs, JSONTestSuite,
+  `redis-benchmark`, `riscv-tests`. Projects with an oracle get finished;
+  projects without one drift.
+- Read reference implementations **after** your MVP works, never before.
+
+### 14.2 Templates
+
+**README.md** (the playground's `make new` creates the first four headings):
+
+```markdown
+# <name>
+<one-line pitch + GIF/screenshot/headline number when it exists>
+
+## Spec
+<what, inputs, outputs, MVP scope, non-goals>
+
+## Build & run
+<exact commands from a fresh clone>
+
+## Design
+<components, data structures, a diagram for anything non-trivial; links to ADRs>
+
+## Test plan
+<oracle; normal / edge / invalid / failure cases; how to run the tests>
+
+## Results
+<benchmarks or conformance numbers, with the machine they ran on>
+
+## Lessons learned
+<estimate vs actual; the hardest bug and how you found it; what you'd do next>
+```
+
+**ADR/NNNN-title.md**
+
+```markdown
+# NNNN. <decision in a few words>
+Date: YYYY-MM-DD · Status: accepted
+## Context      <the forces: constraints, requirements, what hurts>
+## Decision     <what we do>
+## Alternatives <what else was considered, and why not>
+## Consequences <what gets easier, what gets harder, what to watch>
+```
+
+**MILESTONES.md**
+
+```markdown
+- [ ] M0 skeleton: <...>                verify: <command or check>
+- [ ] M1 <...>                          verify: <...>
+...
+- [ ] Finish: README + lessons + estimate vs actual
+```
+
+### 14.3 Main-sequence playbooks (#1–#19)
+
+Each playbook: **Prereqs**, the **oracle**, **milestones** (each with how to
+verify it), **pitfalls**, and **stretch** goals. Language-specific versions
+live in the guide books (see each book's project catalog). These are the C
+originals.
+
+---
+
+#### #1 conv — number base converter · Stage 1 · 1–2 sessions
+
+- **Prereqs:** Beej chapters 2–4. **Oracle:** `printf '%x %o\n' N N`, Python `bin()/hex()/oct()/int(s, base)`.
+- **Milestones:**
+  - M0 Fill in `src/c/conv/README.md` Spec + Test plan; write the estimate. *Verify:* README has no `<!-- -->` placeholders left in those sections.
+  - M1 Read one unsigned integer with `scanf` and echo it; reject non-numbers and re-prompt (clear the bad input line). *Verify:* typing `abc`, `12abc`, empty line, and Ctrl-D never loops forever or crashes.
+  - M2 Decimal → binary with your own loop (repeated division or bit tests). *Verify:* 0, 1, 255, 256, `UINT_MAX` against Python's `bin()`.
+  - M3 Decimal → octal and hex, sharing one `to_base(n, base, buf)` function. *Verify:* same numbers against `printf`.
+  - M4 Menu loop: choose conversion or quit. *Verify:* a scripted session `./conv < tests/session1.txt | diff - tests/expected1.txt`.
+  - M5 Reverse direction: parse binary/octal/hex strings yourself (no `strtol`), detect invalid digits and overflow. *Verify:* `ff`, `FF`, `0x` prefix decision documented, `1g`, a 40-digit binary string → overflow message.
+  - M6 Finish: strict flags + sanitizers clean, README lessons, estimate vs actual.
+- **Pitfalls:** `scanf` leaving the bad token in the buffer (infinite loop); signed/unsigned mixing; buffer for 64 binary digits needs 65 bytes.
+- **Stretch:** any base 2–36; two's-complement views of negative numbers at 8/16/32 bits.
+
+---
+
+#### #2 hexview ⭐ — hex dump tool · Stage 1 · ~1 week
+
+- **Prereqs:** Beej chapters 5–9 (pointers, arrays, strings, structs, file I/O), plus the `argc/argv` part of chapter 18 read early. **Oracle:** `xxd`.
+- **Milestones:**
+  - M0 Spec + estimate; copy the hexview spec from §4 into the README.
+  - M1 Open the file named in `argv[1]`, read it in fixed 16-byte chunks with `fread`, print the byte count at the end. *Verify:* matches `wc -c` on several files.
+  - M2 Print each chunk as hex pairs. *Verify:* visually against `xxd`.
+  - M3 Offset column (`%08x: `) and `xxd`'s grouping (pairs separated by spaces). *Verify:* `diff <(xxd f) <(./hexview f)` on a text file. Aim for zero diff lines from here on.
+  - M4 ASCII column: printable bytes as-is, others as `.`; pad the final short line so the ASCII column aligns. *Verify:* diff clean on files of 15, 16, 17 bytes.
+  - M5 Errors: no argument (usage, exit 2), missing file, a directory, an unreadable file (`chmod 000`), each with a message on stderr (`perror`/`strerror`) and exit 1. *Verify:* `echo $?` for each case.
+  - M6 `tests/run.sh` that generates the edge files (empty, 1 byte, 15/16/17, 1 MB from `/dev/urandom`) and diffs against xxd. *Verify:* the script prints PASS for all.
+  - M7 Strict build with sanitizers; fix everything they find. Finish the README.
+- **Pitfalls:** `char` vs `unsigned char` (negative bytes print as `ffffff80`); using `feof` as a loop condition; reading the whole file into memory instead of chunks.
+- **Stretch:** `-c cols`, `-s offset`, `-l len`, `-g group` with xxd's semantics; `-r` reverse; color.
+
+---
+
+#### #3 wc — word count clone · Stage 1 · a few days
+
+- **Prereqs:** hexview done. **Oracle:** GNU `wc` and the codingchallenges wc test file.
+- **Milestones:**
+  - M0 Spec; download the test file; estimate.
+  - M1 `-c` (bytes) from a file, by chunked reads. *Verify:* `wc -c`.
+  - M2 `-l` lines (count `\n`, not "lines"). *Verify:* a file with no trailing newline.
+  - M3 `-w` words: transitions from whitespace to non-whitespace, using `isspace` on `unsigned char`. *Verify:* multiple spaces, tabs, leading/trailing space.
+  - M4 Default output (`-lwc`) and wc's column formatting; read stdin when no file. *Verify:* `cat f | ./wc` vs `cat f | wc`.
+  - M5 Multiple files with a `total` line; a missing file mid-list reports and continues, exit status 1. *Verify:* against GNU behaviour.
+  - M6 `-m` characters in UTF-8 (count bytes that aren't `10xxxxxx` continuation bytes), across chunk boundaries. *Verify:* a file of emoji; `LC_ALL=en_US.UTF-8 wc -m`.
+  - M7 Finish; benchmark against `wc` on a 1 GB file and record it.
+- **Pitfalls:** a word or UTF-8 character split across two read chunks; locale differences in `wc -m`.
+
+---
+
+#### #4 Game of Life · Stage 2 fun · a weekend
+
+- **Oracle:** known patterns (blinker period 2, glider period 4 moving diagonally, block still life).
+- **Milestones:** M1 fixed grid, print one generation · M2 `step()` into a second buffer (never update in place) · M3 torus wrap · M4 animation with `\x1b[H` and `usleep` · M5 load `.cells` files · M6 tests for blinker/glider/block after N steps.
+- **Pitfalls:** updating in place; negative modulo in C (`(x - 1) % W` with `x = 0`).
+- **Stretch:** raylib window with mouse editing; HashLife reading as a later rabbit hole.
+
+---
+
+#### #5 dslab — data-structures lab · Stage 2 · 2–3 weeks (don't rush)
+
+- **Prereqs:** Beej chapters 11–12 (pointer arithmetic, manual memory), 17 (multifile projects), 20 (structs II), 23 (pointers III).
+- **Oracle:** your own randomized "mirror" tests against a dumb-but-obviously-correct implementation (e.g. a linear-search array).
+- **Milestones:**
+  - M0 Project layout: `include/`, `src/`, `tests/`, Makefile building a static library `libds.a` + test binaries; one `tests/run.sh`.
+  - M1 **Dynamic array** (`init/push/pop/get/set/insert/remove/free`), growth ×2, handles `realloc` failure. *Verify:* unit tests + 10⁵ random ops mirrored; ASan clean.
+  - M2 **Singly linked list** (push/pop front, find, remove, reverse in place). *Verify:* tests incl. empty and one-element lists.
+  - M3 **Stack and queue** built on M1/M2 (queue as a ring buffer too). *Verify:* tests; ring buffer wraparound case.
+  - M4 **Hash table** with string keys: FNV-1a hash, open addressing (linear probing) with tombstones, resize at load 0.75. *Verify:* 10⁵ random insert/get/delete mirrored against the linear-search reference.
+  - M5 Generic versions via `void *` + element size **or** macros; write an ADR on which and why.
+  - M6 Benchmarks: hash table vs linear search at n = 10, 100, 10⁴, 10⁶. Results table in the README.
+- **Pitfalls:** forgetting tombstones (deletes break probe chains); resizing while iterating; off-by-one in ring-buffer full/empty.
+- **Why it matters:** clox (#12) is built on exactly these structures.
+
+---
+
+#### #6 cut, sort, uniq, tr · Stage 2 · ~1 week each
+
+- **Oracle:** GNU coreutils; codingchallenges specs and tests for each.
+- **Shared first milestone:** `common/` with a line reader that handles arbitrarily long lines (`getline`), an argument parser, and an error helper. Reused by all four.
+- **cut:** M1 `-f` with tab delimiter · M2 `-d` · M3 field lists and ranges `1,3-5,7-` · M4 `-c` byte/char positions · *verify* each against GNU on the challenge's sample CSV.
+- **sort:** M1 read all lines, `qsort` with `strcmp` · M2 `-r`, `-n`, `-u` · M3 `-k` keys and `-t` · M4 stable sort guarantee · M5 external merge sort for input bigger than a memory limit (sort chunks to temp files, k-way merge with a heap) · *verify* with `LC_ALL=C sort` (state why in the README).
+- **uniq:** M1 adjacent duplicates · M2 `-c`, `-d`, `-u` · M3 `-i` · *verify* on sorted and unsorted input.
+- **tr:** M1 one-to-one sets · M2 ranges `a-z` · M3 `-d`, `-s` · M4 classes `[:alpha:]` · *verify* byte-for-byte on binary input too.
+- **Pitfalls:** locale-dependent ordering; the last line without a newline; huge lines.
+
+---
+
+#### #7 Huffman compressor · Stage 2 · 2–3 weeks
+
+- **Oracle:** round-trip identity (`cmp original decompressed`), plus ratios compared with `gzip -9`.
+- **Milestones:**
+  - M1 Frequency count of a file's bytes; print a table. *Verify:* totals equal file size.
+  - M2 Build the tree with a min-heap of nodes (your dslab or a new heap). *Verify:* print code lengths; check the Kraft sum is exactly 1.
+  - M3 Generate codes; encode to a *text* string of `0`/`1` for debugging. *Verify:* decode the text string back.
+  - M4 Bit writer and bit reader modules with unit tests (write 1–64 bits, flush padding). *Verify:* random bit-sequence round trip.
+  - M5 File format: magic, version, original size, code-length table (canonical Huffman), payload. Document it byte by byte in the README.
+  - M6 `compress`/`decompress` commands. *Verify:* round trip for empty file, 1 byte, single repeated byte (one-symbol tree: special case!), random binary, a large text corpus.
+  - M7 Corrupted-input handling: truncated file, bad magic, invalid table → an error message, never a crash. Fuzz the decompressor (AFL++ or a simple random-mutation script).
+  - M8 Results table: ratio and speed vs gzip on several file types.
+- **Pitfalls:** the one-symbol file; trailing padding bits decoded as symbols (that's why you store the original size); endianness of the header.
+
+---
+
+#### #8 dupefind · Stage 2 fun · a few days
+
+- **Milestones:** M1 recursive walk with `opendir/readdir/stat` (skip symlinks at first) · M2 group by size · M3 hash the first 4 KB of same-size files · M4 full hash (FNV-1a 64 or CRC32) · M5 byte-compare to confirm · M6 report groups and wasted bytes · *verify* with a script that plants known duplicates in a temp tree.
+- **Pitfalls:** permission-denied directories; symlink loops; files changing during the walk.
+
+---
+
+#### #9 Brainfuck interpreter · Pre-Stage 3 · one evening
+
+- **Oracle:** hello world, `bench.b`, `mandelbrot.b`, codingchallenges tests.
+- **Milestones:** M1 tape + naive interpreter scanning for brackets · M2 precompute a jump table with a stack (and report unmatched brackets with positions) · M3 compile to an op array with run-length counts · M4 time `mandelbrot.b` before/after each optimization.
+- **Stretch:** clear-loop and multiply-loop ops; emit C; the BF JIT (§12.3).
+
+---
+
+#### #10 JSON parser · Pre-Stage 3 · 1–2 weeks
+
+- **Oracle:** codingchallenges JSON steps; JSONTestSuite (`y_`, `n_`, `i_` files).
+- **Milestones:**
+  - M1 Tokenizer: punctuation, strings (no escapes yet), numbers, `true/false/null`, with line:col on every token. *Verify:* token dump of sample files.
+  - M2 Recursive-descent parser building a tagged-union value tree (`enum` tag + `union`). *Verify:* step 1–2 tests.
+  - M3 Full string escapes including `\uXXXX` and surrogate pairs → UTF-8. *Verify:* JSONTestSuite string cases.
+  - M4 Number grammar exactly per RFC 8259 (no leading zeros, no `+`, exponent rules). *Verify:* number cases.
+  - M5 Error messages `line:col: expected ',' or '}'`; nesting-depth limit. *Verify:* every `n_` file rejected, no crash.
+  - M6 Pretty-printer; property test `parse(print(v)) == v`.
+  - M7 Free the whole tree correctly (ASan leak check); then read cJSON and write the comparison.
+- **Pitfalls:** recursion depth on `[[[[...]]]]` inputs; trailing garbage after the top-level value; `strtod` locale issues.
+
+---
+
+#### #11 CHIP-8 emulator ⭐ · Stage 2.5 · 2–6 weeks · own repo
+
+- **Prereqs:** Phases 1–2, raylib basics from one small game. **Oracle:** Cowgod's technical reference + Timendus `chip8-test-suite` ROMs (`1-chip8-logo`, `2-ibm-logo`, `3-corax+`, `4-flags`, `5-quirks`, `6-keypad`).
+- **Milestones:**
+  - M0 Read the full spec once with a highlighter; write the machine state as a struct in the README before any code (memory 4 KB, V0–VF, I, PC, SP + stack of 16, delay/sound timers, 64×32 display, 16 keys). ADR: how you'll handle "quirks".
+  - M1 Load a ROM at 0x200, the font at 0x50; a `step()` that fetches a 16-bit opcode and prints it (a disassembler loop). *Verify:* the IBM logo ROM disassembles to the known listing.
+  - M2 The 10 opcodes the IBM logo needs (00E0, 1NNN, 6XNN, 7XNN, ANNN, DXYN). Render the framebuffer to the terminal with `#`/space. *Verify:* `2-ibm-logo` shows the logo in your terminal.
+  - M3 All arithmetic/logic opcodes (8XY0–8XYE) with correct VF ordering. *Verify:* `3-corax+` and `4-flags` all green.
+  - M4 Remaining opcodes: subroutines, skips, BCD (FX33), FX55/FX65, random (CXNN), timers. *Verify:* corax+ fully passes.
+  - M5 raylib frontend: window with scaled pixels, keypad mapping (1234/QWER/ASDF/ZXCV), 60 Hz timers decoupled from the CPU rate (~500–700 instructions/s configurable). *Verify:* `6-keypad` test, then Pong and Breakout playable.
+  - M6 Sound: a beep while the sound timer > 0. Quirks toggles (shift, load/store, jump, clipping, vblank). *Verify:* `5-quirks` matches your chosen platform.
+  - M7 Debug features: pause, single-step, register/stack/memory view (terminal or overlay).
+  - M8 Finish: README with GIF, architecture diagram (CPU core library ↔ frontend), quirks table, lessons. First writeup.
+- **Pitfalls:** VF set *after* the result (and when VF is also the destination register); DXYN wrapping vs clipping; timers ticking at instruction rate instead of 60 Hz; big-endian opcode fetch.
+- **Stretch:** SUPER-CHIP/XO-CHIP; save states and rewind; your own CHIP-8 assembler and a game written in it; the handheld (§12.6).
+
+---
+
+#### #12 clox · Stage 3 · 1–3 months · own repo
+
+- **Prereqs:** dslab done and solid. **Oracle:** the book's own test suite (`craftinginterpreters` repo, `test/` + the Dart test runner, or port the runner to Python).
+- **Milestones** (the book's Part 2 chapters, grouped into verifiable chunks):
+  - M0 Read Part 1 (jlox) for concepts: scanning, parsing, ASTs, resolver. No need to type the Java.
+  - M1 Chunks, VM, scanner (chapters 14–16). *Verify:* disassembler output matches the book's.
+  - M2 Compiler: expressions with Pratt parsing, values, strings, hash tables (17–20). *Verify:* the `expressions`/`string` tests pass.
+  - M3 Globals, locals, jumps, calls and functions (21–24). *Verify:* test directories for those features pass.
+  - M4 Closures and upvalues (25): the hardest chapter. *Verify:* closure tests; draw the open-upvalue list on paper.
+  - M5 Garbage collection (26) with `DEBUG_STRESS_GC` on for all tests. *Verify:* the full suite passes under stress GC and ASan.
+  - M6 Classes, methods, inheritance, superinstructions/optimizations (27–30). *Verify:* the full suite; benchmark scripts timed.
+  - M7 **Your own feature**: spec it in the README (grammar + semantics), write the tests first, implement. Ideas: `switch`, `continue`, lists with indexing, string interpolation, `const`, a native `clock()`-style module system.
+  - M8 Finish: architecture diagram, benchmark table vs Python on `fib(30)`, lessons.
+- **Pitfalls:** GC bugs that only appear under stress mode (always test with it on); forgetting to mark compiler roots; copying code without understanding it, which is why rule #6 matters here more than anywhere.
+
+---
+
+#### #13 Particle sim / reaction-diffusion · Stage 3 fun · weekend per iteration
+
+- **Iteration 1:** particles with gravity and bounce in raylib (position/velocity arrays). **Iteration 2:** Gray-Scott reaction-diffusion on a double-buffered grid; presets for spots, stripes, mitosis. **Iteration 3:** Particle Life (species × species attraction matrix). **Iteration 4:** spatial hashing so 10⁴ particles stay at 60 fps; frame-time graph in the README.
+
+---
+
+#### #14a Game Boy emulator · Stage 4 · 3–6+ months · own repo
+
+- **Oracle:** Pan Docs; Blargg `cpu_instrs`, `instr_timing`, `mem_timing`; `dmg-acid2`; mooneye-test-suite.
+- **Milestones:**
+  - M0 Read Pan Docs' memory map and CPU sections; design the module boundaries (CPU, MMU/bus, PPU, timer, joypad, cartridge/MBC, APU) as an ADR.
+  - M1 CPU: all 245 base + 256 CB opcodes with flags, driven from a table. Skip the boot ROM by setting the documented post-boot register values. Serial output (0xFF01/0xFF02) printed to the terminal. *Verify:* Blargg `cpu_instrs` prints "Passed" for all 11 sub-tests (run them one at a time first).
+  - M2 Timer (DIV/TIMA/TMA/TAC) and interrupts (IE/IF, IME, HALT). *Verify:* `instr_timing`, the interrupt sub-test of cpu_instrs.
+  - M3 PPU in a minimal form: modes 0–3 with correct LY timing, background tiles, a frame to a raylib window. *Verify:* the Tetris title screen appears.
+  - M4 Sprites (OAM, 10-per-line limit, priority), window layer, STAT interrupts. *Verify:* `dmg-acid2` matches the reference image.
+  - M5 Joypad; MBC1 (then MBC3/MBC5) cartridges with battery saves. *Verify:* Tetris, Dr. Mario, Pokémon Red boot and play.
+  - M6 APU (four channels) through an audio callback with a ring buffer.
+  - M7 Debugger (step, breakpoints, VRAM tile viewer). Finish: README with screenshots, a test-ROM pass table, lessons.
+- **Pitfalls:** the half-carry flag; HALT bug; PPU timing hacks that pass one game and break another (test ROMs keep you honest).
+
+#### #14b Ray tracer → rasterizer · Stage 4 · ~1 month per book
+
+- Follow *Ray Tracing in One Weekend* section by section; commit an image per section (the README gallery is the proof). C++ book chapter 18 gives the C++ project structure.
+- Then *The Next Week*: M1 motion blur · M2 BVH (measure the speedup on the final scene: record it) · M3 textures and Perlin noise · M4 lights · M5 instances and volumes.
+- Then the **software rasterizer**: M1 lines (Bresenham) · M2 filled triangles with barycentrics · M3 z-buffer · M4 OBJ loading and a camera matrix · M5 perspective-correct texturing · M6 simple lighting. *Verify:* the same scene rendered by your ray tracer and rasterizer side by side.
+- Learn linear algebra just in time (§8): vectors and dot/cross for RTIOW, matrices for the rasterizer.
+
+---
+
+#### #15 Zig port · Stage 4.5 · 2–4 weeks
+
+Follow `guides/zig-guide/book/` chapters 15–17: hexview-zig (chapter 15), packaged with `build.zig` (chapter 16), and the file-by-file port bridge (chapter 17). *Verify:* byte-identical output to the C version on the same `tests/run.sh`.
+
+---
+
+#### #16 Redis-lite · Stage 5 · ~1 month
+
+- **Oracle:** `redis-cli` and `redis-benchmark` against your server; the real Redis for behaviour questions.
+- **Milestones:**
+  - M1 TCP server accepting one client; echo lines. *Verify:* `nc localhost 6379`.
+  - M2 RESP parser as a pure function `parse(buffer) → (value, consumed) | incomplete | error`, unit-tested at **every split point** of sample messages.
+  - M3 `PING`, `ECHO`, `SET`, `GET`, `DEL`, `EXISTS` on a hash table. *Verify:* `redis-cli` commands work.
+  - M4 Many clients: epoll event loop (C) or thread-per-connection (Rust book chapter 19). *Verify:* 50 concurrent `redis-cli` loops.
+  - M5 Expiry: `EX/PX`, `EXPIRE`, `TTL`; lazy expiry on access + periodic sampling. *Verify:* keys disappear on time under load.
+  - M6 `INCR/DECR`, lists (`LPUSH/RPUSH/LRANGE`).
+  - M7 Persistence: append-only file replayed on startup. *Verify:* kill and restart, data survives.
+  - M8 `redis-benchmark -t set,get -n 100000 -c 50` results vs real Redis in the README.
+
+#### #17 Bitcask · Stage 5 · ~1 month
+
+- **Oracle:** the Bitcask paper; your own crash harness.
+- **Milestones:** M1 read the paper, design the record format (CRC, timestamp, key/value lengths) in an ADR · M2 append-only writes + in-memory keydir, `get/put` · M3 tombstone deletes · M4 startup recovery by scanning segments · M5 torn-write detection by CRC (truncate the tail) · M6 segment rotation · M7 compaction (merge) while reads continue · M8 hint files for fast startup · M9 **crash harness**: a writer process acknowledges each write after `fsync`; a supervisor `kill -9`s it at random times; after restart, every acknowledged write must be present. Run 1,000 cycles · M10 benchmarks and README.
+
+#### #18 NATS-lite · Stage 5 · 1–2 months
+
+- **Oracle:** the NATS client protocol docs; the official `nats` CLI or `telnet` against your server.
+- **Milestones:** M1 `INFO` on connect, `CONNECT`, `PING/PONG` · M2 `SUB/UNSUB/PUB` and `MSG` delivery for exact subjects · M3 wildcard matching with `*` and `>` via a subject trie, unit-tested · M4 queue groups (one subscriber per group gets each message) · M5 per-client bounded outbound buffers; slow consumers get disconnected (backpressure: write an ADR) · M6 load test: N publishers × M subscribers, messages/s and latency percentiles in the README · M7 (stretch) clustering between two servers.
+
+#### #19 Text editor · Stage 5 · ~1 month
+
+- **Milestones:** M1 raw mode entered and **always restored** (atexit / signal handlers) · M2 read keys including escape sequences (arrows, Home/End, PageUp/Down) · M3 draw rows with an append buffer, cursor movement, scrolling · M4 open a file, status bar · M5 insert/delete chars and lines with a gap buffer or piece table (ADR) · M6 save, dirty flag, quit confirmation · M7 search · M8 syntax highlighting for C · M9 *then* read antirez's kilo and list three differences.
+
+---
+
+### 14.4 Woz Path playbooks (W1–W12)
+
+Low-voltage DC only (5 V/3.3 V, current-limited supply). Photograph every
+stage; the photos become the README.
+
+| Step | Milestones (verify each with a meter, LEDs, or a scope/logic analyzer) |
+|---|---|
+| **W1** Logic from scratch | 1. LED + resistor; Ohm's law checked with the multimeter · 2. transistor as a switch (base resistor sizing) · 3. NOT, NAND, NOR from discrete transistors; truth tables verified · 4. XOR from four NANDs · 5. half adder → full adder → 4-bit ripple-carry adder with DIP-switch inputs and LED outputs · 6. measure propagation delay with a scope (or Pico-based capture) and explain it |
+| **W2** Clock + counter + decoder | 1. 555 astable with a pot for speed; monostable single-step button with debouncing · 2. 74HC161 4-bit counter on LEDs · 3. derive a 7-segment decoder's logic by Karnaugh maps by hand, build it with 74HC gates · 4. count to 9 and roll over, then 0–F · 5. **chip-count golf**: redo the decoder with fewer chips; record the counts |
+| **W3** Breadboard 8-bit CPU | modules in order, each tested alone before connecting to the bus: 1. clock (astable/monostable/halt) · 2. A and B registers (74HC173 + 74HC245) · 3. ALU (add/subtract with 74HC283, flags) · 4. RAM + memory address register with manual programming switches · 5. program counter · 6. output register with a 7-seg multiplexed display · 7. instruction register + microcoded control logic in EEPROM(s) · 8. programs: add two numbers, count, multiply by repeated addition, Fibonacci. Ben Eater's videos are the reference; design your own microcode table |
+| **W4** EEPROM programmer | 1. Pico/Arduino drives address lines through 74HC595 shift registers · 2. read an EEPROM and hexdump it over serial · 3. write with the correct timing; verify by reading back · 4. host CLI (C/Zig/Rust) that sends a binary file and verifies the checksum · 5. generate W3's microcode from a script instead of by hand |
+| **W5** 6502 SBC | 1. W65C02 with data bus hard-wired to NOP (0xEA) and a slow clock: watch the address bus count on LEDs/logic analyzer · 2. add 28C256 EEPROM at 0x8000–0xFFFF with the reset vector at 0xFFFC · 3. 65C22 VIA at 0x6000 blinking LEDs from your assembled program (vasm or ca65) · 4. 62256 SRAM at 0x0000–0x3FFF with address decoding from as few gates as possible; stack and subroutines work · 5. 1 MHz crystal oscillator · 6. character LCD or a serial port (65C51 ACIA or bit-banged via the VIA) · 7. an interrupt-driven input (button or serial receive) |
+| **W6** Monitor ROM | 1. serial echo · 2. examine memory `XXXX` and ranges `XXXX.YYYY` · 3. deposit `XXXX: AA BB CC` · 4. run `XXXXR` · 5. load programs by pasting hex over serial · 6. stretch goal: under 256 bytes (Woz's monitor was 256 bytes) |
+| **W7** Tiny BASIC | 1. line editor storing numbered lines in RAM · 2. `PRINT` of strings and integer expressions (16-bit arithmetic routines: add, sub, mul, div in assembly) · 3. variables A–Z · 4. `IF/THEN`, `GOTO`, `GOSUB/RETURN` · 5. `INPUT`, `LIST`, `RUN`, `NEW` · 6. run a number-guessing game typed in by hand. Write the interpreter design on paper first; this is your clox knowledge at 8 bits |
+| **W8** Video out | 1. VGA timing from a Pico PIO (or counters + logic): a stable test pattern on a monitor · 2. a framebuffer in RAM · 3. text mode with a font ROM · 4. connect it to the 6502 SBC as a memory-mapped device · 5. your monitor prints to the screen |
+| **W9** Apple II–class emulator | 1. 6502 core passing Klaus Dormann's 6502 functional test · 2. cycle counts per instruction verified · 3. Apple II memory map, keyboard at 0xC000/0xC010, speaker at 0xC030 · 4. text-mode display with the interleaved row addressing · 5. lo-res and hi-res graphics · 6. boot a real ROM image you're legally able to use, or your own monitor from W6 |
+| **W10** Chip-count golf + PCB | 1. redesign your SBC (or a pure-logic game like Pong) with the minimum IC count; justify each chip in an ADR · 2. schematic in KiCad, ERC clean · 3. PCB layout (decoupling capacitors next to every IC, ground plane), DRC clean · 4. order from a fab · 5. solder, bring up step by step (power first, then clock, then CPU) · 6. errata list for a rev B |
+| **W11** RISC-V on FPGA | 1. single-cycle RV32I in Verilog/SystemVerilog simulated with Verilator or Icarus · 2. your own testbench per instruction · 3. `riscv-tests` rv32ui suite passing in simulation · 4. synthesize for a cheap FPGA (Tang Nano 9K, iCEBreaker); UART output · 5. run a C program compiled with `riscv32` GCC/Clang (or `zig build -Dtarget=riscv32-freestanding`) · 6. pipeline it (5-stage) and measure CPI |
+| **W12** Full stack on your CPU | 1. boot code + UART driver · 2. a tiny kernel (Zig or Rust): timer interrupt, a scheduler, a shell · 3. your BASIC (W7 ported to RISC-V) or your Lox running on it · 4. a writeup: "every layer of this machine is mine" |
+
+### 14.5 Playbooks for the big hardware and signal projects
+
+Full phased specs for many of the Gap Drawer and Weird Shelf projects (regex
+engine, malloc, Forth, custom ISA trio, WASM interpreter, green threads,
+storage engine, kernel, Game Boy, all 25 Weird Shelf builds) are already
+written in **`guides/zig-guide/projects.html`** (Tiers 1–3). They're written
+for Zig, but the phases are language-neutral. Below are playbooks for the
+§12.6/§12.7 projects that don't have one yet.
+
+**Pico PIO logic analyzer (§12.6)**
+1. Pico firmware: a PIO program sampling 8 GPIO pins at a fixed rate into a DMA ring buffer. *Verify:* capture a known square wave from a second Pico or the 555.
+2. Trigger on a pin edge; pre-trigger buffer. 3. Implement the SUMP protocol over USB serial. *Verify:* PulseView connects and shows your capture.
+4. Host app: your own protocol decoders (UART, then I²C, then SPI) on captured data. *Verify:* decode traffic from a known sensor.
+5. Push the sample rate up and measure where it breaks. README with screenshots.
+
+**SDR ADS-B decoder (§12.6)**
+1. Capture IQ samples at 2 MS/s at 1090 MHz with `rtl_sdr` to a file; compute magnitude.
+2. Detect the 8 µs Mode S preamble; slice 112 bits by pulse-position.
+3. CRC-24 check; keep only valid frames. *Verify:* hex frames match dump1090's output on the same recording.
+4. Decode ICAO address, callsign (type codes 1–4), altitude, and CPR-encoded position (even/odd frame pairing).
+5. Live mode from the dongle; plot aircraft on a map (terminal or HTML). README with a screenshot.
+
+**Bare-metal RTOS on Cortex-M (§12.6)**
+1. Bare-metal blinky with your own vector table and linker script; SysTick interrupt toggling an LED.
+2. Task control blocks and per-task stacks; hand-craft an initial stack frame.
+3. Context switch in PendSV (assembly), triggered from SysTick: round-robin between two blinking tasks. *Verify:* both LEDs blink at independent rates.
+4. Priorities, `sleep(ms)`, idle task with WFI. 5. Mutexes with priority inheritance; message queues. 6. A test suite running on the board; measure context-switch time with a GPIO toggle and a logic analyzer (yours!).
+
+**Raft KV + deterministic simulation testing (§12.7)**
+1. Single-node KV with a log, behind a `Network` and `Disk` interface (essential for step 4).
+2. Leader election (terms, votes, randomized timeouts). 3. Log replication, commit index, apply to the KV.
+4. A **simulator**: all nodes in one process, a seeded RNG driving message delivery order, drops, duplicates, partitions, crashes and disk failures; time is simulated.
+5. A linearizability checker over the client history (or Porcupine-style). *Verify:* 10,000 seeds pass; any failing seed replays exactly.
+6. Snapshots and log compaction; membership changes as a stretch. README: the bug your simulator found that normal tests didn't.
+
+**Self-hosting C compiler (§12.7)**
+1. Compile `int main() { return 42; }` to x86-64 assembly; assemble with `as`, check the exit code.
+2. Arithmetic expressions with precedence → local variables → `if/while/for` → functions and calls (System V ABI) → pointers and arrays → structs → strings and globals → the preprocessor subset your own source needs.
+3. A test script of hundreds of tiny C programs with expected exit codes/outputs (chibicc's commit history is a good guide to the order: read it *after* attempting each step).
+4. **Self-host:** compile the compiler with itself (stage 2), and stage 2 with itself (stage 3); stage 2 and 3 binaries must be identical.
+
+**Container runtime (§12.7)**
+1. `run <rootfs> <cmd>`: `clone` with new PID/UTS/mount namespaces; set the hostname. *Verify:* `ps` inside shows PID 1.
+2. `pivot_root` into an Alpine minirootfs; mount `/proc`. 3. Network namespace with a veth pair and NAT. 4. cgroups v2: memory and CPU limits. *Verify:* a memory hog gets OOM-killed inside the limit.
+5. User namespaces (rootless); seccomp filter for dangerous syscalls. 6. Overlayfs for copy-on-write layers. README comparing with `runc` and the OCI spec.
+
+### 14.6 How to break down a project nobody has written a playbook for
+
+For anything in §12.3–12.7 or your own ideas:
+
+1. **Find the oracle first.** A reference tool, a spec with test vectors, a
+   paper with figures to reproduce, a physical measurement. No oracle? Make
+   one: a tiny brute-force version you trust.
+2. **Find the smallest end-to-end slice** that touches every layer once
+   (input → core → output). That's M1, even if it only handles one case.
+3. **List the dimensions of growth** (more input formats, more features,
+   more performance, more robustness) and order milestones so each adds
+   exactly one new thing (the §4 ladder rule, applied inside a project).
+4. **Put the risky unknown early.** If you don't know whether the PIO can
+   sample fast enough, or whether your GC design works, prove it in
+   milestone 2, not milestone 9.
+5. **Write each milestone's verification before starting it.**
+6. **Timebox exploration:** a research spike is one session and ends with a
+   written note, not code you keep.
+7. **Plan the showcase:** decide now what the headline number, image or demo
+   will be (§12.8). It tells you what to measure along the way.

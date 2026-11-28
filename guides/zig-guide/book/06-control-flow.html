@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>6. Control Flow: Everything Is an Expression — Beej-Style Guide to Zig</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #f7a41d; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#fdf3e3; border-left:4px solid #f7a41d; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #f7a41d; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#fdf3e3, #fff 6em); }
+.ex h2 { border-bottom:2px solid #f7a41d; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#f7a41d; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="05-integers-overflow.html">← 5. Integers and Overflow: Choose What Happens</a><a href="index.html">Contents</a><a href="07-optionals.html">7. Optionals: NULL, but You Have to Check →</a></div>
+<p class="crumb">Beej-Style Guide to Zig · Chapter 6</p>
+<h1>6. Control Flow: Everything Is an Expression</h1>
+<p>Zig's control flow will look like C's at first: <code>if</code>, <code>while</code>, <code>for</code>,
+<code>switch</code>. But each one can produce a value, and each one can <em>capture</em> a
+value. Those two ideas run through the rest of the language.</p>
+<h2><code>if</code> as an expression</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+test &quot;if produces values&quot; {
+    const x: i32 = -4;
+    const abs = if (x &lt; 0) -x else x;
+    try std.testing.expectEqual(4, abs);
+    const label = if (abs &gt; 3) &quot;big&quot; else &quot;small&quot;;
+    try std.testing.expectEqualStrings(&quot;big&quot;, label);
+}
+</code></pre>
+<p>There's no ternary operator, because <code>if</code> already is one. Conditions must be
+<code>bool</code>, so <code>if (n)</code> on an integer doesn't compile.</p>
+<h2><code>while</code>, with a continue expression</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+test &quot;while forms&quot; {
+    var i: u32 = 0;
+    var sum: u32 = 0;
+    while (i &lt; 10) : (i += 1) {          // `: (i += 1)` runs after each iteration
+        if (i % 2 == 0) continue;        // ...including after `continue`
+        sum += i;
+    }
+    try std.testing.expectEqual(25, sum);
+
+    var n: u64 = 27;
+    var steps: u32 = 0;
+    while (n != 1) : (steps += 1) {
+        n = if (n % 2 == 0) n / 2 else 3 * n + 1;
+    }
+    try std.testing.expectEqual(111, steps);
+}
+</code></pre>
+<p>The <code>: (i += 1)</code> continue expression is C's <code>for (;; i++)</code> third clause.
+Because it runs even when you <code>continue</code>, the classic C bug of <code>continue</code>
+skipping the increment in a <code>while</code> loop can't happen.</p>
+<h2><code>for</code> over slices and ranges</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+test &quot;for forms&quot; {
+    const nums = [_]u32{ 4, 8, 15, 16, 23, 42 };
+    var total: u32 = 0;
+    for (nums) |n| total += n;                       // each element
+    try std.testing.expectEqual(108, total);
+
+    for (nums, 0..) |n, i| {                         // element and index
+        if (i == 2) try std.testing.expectEqual(15, n);
+    }
+
+    var squares: [5]u32 = undefined;
+    for (&amp;squares, 0..) |*sq, i| sq.* = @intCast(i * i);   // pointer capture: modify in place
+    try std.testing.expectEqual(16, squares[4]);
+
+    var count: usize = 0;
+    for (0..10) |_| count += 1;                      // a range
+    try std.testing.expectEqual(10, count);
+
+    const a = [_]u8{ 1, 2, 3 };
+    const b = [_]u8{ 4, 5, 6 };
+    var dot: u32 = 0;
+    for (a, b) |x, y| dot += @as(u32, x) * y;        // iterate two slices in lockstep
+    try std.testing.expectEqual(32, dot);
+}
+</code></pre>
+<p><code>for</code> iterates over slices, arrays, and ranges <code>a..b</code>. Several operands
+iterate in lockstep, and their lengths must match (checked in safe
+builds). <code>|*x|</code> captures a pointer so you can modify elements. <code>|_|</code>
+ignores the value.</p>
+<h2>Loops as expressions: <code>break</code> with a value and <code>else</code></h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+fn findIndex(haystack: []const i32, needle: i32) ?usize {
+    return for (haystack, 0..) |x, i| {
+        if (x == needle) break i;
+    } else null;                         // else runs if the loop didn't break
+}
+
+test &quot;loop expressions&quot; {
+    const v = [_]i32{ 3, 1, 4, 1, 5 };
+    try std.testing.expectEqual(@as(?usize, 2), findIndex(&amp;v, 4));
+    try std.testing.expectEqual(@as(?usize, null), findIndex(&amp;v, 9));
+
+    outer: for (0..10) |a| {
+        for (0..10) |b| {
+            if (a * b == 42) break :outer;   // labeled break: no goto needed
+        }
+    }
+}
+</code></pre>
+<h2><code>switch</code>: exhaustive, no fallthrough</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+fn classify(c: u8) []const u8 {
+    return switch (c) {
+        '0'...'9' =&gt; &quot;digit&quot;,
+        'a'...'z', 'A'...'Z' =&gt; &quot;letter&quot;,
+        ' ', '\t', '\n' =&gt; &quot;space&quot;,
+        else =&gt; &quot;other&quot;,
+    };
+}
+
+test &quot;switch&quot; {
+    try std.testing.expectEqualStrings(&quot;digit&quot;, classify('7'));
+    try std.testing.expectEqualStrings(&quot;letter&quot;, classify('Q'));
+    try std.testing.expectEqualStrings(&quot;other&quot;, classify('#'));
+}
+</code></pre>
+<p><code>switch</code> is an expression, has ranges (<code>'a'...'z'</code>, inclusive) and
+multiple values per prong, has <strong>no fallthrough</strong>, and must be
+<strong>exhaustive</strong>: without <code>else</code>, every possible value must be covered. On
+enums (chapter 12) that means adding a new variant breaks every <code>switch</code>
+that forgot to handle it, which is exactly the help you want.</p>
+<h2><code>unreachable</code></h2>
+<pre><code class="language-zig">const dir: u2 = ...;
+const dx: i32 = switch (dir) { 0 =&gt; 1, 1 =&gt; 0, 2 =&gt; -1, 3 =&gt; 0 }; // u2: all 4 covered, no else needed
+</code></pre>
+<p><code>unreachable</code> asserts "this can't happen". In safe builds reaching it
+panics; in fast builds it's an optimizer hint. Use it to document
+invariants, never for "handle later".</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Write a <code>while</code> loop whose body uses <code>continue</code>; confirm the continue expression still runs.</li>
+<li><code>for</code> two arrays of different lengths in lockstep. Read the safety panic.</li>
+<li>Remove the <code>else</code> from <code>classify</code>'s switch and read the "not handled" error.</li>
+<li>Use <code>for (...) |x| { if (...) break x; } else default</code> to find the first even number in an array.</li>
+<li>Write a labeled <code>break :outer</code> out of a doubly nested loop.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>FizzBuzz to 100 with a single <code>switch</code>. You can't switch on a tuple, so pack the two conditions into a <code>u2</code> (<code>@as(u2, @intFromBool(i % 3 == 0)) &lt;&lt; 1 | @intFromBool(i % 5 == 0)</code>) and switch on its four values, with no <code>else</code>.</li>
+<li><code>fn isPrime(n: u64) bool</code> with tests; print all primes below 1000 ten per line.</li>
+<li>Euclid's GCD iteratively and recursively, tested on 20 pairs against each other.</li>
+<li>A diamond of <code>*</code> printer whose height is a command-line argument.</li>
+<li>Collatz explorer: longest chain below 1,000,000; compare Debug vs ReleaseFast time with <code>time</code>.</li>
+</ol>
+<h3 class="project">⭐ Project: Game of Life (roadmap #4)</h3>
+<ul>
+<li><strong>Time:</strong> a weekend.</li>
+<li><strong>Roadmap:</strong> #4 Conway's Game of Life (§12 Stage 2, fun track).</li>
+<li><strong>Teaches:</strong> fixed arrays, nested <code>for</code> with ranges, <code>switch</code> on neighbor counts, wrapping arithmetic for torus edges.</li>
+<li><strong>MVP:</strong></li>
+<li><code>const W = 64; const H = 32; const Grid = [H][W]bool;</code> and <code>fn step(g: *const Grid) Grid</code>.</li>
+<li>Torus edges with <code>(x + W - 1) % W</code> (or <code>@mod</code> on signed offsets).</li>
+<li>The rules as <code>if (alive) switch (n) { 2, 3 =&gt; true, else =&gt; false } else n == 3</code>, with the four rules as separate tests: underpopulation, survival, overpopulation, birth.</li>
+<li>Terminal animation: print <code>"\x1b[H"</code> then the grid; sleep with <code>try init.io.sleep(.fromMilliseconds(80), .awake);</code>.</li>
+<li><strong>Extensions:</strong> load <code>.cells</code> pattern files from arguments; detect a repeated state (period detection); Unicode half-blocks for double vertical resolution.</li>
+<li><strong>Done when:</strong> blinker/block/glider tests pass; glider wraps; README with GIF.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="05-integers-overflow.html">← 5. Integers and Overflow: Choose What Happens</a><a href="index.html">Contents</a><a href="07-optionals.html">7. Optionals: NULL, but You Have to Check →</a></div>
+</body></html>

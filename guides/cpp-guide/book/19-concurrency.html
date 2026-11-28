@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>19. Concurrency: Threads, Locks, and Atomics — Beej-Style Guide to Modern C++</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#e8f0f8; border-left:4px solid #00599c; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#e8f0f8, #fff 6em); }
+.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="18-projects-cmake-testing.html">← 18. Real Projects: Headers, CMake, and Testing</a><a href="index.html">Contents</a><a href="20-performance-ub.html">20. Performance, Undefined Behavior, and Knowing the Machine →</a></div>
+<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 19</p>
+<h1>19. Concurrency: Threads, Locks, and Atomics</h1>
+<p>Your machine has many cores and your programs so far use one. In C you'd reach
+for pthreads. C++11 put threads into the language and standard library, and
+added a precise memory model — the same one C11 adopted.</p>
+<p>The rule for this chapter: <strong>concurrency bugs are the hardest bugs you'll
+ever debug</strong>, because they don't reproduce. So we'll lean on tools
+(ThreadSanitizer) and simple patterns.</p>
+<h2>Starting threads</h2>
+<pre><code class="language-cpp">#include &lt;print&gt;
+#include &lt;thread&gt;
+#include &lt;vector&gt;
+
+int main()
+{
+    std::vector&lt;std::jthread&gt; workers;
+    for (int id = 0; id &lt; 4; ++id)
+        workers.emplace_back([id] {
+            std::println(&quot;hello from thread {}&quot;, id);
+        });
+}   // jthread joins automatically in its destructor
+</code></pre>
+<p><code>std::jthread</code> (C++20) is a thread that <strong>joins in its destructor</strong> — RAII
+again. The older <code>std::thread</code> calls <code>std::terminate</code> if you forget to <code>join()</code>
+or <code>detach()</code>; prefer <code>jthread</code>. (The output lines may interleave in any
+order. That's the point.)</p>
+<h2>Data races are undefined behavior</h2>
+<pre><code class="language-cpp">int counter = 0;
+// 4 threads each do: for (int i = 0; i &lt; 1'000'000; ++i) ++counter;
+// result: something less than 4'000'000, different every run
+</code></pre>
+<p><code>++counter</code> is load, add, store. Two threads interleave those steps and lose
+updates. In C++ (and C), two threads accessing the same memory where at least
+one writes, without synchronization, is a <strong>data race = undefined behavior</strong>.
+Not "might give a wrong number" — UB, the compiler may assume it never happens.</p>
+<p>Compile with <code>-fsanitize=thread</code> (instead of address; they don't combine) and
+TSan reports races with both stack traces. Use it on every concurrent
+program you write.</p>
+<h2>Mutexes</h2>
+<pre><code class="language-cpp">#include &lt;mutex&gt;
+#include &lt;print&gt;
+#include &lt;thread&gt;
+#include &lt;vector&gt;
+
+int main()
+{
+    long counter = 0;
+    std::mutex m;
+    {
+        std::vector&lt;std::jthread&gt; ts;
+        for (int t = 0; t &lt; 4; ++t)
+            ts.emplace_back([&amp;] {
+                for (int i = 0; i &lt; 1'000'000; ++i) {
+                    std::lock_guard lock{m};     // locks; unlocks at scope end
+                    ++counter;
+                }
+            });
+    }   // all joined here
+    std::println(&quot;{}&quot;, counter);   // always 4000000
+}
+</code></pre>
+<p><code>std::lock_guard</code> is the RAII lock. Never call <code>m.lock()</code>/<code>m.unlock()</code> by
+hand — an exception or early return between them leaves it locked forever.
+<code>std::scoped_lock{m1, m2}</code> locks several mutexes without deadlocking.
+<code>std::unique_lock</code> is the flexible one (needed for condition variables).</p>
+<h2>Atomics</h2>
+<p>For a single counter, a mutex is overkill. <code>std::atomic&lt;T&gt;</code> makes individual
+operations indivisible:</p>
+<pre><code class="language-cpp">#include &lt;atomic&gt;
+#include &lt;print&gt;
+#include &lt;thread&gt;
+#include &lt;vector&gt;
+
+int main()
+{
+    std::atomic&lt;long&gt; counter{0};
+    {
+        std::vector&lt;std::jthread&gt; ts;
+        for (int t = 0; t &lt; 4; ++t)
+            ts.emplace_back([&amp;] {
+                for (int i = 0; i &lt; 1'000'000; ++i)
+                    counter.fetch_add(1, std::memory_order_relaxed);
+            });
+    }
+    std::println(&quot;{}&quot;, counter.load());
+}
+</code></pre>
+<p><code>memory_order_relaxed</code> says "I only need this operation to be atomic, not to
+order other memory accesses" — right for counters. The default
+(<code>seq_cst</code>) is the safest and the one you should use until you've read about
+acquire/release. The roadmap's gap-drawer thread-pool project is where you'll
+learn those properly; Mara Bos's free book <em>Rust Atomics and Locks</em> is the
+best explanation of the memory model in any language — the concepts transfer
+1:1 to C++.</p>
+<h2>Condition variables: waiting for work</h2>
+<pre><code class="language-cpp">#include &lt;condition_variable&gt;
+#include &lt;mutex&gt;
+#include &lt;optional&gt;
+#include &lt;print&gt;
+#include &lt;queue&gt;
+#include &lt;thread&gt;
+
+template &lt;typename T&gt;
+class Channel {
+public:
+    void send(T v)
+    {
+        { std::lock_guard l{m_}; q_.push(std::move(v)); }
+        cv_.notify_one();
+    }
+    void close()
+    {
+        { std::lock_guard l{m_}; closed_ = true; }
+        cv_.notify_all();
+    }
+    std::optional&lt;T&gt; recv()
+    {
+        std::unique_lock l{m_};
+        cv_.wait(l, [this] { return !q_.empty() || closed_; });   // handles spurious wakeups
+        if (q_.empty()) return std::nullopt;
+        T v = std::move(q_.front());
+        q_.pop();
+        return v;
+    }
+private:
+    std::mutex m_;
+    std::condition_variable cv_;
+    std::queue&lt;T&gt; q_;
+    bool closed_ = false;
+};
+
+int main()
+{
+    Channel&lt;int&gt; ch;
+    std::jthread consumer{[&amp;] {
+        while (auto v = ch.recv()) std::println(&quot;got {}&quot;, *v);
+        std::println(&quot;channel closed&quot;);
+    }};
+    for (int i = 0; i &lt; 5; ++i) ch.send(i * i);
+    ch.close();
+}
+</code></pre>
+<p>That's a thread-safe queue — the core of every thread pool, work queue, and
+producer/consumer pipeline. Go has it built in; Rust has <code>std::sync::mpsc</code>;
+you just built it.</p>
+<h2>Higher-level tools</h2>
+<ul>
+<li><code>std::async(std::launch::async, f)</code> returns a <code>std::future&lt;T&gt;</code>; <code>.get()</code>
+  waits for the result. Easy fork-join.</li>
+<li>Parallel algorithms: <code>std::sort(std::execution::par, ...)</code> (needs TBB with
+  GCC's implementation; check your setup).</li>
+<li><code>std::stop_token</code> with <code>jthread</code> for cooperative cancellation.</li>
+<li><code>std::latch</code>, <code>std::barrier</code>, <code>std::counting_semaphore</code> (C++20).</li>
+</ul>
+<h2>The design rules</h2>
+<ol>
+<li><strong>Share nothing if you can.</strong> Give each thread its own chunk of data and
+   combine results at the end (map-reduce). No locks needed.</li>
+<li>If you must share, <strong>share through a queue</strong> (message passing).</li>
+<li>If you must share memory, protect it with <strong>one</strong> mutex and keep critical
+   sections tiny.</li>
+<li>Atomics for counters and flags. Lock-free data structures only after
+   you've read a book about them.</li>
+<li>Run TSan.</li>
+</ol>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Run the racy counter. Print the result 5 times. Then run under <code>-fsanitize=thread</code> and read the report.</li>
+<li>Use <code>std::thread</code> and forget to join. What happens?</li>
+<li>Deadlock on purpose: two threads, two mutexes, opposite lock order. Fix with <code>std::scoped_lock</code>.</li>
+<li>Use <code>std::async</code> to compute four partial sums of a big vector and add them.</li>
+<li>Print <code>std::thread::hardware_concurrency()</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Parallel sum of 100M numbers with 1, 2, 4, 8, ... threads (share nothing — each thread writes its own result slot). Plot speedup. Then put the per-thread sums in adjacent <code>long</code>s in an array vs padded to 64 bytes apart (<code>alignas(64)</code>) and measure: that's <strong>false sharing</strong>.</li>
+<li>Producer/consumer pipeline: reader thread → <code>Channel&lt;std::string&gt;</code> lines → 4 worker threads count words → results <code>Channel</code> → printer.</li>
+<li>A parallel merge sort with <code>std::async</code> that falls back to <code>std::sort</code> below a size threshold. Find the best threshold.</li>
+<li>Dining philosophers: implement a deadlocking version, then two fixes.</li>
+<li>A rate limiter (token bucket) usable from many threads, tested with TSan.</li>
+</ol>
+<h3 class="project">⭐ Project: Thread pool + parallel grep (roadmap gap drawer)</h3>
+<ul>
+<li><strong>Time:</strong> 2 weeks.</li>
+<li><strong>Roadmap:</strong> §12.2 "Threads: thread pool / parallel grep" — "the list has zero concurrency"; prerequisite for Rust ownership making sense.</li>
+<li><strong>Teaches:</strong> thread pools, work queues, futures, cancellation, measuring scalability.</li>
+<li><strong>MVP:</strong></li>
+<li><code>class ThreadPool</code> with N <code>jthread</code> workers, a task queue of <code>std::move_only_function&lt;void()&gt;</code> (C++23), <code>submit(f)</code> returning <code>std::future&lt;R&gt;</code>, and clean shutdown in the destructor.</li>
+<li><code>pgrep PATTERN DIR</code> walks the tree (main thread), submits each file to the pool, prints matches with <code>file:line:</code> prefixes. Output must not interleave mid-line.</li>
+<li>Pattern is a plain substring first; <code>std::regex</code> or your own regex engine (Zig/Rust catalogs) later.</li>
+<li><strong>Extensions:</strong></li>
+<li>Work stealing: per-worker deques; idle workers steal from others.</li>
+<li>Ordered output mode (results printed in walk order despite parallelism).</li>
+<li>Ctrl-C cancellation through <code>std::stop_token</code>.</li>
+<li>Compare against <code>grep -r</code> and <code>ripgrep</code> on a big tree (the Linux kernel source is the classic benchmark).</li>
+<li><strong>Done when:</strong></li>
+<li>TSan clean under a stress test (1000s of tiny tasks, shutdown while busy).</li>
+<li>README: speedup graph vs thread count, comparison with grep/rg, explanation of where the time goes.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="18-projects-cmake-testing.html">← 18. Real Projects: Headers, CMake, and Testing</a><a href="index.html">Contents</a><a href="20-performance-ub.html">20. Performance, Undefined Behavior, and Knowing the Machine →</a></div>
+</body></html>

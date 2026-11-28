@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>10. Operator Overloading and Value Types — Beej-Style Guide to Modern C++</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#e8f0f8; border-left:4px solid #00599c; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#e8f0f8, #fff 6em); }
+.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="09-smart-pointers.html">← 9. Smart Pointers: Ownership You Can See</a><a href="index.html">Contents</a><a href="11-templates.html">11. Templates: Write It Once →</a></div>
+<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 10</p>
+<h1>10. Operator Overloading and Value Types</h1>
+<p>Your <code>Rational</code> from chapter 6 works, but using it is clunky:</p>
+<pre><code class="language-cpp">Rational r = a.add(b.mul(c)).sub(d);   // what
+</code></pre>
+<p>You want <code>a + b * c - d</code>. C++ lets you define what operators mean for your
+types. Used well, it makes your types feel built-in. Used badly, it's how
+people end up with <code>&lt;&lt;</code> meaning "print" (oh wait, that one's in the standard
+library).</p>
+<h2>Operators are functions with funny names</h2>
+<p><code>a + b</code> on class types calls <code>operator+(a, b)</code> (or <code>a.operator+(b)</code>). That's
+it. You write a function named <code>operator+</code>:</p>
+<pre><code class="language-cpp">#include &lt;cmath&gt;
+#include &lt;print&gt;
+
+struct Vec2 {
+    double x{}, y{};
+
+    Vec2 &amp;operator+=(Vec2 o) { x += o.x; y += o.y; return *this; }
+    Vec2 &amp;operator*=(double s) { x *= s; y *= s; return *this; }
+    double length() const { return std::sqrt(x * x + y * y); }
+
+    friend Vec2 operator+(Vec2 a, Vec2 b) { return a += b; }
+    friend Vec2 operator-(Vec2 a, Vec2 b) { return {a.x - b.x, a.y - b.y}; }
+    friend Vec2 operator*(Vec2 v, double s) { return v *= s; }
+    friend Vec2 operator*(double s, Vec2 v) { return v *= s; }
+    friend Vec2 operator-(Vec2 v) { return {-v.x, -v.y}; }       // unary minus
+    friend bool operator==(Vec2, Vec2) = default;                  // memberwise ==
+};
+
+int main()
+{
+    Vec2 pos{1, 2}, vel{0.5, -1};
+    double dt = 0.1;
+    pos += vel * dt;
+    Vec2 back = -(pos - Vec2{1, 2}) * 2.0;
+    std::println(&quot;pos=({:.2f},{:.2f}) back=({:.2f},{:.2f}) |vel|={:.3f}&quot;,
+                 pos.x, pos.y, back.x, back.y, vel.length());
+    std::println(&quot;{}&quot;, Vec2{1, 1} == Vec2{1, 1});
+}
+</code></pre>
+<p>The pattern to copy:</p>
+<ol>
+<li>Implement the <strong>compound</strong> operators (<code>+=</code>, <code>*=</code>) as members; they modify
+   <code>*this</code> and return <code>*this</code> by reference.</li>
+<li>Implement the <strong>binary</strong> operators (<code>+</code>, <code>*</code>) as <code>friend</code> free functions in
+   terms of the compound ones. Free functions let <code>2.0 * v</code> work as well as
+   <code>v * 2.0</code> — a member can't put your type on the right.</li>
+</ol>
+<p><code>friend</code> inside a class body defines a free function that can see private
+members. Here it's mainly a convenient place to put them.</p>
+<h2>Comparisons: the spaceship</h2>
+<p>C++20 added <code>operator&lt;=&gt;</code> ("spaceship"), which gives you all six comparisons
+from one function. For memberwise comparison, just default it:</p>
+<pre><code class="language-cpp">#include &lt;compare&gt;
+#include &lt;print&gt;
+#include &lt;string&gt;
+
+struct Version {
+    int major, minor, patch;
+    auto operator&lt;=&gt;(const Version &amp;) const = default;   // lexicographic by member order
+    bool operator==(const Version &amp;) const = default;
+};
+
+int main()
+{
+    Version a{1, 4, 2}, b{1, 10, 0};
+    std::println(&quot;{} {} {}&quot;, a &lt; b, a == b, a &gt;= b);   // true false false
+}
+</code></pre>
+<p>When the "natural" ordering isn't memberwise (like <code>Rational</code>: compare
+<code>a/b &lt; c/d</code> as <code>a*d &lt; c*b</code>), write it yourself:</p>
+<pre><code class="language-cpp">std::strong_ordering operator&lt;=&gt;(const Rational &amp;o) const
+{
+    return num_ * o.den_ &lt;=&gt; o.num_ * den_;     // dens are positive by invariant
+}
+bool operator==(const Rational &amp;) const = default;  // OK: always normalized
+</code></pre>
+<p>Notice how the invariant (lowest terms, positive denominator) makes both of
+these <em>correct</em>. Good invariants make operators easy.</p>
+<h2>Printing your types</h2>
+<p>To use your type with <code>std::println("{}", r)</code>, specialize <code>std::formatter</code>.
+The simplest way is to inherit from the string formatter:</p>
+<pre><code class="language-cpp">#include &lt;format&gt;
+#include &lt;print&gt;
+#include &lt;string&gt;
+
+struct Point { int x, y; };
+
+template &lt;&gt;
+struct std::formatter&lt;Point&gt; : std::formatter&lt;std::string&gt; {
+    auto format(const Point &amp;p, std::format_context &amp;ctx) const
+    {
+        return std::formatter&lt;std::string&gt;::format(std::format(&quot;({}, {})&quot;, p.x, p.y), ctx);
+    }
+};
+
+int main()
+{
+    std::println(&quot;p = {}, padded = [{:&gt;10}]&quot;, Point{3, 4}, Point{1, 2});
+}
+</code></pre>
+<p>(The older way, <code>std::ostream &amp;operator&lt;&lt;(std::ostream &amp;, const Point &amp;)</code>, is
+what <code>std::cout &lt;&lt; p</code> uses. You'll see it in every older codebase. Both are
+fine to know.)</p>
+<h2>The other operators</h2>
+<table>
+<thead>
+<tr>
+<th>Operator</th>
+<th>Typical use</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>operator[]</code></td>
+<td>containers, matrices</td>
+<td>provide <code>const</code> and non-<code>const</code> versions</td>
+</tr>
+<tr>
+<td><code>operator()</code></td>
+<td>function objects, deleters, comparators</td>
+<td>you used it in chapter 9's <code>FileCloser</code></td>
+</tr>
+<tr>
+<td><code>operator bool</code></td>
+<td>"is this valid?"</td>
+<td>make it <code>explicit operator bool()</code></td>
+</tr>
+<tr>
+<td><code>operator&lt;&lt;</code> / <code>&gt;&gt;</code></td>
+<td>streams</td>
+<td>or bit shifts for bitsets</td>
+</tr>
+<tr>
+<td><code>operator-&gt;</code>, <code>operator*</code></td>
+<td>smart-pointer-likes, iterators</td>
+<td></td>
+</tr>
+<tr>
+<td><code>++</code>, <code>--</code></td>
+<td>iterators, counters</td>
+<td><code>T &amp;operator++()</code> prefix, <code>T operator++(int)</code> postfix</td>
+</tr>
+</tbody>
+</table>
+<p>C++23 even allows multi-argument <code>operator[]</code>, so <code>m[r, c]</code> works for your
+<code>Matrix</code>.</p>
+<h2>Value types</h2>
+<p>A <strong>value type</strong> is one that behaves like an <code>int</code>: copying gives an
+independent copy, <code>==</code> compares contents, it can live on the stack, in
+vectors, in maps. <code>std::string</code>, <code>Vec2</code>, <code>Rational</code>, <code>Version</code> — all value
+types. Most of your types should be value types. They're easy to reason
+about (no aliasing surprises), easy to test (construct, operate, compare),
+and they work with every standard algorithm.</p>
+<div class="tip">
+<p><strong>The principle of least astonishment:</strong> an operator should do what it does
+for <code>int</code>. <code>+</code> shouldn't modify its operands. <code>==</code> should be symmetric and
+consistent with <code>&lt;=&gt;</code>. If you have to explain what <code>*</code> means for your type,
+it should be a named function instead (<code>dot()</code>, <code>cross()</code>).</p>
+</div>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Make <code>operator*</code> for <code>Vec2</code> a member instead of a friend; try <code>2.0 * v</code>. Read the error. Put it back.</li>
+<li>Write <code>operator+</code> that modifies its left argument "for speed" and find a test that breaks.</li>
+<li>Default <code>&lt;=&gt;</code> on a struct <code>{std::string name; int age;}</code> and sort a vector of them. Which member wins?</li>
+<li>Write a formatter for <code>Vec2</code> and print with <code>{:&gt;20}</code>.</li>
+<li>Implement both prefix and postfix <code>++</code> on a <code>Counter</code>; print which one runs for <code>++c</code> and <code>c++</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Give <code>Rational</code> (chapter 6) the full set: <code>+ - * /</code> (and compound forms), unary <code>-</code>, <code>&lt;=&gt;</code>, <code>==</code>, and a formatter. Rewrite its tests with operators.</li>
+<li>Write <code>struct Vec3</code> with <code>+ - * /</code>, <code>dot</code>, <code>cross</code>, <code>length</code>, <code>normalized</code> — you'll reuse it verbatim in the ray tracer (chapter 18). Make every operation <code>constexpr</code> and <code>static_assert</code> a few.</li>
+<li>Write <code>class Matrix2D</code> with <code>operator[](r, c)</code> (C++23) and <code>operator*</code> for matrix multiplication; check dimensions.</li>
+<li>Write <code>class Bitset64</code> with <code>operator[]</code> (read), <code>set/reset/flip</code>, <code>&amp;</code>, <code>|</code>, <code>^</code>, <code>~</code>, <code>&lt;&lt;</code>, <code>&gt;&gt;</code>, <code>count()</code>. Compare behaviour with <code>std::bitset&lt;64&gt;</code>.</li>
+<li>Write <code>struct Money</code> storing cents in <code>std::int64_t</code>; <code>+</code>, <code>-</code>, <code>* int</code>, comparison, formatting as <code>$1,234.56</code>. Explain in a comment why it isn't <code>double</code>.</li>
+</ol>
+<h3 class="project">⭐ Project: BigInt — arbitrary-precision integers</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 weeks.</li>
+<li><strong>Roadmap:</strong> feeds Weird Shelf "Deep-zoom Mandelbrot" (§12.3) and any crypto toys (RSA demo). A rare, interview-friendly showcase of operators and algorithms together.</li>
+<li><strong>Teaches:</strong> value-type design, operator overloading, <code>&lt;=&gt;</code>, formatting, schoolbook algorithms.</li>
+<li><strong>MVP:</strong></li>
+<li><code>class BigInt</code> storing sign + magnitude in base 10⁹ (or 2³²) limbs in a <code>std::vector&lt;std::uint32_t&gt;</code>.</li>
+<li>Construct from <code>long long</code> and from decimal string; <code>to_string()</code>; formatter support.</li>
+<li><code>+ - *</code> and comparison; normalization invariant (no leading zero limbs; zero is never negative).</li>
+<li><strong>Extensions:</strong></li>
+<li>Division and modulo (Knuth's Algorithm D, or long division in base 10⁹ for a simpler first cut).</li>
+<li>Karatsuba multiplication above a threshold; measure the crossover point.</li>
+<li><code>pow_mod</code>, then a toy RSA: generate keys with Miller–Rabin, encrypt a message.</li>
+<li>Compute 1000! and the 10,000th Fibonacci number; check digits against Python.</li>
+<li><strong>Done when:</strong></li>
+<li>A randomized test compares 10,000 random operations against Python's integers (generate test vectors with a tiny Python script; your C++ reads them).</li>
+<li>1000! computes in under a second at <code>-O2</code>.</li>
+<li>README: representation diagram, complexity of each operation, benchmark table.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="09-smart-pointers.html">← 9. Smart Pointers: Ownership You Can See</a><a href="index.html">Contents</a><a href="11-templates.html">11. Templates: Write It Once →</a></div>
+</body></html>

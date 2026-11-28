@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>8. Enums, Pattern Matching, and Option — Beej-Style Guide to Rust</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#f8ece6; border-left:4px solid #b7410e; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#f8ece6, #fff 6em); }
+.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="07-structs-methods.html">← 7. Structs and Methods</a><a href="index.html">Contents</a><a href="09-errors.html">9. Error Handling: Result and ? →</a></div>
+<p class="crumb">Beej-Style Guide to Rust · Chapter 8</p>
+<h1>8. Enums, Pattern Matching, and <code>Option</code></h1>
+<p>If ownership is the feature that makes Rust <em>safe</em>, enums are the feature
+that make it <em>pleasant</em>. Rust enums aren't C enums. They're tagged unions
+that the compiler checks for you.</p>
+<h2>Enums with data</h2>
+<p>Remember the C pattern:</p>
+<pre><code class="language-c">enum shape_kind { CIRCLE, RECT };
+struct shape {
+    enum shape_kind kind;
+    union { struct { double r; } circle; struct { double w, h; } rect; };
+};
+// ...and every switch must check kind before touching the union. Or else.
+</code></pre>
+<p>In Rust:</p>
+<pre><code class="language-rust">#[derive(Debug)]
+enum Shape {
+    Circle { r: f64 },
+    Rect { w: f64, h: f64 },
+    Triangle(f64, f64, f64),
+    Point,
+}
+
+fn area(s: &amp;Shape) -&gt; f64 {
+    match s {
+        Shape::Circle { r } =&gt; std::f64::consts::PI * r * r,
+        Shape::Rect { w, h } =&gt; w * h,
+        Shape::Triangle(a, b, c) =&gt; {
+            let p = (a + b + c) / 2.0;
+            (p * (p - a) * (p - b) * (p - c)).sqrt()
+        }
+        Shape::Point =&gt; 0.0,
+    }
+}
+
+fn main() {
+    let shapes = vec![
+        Shape::Circle { r: 1.0 },
+        Shape::Rect { w: 2.0, h: 3.0 },
+        Shape::Triangle(3.0, 4.0, 5.0),
+        Shape::Point,
+    ];
+    for s in &amp;shapes {
+        println!(&quot;{s:?} -&gt; {:.3}&quot;, area(s));
+    }
+}
+</code></pre>
+<p>Each <strong>variant</strong> can carry its own data. The tag is managed by the compiler.
+You <em>can't</em> read a <code>Rect</code>'s <code>w</code> without first matching that it's a <code>Rect</code>.
+And if you add a new variant, every <code>match</code> that doesn't handle it stops
+compiling, so the compiler gives you a to-do list of places to update.</p>
+<div class="why">
+<p>"Make invalid states unrepresentable." With enums you can describe your
+data so precisely that whole classes of bugs can't be expressed. A
+connection is <code>Disconnected</code>, <code>Connecting { attempt: u32 }</code>, or
+<code>Connected { socket: TcpStream }</code>. You can't have a socket while
+disconnected, because there's nowhere to put it. You'll design types this
+way for the rest of your career, in every language.</p>
+</div>
+<h2><code>Option&lt;T&gt;</code>: no more NULL</h2>
+<p>Rust has no null pointers. A value that might be absent has type
+<code>Option&lt;T&gt;</code>, which is just an enum from the standard library:</p>
+<pre><code class="language-rust">enum Option&lt;T&gt; {
+    None,
+    Some(T),
+}
+</code></pre>
+<pre><code class="language-rust">fn find_index(haystack: &amp;[i32], needle: i32) -&gt; Option&lt;usize&gt; {
+    for (i, &amp;x) in haystack.iter().enumerate() {
+        if x == needle { return Some(i); }
+    }
+    None
+}
+
+fn main() {
+    let v = [4, 8, 15, 16, 23, 42];
+    match find_index(&amp;v, 15) {
+        Some(i) =&gt; println!(&quot;found at {i}&quot;),
+        None =&gt; println!(&quot;not found&quot;),
+    }
+    if let Some(i) = find_index(&amp;v, 42) {          // when you only care about one case
+        println!(&quot;42 at {i}&quot;);
+    }
+    let i = find_index(&amp;v, 99).unwrap_or(usize::MAX);
+    println!(&quot;{i}&quot;);
+    let Some(j) = find_index(&amp;v, 8) else {          // let-else: early exit on the other case
+        println!(&quot;no 8&quot;);
+        return;
+    };
+    println!(&quot;8 at {j}&quot;);
+}
+</code></pre>
+<p>You can't use an <code>Option&lt;usize&gt;</code> as a <code>usize</code>. You have to open it with
+<code>match</code>, <code>if let</code>, <code>let ... else</code>, or one of the helper methods. So
+forgetting the NULL check stops being possible. Better still, an
+<code>Option&lt;&amp;T&gt;</code> or <code>Option&lt;Box&lt;T&gt;&gt;</code> is the same size as a plain pointer, because
+the compiler uses the null bit pattern for <code>None</code>. In machine terms it's a C
+pointer that might be NULL, but the type system makes you check.</p>
+<h3>Handy <code>Option</code> methods</h3>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.unwrap()</code> / <code>.expect("msg")</code></td>
+<td>take the value or panic (prototypes, tests, "can't happen")</td>
+</tr>
+<tr>
+<td><code>.unwrap_or(default)</code> / <code>.unwrap_or_else(f)</code></td>
+<td>value or fallback</td>
+</tr>
+<tr>
+<td><code>.map(f)</code></td>
+<td>transform the inside if present</td>
+</tr>
+<tr>
+<td><code>.and_then(f)</code></td>
+<td>chain another Option-returning step</td>
+</tr>
+<tr>
+<td><code>.ok_or(err)</code></td>
+<td>convert to <code>Result</code> (next chapter)</td>
+</tr>
+<tr>
+<td><code>.is_some()</code> / <code>.is_none()</code></td>
+<td>test</td>
+</tr>
+<tr>
+<td><code>.take()</code></td>
+<td>move the value out, leaving <code>None</code> (great for state machines)</td>
+</tr>
+</tbody>
+</table>
+<h2>Patterns everywhere</h2>
+<p>Patterns aren't only for <code>match</code>. They show up in <code>let</code>, function
+parameters, <code>for</code> loops, <code>if let</code> and <code>while let</code>:</p>
+<pre><code class="language-rust">fn main() {
+    let point = (3, -7);
+    match point {
+        (0, 0) =&gt; println!(&quot;origin&quot;),
+        (x, 0) | (0, x) =&gt; println!(&quot;on an axis at {x}&quot;),
+        (x, y) if x == y =&gt; println!(&quot;diagonal&quot;),
+        (x, y @ ..=-1) =&gt; println!(&quot;below the x axis: {x},{y}&quot;),
+        _ =&gt; println!(&quot;somewhere&quot;),
+    }
+
+    let mut stack = vec![1, 2, 3];
+    while let Some(top) = stack.pop() {        // loop until None
+        print!(&quot;{top} &quot;);
+    }
+    println!();
+
+    let data = [1, 2, 3, 4, 5];
+    match data {
+        [first, .., last] =&gt; println!(&quot;{first}..{last}&quot;),   // slice patterns
+    }
+}
+</code></pre>
+<h2>C-like enums still exist</h2>
+<pre><code class="language-rust">#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+enum Opcode { Nop = 0x00, Load = 0x01, Store = 0x02, Halt = 0xFF }
+
+fn main() {
+    println!(&quot;{:?} = {:#04x}&quot;, Opcode::Halt, Opcode::Halt as u8);
+}
+</code></pre>
+<p>Going the other way (byte → enum) needs a <code>match</code> or <code>TryFrom</code>, because not
+every byte is a valid opcode. That's a feature: it forces you to handle
+illegal instructions.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Add a <code>Hexagon</code> variant to <code>Shape</code> and read the non-exhaustive error from <code>area</code>.</li>
+<li>Try to use an <code>Option&lt;i32&gt;</code> in arithmetic. Read the error.</li>
+<li>Rewrite a <code>match</code> on <code>Option</code> as <code>if let</code>, then as <code>let ... else</code>, then with <code>.map(...).unwrap_or(...)</code>.</li>
+<li>Print <code>size_of::&lt;Option&lt;&amp;u8&gt;&gt;()</code>, <code>size_of::&lt;&amp;u8&gt;()</code>, <code>size_of::&lt;Option&lt;u32&gt;&gt;()</code>. Explain.</li>
+<li>Write <code>impl TryFrom&lt;u8&gt; for Opcode</code> returning <code>Err(byte)</code> on unknown bytes.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>enum Token { Num(f64), Op(char), LParen, RParen }</code> and a tokenizer <code>fn tokenize(&amp;str) -&gt; Vec&lt;Token&gt;</code>, then an RPN evaluator over a token list.</li>
+<li>A traffic-light state machine: <code>enum Light { Red { secs_left: u32 }, Green { .. }, Yellow { .. } }</code> with <code>fn tick(self) -&gt; Light</code>.</li>
+<li><code>enum Json { Null, Bool(bool), Num(f64), Str(String), Arr(Vec&lt;Json&gt;), Obj(Vec&lt;(String, Json)&gt;) }</code> and a pretty-printer. (Recursive enums need indirection in some cases; <code>Vec</code> provides it here.)</li>
+<li>A command parser for a text adventure: <code>enum Command { Go(Direction), Take(String), Look, Quit }</code> parsed from lines; unknown input returns <code>None</code>.</li>
+<li>A doubly-recursive expression enum <code>enum Expr { Num(i64), Add(Box&lt;Expr&gt;, Box&lt;Expr&gt;), Mul(Box&lt;Expr&gt;, Box&lt;Expr&gt;), Neg(Box&lt;Expr&gt;) }</code> with <code>eval</code> and <code>to_string</code>. (<code>Box</code> = heap pointer, chapter 16. A recursive enum needs it so its size is finite.)</li>
+</ol>
+<h3 class="project">⭐ Project: Brainfuck interpreter (roadmap #9)</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 evenings.</li>
+<li><strong>Roadmap:</strong> #9 (§12 Pre-Stage 3) and codingchallenges "Brainfuck". First "read the primary spec" project.</li>
+<li><strong>Teaches:</strong> enums as an instruction set, <code>match</code> dispatch, a pre-computed jump table, error enums.</li>
+<li><strong>MVP:</strong></li>
+<li>Parse the source into <code>Vec&lt;Op&gt;</code> with <code>enum Op { Add(u8), Move(isize), Out, In, JumpIfZero(usize), JumpIfNonZero(usize) }</code>. Collapse runs (<code>+++</code> → <code>Add(3)</code>) and resolve bracket targets at parse time with a stack.</li>
+<li>Unmatched brackets → <code>Err(ParseError::Unmatched { pos })</code> with a clear message.</li>
+<li>30,000-cell <code>u8</code> tape, wrapping arithmetic, pointer bounds-checked (error, not UB).</li>
+<li><strong>Extensions:</strong></li>
+<li>More optimization ops: <code>Clear</code> for <code>[-]</code>, <code>MoveUntilZero</code> for <code>[&gt;]</code>, multiply loops. Benchmark <code>mandelbrot.b</code> before and after each.</li>
+<li>A compile-to-C mode that emits a C program; compare speed against your interpreter.</li>
+<li>(Later) a JIT (Weird Shelf "Brainfuck JIT").</li>
+<li><strong>Done when:</strong> runs hello world, <code>bench.b</code>, <code>mandelbrot.b</code> and the codingchallenges tests; README with an optimization table (time per op added).</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="07-structs-methods.html">← 7. Structs and Methods</a><a href="index.html">Contents</a><a href="09-errors.html">9. Error Handling: Result and ? →</a></div>
+</body></html>

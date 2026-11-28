@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>13. comptime: The Macro System C Deserved — Beej-Style Guide to Zig</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #f7a41d; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#fdf3e3; border-left:4px solid #f7a41d; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #f7a41d; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#fdf3e3, #fff 6em); }
+.ex h2 { border-bottom:2px solid #f7a41d; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#f7a41d; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="12-structs-enums-unions.html">← 12. Structs, Enums, and Tagged Unions</a><a href="index.html">Contents</a><a href="14-allocators.html">14. Memory: Allocators You Can See →</a></div>
+<p class="crumb">Beej-Style Guide to Zig · Chapter 13</p>
+<h1>13. <code>comptime</code>: The Macro System C Deserved</h1>
+<p>C has a preprocessor: a text-substitution language bolted on top, with no
+types, no scope, and error messages that point at expanded garbage. Zig
+removed it and replaced it with something better: <strong>the same language, run
+at compile time.</strong></p>
+<h2>Compile-time values</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+fn fib(n: u32) u64 {
+    var a: u64 = 0;
+    var b: u64 = 1;
+    for (0..n) |_| {
+        const next = a + b;
+        a = b;
+        b = next;
+    }
+    return a;
+}
+
+const fib_30 = fib(30);                     // top-level const: evaluated at compile time
+
+test &quot;comptime evaluation&quot; {
+    const table = comptime blk: {
+        var t: [16]u32 = undefined;
+        for (&amp;t, 0..) |*x, i| x.* = @intCast(i * i);
+        break :blk t;
+    };
+    try std.testing.expectEqual(225, table[15]);
+    try std.testing.expectEqual(832040, fib_30);
+    comptime std.debug.assert(fib(10) == 55);     // a static_assert
+}
+</code></pre>
+<p><code>comptime</code> forces evaluation during compilation. The compiler limits how much work comptime code may do (1000 backward branches by default) so a runaway loop can't hang your build. A naive <em>recursive</em> <code>fib(30)</code> exceeds it, and the error tells you to raise the limit with <code>@setEvalBranchQuota(n)</code> inside the comptime scope. Top-level <code>const</code>
+initializers are always comptime. The <em>same</em> <code>fib</code> function runs at compile
+time or at runtime depending on how it's called, so there's no separate
+macro language to learn.</p>
+<h2>Types are values</h2>
+<p>At compile time, <code>type</code> is a value you can pass around and return. That
+alone gives you generics:</p>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+fn Stack(comptime T: type, comptime capacity: usize) type {
+    return struct {
+        items: [capacity]T = undefined,
+        len: usize = 0,
+
+        const Self = @This();
+
+        pub fn push(self: *Self, x: T) error{Full}!void {
+            if (self.len == capacity) return error.Full;
+            self.items[self.len] = x;
+            self.len += 1;
+        }
+        pub fn pop(self: *Self) ?T {
+            if (self.len == 0) return null;
+            self.len -= 1;
+            return self.items[self.len];
+        }
+    };
+}
+
+test &quot;generic stack&quot; {
+    var s: Stack(u8, 2) = .{};
+    try s.push(1);
+    try s.push(2);
+    try std.testing.expectError(error.Full, s.push(3));
+    try std.testing.expectEqual(@as(?u8, 2), s.pop());
+
+    var names: Stack([]const u8, 4) = .{};
+    try names.push(&quot;zig&quot;);
+    try std.testing.expectEqualStrings(&quot;zig&quot;, names.pop().?);
+}
+</code></pre>
+<p><code>Stack</code> is an ordinary function that returns a <code>type</code>. <code>Stack(u8, 2)</code> is
+computed once at compile time and cached, so calling it again gives the same
+type. <code>@This()</code> is the type of the innermost struct. This is how
+<code>std.ArrayList(T)</code>, <code>std.AutoHashMap(K, V)</code> and everything else generic in
+std is written. Open <code>lib/std/array_list.zig</code> and you can now read it.</p>
+<h2><code>anytype</code> and duck typing with checks</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+fn sum(xs: anytype) @TypeOf(xs[0]) {
+    var total: @TypeOf(xs[0]) = 0;
+    for (xs) |x| total += x;
+    return total;
+}
+
+fn describe(x: anytype) []const u8 {
+    return switch (@typeInfo(@TypeOf(x))) {
+        .int, .comptime_int =&gt; &quot;integer&quot;,
+        .float, .comptime_float =&gt; &quot;float&quot;,
+        .pointer =&gt; &quot;pointer&quot;,
+        .@&quot;struct&quot; =&gt; &quot;struct&quot;,
+        else =&gt; &quot;something else&quot;,
+    };
+}
+
+test &quot;anytype and reflection&quot; {
+    try std.testing.expectEqual(10, sum([_]i32{ 1, 2, 3, 4 }));
+    try std.testing.expectEqual(1.5, sum([_]f64{ 0.5, 1.0 }));
+    try std.testing.expectEqualStrings(&quot;integer&quot;, describe(@as(u8, 1)));
+    try std.testing.expectEqualStrings(&quot;float&quot;, describe(2.5));
+    try std.testing.expectEqualStrings(&quot;struct&quot;, describe(.{ .a = 1 }));
+}
+</code></pre>
+<p><code>anytype</code> parameters are instantiated per argument type, like a template.
+<code>@TypeOf(x)</code> gets a value's type, and <code>@typeInfo(T)</code> returns a tagged union
+describing it (fields, signedness, bit width...). With those two, generic
+code can inspect its type and adapt or refuse.</p>
+<h2>Your own compile errors</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+fn Fixed(comptime frac_bits: u8) type {
+    if (frac_bits == 0 or frac_bits &gt; 31)
+        @compileError(&quot;frac_bits must be in 1..31&quot;);
+    return struct {
+        raw: i32,
+        const one: i32 = 1 &lt;&lt; frac_bits;
+        pub fn fromInt(i: i16) @This() { return .{ .raw = @as(i32, i) &lt;&lt; frac_bits }; }
+        pub fn mul(a: @This(), b: @This()) @This() {
+            return .{ .raw = @intCast((@as(i64, a.raw) * b.raw) &gt;&gt; frac_bits) };
+        }
+        pub fn toFloat(a: @This()) f64 { return @as(f64, @floatFromInt(a.raw)) / one; }
+    };
+}
+
+test &quot;fixed point via comptime parameter&quot; {
+    const Q16 = Fixed(16);
+    const three = Q16.fromInt(3);
+    const half: Q16 = .{ .raw = Q16.one / 2 };
+    try std.testing.expectEqual(1.5, three.mul(half).toFloat());
+    // _ = Fixed(40);   // compile error: frac_bits must be in 1..31
+}
+</code></pre>
+<p><code>@compileError</code> lets your library reject misuse with a message you wrote,
+at the call site, at compile time. (Q16.16 fixed point is what the
+roadmap's embedded and demo projects use where floats are too slow or
+missing.)</p>
+<h2><code>inline for</code> over types and fields</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+const Config = struct { width: u32 = 80, height: u32 = 24, title: []const u8 = &quot;term&quot; };
+
+fn countFields(comptime T: type) usize {
+    var n: usize = 0;
+    inline for (@typeInfo(T).@&quot;struct&quot;.field_names) |_| n += 1;
+    return n;
+}
+
+test &quot;iterate struct fields at compile time&quot; {
+    try std.testing.expectEqual(3, countFields(Config));
+    const c: Config = .{};
+    var buf: [64]u8 = undefined;
+    var len: usize = 0;
+    inline for (@typeInfo(Config).@&quot;struct&quot;.field_names) |name| {
+        const s = try std.fmt.bufPrint(buf[len..], &quot;{s};&quot;, .{name});
+        len += s.len;
+    }
+    try std.testing.expectEqualStrings(&quot;width;height;title;&quot;, buf[0..len]);
+    try std.testing.expectEqual(80, c.width);
+}
+</code></pre>
+<p><code>@typeInfo(T).@"struct"</code> describes a struct with parallel slices: <code>field_names</code>, <code>field_types</code> and <code>field_attrs</code> (alignment, default value). In 0.17 this replaced the older <code>.fields</code> array of field structs, and <code>std.meta.fields</code> is now a deprecation error, so a lot of pre-0.17 reflection code online needs updating. Read <code>lib/std/lang.zig</code> (<code>pub const Type</code>) for the full shape. <code>inline for</code> unrolls at compile time, so each iteration can work with a
+different type. This is how you write serializers, argument parsers and
+debug printers that work for <em>any</em> struct with no code generation step.
+<code>std.json</code> does exactly this.</p>
+<div class="why">
+<p>One mechanism replaces C's macros, <code>_Generic</code>, X-macros, code generators,
+and C++'s templates, <code>constexpr</code> and type traits. It's type-checked, it
+reads like normal Zig, and when it's wrong you get a normal error message.
+Reading std source gets much easier once this clicks, because most of
+std's "magic" is ordinary comptime code.</p>
+</div>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Rewrite <code>fib</code> recursively, keep <code>const fib_30 = fib(30);</code>, and read the "evaluation exceeded 1000 backwards branches" error. Fix it with <code>@setEvalBranchQuota</code> in a <code>comptime</code> block, then notice how slow the build got and go back to the loop.</li>
+<li>Call <code>Stack(u8, 2)</code> twice and compare the types with <code>==</code> in a test.</li>
+<li>Pass a struct to <code>sum</code> and read the error. Where does it point?</li>
+<li>Use <code>@compileError</code> to forbid <code>Stack(void, 4)</code>.</li>
+<li>Print <code>@typeName(Stack(u8, 2))</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>A generic <code>fn max(comptime T: type, xs: []const T) ?T</code> and an <code>anytype</code> version; compare call sites.</li>
+<li>A comptime-generated CRC32 table (256 entries) and a <code>crc32(bytes)</code> tested against <code>"123456789"</code> → <code>0xCBF43926</code>.</li>
+<li><code>fn Matrix(comptime R: usize, comptime C: usize) type</code> with <code>mul</code> whose return type is <code>Matrix(R, K)</code>; a dimension mismatch is a compile error.</li>
+<li>A generic <code>debugPrint(value: anytype)</code> that prints any struct's fields as <code>name=value</code> using <code>inline for</code> over <code>@typeInfo(T).@"struct".field_names</code> and <code>field_types</code> (look up <code>@field(value, name)</code> to read each field).</li>
+<li>A <code>fn EnumMap(comptime E: type, comptime V: type) type</code> backed by an array indexed by <code>@intFromEnum</code>. Compare with <code>std.EnumArray</code>.</li>
+</ol>
+<h3 class="project">⭐ Project: vec — a generic growable array, and comptime tables</h3>
+<ul>
+<li><strong>Time:</strong> 1 week.</li>
+<li><strong>Roadmap:</strong> Zig ladder "comptime → vec" (<code>../README.md</code>), the generic version of roadmap #5 dslab's dynamic array; then compare with <code>std.ArrayList</code>.</li>
+<li><strong>Teaches:</strong> type-returning functions, <code>@This()</code>, allocator parameters (read chapter 14's first section first), comptime-computed lookup tables.</li>
+<li><strong>MVP:</strong></li>
+<li><code>fn Vec(comptime T: type) type</code> with <code>init</code>, <code>deinit(alloc)</code>, <code>append(alloc, x)</code>, <code>pop</code>, <code>get</code>, <code>items()</code> slice, growth by 2×, all tested with <code>std.testing.allocator</code> (zero leaks).</li>
+<li>A comptime-built table in the same project: a <code>[256]u8</code> popcount table <em>or</em> a sine table in Q1.15, with tests against <code>@popCount</code>/<code>@sin</code>.</li>
+<li>A README section comparing your <code>Vec</code> with <code>lib/std/array_list.zig</code>: who owns the buffer, how growth works, what <code>.empty</code> is.</li>
+<li><strong>Extensions:</strong> <code>insert</code>/<code>orderedRemove</code>/<code>swapRemove</code>; a <code>SmallVec(T, N)</code> that stores up to N items inline before allocating.</li>
+<li><strong>Done when:</strong> tests pass under <code>std.testing.allocator</code>, including <code>FailingAllocator</code> runs proving no leak on allocation failure.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="12-structs-enums-unions.html">← 12. Structs, Enums, and Tagged Unions</a><a href="index.html">Contents</a><a href="14-allocators.html">14. Memory: Allocators You Can See →</a></div>
+</body></html>

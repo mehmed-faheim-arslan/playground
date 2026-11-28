@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>12. Concepts, constexpr, and Compile-Time Programming — Beej-Style Guide to Modern C++</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#e8f0f8; border-left:4px solid #00599c; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#e8f0f8, #fff 6em); }
+.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="11-templates.html">← 11. Templates: Write It Once</a><a href="index.html">Contents</a><a href="13-stl-containers.html">13. The Standard Library Containers →</a></div>
+<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 12</p>
+<h1>12. Concepts, <code>constexpr</code>, and Compile-Time Programming</h1>
+<p>Last chapter ended with a complaint: templates accept anything, and when you
+pass the wrong type the error appears deep inside the template. This chapter
+fixes that with <strong>concepts</strong>, and then shows how much of your program can run
+<em>inside the compiler</em>.</p>
+<h2>Concepts: named requirements</h2>
+<pre><code class="language-cpp">#include &lt;concepts&gt;
+#include &lt;print&gt;
+
+template &lt;typename T&gt;
+concept Numeric = std::integral&lt;T&gt; || std::floating_point&lt;T&gt;;
+
+template &lt;Numeric T&gt;
+T square(T x) { return x * x; }
+
+int main()
+{
+    std::println(&quot;{} {}&quot;, square(7), square(1.5));
+    // square(&quot;hi&quot;);   // error: constraints not satisfied — Numeric&lt;const char*&gt; is false
+}
+</code></pre>
+<p>A concept is a compile-time predicate on types. Writing <code>template &lt;Numeric T&gt;</code>
+means "only instantiate this for types where <code>Numeric&lt;T&gt;</code> is true". Pass a
+<code>const char *</code> and the error says, in one line, <em>which requirement failed</em> —
+instead of failing on <code>x * x</code> somewhere inside.</p>
+<p>The standard library ships many: <code>std::integral</code>, <code>std::floating_point</code>,
+<code>std::same_as&lt;T, U&gt;</code>, <code>std::convertible_to</code>, <code>std::copyable</code>,
+<code>std::totally_ordered</code>, <code>std::invocable&lt;F, Args...&gt;</code>, and range concepts like
+<code>std::ranges::range</code>.</p>
+<h2><code>requires</code> expressions: define your own</h2>
+<p>You can require that certain <em>expressions</em> compile:</p>
+<pre><code class="language-cpp">#include &lt;concepts&gt;
+#include &lt;print&gt;
+#include &lt;string&gt;
+
+template &lt;typename T&gt;
+concept Shape = requires(const T &amp;s) {
+    { s.area() } -&gt; std::convertible_to&lt;double&gt;;
+    { s.name() } -&gt; std::convertible_to&lt;std::string&gt;;
+};
+
+struct Circle { double r; double area() const { return 3.14159 * r * r; }
+                std::string name() const { return &quot;circle&quot;; } };
+struct Square { double a; double area() const { return a * a; }
+                std::string name() const { return &quot;square&quot;; } };
+
+void describe(const Shape auto &amp;s)      // abbreviated template syntax
+{
+    std::println(&quot;{} with area {:.2f}&quot;, s.name(), s.area());
+}
+
+int main()
+{
+    describe(Circle{1});
+    describe(Square{2});
+}
+</code></pre>
+<p><code>const Shape auto &amp;s</code> is shorthand for a template with a constrained
+parameter. Note what just happened: <strong>two unrelated types, one function, no
+inheritance, no virtual functions</strong>. This is "static polymorphism", and it's
+the compile-time cousin of what chapter 16 does at runtime. (Rust traits and
+Zig's <code>anytype</code> + comptime checks are the same idea, as you'll see.)</p>
+<h2><code>constexpr</code> everything</h2>
+<p>Chapter 3 introduced <code>constexpr</code> functions. Since C++20, an enormous amount of
+the language works at compile time: loops, <code>if</code>, local variables, even
+<code>std::vector</code> and <code>std::string</code> (as long as they're freed before compile-time
+evaluation ends).</p>
+<pre><code class="language-cpp">#include &lt;array&gt;
+#include &lt;cstdint&gt;
+#include &lt;print&gt;
+
+constexpr std::array&lt;std::uint32_t, 256&gt; make_crc_table()
+{
+    std::array&lt;std::uint32_t, 256&gt; t{};
+    for (std::uint32_t i = 0; i &lt; 256; ++i) {
+        std::uint32_t c = i;
+        for (int k = 0; k &lt; 8; ++k)
+            c = (c &amp; 1) ? 0xEDB88320u ^ (c &gt;&gt; 1) : c &gt;&gt; 1;
+        t[i] = c;
+    }
+    return t;
+}
+
+constexpr auto crc_table = make_crc_table();     // computed while compiling
+
+constexpr std::uint32_t crc32(const char *s, std::size_t n)
+{
+    std::uint32_t c = 0xFFFFFFFFu;
+    for (std::size_t i = 0; i &lt; n; ++i)
+        c = crc_table[(c ^ static_cast&lt;unsigned char&gt;(s[i])) &amp; 0xFF] ^ (c &gt;&gt; 8);
+    return c ^ 0xFFFFFFFFu;
+}
+
+static_assert(crc32(&quot;123456789&quot;, 9) == 0xCBF43926u);   // the standard check value
+
+int main()
+{
+    std::println(&quot;{:08x}&quot;, crc32(&quot;hello&quot;, 5));
+}
+</code></pre>
+<p>That CRC table — which in C you'd either compute at startup or paste in as
+256 magic numbers — is built by the compiler and baked into the binary. And
+the <code>static_assert</code> proves the implementation is correct <em>before the program
+exists</em>. (CRC32 shows up in PNG and zip; you'll use this in the PNG decoder.)</p>
+<h2><code>consteval</code> and <code>if constexpr</code></h2>
+<ul>
+<li><code>consteval</code> functions <strong>must</strong> run at compile time (an "immediate function").
+  Good for things that should never cost runtime, like compile-time format
+  string checking (which is exactly how <code>std::println</code> checks your <code>{}</code>s).</li>
+<li><code>if constexpr (cond)</code> picks a branch at compile time; the discarded branch
+  isn't even instantiated. That lets one template handle different types
+  differently:</li>
+</ul>
+<pre><code class="language-cpp">#include &lt;print&gt;
+#include &lt;string&gt;
+#include &lt;type_traits&gt;
+
+template &lt;typename T&gt;
+std::string describe(const T &amp;v)
+{
+    if constexpr (std::is_integral_v&lt;T&gt;)
+        return &quot;integer &quot; + std::to_string(v);
+    else if constexpr (std::is_floating_point_v&lt;T&gt;)
+        return &quot;float &quot; + std::to_string(v);
+    else
+        return &quot;something else&quot;;
+}
+
+int main()
+{
+    std::println(&quot;{} | {} | {}&quot;, describe(4), describe(2.5), describe(&quot;x&quot;));
+}
+</code></pre>
+<h2>Type traits</h2>
+<p><code>&lt;type_traits&gt;</code> is a library of compile-time questions and transformations:
+<code>std::is_integral_v&lt;T&gt;</code>, <code>std::is_trivially_copyable_v&lt;T&gt;</code> (can I <code>memcpy</code>
+it?), <code>std::remove_reference_t&lt;T&gt;</code>, <code>std::make_unsigned_t&lt;T&gt;</code>... They're how
+generic code adapts to its types. You'll mostly read them, occasionally use
+them in <code>if constexpr</code> and <code>static_assert</code>.</p>
+<div class="why">
+<p>Compile-time computation moves work and <em>checks</em> from runtime to build time.
+In embedded and systems code — the roadmap's home turf — that means smaller,
+faster binaries and bugs caught before flashing hardware. "If it compiles,
+the lookup table is right" is a superpower.</p>
+</div>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Call <code>square("hi")</code> and compare the error to calling the unconstrained <code>max_of</code> with a bad type from chapter 11.</li>
+<li>Write <code>concept Printable = requires(T v) { std::format("{}", v); };</code> and test it with <code>static_assert</code> on <code>int</code>, <code>std::string</code>, and a struct without a formatter.</li>
+<li>Remove <code>const</code> from <code>Circle::area</code> and see <code>describe</code> reject it. Why?</li>
+<li>Break the CRC table generator (change one constant) and watch the <code>static_assert</code> fail.</li>
+<li>Use <code>if constexpr</code> with <code>std::is_pointer_v&lt;T&gt;</code> to print a pointer's pointee or a value.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write <code>concept Container</code> requiring <code>begin()</code>, <code>end()</code>, <code>size()</code>, and a <code>value_type</code>; constrain a generic <code>print_container</code>.</li>
+<li>Make your <code>Vec&lt;T&gt;</code> (chapter 11) require <code>std::movable&lt;T&gt;</code> and see what error you get for <code>Vec&lt;std::mutex&gt;</code>.</li>
+<li>Generate a compile-time sine table (<code>constexpr</code> Taylor series, 256 entries, fixed-point <code>int16_t</code>) and <code>static_assert</code> a few values within tolerance. (Embedded audio does exactly this.)</li>
+<li>Write <code>consteval int parse_binary(const char *s)</code> so <code>parse_binary("1011")</code> is 11 and <code>parse_binary("1021")</code> fails to compile.</li>
+<li>Write a compile-time <code>is_prime</code> and generate a <code>std::array</code> of the first 100 primes as a <code>constexpr</code> variable.</li>
+</ol>
+<h3 class="project">⭐ Project: Units — dimensional analysis in the type system</h3>
+<ul>
+<li><strong>Time:</strong> 1 week.</li>
+<li><strong>Roadmap:</strong> Stage 3 fun-track; pairs with the N-body sim (§12.2) and any physics project. A rare and memorable thing to show — the NASA Mars Climate Orbiter was lost to a unit error.</li>
+<li><strong>Teaches:</strong> non-type template parameters, operator templates, concepts, <code>constexpr</code>.</li>
+<li><strong>MVP:</strong></li>
+<li><code>template &lt;int M, int L, int T&gt; struct Quantity { double value; };</code> — exponents of mass, length, time.</li>
+<li><code>+</code>/<code>-</code> only compile for identical dimensions; <code>*</code>/<code>/</code> add/subtract exponents (<code>Quantity&lt;M1+M2, L1+L2, T1+T2&gt;</code>).</li>
+<li>Aliases <code>Meters</code>, <code>Seconds</code>, <code>Kilograms</code>, <code>Newtons</code>, <code>MetersPerSecond</code>; user-defined literals <code>5.0_m</code>, <code>2.0_s</code> (look up <code>operator""</code>).</li>
+<li><code>static_assert</code> tests: <code>Meters{} / Seconds{}</code> is <code>MetersPerSecond</code>; <code>Meters + Seconds</code> is a compile error (prove it with a <code>requires</code> check in a <code>static_assert(!requires ...)</code>).</li>
+<li><strong>Extensions:</strong></li>
+<li>A formatter that prints <code>9.81 m·s⁻²</code>.</li>
+<li>Add current, temperature; compile-time prefixes (<code>_km</code>, <code>_ms</code>).</li>
+<li>Use it in a projectile simulation and show the generated assembly is identical to plain <code>double</code>s (<code>g++ -O2 -S</code>).</li>
+<li><strong>Done when:</strong></li>
+<li>Zero runtime overhead demonstrated by assembly comparison in the README.</li>
+<li>A "this must not compile" section in the README with three examples and the error messages.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="11-templates.html">← 11. Templates: Write It Once</a><a href="index.html">Contents</a><a href="13-stl-containers.html">13. The Standard Library Containers →</a></div>
+</body></html>

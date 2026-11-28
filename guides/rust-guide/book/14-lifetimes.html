@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>14. Lifetimes — Beej-Style Guide to Rust</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#f8ece6; border-left:4px solid #b7410e; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#f8ece6, #fff 6em); }
+.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="13-generics.html">← 13. Generics and Trait Bounds</a><a href="index.html">Contents</a><a href="15-closures-iterators.html">15. Closures and Iterators →</a></div>
+<p class="crumb">Beej-Style Guide to Rust · Chapter 14</p>
+<h1>14. Lifetimes</h1>
+<p>So far the borrow checker has worked out on its own how long each reference
+lives. Sometimes it can't, and it asks you to annotate. Those annotations are
+<strong>lifetimes</strong>, and they're the most intimidating-looking part of Rust. They
+also describe the oldest bug in C.</p>
+<h2>The problem lifetimes solve</h2>
+<pre><code class="language-c">const char *longest(const char *a, const char *b) {
+    return strlen(a) &gt; strlen(b) ? a : b;
+}
+</code></pre>
+<p>How long is the returned pointer valid? As long as <em>whichever one it came
+from</em>. In C, the only place that information can live is a comment. Here's
+the Rust version:</p>
+<pre class="err"><code class="language-rust">fn longest(a: &amp;str, b: &amp;str) -&gt; &amp;str {      // error[E0106]: missing lifetime specifier
+    if a.len() &gt; b.len() { a } else { b }
+}
+fn main() {}
+</code></pre>
+<p>The compiler asks: "Is the result borrowed from <code>a</code> or from <code>b</code>? I need to
+know so I can check the caller." You answer with a lifetime parameter:</p>
+<pre><code class="language-rust">fn longest&lt;'a&gt;(a: &amp;'a str, b: &amp;'a str) -&gt; &amp;'a str {
+    if a.len() &gt; b.len() { a } else { b }
+}
+
+fn main() {
+    let s1 = String::from(&quot;a long string&quot;);
+    let result;
+    {
+        let s2 = String::from(&quot;short&quot;);
+        result = longest(&amp;s1, &amp;s2);
+        println!(&quot;{result}&quot;);          // fine: s2 still alive here
+    }
+    // println!(&quot;{result}&quot;);           // error: s2 dropped while still borrowed
+}
+</code></pre>
+<p>Read <code>'a</code> as "some region of code". The signature says: "both inputs live at
+least as long as <code>'a</code>, and the output lives as long as <code>'a</code>". So the result
+can't outlive the shorter-lived input. <strong>Lifetimes don't change how long
+anything lives.</strong> They describe relationships so the checker can verify
+callers. A lifetime annotation is a checked version of a "returned pointer is
+valid as long as…" comment.</p>
+<h2>Elision: why you rarely write them</h2>
+<p>Most functions don't need annotations, because three <strong>elision rules</strong> fill
+them in:</p>
+<ol>
+<li>Each reference parameter gets its own lifetime.</li>
+<li>If there's exactly one input lifetime, the output gets it.</li>
+<li>If there's a <code>&amp;self</code> or <code>&amp;mut self</code>, the output gets <code>self</code>'s lifetime.</li>
+</ol>
+<p>So <code>fn first_word(s: &amp;str) -&gt; &amp;str</code> is really
+<code>fn first_word&lt;'a&gt;(s: &amp;'a str) -&gt; &amp;'a str</code>, rule 2. You only write
+lifetimes when the rules are ambiguous, which is typically several reference
+inputs and a reference output.</p>
+<h2>Structs that hold references</h2>
+<p>A struct that borrows something must say so. This is the key to <strong>zero-copy
+parsing</strong>: tokens that point into the input instead of copying it.</p>
+<pre><code class="language-rust">#[derive(Debug, PartialEq)]
+enum Token&lt;'src&gt; {
+    Ident(&amp;'src str),
+    Number(&amp;'src str),
+    Punct(char),
+}
+
+struct Lexer&lt;'src&gt; {
+    src: &amp;'src str,
+    pos: usize,
+}
+
+impl&lt;'src&gt; Lexer&lt;'src&gt; {
+    fn new(src: &amp;'src str) -&gt; Self { Self { src, pos: 0 } }
+
+    fn next_token(&amp;mut self) -&gt; Option&lt;Token&lt;'src&gt;&gt; {
+        let rest = &amp;self.src[self.pos..];
+        let trimmed = rest.trim_start();
+        self.pos += rest.len() - trimmed.len();
+        let c = trimmed.chars().next()?;
+        let take = |pred: fn(char) -&gt; bool| trimmed.find(|ch: char| !pred(ch)).unwrap_or(trimmed.len());
+        let (tok, n) = if c.is_alphabetic() || c == '_' {
+            let n = take(|ch| ch.is_alphanumeric() || ch == '_');
+            (Token::Ident(&amp;trimmed[..n]), n)
+        } else if c.is_ascii_digit() {
+            let n = take(|ch| ch.is_ascii_digit() || ch == '.');
+            (Token::Number(&amp;trimmed[..n]), n)
+        } else {
+            (Token::Punct(c), c.len_utf8())
+        };
+        self.pos += n;
+        Some(tok)
+    }
+}
+
+fn main() {
+    let source = String::from(&quot;let x_1 = 42.5 + y;&quot;);
+    let mut lx = Lexer::new(&amp;source);
+    while let Some(t) = lx.next_token() {
+        print!(&quot;{t:?} &quot;);
+    }
+    println!();
+    // drop(source); while lx or any Token is alive → compile error
+}
+</code></pre>
+<p><code>Token&lt;'src&gt;</code> says "this token borrows from a source string that lives for
+<code>'src</code>". No token ever copies text, and the compiler guarantees no token
+outlives the source buffer. In C you'd write the same zero-copy lexer with
+<code>const char *start; size_t len;</code> and hope.</p>
+<h2><code>'static</code></h2>
+<p><code>'static</code> means "lives for the whole program". String literals are
+<code>&amp;'static str</code> because they're baked into the binary. As a <em>bound</em>
+(<code>T: 'static</code>) it means "contains no borrowed references that could expire".
+Owned types like <code>String</code> satisfy it. Threads (chapter 17) require it,
+because a spawned thread might outlive the function that spawned it.</p>
+<div class="watch">
+<p>When you hit a lifetime error, don't sprinkle <code>'a</code> everywhere until it
+compiles. Ask the actual question: <strong>who owns this data, and does the
+reference outlive it?</strong> Most of the time the fix is a design change: return
+an owned <code>String</code> instead of a <code>&amp;str</code>, store indices instead of references,
+or clone at the boundary. Structs holding references are great for
+short-lived views (parsers, iterators). For long-lived data structures,
+prefer owning.</p>
+</div>
+<h2>Lifetimes in <code>impl</code> and methods</h2>
+<p>Rule 3 of elision is why methods rarely need annotations: a getter
+<code>fn name(&amp;self) -&gt; &amp;str</code> borrows from <code>self</code>. When a method returns something
+borrowed from a <em>field's</em> lifetime rather than from <code>self</code> (like the lexer
+returning <code>Token&lt;'src&gt;</code>), you write it out, as <code>next_token</code> does above. That
+signature lets tokens outlive the <code>&amp;mut self</code> borrow of the lexer, because
+they borrow the source, not the lexer.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Write <code>longest</code> without annotations and read E0106; add them.</li>
+<li>Make the <code>longest</code> caller use the result after <code>s2</code> is dropped. Read E0597 bottom-up.</li>
+<li>Change <code>next_token</code> to return <code>Option&lt;Token&lt;'_&gt;&gt;</code> (tied to <code>&amp;mut self</code>) and try collecting all tokens into a <code>Vec</code> in a loop. Explain the error. Restore <code>'src</code>.</li>
+<li>Write <code>fn first&lt;'a, 'b&gt;(x: &amp;'a str, _y: &amp;'b str) -&gt; &amp;'a str</code> and explain why <code>_y</code> doesn't need to live long.</li>
+<li>Return a <code>&amp;str</code> to a local <code>String</code> from a function and read the compiler's suggestion.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>struct Highlighter&lt;'a&gt; { text: &amp;'a str }</code> with <code>fn matches(&amp;self, pat: &amp;str) -&gt; Vec&lt;&amp;'a str&gt;</code> returning slices of the text, and a test that the results stay valid after the highlighter is dropped.</li>
+<li><code>fn split_pair&lt;'a&gt;(s: &amp;'a str, sep: char) -&gt; Option&lt;(&amp;'a str, &amp;'a str)&gt;</code> and <code>fn parse_kv&lt;'a&gt;(text: &amp;'a str) -&gt; Vec&lt;(&amp;'a str, &amp;'a str)&gt;</code>.</li>
+<li>A <code>struct Args&lt;'a&gt; { flags: Vec&lt;&amp;'a str&gt;, positional: Vec&lt;&amp;'a str&gt; }</code> built from <code>&amp;'a [String]</code>.</li>
+<li>Rewrite the lexer to also report <code>line:col</code> for each token (store positions, not copies).</li>
+<li>Take one struct in your earlier projects that holds <code>String</code>s copied from an input buffer and convert it to borrow. Measure allocation counts before and after (count calls with a wrapper, or <code>valgrind --tool=massif</code>).</li>
+</ol>
+<h3 class="project">⭐ Project: zero-copy JSON parser (roadmap #10)</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 weeks.</li>
+<li><strong>Roadmap:</strong> #10 JSON parser (§12 Pre-Stage 3), Rust edition with a twist: values borrow from the input. Compare with the C++ book's version and with <code>serde_json</code>'s borrowed mode afterwards.</li>
+<li><strong>Teaches:</strong> lifetimes in enums and structs, recursive descent, error types with positions, <code>Cow</code>.</li>
+<li><strong>MVP:</strong></li>
+<li><code>enum Value&lt;'a&gt; { Null, Bool(bool), Num(f64), Str(Cow&lt;'a, str&gt;), Arr(Vec&lt;Value&lt;'a&gt;&gt;), Obj(Vec&lt;(Cow&lt;'a, str&gt;, Value&lt;'a&gt;)&gt;) }</code>. Strings without escapes borrow straight from the input (<code>Cow::Borrowed</code>). Strings with escapes are decoded into <code>Cow::Owned</code>. That's the real-world trick.</li>
+<li><code>fn parse(input: &amp;str) -&gt; Result&lt;Value&lt;'_&gt;, ParseError&gt;</code> with <code>line:col</code> errors.</li>
+<li>Full escapes including <code>\uXXXX</code> and surrogate pairs; a nesting-depth limit.</li>
+<li><code>Value::get(&amp;self, key)</code> and <code>Value::index(i)</code> accessors; a pretty-printer via <code>Display</code>.</li>
+<li><strong>Extensions:</strong></li>
+<li>JSONTestSuite pass rate (y_/n_ files).</li>
+<li>Count allocations vs a fully-owned variant on a large file.</li>
+<li>A streaming pull-parser (<code>next_event() -&gt; Event&lt;'a&gt;</code>) that never builds a tree.</li>
+<li><strong>Done when:</strong> codingchallenges JSON steps and ≥95% of JSONTestSuite pass; <code>parse(&amp;value.to_string()) == value</code> property test; README explains the lifetime design with a diagram of what points where.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="13-generics.html">← 13. Generics and Trait Bounds</a><a href="index.html">Contents</a><a href="15-closures-iterators.html">15. Closures and Iterators →</a></div>
+</body></html>

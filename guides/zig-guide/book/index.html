@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Contents — Beej-Style Guide to Zig</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #f7a41d; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#fdf3e3; border-left:4px solid #f7a41d; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #f7a41d; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#fdf3e3, #fff 6em); }
+.ex h2 { border-bottom:2px solid #f7a41d; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#f7a41d; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><span></span><a href="index.html">Contents</a><a href="01-why-zig.html">1. Why Zig (and Why After C) →</a></div>
+<h1>Beej-Style Guide to Zig</h1>
+<p class='meta'>Zig 0.17.1 for people who learned C first. Every complete example compile-verified. Part of <a href='../../index.html'>the guides hub</a> · <a href='../../../Programming%20%26%20Systems%20Roadmap%20v2.md'>the roadmap</a>.</p>
+<p>This is a chapter-by-chapter Zig book for people who learned C first,
+written in the voice and rhythm of Beej's guides: motivation, then the
+feature, then the trap, then a stack of things to go build. It expands the
+single-page companion (<code>../tutorial.html</code>) into a full course, with an
+<strong>Exercises &amp; Projects</strong> box at the end of every chapter.</p>
+<h2>How this book works</h2>
+<ul>
+<li><strong>Drills</strong>: minutes each. Do them all. Many ask you to break something on
+  purpose and read the compiler's answer.</li>
+<li><strong>Exercises</strong>: one sitting each. Most are test-first: <code>zig test</code> is the
+  run button.</li>
+<li><strong>⭐ Project</strong>: days. MVP, extensions, <em>done when</em>, time estimate, and a
+  roadmap link.</li>
+</ul>
+<p>The ladder (it follows the roadmap's port-first plan, §3):</p>
+<p><code>fortune → calc → statlib → conv → Game of Life → roman → INI parser →
+safe cp → wc → brainfuck → CHIP-8 disassembler → generic Vec + tables →
+hash map from scratch → hexview-zig → packaged hexview → C port bridge →
+parallel SIMD Mandelbrot → CHIP-8 emulator</code></p>
+<p>The last project hands you off to the existing
+<a href="../projects.html">Zig project catalog</a> (Tier 0–3: regex engine, malloc,
+Forth, custom ISA, WASM interpreter, kernel, Game Boy, and the 25-project
+Weird Shelf) and to this book's own <a href="projects.html">project catalog</a>, which
+maps every roadmap project onto Zig.</p>
+<h2>Companions in this folder</h2>
+<ul>
+<li><code>../index.html</code>: the official 0.17.1 language reference with 48 drilled
+  sections. When a chapter here says "see the reference", go there.</li>
+<li><code>../projects.html</code>: full phased specs for the big projects.</li>
+<li><code>../tutorial.html</code>: the original one-page companion. This book supersedes
+  it. <strong>Note:</strong> that page still mentions <code>@cImport</code>, which no longer exists in
+  0.17.1. Chapter 17 here shows the build-system replacement.</li>
+</ul>
+<h2>Version policy</h2>
+<p>Zig moves fast. Everything here targets <strong>Zig 0.17.1</strong> (installed via mise),
+including the <code>std.Io</code> rework: <code>main(init: std.process.Init)</code>, I/O through
+<code>init.io</code>, <code>std.Io.Mutex</code>. Every complete code sample in this book was
+compile-checked against 0.17.1 (<code>python3 ../../verify_books.py zig</code>). When you
+upgrade Zig, run that script first and fix what it reports.</p>
+<h2>Contents</h2>
+<ol class="toc" start="1">
+<li><a href="01-why-zig.html">Why Zig (and Why After C)</a> <span class="proj">— ⭐ The Port Journal</span></li>
+<li><a href="02-hello-init.html">Hello, World, and the <code>init</code> Parameter</a> <span class="proj">— ⭐ fortune-zig</span></li>
+<li><a href="03-values-types.html">Values and Types</a> <span class="proj">— ⭐ calc — a typed math toolkit</span></li>
+<li><a href="04-variables-testing.html">Variables, and Testing as the Default</a> <span class="proj">— ⭐ statlib — a tested statistics module</span></li>
+<li><a href="05-integers-overflow.html">Integers and Overflow: Choose What Happens</a> <span class="proj">— ⭐ conv-zig (roadmap #1)</span></li>
+<li><a href="06-control-flow.html">Control Flow: Everything Is an Expression</a> <span class="proj">— ⭐ Game of Life (roadmap #4)</span></li>
+<li><a href="07-optionals.html">Optionals: NULL, but You Have to Check</a> <span class="proj">— ⭐ roman — Roman numeral converter</span></li>
+<li><a href="08-errors.html">Errors: The Feature You Came For</a> <span class="proj">— ⭐ INI parser with diagnostics</span></li>
+<li><a href="09-defer-errdefer.html"><code>defer</code> and <code>errdefer</code>: Cleanup You Can&#x27;t Forget</a> <span class="proj">— ⭐ safecp — crash-safe file copy</span></li>
+<li><a href="10-slices-strings.html">Slices and Strings</a> <span class="proj">— ⭐ wc-zig (roadmap #3)</span></li>
+<li><a href="11-pointers-arrays.html">Pointers and Arrays: What Survived the Crossing</a> <span class="proj">— ⭐ Brainfuck interpreter (roadmap #9)</span></li>
+<li><a href="12-structs-enums-unions.html">Structs, Enums, and Tagged Unions</a> <span class="proj">— ⭐ CHIP-8 disassembler (feeds roadmap #11)</span></li>
+<li><a href="13-comptime.html"><code>comptime</code>: The Macro System C Deserved</a> <span class="proj">— ⭐ vec — a generic growable array, and comptime tables</span></li>
+<li><a href="14-allocators.html">Memory: Allocators You Can See</a> <span class="proj">— ⭐ hashmap-zig — the dslab hash table (roadmap #5)</span></li>
+<li><a href="15-files-io.html">Files, Arguments, and the <code>std.Io</code> Interface</a> <span class="proj">— ⭐ hexview-zig (roadmap #15, the official Zig port)</span></li>
+<li><a href="16-build-system.html">The Build System: One <code>build.zig</code></a> <span class="proj">— ⭐ hexview-zig, packaged</span></li>
+<li><a href="17-c-interop.html">Talking to C: The Port Highway</a> <span class="proj">— ⭐ port bridge — your C project, converted to Zig file by file</span></li>
+<li><a href="18-threads-simd-capstone.html">Threads, Atomics, SIMD, and the Capstone</a> <span class="proj">— ⭐ Parallel SIMD Mandelbrot</span></li>
+</ol>
+<p><strong>After the last chapter:</strong> <a href="projects.html">the project catalog</a> · <a href="map.html">one-page exercise map</a></p>
+<div class="nav bottom"><span></span><a href="index.html">Contents</a><a href="01-why-zig.html">1. Why Zig (and Why After C) →</a></div>
+</body></html>

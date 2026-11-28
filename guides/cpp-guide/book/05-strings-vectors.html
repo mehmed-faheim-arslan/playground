@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>5. Strings, string_view, Vectors, and Arrays — Beej-Style Guide to Modern C++</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#e8f0f8; border-left:4px solid #00599c; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#e8f0f8, #fff 6em); }
+.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="04-references-functions.html">← 4. References, Functions, and Overloading</a><a href="index.html">Contents</a><a href="06-classes.html">6. Classes: Structs That Protect Themselves →</a></div>
+<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 5</p>
+<h1>5. Strings, <code>string_view</code>, Vectors, and Arrays</h1>
+<p>This is the chapter where C++ starts paying rent. In C, a string is a
+<code>char *</code> and a prayer. A growable array is a struct you write yourself, with
+a <code>realloc</code> you get wrong the first three times. C++ ships both, done right.</p>
+<h2><code>std::string</code></h2>
+<pre><code class="language-cpp">#include &lt;print&gt;
+#include &lt;string&gt;
+
+int main()
+{
+    std::string s = &quot;hello&quot;;
+    s += &quot;, world&quot;;                 // grows as needed — no buffer size
+    s.push_back('!');
+    std::println(&quot;{} ({} chars)&quot;, s, s.size());
+
+    if (s.starts_with(&quot;hello&quot;)) std::println(&quot;polite&quot;);
+    auto pos = s.find(&quot;world&quot;);     // index, or std::string::npos
+    if (pos != std::string::npos)
+        std::println(&quot;world at {}&quot;, pos);
+    std::string sub = s.substr(7, 5);      // &quot;world&quot;
+    std::println(&quot;[{}] first='{}' last='{}'&quot;, sub, s.front(), s.back());
+
+    std::string a = &quot;apple&quot;, b = &quot;banana&quot;;
+    if (a &lt; b) std::println(&quot;apple sorts first&quot;);   // == &lt; &gt; just work
+}
+</code></pre>
+<p>What you get: it owns its memory, frees itself (chapter 7 tells you how),
+grows automatically, knows its length (<code>size()</code> is O(1), no <code>strlen</code>), and
+compares with <code>==</code>. <code>s.c_str()</code> hands you a null-terminated <code>const char *</code>
+when you need to talk to C.</p>
+<div class="watch">
+<p><code>s[i]</code> does no bounds check (same speed as C). <code>s.at(i)</code> checks and throws
+on out-of-range. Under the sanitizer build, also add
+<code>-D_GLIBCXX_ASSERTIONS</code> to the compile line — it makes <code>[]</code> checked in debug
+builds of libstdc++. Do it; it catches real bugs.</p>
+</div>
+<h2>Conversions</h2>
+<pre><code class="language-cpp">int n = std::stoi(&quot;42&quot;);                 // throws on garbage
+std::string t = std::to_string(3.5);     // &quot;3.500000&quot;
+</code></pre>
+<p><code>std::stoi</code> throws exceptions on bad input (chapter 15). For parsing you
+control, <code>std::from_chars</code> in <code>&lt;charconv&gt;</code> is the fast, non-throwing,
+locale-free one — same spirit as <code>strtol</code> but better:</p>
+<pre><code class="language-cpp">#include &lt;charconv&gt;
+#include &lt;print&gt;
+#include &lt;string_view&gt;
+
+int main()
+{
+    std::string_view text = &quot;1234xyz&quot;;
+    int value = 0;
+    auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (ec == std::errc{})
+        std::println(&quot;parsed {}, stopped at '{}'&quot;, value, *ptr);
+}
+</code></pre>
+<h2><code>std::string_view</code>: a pointer and a length</h2>
+<p>A <code>string_view</code> is a non-owning window onto characters that live somewhere
+else — literally a <code>const char *</code> plus a <code>size_t</code>. It's cheap to copy, and
+taking substrings of it allocates nothing.</p>
+<pre><code class="language-cpp">int count_spaces(std::string_view s)     // accepts string, literal, or another view
+{
+    int n = 0;
+    for (char c : s) if (c == ' ') ++n;
+    return n;
+}
+</code></pre>
+<p>Use it for <strong>read-only string parameters</strong>. Don't store one unless you're
+sure the owner outlives it — a view into a string that got destroyed is a
+dangling pointer with a nice name.</p>
+<h2>The range-based <code>for</code></h2>
+<p>You just saw it: <code>for (char c : s)</code>. It works on anything with a beginning
+and an end: strings, vectors, arrays, maps. Variations:</p>
+<pre><code class="language-cpp">for (char c : s)          // copy of each element
+for (char &amp;c : s)         // reference: modify in place
+for (const auto &amp;x : v)   // read-only, no copies — the default for big elements
+</code></pre>
+<h2><code>std::vector</code>: the dynamic array you wrote in C, finished</h2>
+<pre><code class="language-cpp">#include &lt;print&gt;
+#include &lt;vector&gt;
+
+int main()
+{
+    std::vector&lt;int&gt; v;             // empty
+    for (int i = 0; i &lt; 10; ++i)
+        v.push_back(i * i);         // amortized O(1), just like your dynarray
+
+    std::println(&quot;size={} capacity={}&quot;, v.size(), v.capacity());
+    v.pop_back();
+    v.insert(v.begin(), -1);        // insert at front (O(n), like memmove)
+    for (int x : v) std::print(&quot;{} &quot;, x);
+    std::println(&quot;&quot;);
+    std::println(&quot;{}&quot;, v);          // C++23 can print ranges directly: [-1, 0, 1, ...]
+
+    std::vector&lt;double&gt; zeros(5);         // five 0.0s
+    std::vector&lt;int&gt; filled(3, 7);        // 7 7 7
+    std::vector&lt;int&gt; listed{1, 2, 3};     // 1 2 3
+    std::vector&lt;std::vector&lt;int&gt;&gt; grid(4, std::vector&lt;int&gt;(6));  // 4x6 of zeros
+    grid[2][3] = 9;
+}
+</code></pre>
+<p>The size/capacity split is exactly your C dynamic array: <code>size</code> elements in
+use, <code>capacity</code> allocated, doubling when full. The difference is that this one
+has been tuned for decades and frees itself.</p>
+<div class="watch">
+<p><strong>Iterator invalidation.</strong> <code>push_back</code> may reallocate, which moves every
+element. Any pointer, reference, or iterator into the vector you were holding
+is now dangling. You know this bug from C (<code>realloc</code> moved the block). Same
+bug, same cure: hold <em>indices</em>, not pointers, across pushes — or <code>reserve()</code>
+up front.</p>
+</div>
+<h2><code>std::array</code>: a C array that behaves</h2>
+<pre><code class="language-cpp">#include &lt;array&gt;
+std::array&lt;int, 4&gt; a{1, 2, 3, 4};   // fixed size, on the stack, no heap
+a.size();                           // 4 — it knows!
+auto b = a;                          // copies (C arrays can't be assigned)
+</code></pre>
+<p>It's a struct wrapping a C array: zero overhead, but it doesn't decay to a
+pointer, can be copied and compared, and knows its size. Use it instead of
+raw <code>int a[4]</code> in new code.</p>
+<h2><code>std::span</code>: the view for arrays</h2>
+<p><code>string_view</code> is to <code>string</code> what <strong><code>std::span&lt;T&gt;</code></strong> is to arrays: a pointer +
+length, non-owning. A function taking <code>std::span&lt;const int&gt;</code> accepts a
+vector, a <code>std::array</code>, or a C array — no templates needed:</p>
+<pre><code class="language-cpp">#include &lt;span&gt;
+long sum(std::span&lt;const int&gt; xs) { long s = 0; for (int x : xs) s += x; return s; }
+</code></pre>
+<p>This is the C idiom <code>f(int *p, size_t n)</code> with the two halves glued
+together so they can't disagree. Zig calls it a slice, Rust calls it a slice;
+you'll see it in every language you learn after this.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Build a <code>std::string</code> by appending 100,000 characters one at a time, then print <code>size()</code> and <code>capacity()</code>. Do the same after calling <code>reserve(100000)</code> first.</li>
+<li>Print <code>"hello"</code> reversed using a range-for and <code>std::string::insert</code>, then with <code>std::string(s.rbegin(), s.rend())</code>.</li>
+<li>Create <code>std::vector&lt;int&gt; a{5};</code> and <code>std::vector&lt;int&gt; b(5);</code>. Print both. Explain.</li>
+<li>Take a reference to <code>v[0]</code>, <code>push_back</code> 1000 elements, then print through the reference. Run under ASan. Read the report.</li>
+<li>Write <code>void f(std::span&lt;const int&gt;)</code> and call it with a <code>std::vector</code>, a <code>std::array</code>, and a C array.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write <code>std::vector&lt;std::string_view&gt; split(std::string_view s, char delim)</code>. Test it on <code>"a,b,,c"</code>, <code>""</code>, and <code>","</code>. Decide (and document) what empty fields do.</li>
+<li>Write <code>std::string trim(std::string_view)</code> removing leading/trailing whitespace, and <code>bool is_palindrome(std::string_view)</code> ignoring case and non-letters.</li>
+<li>Read all lines of stdin into a <code>std::vector&lt;std::string&gt;</code>, then print them in reverse order with line numbers (<code>tac -n</code>).</li>
+<li>Implement the sieve of Eratosthenes with <code>std::vector&lt;bool&gt;</code> up to 10,000,000 and time it. Then try <code>std::vector&lt;char&gt;</code>. Which is faster and why? (Hint: <code>vector&lt;bool&gt;</code> is a bit-packed specialization — a famous wart.)</li>
+<li>Write a Caesar/ROT-n cipher over a <code>std::string</code> in place using <code>for (char &amp;c : s)</code>.</li>
+</ol>
+<h3 class="project">⭐ Project: wordfreq</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> sibling of roadmap #3 (wc clone); a warm-up for #6 core-utils and the search engine in ch. 13.</li>
+<li><strong>Teaches:</strong> strings, <code>string_view</code> splitting, vectors, sorting (preview: <code>std::sort</code> with a comparison lambda — just copy the shape for now: <code>std::sort(v.begin(), v.end(), [](const auto &amp;a, const auto &amp;b){ return a.count &gt; b.count; });</code>).</li>
+<li><strong>MVP:</strong></li>
+<li>Read text from stdin (or a file named on the command line), split into lowercase words (letters and apostrophes).</li>
+<li>Count frequencies <em>without a hash map</em> (we haven't met it): a sorted <code>std::vector&lt;std::pair&lt;std::string,int&gt;&gt;</code> and binary search (<code>std::lower_bound</code>), or sort-then-count. Explain your choice in the README.</li>
+<li>Print the top N (default 10) as an aligned table with a bar of <code>#</code> scaled to the largest count.</li>
+<li><strong>Extensions:</strong></li>
+<li><code>--stop words.txt</code> excludes stop words.</li>
+<li>Bigram mode: count pairs of adjacent words.</li>
+<li>Time it on a big book from Project Gutenberg; in chapter 13, swap in <code>std::unordered_map</code> and compare.</li>
+<li><strong>Done when:</strong></li>
+<li>Output matches <code>tr -cs "A-Za-z'" '\n' &lt; book.txt | tr A-Z a-z | sort | uniq -c | sort -rn | head</code> for the same N.</li>
+<li>Handles empty input, a file of only punctuation, and a missing file (error to stderr, exit 1).</li>
+<li>README with timing numbers.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="04-references-functions.html">← 4. References, Functions, and Overloading</a><a href="index.html">Contents</a><a href="06-classes.html">6. Classes: Structs That Protect Themselves →</a></div>
+</body></html>

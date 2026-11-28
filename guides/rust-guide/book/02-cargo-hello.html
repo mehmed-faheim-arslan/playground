@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>2. Hello, Cargo — Beej-Style Guide to Rust</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#f8ece6; border-left:4px solid #b7410e; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#f8ece6, #fff 6em); }
+.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="01-why-rust.html">← 1. Why Rust (and Why After C)</a><a href="index.html">Contents</a><a href="03-variables-types.html">3. Variables, Mutability, and Types →</a></div>
+<p class="crumb">Beej-Style Guide to Rust · Chapter 2</p>
+<h1>2. Hello, Cargo</h1>
+<p>In C you had <code>cc</code>, <code>make</code>, and maybe a package manager if your OS had one.
+In Rust, one tool does all of it: <strong>Cargo</strong>. It creates projects, builds
+them, runs tests, fetches dependencies, generates docs, and runs the linter.</p>
+<pre><code class="language-sh">cargo new hello
+cd hello
+cargo run
+</code></pre>
+<p>That printed <code>Hello, world!</code>. Cargo made this:</p>
+<pre><code>hello/
+├── Cargo.toml     # the manifest: name, version, edition, dependencies
+└── src/
+    └── main.rs    # the program
+</code></pre>
+<p>And <code>src/main.rs</code> is:</p>
+<pre><code class="language-rust">fn main() {
+    println!(&quot;Hello, world!&quot;);
+}
+</code></pre>
+<p>Let's look at it piece by piece.</p>
+<p><strong><code>fn main()</code></strong>: functions are declared with <code>fn</code>. No return type means it
+returns "nothing" (<code>()</code>, the unit type, more on it later). No <code>argc</code>/<code>argv</code>
+here; arguments come from <code>std::env::args()</code>.</p>
+<p><strong><code>println!</code></strong>: the <code>!</code> means it's a <strong>macro</strong>, not a function. It checks the
+format string against the arguments at compile time, so <code>{}</code> with the wrong
+number of arguments is a compile error. Rust macros are hygienic and
+syntax-aware, nothing like C's text-pasting preprocessor.</p>
+<h2>Formatting</h2>
+<pre><code class="language-rust">fn main() {
+    let name = &quot;Beej&quot;;
+    let items = 42;
+    let ratio = 0.125;
+    println!(&quot;{} has {} items ({:.1}%)&quot;, name, items, ratio * 100.0);
+    println!(&quot;{name} again, inline&quot;);                    // names captured directly
+    println!(&quot;hex {:#x} bin {:#010b} pad [{:&gt;6}]&quot;, 255, 5, items);
+    println!(&quot;debug view: {:?}&quot;, (1, &quot;two&quot;, [3, 4]));     // {:?} = Debug format
+    eprintln!(&quot;this goes to stderr&quot;);
+    let s = format!(&quot;{:05}&quot;, 7);                          // returns a String
+    println!(&quot;{s}&quot;);
+}
+</code></pre>
+<p>Two families of placeholders: <code>{}</code> uses the <code>Display</code> trait (meant for users,
+and not every type has it), and <code>{:?}</code> uses <code>Debug</code> (meant for programmers;
+most types have it, and you can derive it for your own). When you're debugging, <code>{:?}</code> and
+<code>{:#?}</code> (pretty-printed) are your <code>printf</code>.</p>
+<h2>Cargo commands you'll use daily</h2>
+<pre><code class="language-sh">cargo run                 # build (debug) and run
+cargo run -- arg1 arg2    # pass arguments to your program (note the --)
+cargo build --release     # optimized build -&gt; target/release/hello
+cargo check               # type-check only, very fast: your inner loop
+cargo test                # run tests (chapter 11)
+cargo clippy              # the linter: hundreds of extra checks
+cargo fmt                 # format the code: there's one style, use it
+cargo doc --open          # docs for your code AND all dependencies
+</code></pre>
+<div class="tip">
+<p><code>cargo check</code> is the command you'll run most. It's the compiler without code
+generation, usually done in a second, and it tells you about every borrow
+error. Many editors run it on save via rust-analyzer. Set that up now. It
+makes learning Rust much faster.</p>
+</div>
+<h2>Debug vs release builds</h2>
+<p>Debug builds (<code>cargo build</code>) are unoptimized and <strong>check integer overflow</strong>:
+<code>255u8 + 1</code> panics with "attempt to add with overflow". Release builds
+(<code>--release</code>) are optimized and wrap on overflow instead. Compare that with
+C, where signed overflow is undefined in every build. Benchmarks are always
+done with <code>--release</code>.</p>
+<h2>Reading input</h2>
+<pre><code class="language-rust">use std::io;
+
+fn main() {
+    println!(&quot;Enter a number:&quot;);
+    let mut line = String::new();
+    io::stdin().read_line(&amp;mut line).expect(&quot;failed to read stdin&quot;);
+    match line.trim().parse::&lt;i64&gt;() {
+        Ok(n) =&gt; println!(&quot;double is {}&quot;, n * 2),
+        Err(e) =&gt; eprintln!(&quot;that's not a number: {e}&quot;),
+    }
+}
+</code></pre>
+<p>Lots of new syntax here: <code>let mut</code>, <code>&amp;mut</code>, <code>.expect</code>, <code>match</code>, <code>Ok</code>/<code>Err</code>,
+<code>parse::&lt;i64&gt;()</code>. Don't worry. Each of these gets its own chapter. For now,
+notice the shape: <strong>reading can fail, parsing can fail, and the code must say
+what happens in each case.</strong> <code>.expect("msg")</code> means "crash with this message
+if it failed". It's fine for tiny programs. Real programs use <code>match</code> or <code>?</code>
+(chapter 9).</p>
+<h2>Dependencies</h2>
+<p>Adding a library ("crate") from crates.io is one line:</p>
+<pre><code class="language-sh">cargo add rand
+</code></pre>
+<p>That edits <code>Cargo.toml</code> and the next build downloads and compiles it.
+<code>Cargo.lock</code> records exact versions so builds are reproducible: commit it
+for binaries. This book uses <strong>only the standard library</strong> in its examples
+so you learn the language itself. The project catalog lists the crates
+worth knowing.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li><code>cargo new</code> a project, run it, then run <code>cargo build --release</code> and compare the binary sizes in <code>target/debug</code> and <code>target/release</code>.</li>
+<li>Remove the <code>!</code> from <code>println!</code> and read the error.</li>
+<li>Use <code>println!("{} {}", 1)</code> and read the error. (Compile-time format checking.)</li>
+<li>Print a tuple and an array with <code>{:?}</code> and <code>{:#?}</code>.</li>
+<li>Compute <code>let x: u8 = 255; let y = x + 1;</code> with the 255 read from input (so the compiler can't see it). Run in debug and in release. Explain the difference.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Print a multiplication table 1–12 with perfectly aligned columns.</li>
+<li>Read lines from stdin until EOF (<code>read_line</code> returns <code>Ok(0)</code> at EOF) and print count, sum, min, max and mean of the numbers. Skip and report lines that aren't numbers.</li>
+<li>Read a line and print it reversed (<code>line.trim().chars().rev().collect::&lt;String&gt;()</code>; you'll understand every piece by chapter 15) and uppercased (<code>to_uppercase()</code>).</li>
+<li>Run <code>cargo clippy</code> on all three exercises and fix every warning.</li>
+<li>Run <code>cargo doc --open</code> and find the docs for <code>String::trim</code>. Read the example in it.</li>
+</ol>
+<h3 class="project">⭐ Project: fortune-rs</h3>
+<ul>
+<li><strong>Time:</strong> 1 session.</li>
+<li><strong>Roadmap:</strong> warm-up; sets up your Cargo loop and README habit.</li>
+<li><strong>Teaches:</strong> Cargo, formatting, arguments, a first dependency (optional).</li>
+<li><strong>MVP:</strong></li>
+<li>20+ quotes in a <code>const QUOTES: [&amp;str; N]</code> array; print a random one. For randomness, either <code>cargo add rand</code> or seed a tiny xorshift generator from <code>std::time::SystemTime::now()</code>. Writing your own PRNG is a fun first function.</li>
+<li><code>fortune-rs N</code> prints quote N (<code>std::env::args().nth(1)</code>); invalid or out-of-range N → message to stderr, exit code 1 (<code>std::process::exit(1)</code>).</li>
+<li>Word-wrap at 60 columns.</li>
+<li><strong>Extensions:</strong> <code>--all</code>, <code>--seed S</code>, a cowsay-style speech bubble.</li>
+<li><strong>Done when:</strong> clippy-clean, <code>cargo fmt</code> applied, README with build/run and your estimate vs actual.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="01-why-rust.html">← 1. Why Rust (and Why After C)</a><a href="index.html">Contents</a><a href="03-variables-types.html">3. Variables, Mutability, and Types →</a></div>
+</body></html>

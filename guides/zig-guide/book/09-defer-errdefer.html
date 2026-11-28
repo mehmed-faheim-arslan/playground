@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>9. defer and errdefer: Cleanup You Can&#x27;t Forget — Beej-Style Guide to Zig</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #f7a41d; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#fdf3e3; border-left:4px solid #f7a41d; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #f7a41d; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#fdf3e3, #fff 6em); }
+.ex h2 { border-bottom:2px solid #f7a41d; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#f7a41d; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="08-errors.html">← 8. Errors: The Feature You Came For</a><a href="index.html">Contents</a><a href="10-slices-strings.html">10. Slices and Strings →</a></div>
+<p class="crumb">Beej-Style Guide to Zig · Chapter 9</p>
+<h1>9. <code>defer</code> and <code>errdefer</code>: Cleanup You Can&#x27;t Forget</h1>
+<p>You know the C cleanup ladder:</p>
+<pre><code class="language-c">int f(void) {
+    char *a = malloc(100); if (!a) goto fail0;
+    FILE *b = fopen(...);  if (!b) goto fail1;
+    char *c = malloc(200); if (!c) goto fail2;
+    /* work */
+    free(c); fclose(b); free(a); return 0;
+fail2: fclose(b);
+fail1: free(a);
+fail0: return -1;
+}
+</code></pre>
+<p>It works, but every new resource means editing labels in two places, and the
+order has to be kept exactly mirrored by hand. Zig replaces all of it with
+two keywords.</p>
+<h2><code>defer</code></h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+test &quot;defer runs at scope exit, in reverse order&quot; {
+    var log: [3]u8 = undefined;
+    var n: usize = 0;
+    {
+        defer { log[n] = 'a'; n += 1; }
+        defer { log[n] = 'b'; n += 1; }
+        defer { log[n] = 'c'; n += 1; }
+    }
+    try std.testing.expectEqualStrings(&quot;cba&quot;, log[0..n]);
+}
+</code></pre>
+<p><code>defer stmt;</code> runs <code>stmt</code> when the <strong>enclosing block</strong> exits, however it
+exits: normal end, <code>return</code>, <code>break</code>, or an error propagating through <code>try</code>.
+Several defers run in reverse order, so whatever was acquired last is
+released first. The idiom is to put the release on the line right after the
+acquire:</p>
+<pre><code class="language-zig">const buf = try alloc.alloc(u8, 4096);
+defer alloc.free(buf);
+const file = try std.Io.Dir.cwd().openFile(io, path, .{});
+defer file.close(io);
+</code></pre>
+<p>That way you can check acquisition and release on adjacent lines, and they
+can't drift apart.</p>
+<h2><code>errdefer</code>: cleanup only on failure</h2>
+<p>Sometimes a function builds something and hands it to the caller. On
+success, the caller owns it and you must <em>not</em> free it. On failure halfway
+through, you must free whatever you've built so far. That's <code>errdefer</code>:</p>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+const Pair = struct {
+    a: []u8,
+    b: []u8,
+    fn deinit(self: Pair, alloc: std.mem.Allocator) void {
+        alloc.free(self.a);
+        alloc.free(self.b);
+    }
+};
+
+fn makePair(alloc: std.mem.Allocator, n: usize) !Pair {
+    const a = try alloc.alloc(u8, n);
+    errdefer alloc.free(a);              // only if a later step fails
+    const b = try alloc.alloc(u8, n * 2);
+    errdefer alloc.free(b);
+    if (n == 0) return error.Empty;      // both errdefers fire here
+    @memset(a, 1);
+    @memset(b, 2);
+    return .{ .a = a, .b = b };          // success: no errdefer runs; caller owns both
+}
+
+test &quot;errdefer frees partial work on failure&quot; {
+    const p = try makePair(std.testing.allocator, 4);
+    defer p.deinit(std.testing.allocator);
+    try std.testing.expectEqual(8, p.b.len);
+    try std.testing.expectError(error.Empty, makePair(std.testing.allocator, 0));
+    // std.testing.allocator fails this test if anything leaked
+}
+</code></pre>
+<p><code>std.testing.allocator</code> fails the test if any allocation isn't freed, so
+this test <em>proves</em> the failure path doesn't leak. (Allocators are chapter 14;
+for now, <code>alloc.alloc(u8, n)</code> is malloc and <code>alloc.free(x)</code> is free.)</p>
+<h2>The scope trap</h2>
+<div class="watch">
+<p><code>defer</code> runs at the end of the <strong>block</strong>, not the function. A <code>defer</code>
+inside a loop body runs once per iteration, at the end of that iteration.
+That's correct for per-iteration resources, like opening each file in a
+list, and a bug if you meant "close at the end of the function". Say
+"end of this block" out loud as you write each <code>defer</code>.</p>
+</div>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+test &quot;defer in a loop runs every iteration&quot; {
+    var opened: u32 = 0;
+    var closed: u32 = 0;
+    for (0..3) |_| {
+        opened += 1;
+        defer closed += 1;               // runs at the end of each iteration
+        try std.testing.expectEqual(opened - 1, closed);
+    }
+    try std.testing.expectEqual(3, closed);
+}
+</code></pre>
+<h2><code>defer</code> vs RAII</h2>
+<p>C++ and Rust run destructors automatically. Zig deliberately doesn't. There
+are no hidden calls, and cleanup is always written where you can see it.
+The trade-off is that you must write the <code>defer</code>. The benefit is that
+reading a function tells you exactly what runs and when. The conventions
+that make this work: types with resources have a <code>deinit</code> method; whoever
+calls <code>init</code> (or <code>alloc</code>, or <code>open</code>) writes the <code>defer x.deinit()</code>.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Predict, then test, the order of three <code>defer</code>s and two <code>errdefer</code>s when the function returns an error after the third acquisition.</li>
+<li>Put a <code>defer</code> in a loop and print inside it to watch it run per iteration.</li>
+<li>Remove one <code>errdefer</code> from <code>makePair</code> and run the test. Read the leak report from <code>std.testing.allocator</code>.</li>
+<li>Use <code>errdefer |err| std.debug.print("failed: {s}\n", .{@errorName(err)});</code> to log the error that triggered cleanup.</li>
+<li>Write a <code>defer</code> that captures a variable and changes it after. What value does the deferred code see?</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Rewrite the C cleanup-ladder function at the top of this chapter in Zig with three resources and test every failure point (use <code>std.testing.FailingAllocator</code> to make the Nth allocation fail).</li>
+<li><code>fn readTwoFiles(io, alloc, a, b) ![2][]u8</code> returning both contents; the first buffer must be freed if the second read fails.</li>
+<li>A <code>Timer</code> struct with <code>start()</code> and a <code>defer t.report("label")</code> pattern to time blocks.</li>
+<li>A function that writes a temp file and <code>defer</code>s its deletion, then fails mid-way. Confirm the file is gone.</li>
+<li>Build a 3-level nested data structure (struct of slices of slices) with <code>errdefer</code> at each level; test with <code>FailingAllocator</code> at every possible failure index.</li>
+</ol>
+<h3 class="project">⭐ Project: safecp — crash-safe file copy</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> Stage 2 "tools" and a preview of the crash-safety thinking in #17 Bitcask.</li>
+<li><strong>Teaches:</strong> <code>defer</code>/<code>errdefer</code> with real OS resources, the write-temp-then-rename pattern, error handling at each step.</li>
+<li><strong>MVP:</strong></li>
+<li><code>safecp SRC DST</code> copies through a fixed buffer, writing to <code>DST.tmp-&lt;random&gt;</code> first, then <code>rename</code>s it over <code>DST</code> (an atomic replace on POSIX).</li>
+<li>Every failure (open, read, write, rename) removes the temp file via <code>errdefer</code> and leaves an existing <code>DST</code> untouched.</li>
+<li>Clear error messages with <code>@errorName</code>.</li>
+<li><strong>Extensions:</strong> fsync the file and the directory before rename (read about why both are needed); preserve permissions; copy directories recursively with the same guarantees.</li>
+<li><strong>Done when:</strong> a test script kills <code>safecp</code> at random moments (<code>timeout -s KILL</code>) and checks that <code>DST</code> is always either the old file or the complete new one, never partial; README explains the guarantee.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="08-errors.html">← 8. Errors: The Feature You Came For</a><a href="index.html">Contents</a><a href="10-slices-strings.html">10. Slices and Strings →</a></div>
+</body></html>

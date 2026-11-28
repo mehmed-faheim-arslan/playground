@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>20. Performance, Undefined Behavior, and Knowing the Machine — Beej-Style Guide to Modern C++</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#e8f0f8; border-left:4px solid #00599c; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#e8f0f8, #fff 6em); }
+.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="19-concurrency.html">← 19. Concurrency: Threads, Locks, and Atomics</a><a href="index.html">Contents</a><a href="21-c-interop-capstone.html">21. Talking to C, and the Capstone →</a></div>
+<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 20</p>
+<h1>20. Performance, Undefined Behavior, and Knowing the Machine</h1>
+<p>C++ is chosen, over and over, for one reason: when it matters, you can make it
+<em>fast</em>. This chapter is about how — and about the shadow that comes with
+that speed, undefined behavior.</p>
+<h2>Rule zero: measure</h2>
+<p>Every performance intuition you have is wrong at least a third of the time.
+Measure before and after. Tools:</p>
+<pre><code class="language-sh"># wall clock and basics
+/usr/bin/time -v ./prog
+# where does the time go? (sampling profiler)
+perf record -g ./prog &amp;&amp; perf report
+# hardware counters: cache misses, branch misses, instructions per cycle
+perf stat -e cycles,instructions,cache-misses,branch-misses ./prog
+# what did the compiler generate?
+g++ -O2 -S -fverbose-asm -masm=intel file.cpp     # or godbolt.org
+</code></pre>
+<p>Flame graphs (Brendan Gregg's <code>flamegraph.pl</code> over <code>perf script</code>) turn
+profiles into pictures; put one in the README of every performance project.</p>
+<p>For micro-benchmarks, beware: the optimizer deletes work whose result isn't
+used. Make results observable (print them, or write them to a <code>volatile</code>
+sink), repeat many times, and take the median.</p>
+<h2>What actually makes code fast</h2>
+<p>In rough order of impact:</p>
+<ol>
+<li><strong>Algorithm.</strong> O(n log n) beats a heroically tuned O(n²). Always first.</li>
+<li><strong>Memory access patterns.</strong> A cache miss to DRAM is ~100 ns ≈ 300+
+   instructions. Contiguous data (vectors, arrays of structs or <em>structs of
+   arrays</em>) that you walk in order is the biggest practical win in modern
+   hardware.</li>
+<li><strong>Allocation.</strong> <code>new</code>/<code>malloc</code> in a hot loop is slow. Reserve, reuse
+   buffers, use arenas (<code>std::pmr::monotonic_buffer_resource</code>).</li>
+<li><strong>Branches.</strong> Unpredictable branches cost ~15 cycles each mispredict.
+   Sorting data first can make a loop faster (look up the famous "why is
+   processing a sorted array faster" Stack Overflow question).</li>
+<li><strong>Vectorization.</strong> <code>-O3 -march=native</code> lets GCC use SIMD; simple loops
+   over contiguous arrays auto-vectorize. Check with <code>-fopt-info-vec</code>.</li>
+<li><strong>Copies.</strong> Pass by <code>const &amp;</code>, move, <code>reserve</code>, <code>string_view</code>.</li>
+</ol>
+<h3>Array of structs vs struct of arrays</h3>
+<pre><code class="language-cpp">struct ParticleAoS { float x, y, z, vx, vy, vz, mass; int alive; };
+std::vector&lt;ParticleAoS&gt; ps;          // AoS: each particle together
+
+struct ParticlesSoA {                 // SoA: each field together
+    std::vector&lt;float&gt; x, y, z, vx, vy, vz, mass;
+    std::vector&lt;int&gt; alive;
+};
+</code></pre>
+<p>If your hot loop only updates positions, the SoA version streams through
+exactly the bytes it needs and vectorizes beautifully; AoS drags <code>mass</code> and
+<code>alive</code> through the cache for nothing. This is the core idea of
+<strong>data-oriented design</strong> (Mike Acton's CppCon 2014 talk is required viewing).</p>
+<h2>Undefined behavior: the deal you signed</h2>
+<p>The compiler optimizes assuming your program has no UB. When it does, the
+results aren't "wrong number" — they can be "code deleted", "loop runs
+forever", "security hole". C++ inherits all of C's UB and adds some:</p>
+<table>
+<thead>
+<tr>
+<th>UB</th>
+<th>Example</th>
+<th>Catch it with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>signed overflow</td>
+<td><code>INT_MAX + 1</code></td>
+<td>UBSan</td>
+</tr>
+<tr>
+<td>out-of-bounds</td>
+<td><code>v[v.size()]</code></td>
+<td>ASan, <code>_GLIBCXX_ASSERTIONS</code></td>
+</tr>
+<tr>
+<td>use after free / dangling ref</td>
+<td>reference into a vector after <code>push_back</code></td>
+<td>ASan</td>
+</tr>
+<tr>
+<td>data race</td>
+<td>unsynchronized shared write</td>
+<td>TSan</td>
+</tr>
+<tr>
+<td>use of moved-from object (for some types)</td>
+<td>reading a moved-from <code>unique_ptr</code></td>
+<td>review, clang-tidy</td>
+</tr>
+<tr>
+<td>null dereference</td>
+<td><code>*p</code> where <code>p == nullptr</code></td>
+<td>ASan / UBSan</td>
+</tr>
+<tr>
+<td>strict aliasing</td>
+<td><code>*reinterpret_cast&lt;int*&gt;(&amp;my_float)</code></td>
+<td><code>-fstrict-aliasing -Wstrict-aliasing</code>, use <code>std::bit_cast</code></td>
+</tr>
+<tr>
+<td>uninitialized read</td>
+<td><code>int x; return x;</code></td>
+<td><code>-Wall</code>, MSan (clang), brace-init</td>
+</tr>
+<tr>
+<td>modifying a <code>const</code> object</td>
+<td><code>const_cast</code> then write</td>
+<td>review</td>
+</tr>
+</tbody>
+</table>
+<p>Here's the classic demonstration that UB isn't "just a wrong answer":</p>
+<pre><code class="language-cpp">bool will_overflow(int x) { return x + 1 &lt; x; }   // &quot;check&quot; for overflow
+// At -O2 GCC compiles this to:  return false;
+// Signed overflow can't happen (it's UB), so x + 1 &lt; x is &quot;always false&quot;.
+</code></pre>
+<div class="why">
+<p>This is the deepest reason Zig and Rust exist. Zig makes overflow a checked,
+panicking operation in safe builds with explicit wrapping operators (<code>+%</code>).
+Rust makes it a panic in debug and wrapping in release, with explicit
+<code>checked_add</code>/<code>wrapping_add</code>. Both eliminate whole rows of this table by
+design. Understanding the table is what lets you appreciate them — and write
+C++ that doesn't need them.</p>
+</div>
+<h2>The safety toolbox (use all of it)</h2>
+<ul>
+<li>Warnings: <code>-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion</code></li>
+<li>Debug-mode library checks: <code>-D_GLIBCXX_ASSERTIONS</code> (cheap) or
+  <code>-D_GLIBCXX_DEBUG</code> (thorough, changes ABI)</li>
+<li>Sanitizers: ASan+UBSan build and a TSan build, both in your test runs</li>
+<li>Static analysis: <code>clang-tidy</code> with <code>modernize-*</code>, <code>bugprone-*</code>,
+  <code>cppcoreguidelines-*</code>; GCC's <code>-fanalyzer</code></li>
+<li>Fuzzing: libFuzzer or AFL++ on every parser you write (JSON! PNG!) —
+  fuzzers find the inputs you didn't think of</li>
+<li>Hardening for release: <code>-D_FORTIFY_SOURCE=3 -fstack-protector-strong</code></li>
+</ul>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Compile <code>will_overflow</code> at <code>-O0</code> and <code>-O2</code> and compare the assembly.</li>
+<li><code>perf stat</code> a loop summing a 100M-element vector vs a 100M-node linked list. Compare cache misses.</li>
+<li>Run the "sorted array is faster" experiment: sum elements &gt; 128 of a random byte array, before and after <code>std::sort</code>.</li>
+<li>Check whether a simple <code>float</code> sum loop vectorizes with <code>-O3 -fopt-info-vec</code>. Then try with <code>-ffast-math</code>. Why does that flag matter for floats?</li>
+<li>Use <code>std::bit_cast</code> instead of a pointer cast to read a float's bits.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Matrix multiply 1024×1024: naive i-j-k, then i-k-j loop order, then blocked/tiled. Report GFLOP/s for each. (Expect 10×+ from loop order alone.)</li>
+<li>Particle update in AoS vs SoA with 10M particles. Measure, and inspect the vectorization report.</li>
+<li>Fuzz your JSON parser (chapter 15) with libFuzzer (needs clang) or AFL++ for an hour. Fix every crash; add each crashing input as a regression test.</li>
+<li>Replace per-node <code>new</code> in your BST (chapter 9) with an arena (<code>std::pmr::monotonic_buffer_resource</code> + <code>std::pmr::polymorphic_allocator</code>, or a simple bump allocator of your own). Benchmark inserts.</li>
+<li>Run <code>clang-tidy</code> (or <code>-fanalyzer</code>) over your three biggest projects and fix or justify every finding.</li>
+</ol>
+<h3 class="project">⭐ Project: Memory-hierarchy microbench + "make the ray tracer fast"</h3>
+<ul>
+<li><strong>Time:</strong> 1 week (microbench) + 1–2 weeks (optimization).</li>
+<li><strong>Roadmap:</strong> §12.3 Weird Shelf "Memory-hierarchy microbench" — "an instrument for knowing your own machine"; then applies it to #14b.</li>
+<li><strong>Teaches:</strong> benchmarking methodology, caches and TLBs, profiling, data-oriented design.</li>
+<li><strong>MVP (microbench):</strong></li>
+<li>Pointer-chasing latency test: a random cyclic permutation in arrays from 4 KB to 1 GB; nanoseconds per load vs working-set size. The plot shows your L1, L2, L3, and DRAM as steps — find your CPU's documented cache sizes and check.</li>
+<li>Bandwidth test: sequential read/write/copy GB/s vs size, single and multi-threaded.</li>
+<li>Output CSV + a small script (gnuplot or Python) that draws the graph.</li>
+<li><strong>MVP (optimization):</strong></li>
+<li>Profile your chapter-18 ray tracer with <code>perf</code>, record a flame graph, and get at least a 5× speedup through measured changes (BVH, threads, SoA, avoiding allocation, <code>-O3 -march=native</code>). Each change gets a before/after row in a table.</li>
+<li><strong>Extensions:</strong></li>
+<li>TLB effects: repeat latency test with huge pages (<code>madvise(MADV_HUGEPAGE)</code>).</li>
+<li>Compare two machines (laptop vs desktop vs a Raspberry Pi).</li>
+<li><strong>Done when:</strong></li>
+<li>README contains your machine's memory-hierarchy graph with annotated cache levels, and the ray tracer optimization table with flame graphs. This is exactly the kind of README that gets read in hiring loops.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="19-concurrency.html">← 19. Concurrency: Threads, Locks, and Atomics</a><a href="index.html">Contents</a><a href="21-c-interop-capstone.html">21. Talking to C, and the Capstone →</a></div>
+</body></html>

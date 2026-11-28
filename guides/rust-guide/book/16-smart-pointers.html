@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>16. Smart Pointers: Box, Rc, RefCell, and Friends — Beej-Style Guide to Rust</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#f8ece6; border-left:4px solid #b7410e; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#f8ece6, #fff 6em); }
+.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="15-closures-iterators.html">← 15. Closures and Iterators</a><a href="index.html">Contents</a><a href="17-concurrency.html">17. Fearless Concurrency: Threads, Channels, Arc, and Mutex →</a></div>
+<p class="crumb">Beej-Style Guide to Rust · Chapter 16</p>
+<h1>16. Smart Pointers: <code>Box</code>, <code>Rc</code>, <code>RefCell</code>, and Friends</h1>
+<p>The single-owner rule covers most programs. This chapter covers the cases
+where it doesn't fit directly: data that needs to live on the heap,
+recursive types, data with several owners, and data you need to change
+through a shared reference. Each of these has a standard tool, and each tool
+has a cost that you can see in the code.</p>
+<h2><code>Box&lt;T&gt;</code>: heap allocation with one owner</h2>
+<pre><code class="language-rust">#[derive(Debug)]
+enum List {
+    Cons(i32, Box&lt;List&gt;),
+    Nil,
+}
+use List::{Cons, Nil};
+
+fn sum(l: &amp;List) -&gt; i32 {
+    match l {
+        Cons(v, rest) =&gt; v + sum(rest),
+        Nil =&gt; 0,
+    }
+}
+
+fn main() {
+    let big = Box::new([0u8; 1_000_000]);    // a big value on the heap, not the stack
+    let list = Cons(1, Box::new(Cons(2, Box::new(Cons(3, Box::new(Nil))))));
+    println!(&quot;{} {}&quot;, big.len(), sum(&amp;list));
+}                                            // both freed here
+</code></pre>
+<p>A <code>Box&lt;T&gt;</code> is a pointer to a heap <code>T</code>, freed when the box is dropped. It's
+<code>malloc</code> + <code>free</code> with ownership attached, and it's the same thing as C++'s
+<code>unique_ptr</code>. You need it for <strong>recursive types</strong> (an enum can't contain
+itself directly, because its size would be infinite, but it can contain a
+pointer to itself), for large values you don't want on the stack, and for
+trait objects (<code>Box&lt;dyn Trait&gt;</code>).</p>
+<h2>Binary tree, the idiomatic way</h2>
+<pre><code class="language-rust">#[derive(Debug)]
+struct Node&lt;K: Ord, V&gt; {
+    key: K,
+    val: V,
+    left: Option&lt;Box&lt;Node&lt;K, V&gt;&gt;&gt;,
+    right: Option&lt;Box&lt;Node&lt;K, V&gt;&gt;&gt;,
+}
+
+#[derive(Debug, Default)]
+struct TreeMap&lt;K: Ord, V&gt; { root: Option&lt;Box&lt;Node&lt;K, V&gt;&gt;&gt;, len: usize }
+
+impl&lt;K: Ord, V&gt; TreeMap&lt;K, V&gt; {
+    fn insert(&amp;mut self, key: K, val: V) {
+        let mut slot = &amp;mut self.root;
+        while let Some(node) = slot {
+            slot = match key.cmp(&amp;node.key) {
+                std::cmp::Ordering::Less =&gt; &amp;mut node.left,
+                std::cmp::Ordering::Greater =&gt; &amp;mut node.right,
+                std::cmp::Ordering::Equal =&gt; { node.val = val; return; }
+            };
+        }
+        *slot = Some(Box::new(Node { key, val, left: None, right: None }));
+        self.len += 1;
+    }
+    fn get(&amp;self, key: &amp;K) -&gt; Option&lt;&amp;V&gt; {
+        let mut cur = self.root.as_deref();
+        while let Some(n) = cur {
+            cur = match key.cmp(&amp;n.key) {
+                std::cmp::Ordering::Less =&gt; n.left.as_deref(),
+                std::cmp::Ordering::Greater =&gt; n.right.as_deref(),
+                std::cmp::Ordering::Equal =&gt; return Some(&amp;n.val),
+            };
+        }
+        None
+    }
+}
+
+fn main() {
+    let mut t = TreeMap::default();
+    for (k, v) in [(5, &quot;five&quot;), (2, &quot;two&quot;), (8, &quot;eight&quot;), (2, &quot;TWO&quot;)] { t.insert(k, v); }
+    println!(&quot;{:?} {:?} len={}&quot;, t.get(&amp;2), t.get(&amp;7), t.len);
+}
+</code></pre>
+<p><code>Option&lt;Box&lt;Node&gt;&gt;</code> is the Rust spelling of a nullable owning pointer. It's
+the same size as a raw pointer. The <code>insert</code> loop walks a <code>&amp;mut</code> "slot"
+pointer down the tree, which is the Rust version of the C
+pointer-to-pointer trick (<code>struct node **slot</code>).</p>
+<h2><code>Rc&lt;T&gt;</code>: shared ownership</h2>
+<p>When several parts of a program co-own something, with no single obvious
+owner, use reference counting:</p>
+<pre><code class="language-rust">use std::rc::Rc;
+
+#[derive(Debug)]
+struct Texture { name: String }
+
+fn main() {
+    let tex = Rc::new(Texture { name: &quot;grass.png&quot;.into() });
+    let sprite_a = Rc::clone(&amp;tex);          // count 2: cheap, no deep copy
+    let sprite_b = Rc::clone(&amp;tex);          // count 3
+    println!(&quot;{} owners of {}&quot;, Rc::strong_count(&amp;tex), sprite_a.name);
+    drop(sprite_a);
+    drop(sprite_b);
+    println!(&quot;{} owner left&quot;, Rc::strong_count(&amp;tex));
+}
+</code></pre>
+<p><code>Rc</code> gives <strong>shared, read-only</strong> access. <code>Rc::clone</code> bumps a counter, and the
+value is freed when the count hits zero. <code>Rc</code> is single-threaded (its counter
+isn't atomic). For threads, use <code>Arc</code> (chapter 17). The same leak rule as
+C++ <code>shared_ptr</code> applies: <strong>cycles never free</strong>. Back-pointers use <code>Weak</code>.</p>
+<h2><code>RefCell&lt;T&gt;</code>: borrow checking at runtime</h2>
+<p>Sometimes you need to mutate something reached through a shared reference,
+like a cache inside an object, or a node in an <code>Rc</code> graph. <code>RefCell</code> moves
+the borrow rules from compile time to run time:</p>
+<pre><code class="language-rust">use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+
+#[derive(Debug)]
+struct Dir {
+    name: String,
+    parent: RefCell&lt;Weak&lt;Dir&gt;&gt;,
+    children: RefCell&lt;Vec&lt;Rc&lt;Dir&gt;&gt;&gt;,
+}
+
+fn mkdir(parent: &amp;Rc&lt;Dir&gt;, name: &amp;str) -&gt; Rc&lt;Dir&gt; {
+    let d = Rc::new(Dir {
+        name: name.into(),
+        parent: RefCell::new(Rc::downgrade(parent)),
+        children: RefCell::new(vec![]),
+    });
+    parent.children.borrow_mut().push(Rc::clone(&amp;d));
+    d
+}
+
+fn path(d: &amp;Rc&lt;Dir&gt;) -&gt; String {
+    match d.parent.borrow().upgrade() {
+        Some(p) =&gt; format!(&quot;{}/{}&quot;, path(&amp;p), d.name),
+        None =&gt; d.name.clone(),
+    }
+}
+
+fn main() {
+    let root = Rc::new(Dir { name: &quot;&quot;.into(), parent: RefCell::new(Weak::new()),
+                             children: RefCell::new(vec![]) });
+    let home = mkdir(&amp;root, &quot;home&quot;);
+    let me = mkdir(&amp;home, &quot;me&quot;);
+    mkdir(&amp;me, &quot;projects&quot;);
+    println!(&quot;{}&quot;, path(&amp;me));
+    println!(&quot;home has {} child(ren)&quot;, home.children.borrow().len());
+}
+</code></pre>
+<p><code>.borrow()</code> and <code>.borrow_mut()</code> return guard objects that count active
+borrows. Violate aliasing-XOR-mutation at runtime (a <code>borrow_mut</code> while a
+<code>borrow</code> is alive) and the program <strong>panics</strong> instead of corrupting memory.
+The <code>Rc&lt;RefCell&lt;T&gt;&gt;</code> combination ("shared mutable") is common in GUI and
+graph code, but if you reach for it everywhere you're writing C++ in Rust.
+Prefer a clearer ownership design first.</p>
+<h2>The pattern that's often better: arenas with indices</h2>
+<p>For graphs, trees with parent links, and anything cyclic, the idiomatic
+alternative is to store all nodes in a <code>Vec</code> and refer to them by <strong>index</strong>:</p>
+<pre><code class="language-rust">struct Graph { nodes: Vec&lt;NodeData&gt;, edges: Vec&lt;Vec&lt;usize&gt;&gt; }   // edges[i] = neighbors of node i
+</code></pre>
+<p>There are no reference counts and no runtime borrow panics, the memory is
+contiguous and cache-friendly, and serializing it is trivial. Game engines
+(ECS), compilers (AST arenas) and the Linux kernel's ID tables all use this
+pattern, in every language. A stale index is a logic bug, not memory
+corruption, and "generational indices" catch even that.</p>
+<h2><code>Cell</code>, <code>OnceCell</code>, <code>Cow</code></h2>
+<ul>
+<li><code>Cell&lt;T&gt;</code>: interior mutability for <code>Copy</code> types, with no borrow tracking
+  (get/set whole values). Good for counters inside <code>&amp;self</code> methods.</li>
+<li><code>OnceCell&lt;T&gt;</code> / <code>LazyLock&lt;T&gt;</code>: initialize once, read forever. That's Rust's
+  safe lazy global.</li>
+<li><code>Cow&lt;'a, T&gt;</code>: "clone on write": borrowed until you need to modify it, then
+  owned. You used it in the JSON parser.</li>
+</ul>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Define <code>enum List { Cons(i32, List), Nil }</code> without <code>Box</code> and read E0072 (recursive type has infinite size).</li>
+<li>Create an <code>Rc</code> cycle between two nodes with <code>Drop</code> impls that print. Observe that nothing prints. Fix it with <code>Weak</code>.</li>
+<li>Call <code>borrow_mut()</code> twice on one <code>RefCell</code> in the same scope. Read the runtime panic.</li>
+<li>Print <code>size_of::&lt;Box&lt;u8&gt;&gt;()</code>, <code>size_of::&lt;Option&lt;Box&lt;u8&gt;&gt;&gt;()</code>, <code>size_of::&lt;Rc&lt;u8&gt;&gt;()</code>.</li>
+<li>Use <code>Cell&lt;u32&gt;</code> to count calls to a <code>&amp;self</code> method.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Add <code>remove</code> to the <code>TreeMap</code> above, including the two-children case. This is a classic fight with the borrow checker. Win it with <code>Option::take</code> and a helper that detaches the minimum node.</li>
+<li>A singly linked stack with <code>Option&lt;Box&lt;Node&gt;&gt;</code>: <code>push</code>, <code>pop</code>, <code>peek</code>, <code>peek_mut</code>, <code>reverse</code>, <code>iter()</code> and <code>into_iter()</code> (read "Learning Rust With Entirely Too Many Linked Lists" <em>after</em> trying).</li>
+<li>An undo/redo text buffer with two <code>Vec&lt;Edit&gt;</code> stacks (no smart pointers needed: notice that).</li>
+<li>A graph as an index arena with BFS, DFS, cycle detection and topological sort.</li>
+<li>Implement a memoizing struct with <code>RefCell&lt;HashMap&lt;u64, u64&gt;&gt;</code> and a <code>&amp;self</code> method <code>fib(n)</code>.</li>
+</ol>
+<h3 class="project">⭐ Project: vfs — an in-memory filesystem shell</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 weeks.</li>
+<li><strong>Roadmap:</strong> Stage 2→3 systems toy (roadmap interest map: "filesystem"); exactly the ownership puzzle that teaches when to use <code>Rc</code>/<code>Weak</code> and when to switch to an arena.</li>
+<li><strong>Teaches:</strong> trees with parent links, shared vs owned data, designing for the borrow checker.</li>
+<li><strong>MVP:</strong></li>
+<li>A REPL with <code>mkdir -p</code>, <code>cd</code> (including <code>..</code> and absolute paths), <code>ls [-l]</code>, <code>touch</code>, <code>write FILE text</code>, <code>cat</code>, <code>rm [-r]</code>, <code>mv</code>, <code>tree</code>, <code>pwd</code>, <code>du</code>.</li>
+<li><strong>Build it twice:</strong> v1 with <code>Rc&lt;RefCell&lt;Node&gt;&gt;</code> and <code>Weak</code> parents; v2 with an index arena (<code>Vec&lt;Node&gt;</code> + free list). Same command tests for both.</li>
+<li>Errors (<code>no such file</code>, <code>not a directory</code>, <code>directory not empty</code>) as an enum, never a panic.</li>
+<li><strong>Extensions:</strong></li>
+<li>Hard links (several directory entries → one inode: now <em>that's</em> shared ownership) and symlinks with loop detection.</li>
+<li>Save/load the whole filesystem to one file in your own format.</li>
+<li>Mount it for real with FUSE (the <code>fuser</code> crate) and use it with <code>ls</code> and <code>vim</code>.</li>
+<li><strong>Done when:</strong> both versions pass the same scripted test suite; README compares the two designs (code size, number of borrow fights, performance on 100k files) and says which you'd ship.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="15-closures-iterators.html">← 15. Closures and Iterators</a><a href="index.html">Contents</a><a href="17-concurrency.html">17. Fearless Concurrency: Threads, Channels, Arc, and Mutex →</a></div>
+</body></html>

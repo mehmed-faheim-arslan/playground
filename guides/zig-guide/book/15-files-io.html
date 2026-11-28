@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>15. Files, Arguments, and the std.Io Interface — Beej-Style Guide to Zig</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #f7a41d; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#fdf3e3; border-left:4px solid #f7a41d; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #f7a41d; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#fdf3e3, #fff 6em); }
+.ex h2 { border-bottom:2px solid #f7a41d; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#f7a41d; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="14-allocators.html">← 14. Memory: Allocators You Can See</a><a href="index.html">Contents</a><a href="16-build-system.html">16. The Build System: One build.zig →</a></div>
+<p class="crumb">Beej-Style Guide to Zig · Chapter 15</p>
+<h1>15. Files, Arguments, and the <code>std.Io</code> Interface</h1>
+<p>Zig 0.17 routes all I/O through <code>std.Io</code>, the value you've been passing
+around as <code>init.io</code>. That rework broke every pre-0.16 tutorial, so this
+chapter is the one to trust for 0.17.1.</p>
+<h2>The five patterns</h2>
+<p>Everything below compiles against 0.17.1. Here are the five shapes you need
+for most programs:</p>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+pub fn main(init: std.process.Init) !void {
+    const io = init.io;
+    const alloc = init.gpa;
+
+    // 1. arguments
+    var args = init.minimal.args.iterate();
+    _ = args.next();                                   // program name
+    const path = args.next() orelse {
+        std.debug.print(&quot;usage: demo FILE\n&quot;, .{});
+        return error.MissingArgument;
+    };
+
+    // 2. read a whole file (up to a limit)
+    const file = try std.Io.Dir.cwd().openFile(io, path, .{});
+    defer file.close(io);
+    var rbuf: [4096]u8 = undefined;
+    var reader = file.readerStreaming(io, &amp;rbuf);
+    const data = try reader.interface.allocRemaining(alloc, .limited(16 &lt;&lt; 20));
+    defer alloc.free(data);
+
+    // 3. buffered, formatted stdout
+    var wbuf: [4096]u8 = undefined;
+    var stdout = std.Io.File.stdout().writerStreaming(io, &amp;wbuf);
+    const out = &amp;stdout.interface;
+    try out.print(&quot;{s}: {d} bytes\n&quot;, .{ path, data.len });
+
+    // 4. write a file
+    const copy = try std.Io.Dir.cwd().createFile(io, &quot;copy.out&quot;, .{});
+    defer copy.close(io);
+    try copy.writeStreamingAll(io, data);
+
+    // 5. read stdin line by line
+    var ibuf: [4096]u8 = undefined;
+    var stdin = std.Io.File.stdin().readerStreaming(io, &amp;ibuf);
+    var lines: usize = 0;
+    while (try stdin.interface.takeDelimiter('\n')) |line| {
+        if (line.len &gt; 0) lines += 1;
+    }
+    try out.print(&quot;{d} non-empty stdin lines\n&quot;, .{lines});
+    try out.flush();
+}
+</code></pre>
+<p>What each piece means:</p>
+<ul>
+<li><strong><code>std.Io.Dir.cwd().openFile(io, path, .{})</code></strong> opens relative to the
+  current directory. Every OS call takes <code>io</code>, and every one returns an
+  error union, because files go missing, permissions fail and disks fill up.</li>
+<li><strong><code>readerStreaming(io, &amp;buf)</code></strong> wraps the file in a buffered reader. The
+  generic <code>std.Io.Reader</code> interface is the <code>.interface</code> field, and that's
+  where the useful methods are: <code>allocRemaining</code>, <code>takeDelimiter</code>,
+  <code>takeByte</code>, <code>readSliceAll</code>, <code>takeInt</code>.</li>
+<li><strong><code>writerStreaming(io, &amp;buf)</code></strong> does the same for writing, with <code>print</code>,
+  <code>writeAll</code>, <code>writeByte</code>, and the all-important <strong><code>flush()</code></strong>.</li>
+<li><strong><code>takeDelimiter('\n')</code></strong> returns the next line <em>without</em> the newline,
+  <code>null</code> at end of input. The slice points into the reader's buffer, so it's
+  valid only until the next call (<code>dupe</code> it if you need to keep it). A line
+  longer than the buffer is an error, so size the buffer for your input.</li>
+</ul>
+<div class="watch">
+<p>"Streaming" readers and writers use plain <code>read</code>/<code>write</code> calls, which work
+on pipes and terminals. There are also positional variants (<code>reader</code>/<code>writer</code>)
+for regular files that support seeking. When unsure, read the declarations in
+<code>lib/std/Io/File.zig</code>. Function signatures there are the documentation, and
+reading them is the skill this book keeps pushing.</p>
+</div>
+<h2>Binary data</h2>
+<p>Read fixed-size fields from a byte slice with explicit endianness, never by
+casting the bytes to a struct pointer:</p>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+test &quot;parse a little-endian header&quot; {
+    const bytes = [_]u8{ 'B', 'M', 0x36, 0x00, 0x0C, 0x00, 0, 0, 0, 0 };
+    try std.testing.expect(std.mem.eql(u8, bytes[0..2], &quot;BM&quot;));
+    const size = std.mem.readInt(u32, bytes[2..6], .little);
+    try std.testing.expectEqual(0x000C0036, size);
+
+    var out: [4]u8 = undefined;
+    std.mem.writeInt(u32, &amp;out, 0xDEADBEEF, .big);
+    try std.testing.expectEqualSlices(u8, &amp;.{ 0xDE, 0xAD, 0xBE, 0xEF }, &amp;out);
+}
+</code></pre>
+<p><code>std.mem.readInt(T, slice_of_exact_len, endian)</code> and <code>writeInt</code> are the safe,
+portable versions of the C <code>*(uint32_t *)p</code> trick, with no alignment or
+aliasing undefined behaviour.</p>
+<h2>Directories</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+pub fn main(init: std.process.Init) !void {
+    const io = init.io;
+    var dir = try std.Io.Dir.cwd().openDir(io, &quot;.&quot;, .{ .iterate = true });
+    defer dir.close(io);
+    var it = dir.iterate();
+    while (try it.next(io)) |entry| {
+        std.debug.print(&quot;{s:&lt;30} {s}\n&quot;, .{ entry.name, @tagName(entry.kind) });
+    }
+}
+</code></pre>
+<p>For recursive walks, <code>dir.walk(alloc)</code> exists. Read its signature in
+<code>lib/std/Io/Dir.zig</code> and its doc comment for ownership of the returned
+paths.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Run the five-pattern program on a missing file and read the error return trace.</li>
+<li>Pipe a 10 MB file into the stdin loop with a 16-byte buffer. What error do you get, and why?</li>
+<li>Remove <code>try out.flush()</code> and pipe the output to a file. What's missing?</li>
+<li>Write a <code>u16</code> big-endian with <code>writeInt</code>, read it back as little-endian, and explain the value.</li>
+<li>List a directory sorted by name (collect <code>dupe</code>d names into an <code>ArrayList</code>, then <code>std.mem.sort</code> with <code>std.mem.lessThan</code>).</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>cat</code> with <code>-n</code> line numbers, reading files in 64 KiB chunks through a buffered writer.</li>
+<li><code>head -n N</code> and <code>tail -n N</code> (the tail with a ring buffer of the last N lines, each duplicated into an allocator, and the oldest freed).</li>
+<li>A BMP writer: a 256×256 gradient with correct row padding, written via <code>writeInt</code> into a buffer then one <code>writeStreamingAll</code>.</li>
+<li><code>tree</code> clone with sizes and box-drawing connectors.</li>
+<li><code>grep</code>-lite: print lines containing a substring, with <code>-i</code> and <code>-c</code>, reading stdin or files.</li>
+</ol>
+<h3 class="project">⭐ Project: hexview-zig (roadmap #15, the official Zig port)</h3>
+<ul>
+<li><strong>Time:</strong> 2–4 weeks.</li>
+<li><strong>Roadmap:</strong> #15 "Port hexview or CHIP-8 to Zig — fight the language, not the problem; line-by-line against your C version" (§12 Stage 4.5), and Zig ladder step "C → hexview-zig ⭐". Live in the playground: <code>make new PROJECT=hexview KIND=zig</code>.</li>
+<li><strong>Teaches:</strong> everything so far: args, chunked buffered reads, formatting, error unions, tests, and a C-vs-Zig comparison.</li>
+<li><strong>MVP:</strong></li>
+<li><code>hexview FILE</code> output identical to <code>xxd</code>: offset, 16 bytes in pairs, ASCII column.</li>
+<li>A pure function <code>fn formatLine(out: *std.Io.Writer, offset: usize, bytes: []const u8) !void</code> tested with an in-memory writer (<code>var w: std.Io.Writer = .fixed(&amp;buf);</code> then compare <code>w.buffered()</code>). Keeping it separate from file I/O makes it testable.</li>
+<li>Chunked reading, so file size doesn't matter; errors produce a message and a non-zero exit.</li>
+<li><strong>Extensions:</strong> <code>-n</code>, <code>-s</code>, <code>-c</code>, <code>-g</code> flags; <code>-r</code> reverse mode; color when stdout is a TTY.</li>
+<li><strong>Done when:</strong> <code>diff &lt;(xxd f) &lt;(./hexview f)</code> is empty for empty, 1-byte, 15/16/17-byte and 10 MB random files; tests pass; README has the <strong>C vs Zig</strong> section your Port Journal (chapter 1) has been collecting: lines of code, the bugs that became impossible, and what you missed from C.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="14-allocators.html">← 14. Memory: Allocators You Can See</a><a href="index.html">Contents</a><a href="16-build-system.html">16. The Build System: One build.zig →</a></div>
+</body></html>

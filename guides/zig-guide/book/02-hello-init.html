@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>2. Hello, World, and the init Parameter — Beej-Style Guide to Zig</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #f7a41d; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#fdf3e3; border-left:4px solid #f7a41d; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #f7a41d; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#fdf3e3, #fff 6em); }
+.ex h2 { border-bottom:2px solid #f7a41d; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#f7a41d; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="01-why-zig.html">← 1. Why Zig (and Why After C)</a><a href="index.html">Contents</a><a href="03-values-types.html">3. Values and Types →</a></div>
+<p class="crumb">Beej-Style Guide to Zig · Chapter 2</p>
+<h1>2. Hello, World, and the <code>init</code> Parameter</h1>
+<p>Here's the program:</p>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+pub fn main(init: std.process.Init) !void {
+    try std.Io.File.stdout().writeStreamingAll(init.io, &quot;Hello, World!\n&quot;);
+}
+</code></pre>
+<p>Run it with <code>zig run hello.zig</code>. Now let's go through it, because nothing in
+it is decoration.</p>
+<p><strong><code>const std = @import("std");</code></strong>: imports the standard library as a value
+named <code>std</code>. Every Zig file is a struct, and <code>@import</code> returns that struct.
+There are no headers, include paths, or <code>-l</code> flags. Builtins (things the
+compiler provides) start with <code>@</code>.</p>
+<p><strong><code>pub fn main(init: std.process.Init) !void</code></strong>: <code>pub</code> makes it visible
+outside the file (the runtime needs to find <code>main</code>). The <code>init</code> parameter
+is the 0.17 way of handing your program its environment: <code>init.io</code> (how to
+do I/O on this platform), <code>init.gpa</code> (a general-purpose allocator),
+<code>init.minimal.args</code> (command-line arguments), and the environment. Why a
+parameter instead of C's global <code>stdout</code> and <code>argv</code>? Because globals can't
+be swapped out in tests and parameters can. Everything is explicit.</p>
+<p><strong><code>!void</code></strong>: "returns nothing, or an error". The <code>!</code> makes it an <strong>error
+union</strong> (chapter 8). Writing to stdout can fail (closed pipe, full disk), and
+the return type says so.</p>
+<p><strong><code>try</code></strong>: "if this returned an error, return it from <code>main</code>". If <code>main</code>
+returns an error, the program prints it with a stack trace and exits non-zero.</p>
+<div class="watch">
+<p>Older tutorials show <code>pub fn main() !void</code> with
+<code>std.io.getStdOut().writer()</code>. That API was removed. If internet code
+doesn't compile, check <code>main</code>'s signature first. (<code>pub fn main() void</code> with
+no parameter still works for programs that do no I/O through <code>std.Io</code>, and
+<code>std.debug.print</code> works anywhere.)</p>
+</div>
+<h2>Printing formatted output</h2>
+<p>For real output, make a buffered writer once and call <code>print</code> on it:</p>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+pub fn main(init: std.process.Init) !void {
+    var buf: [4096]u8 = undefined;
+    var stdout = std.Io.File.stdout().writerStreaming(init.io, &amp;buf);
+    const out = &amp;stdout.interface;
+
+    const name = &quot;Beej&quot;;
+    const items: u32 = 42;
+    try out.print(&quot;{s} has {d} items\n&quot;, .{ name, items });
+    try out.print(&quot;hex {x} padded [{d:&gt;6}] float {d:.3}\n&quot;, .{ 255, items, 3.14159 });
+    try out.flush();                     // don't forget: buffered!
+}
+</code></pre>
+<p>The format string takes a <strong>tuple</strong> of arguments, <code>.{ a, b }</code>, always,
+even for one value. Specifiers: <code>{d}</code> decimal, <code>{s}</code> string, <code>{x}</code> hex,
+<code>{c}</code> character, <code>{any}</code> anything (debug view), <code>{b}</code> binary, <code>{e}</code>
+scientific, with width/alignment like <code>{d:&gt;6}</code> and precision <code>{d:.3}</code>. The
+format string is checked <strong>at compile time</strong>: a <code>{d}</code> given a string is a
+compile error, not garbage output.</p>
+<div class="tip">
+<p>For quick debugging use <code>std.debug.print("x = {d}\n", .{x});</code>. It writes
+unbuffered to stderr, needs no <code>io</code>, and works anywhere, including tests.
+Use the buffered writer for your program's real output.</p>
+</div>
+<h2>Arguments</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+pub fn main(init: std.process.Init) !void {
+    var it = init.minimal.args.iterate();
+    _ = it.next();                              // skip the program name
+    var i: usize = 0;
+    while (it.next()) |arg| : (i += 1) {
+        std.debug.print(&quot;arg {d}: {s}\n&quot;, .{ i, arg });
+    }
+}
+</code></pre>
+<p>Run with <code>zig run args.zig -- one two three</code>. The <code>--</code> separates Zig's
+arguments from your program's. <code>while (it.next()) |arg|</code> loops until
+<code>next()</code> returns <code>null</code>, capturing each value as <code>arg</code>. That's optionals
+(chapter 7) and captures in action.</p>
+<h2>The build line</h2>
+<pre><code class="language-sh">zig run hello.zig                       # compile + run (Debug)
+zig build-exe hello.zig                 # produce ./hello
+zig build-exe -O ReleaseSafe hello.zig  # optimized, still checked
+zig test file.zig                       # run the file's tests (chapter 4)
+</code></pre>
+<p>In the playground, Zig projects live in <code>src/zig/&lt;name&gt;/main.zig</code>:
+<code>make new PROJECT=foo KIND=zig</code>, then <code>make run PROJECT=foo</code>, and
+<code>make test PROJECT=foo</code>.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Run hello world with <code>zig run</code>, then build it with each of the four <code>-O</code> modes and compare binary sizes with <code>ls -l</code>.</li>
+<li>Remove the <code>try</code> before <code>writeStreamingAll</code>. Read the error ("error union is ignored"). Zig won't let you drop an error on the floor.</li>
+<li>Pass <code>.{ 42 }</code> to a <code>{s}</code> placeholder. Read the compile error.</li>
+<li>Forget <code>out.flush()</code> in the formatted-output program. What prints?</li>
+<li>Print your arguments in reverse order (collect them into a fixed array first).</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Multiplication table 1–12 with aligned columns via <code>{d:&gt;4}</code>.</li>
+<li>Print the size in bytes of <code>u8</code>, <code>u64</code>, <code>usize</code>, <code>f64</code>, <code>bool</code>, and <code>[16]u8</code> with <code>@sizeOf</code>.</li>
+<li>A <code>echo</code> clone: print arguments separated by spaces, <code>-n</code> suppresses the newline.</li>
+<li>Print a box of <code>*</code> whose width and height come from arguments (parse with <code>std.fmt.parseInt(u32, arg, 10)</code>, preview of ch. 8: use <code>try</code>).</li>
+<li>Make a playground project with <code>make new PROJECT=hello KIND=zig</code> and run it via <code>make</code>.</li>
+</ol>
+<h3 class="project">⭐ Project: fortune-zig</h3>
+<ul>
+<li><strong>Time:</strong> 1 session.</li>
+<li><strong>Roadmap:</strong> warm-up; gets your Zig loop (<code>zig run</code>/<code>make run</code>) and README habit in place.</li>
+<li><strong>Teaches:</strong> buffered output, arguments, arrays of strings, a PRNG.</li>
+<li><strong>MVP:</strong></li>
+<li><code>const quotes = [_][]const u8{ ... };</code> with 20+ quotes; print a random one using <code>std.Random.DefaultPrng</code> seeded from an argument or a constant (<code>var prng: std.Random.DefaultPrng = .init(seed); const r = prng.random();</code>).</li>
+<li><code>fortune-zig N</code> prints quote N; bad or out-of-range N → message on stderr, exit with an error from <code>main</code>.</li>
+<li>Word-wrap at 60 columns.</li>
+<li><strong>Extensions:</strong> <code>--all</code>; a cowsay bubble; seed from the clock (find how in <code>std.Io</code> by reading the std source: good practice).</li>
+<li><strong>Done when:</strong> clean in all four build modes; README with your estimate vs actual.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="01-why-zig.html">← 1. Why Zig (and Why After C)</a><a href="index.html">Contents</a><a href="03-values-types.html">3. Values and Types →</a></div>
+</body></html>

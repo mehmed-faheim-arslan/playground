@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>2. Hello, World — and the Toolchain — Beej-Style Guide to Modern C++</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#e8f0f8; border-left:4px solid #00599c; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#e8f0f8, #fff 6em); }
+.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="01-why-cpp.html">← 1. Why C++ (and Why After C)</a><a href="index.html">Contents</a><a href="03-types-auto-const.html">3. Types, auto, const, and constexpr →</a></div>
+<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 2</p>
+<h1>2. Hello, World — and the Toolchain</h1>
+<p>Here's the program. You know what it does:</p>
+<pre><code class="language-cpp">#include &lt;print&gt;
+
+int main()
+{
+    std::println(&quot;Hello, World!&quot;);
+}
+</code></pre>
+<p>Save it as <code>hello.cpp</code> and build it:</p>
+<pre><code class="language-sh">g++ -std=c++23 -Wall -Wextra -Wpedantic -g -o hello hello.cpp
+./hello
+</code></pre>
+<p>Let's take it apart, because there's more going on than in the C version.</p>
+<p><strong><code>#include &lt;print&gt;</code></strong> — same preprocessor you know, but C++ standard headers
+have no <code>.h</code>. (<code>&lt;stdio.h&gt;</code> still works; its C++ spelling is <code>&lt;cstdio&gt;</code>, which
+puts everything in <code>std::</code>.) <code>&lt;print&gt;</code> is new in C++23 and gives you
+<code>std::print</code> and <code>std::println</code>, which are what <code>printf</code> would be if it were
+designed this century.</p>
+<p><strong><code>std::println</code></strong> — the <code>std::</code> is a <strong>namespace</strong>. In C, every library
+function lives in one giant global bucket, so libraries prefix everything
+(<code>SDL_Init</code>, <code>png_read_info</code>). C++ formalizes the prefix: the whole standard
+library lives in namespace <code>std</code>, and you write <code>std::thing</code>. <code>::</code> is the
+"scope resolution" operator — read it as "the <code>println</code> that belongs to
+<code>std</code>".</p>
+<p><strong><code>int main()</code></strong> — no <code>void</code> in the parens needed: in C++, <code>()</code> <em>means</em> "no
+parameters". And falling off the end of <code>main</code> returns 0, so no <code>return 0;</code>.
+(Only <code>main</code> gets that perk.)</p>
+<h2>Formatting: goodbye <code>%d</code></h2>
+<p><code>std::println</code> uses <code>{}</code> placeholders and figures out the types itself:</p>
+<pre><code class="language-cpp">#include &lt;print&gt;
+#include &lt;string&gt;
+
+int main()
+{
+    int count = 42;
+    double ratio = 0.125;
+    std::string name = &quot;Beej&quot;;
+
+    std::println(&quot;{} has {} items ({:.1f}%)&quot;, name, count, ratio * 100);
+    std::println(&quot;hex: {:#x}  binary: {:#010b}  padded: [{:&gt;6}]&quot;, 255, 5, count);
+}
+</code></pre>
+<p>That prints:</p>
+<pre><code>Beej has 42 items (12.5%)
+hex: 0xff  binary: 0b00000101  padded: [    42]
+</code></pre>
+<p>Why is this better than <code>printf</code>? Because <code>printf("%d", 3.14)</code> compiles and
+prints garbage, while <code>std::println("{:d}", 3.14)</code> is a <strong>compile-time
+error</strong>. The format string is checked against the arguments while compiling.
+Type-safe I/O, at no runtime cost. Remember the zero-cost theme — this is it.</p>
+<div class="tip">
+<p>The mini-language after the colon: <code>{:&gt;6}</code> right-align in 6, <code>{:&lt;6}</code> left,
+<code>{:^6}</code> center, <code>{:06}</code> zero-pad, <code>{:.3f}</code> three decimals, <code>{:x}</code> hex, <code>{:b}</code>
+binary, <code>{:e}</code> scientific. <code>std::format(...)</code> does the same but returns a
+<code>std::string</code> instead of printing.</p>
+</div>
+<h2>Reading input</h2>
+<p>You'll see <code>std::cin &gt;&gt; x</code> everywhere. It works:</p>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+#include &lt;print&gt;
+
+int main()
+{
+    int n;
+    std::print(&quot;Enter a number: &quot;);
+    if (!(std::cin &gt;&gt; n)) {
+        std::println(stderr, &quot;that's not a number&quot;);
+        return 1;
+    }
+    std::println(&quot;double is {}&quot;, n * 2);
+}
+</code></pre>
+<p>Note the <code>if (!(std::cin &gt;&gt; n))</code> — the stream converts to <code>false</code> when the
+read fails. That's your <code>scanf</code> return-value check, and just like in C,
+<strong>you must check it</strong>. For whole lines use <code>std::getline(std::cin, line)</code>
+with a <code>std::string line;</code> — we'll meet strings properly in chapter 5.</p>
+<h2>The compiler pipeline is the same one</h2>
+<p>Nothing changed under the hood: preprocess → compile → assemble → link. You
+can still do <code>g++ -E</code>, <code>g++ -S</code>, look at the assembly, and link object files.
+One new thing: <strong>name mangling</strong>. Look:</p>
+<pre><code class="language-sh">g++ -c hello.cpp &amp;&amp; nm hello.o | head
+</code></pre>
+<p>You'll see symbols like <code>_ZSt7printlnIJEEvSt19basic_format_string...</code>.
+Because C++ allows two functions with the same name and different parameter
+types (overloading, chapter 4), the compiler encodes the types into the
+symbol name. <code>nm -C</code> (demangle) turns it back into readable text. Remember
+this — it's exactly why calling C from C++ needs <code>extern "C"</code> (chapter 21).</p>
+<h2>Build flags you'll use forever</h2>
+<pre><code class="language-sh"># daily driver
+g++ -std=c++23 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o prog main.cpp
+# check for performance
+g++ -std=c++23 -O2 -DNDEBUG -o prog main.cpp
+# extra paranoia worth trying
+-Wshadow -Wconversion -Wsign-conversion -Wold-style-cast
+</code></pre>
+<p>A minimal <code>Makefile</code> from your C days works unchanged with <code>CXX = g++</code> and
+<code>CXXFLAGS</code>. For multi-directory projects we'll use CMake in chapter 18 —
+for now, one file and one command line is plenty.</p>
+<div class="watch">
+<p><code>gcc hello.cpp</code> <em>compiles</em> C++ but doesn't link the C++ standard library, so
+you get pages of "undefined reference to std::..." Use <code>g++</code> (or <code>gcc
+-lstdc++</code>, but just use <code>g++</code>).</p>
+</div>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Build hello world, then delete the <code>#include &lt;print&gt;</code> and read the first error only. Restore it.</li>
+<li>Print <code>3.14159</code> with 0, 2, and 4 decimals, right-aligned in 10 columns, using one <code>std::println</code> per line.</li>
+<li>Try <code>std::println("{:d}", 3.14);</code> and read the error. Find the line in <em>your</em> file in the message.</li>
+<li>Run <code>nm hello.o</code> and <code>nm -C hello.o</code> and compare. Find <code>main</code> — why isn't it mangled?</li>
+<li>Print <code>std::format("{:*^20}", "hi")</code>. Predict first.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write a program that prints a multiplication table 1–12 with perfectly aligned columns using only <code>{:&gt;N}</code> formatting.</li>
+<li>Read integers from <code>std::cin</code> until end-of-file (Ctrl-D) and print count, sum, min, max, and mean (2 decimals). Handle "no numbers" gracefully.</li>
+<li>Read a line with <code>std::getline</code> and print it reversed, then print it in uppercase (look up <code>std::toupper</code> in <code>&lt;cctype&gt;</code> and cast to <code>unsigned char</code> first — same rule as C).</li>
+<li>Compile one program with <code>-O0</code> and <code>-O2</code> and compare <code>g++ -S</code> output sizes for a loop that sums 1..n. What did the optimizer do? (Spoiler: maybe it found the formula.)</li>
+<li>Write a <code>Makefile</code> with targets <code>all</code>, <code>debug</code> (sanitizers), <code>release</code> (<code>-O2</code>), and <code>clean</code>.</li>
+</ol>
+<h3 class="project">⭐ Project: fortune++</h3>
+<ul>
+<li><strong>Time:</strong> 1 session.</li>
+<li><strong>Roadmap:</strong> warm-up; gets your C++ build loop and README habit in place before conv++.</li>
+<li><strong>Teaches:</strong> the toolchain, formatting, input checking, a Makefile.</li>
+<li><strong>MVP:</strong></li>
+<li>A program that holds 20+ quotes in an array of <code>const char *</code> and prints one at random (look up <code>&lt;random&gt;</code>: <code>std::random_device</code>, <code>std::mt19937</code>, <code>std::uniform_int_distribution</code>).</li>
+<li><code>fortune++ N</code> prints quote number N; a bad or out-of-range N prints a clear error to <code>stderr</code> and exits 1.</li>
+<li>Output word-wrapped at 60 columns with an attribution line right-aligned.</li>
+<li><strong>Extensions:</strong></li>
+<li><code>--all</code> prints all quotes numbered; <code>--seed S</code> makes the choice reproducible.</li>
+<li>Wrap the quote in an ASCII speech bubble like <code>cowsay</code>.</li>
+<li><strong>Done when:</strong></li>
+<li>Zero warnings with the daily-driver flags, clean under ASan/UBSan.</li>
+<li>README: build/run, flags, your time estimate vs reality.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="01-why-cpp.html">← 1. Why C++ (and Why After C)</a><a href="index.html">Contents</a><a href="03-types-auto-const.html">3. Types, auto, const, and constexpr →</a></div>
+</body></html>

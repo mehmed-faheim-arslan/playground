@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>13. Generics and Trait Bounds — Beej-Style Guide to Rust</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#f8ece6; border-left:4px solid #b7410e; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#f8ece6, #fff 6em); }
+.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="12-traits.html">← 12. Traits: Shared Behaviour</a><a href="index.html">Contents</a><a href="14-lifetimes.html">14. Lifetimes →</a></div>
+<p class="crumb">Beej-Style Guide to Rust · Chapter 13</p>
+<h1>13. Generics and Trait Bounds</h1>
+<p>C has three ways to write a container that works for many types: copy-paste,
+<code>void *</code> with an element size, or macros. Rust generics are the clean
+version. They're type-checked like Java's, but compiled like C++ templates:
+one specialized copy per concrete type ("monomorphization"), so there's no
+runtime cost.</p>
+<h2>Generic functions</h2>
+<pre><code class="language-rust">fn largest&lt;T: PartialOrd + Copy&gt;(xs: &amp;[T]) -&gt; Option&lt;T&gt; {
+    let mut it = xs.iter();
+    let mut best = *it.next()?;
+    for &amp;x in it {
+        if x &gt; best { best = x; }
+    }
+    Some(best)
+}
+
+fn main() {
+    println!(&quot;{:?} {:?} {:?}&quot;, largest(&amp;[3, 9, 2]), largest(&amp;[1.5, -2.0]), largest::&lt;char&gt;(&amp;[]));
+}
+</code></pre>
+<p><code>&lt;T: PartialOrd + Copy&gt;</code> declares a type parameter <strong>with bounds</strong>. The
+function body may only use what the bounds promise, here comparison and
+copying. That's the difference from C++ templates: Rust checks the generic
+function <em>once</em>, against its bounds, not again per instantiation. So when
+something's wrong you get a one-line error at the call site ("the trait bound
+<code>Foo: PartialOrd</code> is not satisfied"), never a page of template internals.</p>
+<p>For longer bounds, use a <code>where</code> clause:</p>
+<pre><code class="language-rust">fn summarize&lt;T, U&gt;(items: &amp;[T], key: impl Fn(&amp;T) -&gt; U) -&gt; Vec&lt;U&gt;
+where
+    T: std::fmt::Debug,
+    U: Ord + Clone,
+{ /* ... */ todo!() }
+</code></pre>
+<h2>Generic structs and impls</h2>
+<pre><code class="language-rust">#[derive(Debug)]
+struct Stack&lt;T&gt; {
+    items: Vec&lt;T&gt;,
+}
+
+impl&lt;T&gt; Stack&lt;T&gt; {
+    fn new() -&gt; Self { Self { items: Vec::new() } }
+    fn push(&amp;mut self, x: T) { self.items.push(x); }
+    fn pop(&amp;mut self) -&gt; Option&lt;T&gt; { self.items.pop() }
+    fn peek(&amp;self) -&gt; Option&lt;&amp;T&gt; { self.items.last() }
+    fn len(&amp;self) -&gt; usize { self.items.len() }
+    fn is_empty(&amp;self) -&gt; bool { self.items.is_empty() }
+}
+
+impl&lt;T: std::fmt::Display&gt; Stack&lt;T&gt; {         // only for printable T
+    fn show(&amp;self) -&gt; String {
+        self.items.iter().map(|x| x.to_string()).collect::&lt;Vec&lt;_&gt;&gt;().join(&quot; | &quot;)
+    }
+}
+
+fn main() {
+    let mut s = Stack::new();
+    s.push(1); s.push(2); s.push(3);
+    println!(&quot;{} top={:?} len={}&quot;, s.show(), s.peek(), s.len());
+    let mut names: Stack&lt;String&gt; = Stack::new();
+    names.push(&quot;ada&quot;.into());
+    println!(&quot;{:?} {}&quot;, names.pop(), names.is_empty());
+}
+</code></pre>
+<p>The second <code>impl</code> block has an extra bound, so <code>show()</code> only exists when <code>T</code>
+is <code>Display</code>. Calling <code>show()</code> on a <code>Stack&lt;Vec&lt;u8&gt;&gt;</code> is a compile error, and
+everything else still works.</p>
+<h2>Const generics</h2>
+<p>Like C++'s <code>template &lt;size_t N&gt;</code>, types can be parameterized by values:</p>
+<pre><code class="language-rust">#[derive(Debug)]
+struct Ring&lt;T: Copy + Default, const N: usize&gt; {
+    buf: [T; N],
+    head: usize,
+    len: usize,
+}
+
+impl&lt;T: Copy + Default, const N: usize&gt; Ring&lt;T, N&gt; {
+    fn new() -&gt; Self { Self { buf: [T::default(); N], head: 0, len: 0 } }
+    fn push(&amp;mut self, x: T) -&gt; bool {
+        if self.len == N { return false; }
+        self.buf[(self.head + self.len) % N] = x;
+        self.len += 1;
+        true
+    }
+    fn pop(&amp;mut self) -&gt; Option&lt;T&gt; {
+        if self.len == 0 { return None; }
+        let x = self.buf[self.head];
+        self.head = (self.head + 1) % N;
+        self.len -= 1;
+        Some(x)
+    }
+}
+
+fn main() {
+    let mut r: Ring&lt;u8, 4&gt; = Ring::new();
+    for i in 0..6 { r.push(i); }
+    while let Some(x) = r.pop() { print!(&quot;{x} &quot;); }
+    println!();
+}
+</code></pre>
+<p>No heap, fixed capacity in the type: exactly what you want in embedded code
+(and for the CHIP-8 stack).</p>
+<h2>Traits with generic methods vs associated types</h2>
+<p><code>Iterator</code> has <code>type Item;</code>, an associated type, because each iterator
+yields <em>one</em> kind of item. <code>From&lt;T&gt;</code> is generic over <code>T</code>, because one type
+can be converted from <em>many</em> types. Rule: if there's exactly one right answer
+per implementing type, use an associated type. If there could be many, use a
+generic parameter.</p>
+<h2>The cost of monomorphization</h2>
+<p>Each <code>Stack&lt;i32&gt;</code>, <code>Stack&lt;String&gt;</code> and <code>Stack&lt;Token&gt;</code> is compiled separately.
+That's fast at runtime, but adds compile time and binary size. If a big
+generic function has a lot of code that doesn't depend on <code>T</code>, a common trick
+is to move that code into a non-generic inner function. You can also look
+at what was generated: <code>cargo build --release</code> then
+<code>nm -C target/release/app | grep Stack</code>.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Call <code>largest</code> with a struct that doesn't implement <code>PartialOrd</code>. Read the error and compare it with C++'s.</li>
+<li>Remove <code>Copy</code> from <code>largest</code>'s bounds and fix the body to return <code>Option&lt;&amp;T&gt;</code> instead.</li>
+<li>Call <code>show()</code> on a <code>Stack&lt;Vec&lt;u8&gt;&gt;</code>.</li>
+<li>Make a <code>Ring&lt;String, 4&gt;</code>. Why doesn't it compile? Which bound fails? How would you change the design to allow it? (Hint: <code>Option&lt;T&gt;</code> slots, or <code>std::array::from_fn</code>.)</li>
+<li>Write <code>fn pair&lt;T: Clone&gt;(x: &amp;T) -&gt; (T, T)</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>struct Matrix&lt;T, const R: usize, const C: usize&gt;</code> with <code>mul</code> whose signature makes dimension mismatches a compile error.</li>
+<li>A generic binary search <code>fn bsearch&lt;T: Ord&gt;(xs: &amp;[T], target: &amp;T) -&gt; Result&lt;usize, usize&gt;</code> that matches <code>slice::binary_search</code> on random tests.</li>
+<li>A generic <code>struct Counter&lt;K: Hash + Eq&gt;</code> wrapping <code>HashMap&lt;K, usize&gt;</code> with <code>add</code>, <code>most_common(n)</code>. Use it for words (<code>&amp;str</code>), characters, and pairs.</li>
+<li>A generic <code>fn memoize&lt;A: Hash + Eq + Clone, R: Clone&gt;(f: impl Fn(A) -&gt; R) -&gt; impl FnMut(A) -&gt; R</code>. (Closures are next chapter. Come back to this.)</li>
+<li>A min-heap <code>struct MinHeap&lt;T: Ord&gt;</code> from scratch on a <code>Vec&lt;T&gt;</code> with sift-up/sift-down; test against <code>BinaryHeap&lt;Reverse&lt;T&gt;&gt;</code>.</li>
+</ol>
+<h3 class="project">⭐ Project: pathfind — generic graph search with A*</h3>
+<ul>
+<li><strong>Time:</strong> 1 week.</li>
+<li><strong>Roadmap:</strong> Stage 2→3 algorithms; the generic search code works unchanged on mazes, puzzles (8-puzzle), and game maps, which is a nice demonstration of what generics buy you.</li>
+<li><strong>Teaches:</strong> traits as abstractions over problems, generic functions with bounds, <code>BinaryHeap</code> with <code>Reverse</code>, <code>HashMap</code> with generic keys.</li>
+<li><strong>MVP:</strong></li>
+<li><code>trait SearchProblem { type State: Clone + Eq + Hash; fn start(&amp;self) -&gt; Self::State; fn is_goal(&amp;self, s: &amp;Self::State) -&gt; bool; fn neighbors(&amp;self, s: &amp;Self::State) -&gt; Vec&lt;(Self::State, u32)&gt;; fn heuristic(&amp;self, s: &amp;Self::State) -&gt; u32; }</code>.</li>
+<li><code>fn astar&lt;P: SearchProblem&gt;(p: &amp;P) -&gt; Option&lt;(Vec&lt;P::State&gt;, u32)&gt;</code>, plus BFS and Dijkstra variants sharing the same trait.</li>
+<li>Two problems: a grid maze loaded from a text file (with path drawn back onto it), and the 8-puzzle.</li>
+<li><strong>Extensions:</strong></li>
+<li>A terminal animation of the frontier expanding.</li>
+<li>A third problem: word ladder (<code>cold → warm</code>) over a dictionary.</li>
+<li>Count expanded nodes for BFS vs Dijkstra vs A* with different heuristics; table in the README.</li>
+<li><strong>Done when:</strong> all algorithms agree on optimal costs on generated test mazes; README explains the trait design and has the comparison table.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="12-traits.html">← 12. Traits: Shared Behaviour</a><a href="index.html">Contents</a><a href="14-lifetimes.html">14. Lifetimes →</a></div>
+</body></html>

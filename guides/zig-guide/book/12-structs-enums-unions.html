@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>12. Structs, Enums, and Tagged Unions — Beej-Style Guide to Zig</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #f7a41d; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#fdf3e3; border-left:4px solid #f7a41d; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #f7a41d; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#fdf3e3, #fff 6em); }
+.ex h2 { border-bottom:2px solid #f7a41d; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#f7a41d; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="11-pointers-arrays.html">← 11. Pointers and Arrays: What Survived the Crossing</a><a href="index.html">Contents</a><a href="13-comptime.html">13. comptime: The Macro System C Deserved →</a></div>
+<p class="crumb">Beej-Style Guide to Zig · Chapter 12</p>
+<h1>12. Structs, Enums, and Tagged Unions</h1>
+<p>Here's where data modeling stops being a list of caveats. Zig's structs are
+C structs with methods and defaults, its enums are namespaced and
+reflectable, and its tagged unions do what C unions do without the bugs.</p>
+<h2>Structs with methods</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+const Vec2 = struct {
+    x: f64,
+    y: f64 = 0,                            // default value
+
+    pub fn add(a: Vec2, b: Vec2) Vec2 {
+        return .{ .x = a.x + b.x, .y = a.y + b.y };
+    }
+    pub fn scale(self: *Vec2, k: f64) void {   // pointer receiver: mutates
+        self.x *= k;
+        self.y *= k;
+    }
+    pub fn length(self: Vec2) f64 {
+        return @sqrt(self.x * self.x + self.y * self.y);
+    }
+};
+
+test &quot;struct methods&quot; {
+    var v = Vec2{ .x = 3, .y = 4 };
+    try std.testing.expectEqual(5, v.length());
+    v.scale(2);
+    const w = v.add(.{ .x = 1 });          // .y defaults to 0
+    try std.testing.expectEqual(7, w.x);
+    try std.testing.expectEqual(8, w.y);
+}
+</code></pre>
+<p>A struct is also a <strong>namespace</strong>: functions declared inside are called as
+<code>Vec2.add(a, b)</code>, or as <code>a.add(b)</code> when the first parameter has the struct's
+type. There's no hidden <code>this</code>: <code>v.scale(2)</code> is exactly <code>Vec2.scale(&amp;v, 2)</code>.
+Choose <code>self: Vec2</code> (copy, for small read-only structs), <code>self: *const Vec2</code>
+(read-only, large structs), or <code>self: *Vec2</code> (mutation).</p>
+<p><code>.{ .x = 1 }</code> is an <strong>anonymous struct literal</strong> whose type comes from
+context, like C's compound literals without the type name.</p>
+<h2>Layout</h2>
+<p>Zig may reorder struct fields for size. For C's exact layout use
+<code>extern struct</code>. For bit-exact layouts (hardware registers, packed file
+headers) use <code>packed struct</code>:</p>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+const StatusReg = packed struct(u8) {
+    carry: bool,
+    zero: bool,
+    irq_disable: bool,
+    decimal: bool,
+    brk: bool,
+    unused: u1 = 1,
+    overflow: bool,
+    negative: bool,
+};
+
+test &quot;packed struct is a u8&quot; {
+    const p: StatusReg = @bitCast(@as(u8, 0b1000_0011));
+    try std.testing.expect(p.carry and p.zero and p.negative and !p.overflow);
+    try std.testing.expectEqual(1, @sizeOf(StatusReg));
+}
+</code></pre>
+<p>That's the 6502's status register (the Woz Path's CPU, roadmap §12.4)
+modeled bit for bit. No masks and shifts scattered around your emulator.</p>
+<h2>Enums</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+const Dir = enum(u2) {
+    north, east, south, west,
+
+    pub fn turnRight(d: Dir) Dir {
+        return @enumFromInt(@intFromEnum(d) +% 1);   // u2 wraps: west → north
+    }
+};
+
+test &quot;enums&quot; {
+    try std.testing.expectEqual(Dir.north, Dir.west.turnRight());
+    try std.testing.expectEqualStrings(&quot;south&quot;, @tagName(Dir.south));
+    const d: Dir = .east;                            // inferred from the type
+    const dx: i32 = switch (d) {
+        .north, .south =&gt; 0,
+        .east =&gt; 1,
+        .west =&gt; -1,
+    };
+    try std.testing.expectEqual(1, dx);
+}
+</code></pre>
+<p>Enums can have methods, a chosen integer type (<code>enum(u2)</code>), and <code>@tagName</code>
+gives the name as a string (no more parallel array of names in C that falls
+out of sync). <code>switch</code> on an enum must handle every value.</p>
+<h2>Tagged unions</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+const Value = union(enum) {
+    num: f64,
+    boolean: bool,
+    text: []const u8,
+    nil,
+
+    pub fn truthy(v: Value) bool {
+        return switch (v) {
+            .num =&gt; |n| n != 0,
+            .boolean =&gt; |b| b,
+            .text =&gt; |t| t.len &gt; 0,
+            .nil =&gt; false,
+        };
+    }
+};
+
+test &quot;tagged unions&quot; {
+    const vals = [_]Value{ .{ .num = 0 }, .{ .boolean = true }, .{ .text = &quot;hi&quot; }, .nil };
+    var count: usize = 0;
+    for (vals) |v| {
+        if (v.truthy()) count += 1;
+    }
+    try std.testing.expectEqual(2, count);
+    try std.testing.expect(vals[2] == .text);       // compare the tag
+}
+</code></pre>
+<p><code>union(enum)</code> is C's <code>struct { enum tag; union {...}; }</code> done right. The
+compiler maintains the tag, <code>switch</code> with <code>|payload|</code> captures the active
+field, and reading the wrong field is a safety panic instead of silent
+garbage. This is how you model AST nodes, JSON values, instructions, events
+and interpreter values. Every interpreter in the roadmap (clox's <code>Value</code>!)
+is a tagged union.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Read the wrong field of a tagged union in Debug and read the panic.</li>
+<li>Add a variant to <code>Value</code> and see which <code>switch</code>es stop compiling.</li>
+<li>Print <code>@sizeOf</code> of <code>Value</code>, then of a C-style <code>extern struct</code> equivalent.</li>
+<li>Model the 6502 status register as a <code>packed struct</code> and flip a flag via <code>@bitCast</code> round trips.</li>
+<li>Write <code>@tagName</code> for every <code>Dir</code> with an <code>inline for (@typeInfo(Dir).@"enum".field_names)</code> loop (chapter 13 preview).</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>const Shape = union(enum) { circle: f64, rect: struct { w: f64, h: f64 }, tri: [3]f64 }</code> with <code>area</code> and <code>perimeter</code>.</li>
+<li>A traffic-light state machine as an enum with a <code>next()</code> method and a <code>durationMs()</code> switch.</li>
+<li><code>Token = union(enum) { num: i64, op: u8, lparen, rparen }</code>, a tokenizer into a fixed array, and an RPN evaluator.</li>
+<li>A JSON-like <code>Value</code> with arrays and objects stored in caller-provided fixed arrays, and a printer.</li>
+<li>Model a 16-bit instruction word with a <code>packed struct(u16)</code> for an imaginary CPU (4-bit opcode, two 4-bit registers, 4-bit immediate).</li>
+</ol>
+<h3 class="project">⭐ Project: CHIP-8 disassembler (feeds roadmap #11)</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> the first half of #11 CHIP-8: decoding. The emulator in chapter 18 reuses this decoder unchanged.</li>
+<li><strong>Teaches:</strong> tagged unions as an instruction set, exhaustive <code>switch</code>, nibble extraction with <code>@truncate</code> and shifts, tests per opcode.</li>
+<li><strong>MVP:</strong></li>
+<li><code>const Instr = union(enum) { cls, ret, jp: u12, call: u12, se_imm: struct { x: u4, kk: u8 }, ... }</code> covering all 35 standard opcodes, plus <code>unknown: u16</code>.</li>
+<li><code>fn decode(op: u16) Instr</code> and <code>fn format(i: Instr, buf: []u8) ![]const u8</code> producing Cowgod-style mnemonics (<code>LD V3, 0x42</code>, <code>DRW V0, V1, 5</code>).</li>
+<li>A CLI that reads a <code>.ch8</code> ROM and prints <code>addr  opcode  mnemonic</code> for every 2-byte word starting at 0x200.</li>
+<li>One test per opcode family, including the edge nibbles.</li>
+<li><strong>Extensions:</strong> flow-following disassembly (follow jumps/calls, mark data vs code); label generation; SUPER-CHIP opcodes.</li>
+<li><strong>Done when:</strong> disassembling a known public-domain ROM matches a reference disassembler's output for the code sections; README.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="11-pointers-arrays.html">← 11. Pointers and Arrays: What Survived the Crossing</a><a href="index.html">Contents</a><a href="13-comptime.html">13. comptime: The Macro System C Deserved →</a></div>
+</body></html>

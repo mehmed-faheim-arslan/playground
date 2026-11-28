@@ -10,7 +10,12 @@ Cross-referenced throughout, in the same style as the
 
 ## Layout
 
-- `tutorial.html` — **start here**: the friendly companion (Beej-style voice for C
+- `book/index.html`: **start here now.** The Beej-style Zig *book*: 18 chapters, each
+  ending in Drills → Exercises → ⭐ Project, from hello world to a CHIP-8 emulator,
+  plus `book/projects.html` (the whole roadmap, including §12.4–12.7, mapped onto Zig)
+  and `book/map.html`. Source in `src/*.md`; rebuild with `python3 ../build_books.py zig`
+  and re-check every code block against 0.17.1 with `python3 ../verify_books.py zig`.
+- `tutorial.html` — the original one-page companion (superseded by `book/`, kept for reference): the friendly companion (Beej-style voice for C
   programmers — motivation before each concept, confusions anticipated in advance).
   18 sections covering the whole core language path.
 - `index.html` — the reference (one page). Each covered section ends with a green
@@ -52,7 +57,16 @@ changes fast; the big 0.17 change is the `std.Io` rework:
 - allocators: `std.heap.DebugAllocator(.{})`, `std.heap.ArenaAllocator`, `init.gpa`,
   `std.testing.allocator` (fails tests on leaks)
 
-If you upgrade Zig, re-run the verification habit on these patterns before trusting them.
+- found while writing `book/` (2026-11-28): `std.Thread.Mutex` is gone, so use `std.Io.Mutex`
+  (`.init`, `lock(io)` / `lockUncancelable(io)` / `unlock(io)`); `@cImport` is gone, so translate headers
+  with `b.addTranslateC(...)` + `mod.addImport("c", tc.createModule())`; the `**` array-repeat
+  operator is gone, so use `@splat(v)`; `std.meta.fields` is a deprecation error, so use
+  `@typeInfo(T).@"struct".field_names` / `field_types`; `allocator.dupeZ` became
+  `dupeSentinel(u8, s, 0)`. `tutorial.html` and the reference drills were corrected for the first three
+  (plus a wrong `digitSum(maxInt(u32))` expectation, which is 57, not 42).
+
+If you upgrade Zig, re-run the verification habit on these patterns before trusting them:
+`python3 ../verify_books.py zig` compiles and tests every complete block in `book/`.
 
 ## Conventions (same as the C bundle)
 

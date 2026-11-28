@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>8. Errors: The Feature You Came For — Beej-Style Guide to Zig</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #f7a41d; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#fdf3e3; border-left:4px solid #f7a41d; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #f7a41d; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#fdf3e3, #fff 6em); }
+.ex h2 { border-bottom:2px solid #f7a41d; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#f7a41d; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="07-optionals.html">← 7. Optionals: NULL, but You Have to Check</a><a href="index.html">Contents</a><a href="09-defer-errdefer.html">9. defer and errdefer: Cleanup You Can&#x27;t Forget →</a></div>
+<p class="crumb">Beej-Style Guide to Zig · Chapter 8</p>
+<h1>8. Errors: The Feature You Came For</h1>
+<p>C error handling: return <code>-1</code>, set <code>errno</code>, hope the caller checks. They
+don't. Zig's answer is a <strong>type</strong>: a function that can fail returns an
+<strong>error union</strong>, and the compiler won't let anyone ignore it.</p>
+<h2>Error sets and error unions</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+const ParseError = error{ Empty, InvalidDigit, Overflow };
+
+fn parseU8(s: []const u8) ParseError!u8 {
+    if (s.len == 0) return error.Empty;
+    var acc: u16 = 0;
+    for (s) |c| {
+        if (c &lt; '0' or c &gt; '9') return error.InvalidDigit;
+        acc = acc * 10 + (c - '0');
+        if (acc &gt; 255) return error.Overflow;
+    }
+    return @intCast(acc);
+}
+
+test &quot;error unions&quot; {
+    try std.testing.expectEqual(42, try parseU8(&quot;42&quot;));
+    try std.testing.expectError(error.Empty, parseU8(&quot;&quot;));
+    try std.testing.expectError(error.InvalidDigit, parseU8(&quot;4x&quot;));
+    try std.testing.expectError(error.Overflow, parseU8(&quot;300&quot;));
+}
+</code></pre>
+<ul>
+<li><code>error{ Empty, InvalidDigit, Overflow }</code> is an <strong>error set</strong>, an enum of
+  possible failures.</li>
+<li><code>ParseError!u8</code> is an <strong>error union</strong>: either a <code>u8</code> or one of those errors.</li>
+<li><code>return error.Empty;</code> returns an error. Errors are plain values: no
+  allocation, no unwinding, and no extra cost beyond a small integer.</li>
+</ul>
+<h2>Handling: <code>try</code>, <code>catch</code>, and <code>if</code></h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+fn parseOrDefault(s: []const u8) u8 {
+    return std.fmt.parseInt(u8, s, 10) catch 0;           // catch: default value
+}
+
+fn describe(s: []const u8) []const u8 {
+    if (std.fmt.parseInt(u8, s, 10)) |_| {                // if on an error union
+        return &quot;a number&quot;;
+    } else |err| switch (err) {                           // exhaustive switch on the error
+        error.Overflow =&gt; return &quot;too big&quot;,
+        error.InvalidCharacter =&gt; return &quot;not a number&quot;,
+    }
+}
+
+fn sumTwo(a: []const u8, b: []const u8) !u16 {             // !u16: inferred error set
+    const x = try std.fmt.parseInt(u8, a, 10);             // try: propagate on error
+    const y = try std.fmt.parseInt(u8, b, 10);
+    return @as(u16, x) + y;
+}
+
+test &quot;handling errors&quot; {
+    try std.testing.expectEqual(0, parseOrDefault(&quot;zz&quot;));
+    try std.testing.expectEqualStrings(&quot;too big&quot;, describe(&quot;999&quot;));
+    try std.testing.expectEqualStrings(&quot;not a number&quot;, describe(&quot;x&quot;));
+    try std.testing.expectEqual(300, try sumTwo(&quot;100&quot;, &quot;200&quot;));
+    try std.testing.expectError(error.InvalidCharacter, sumTwo(&quot;1&quot;, &quot;?&quot;));
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Syntax</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>try expr</code></td>
+<td>on error, return it from this function; otherwise the value</td>
+</tr>
+<tr>
+<td><code>expr catch default</code></td>
+<td>on error, use <code>default</code> (or <code>catch return</code>, <code>catch unreachable</code>)</td>
+</tr>
+<tr>
+<td><code>expr catch \|err\| { ... }</code></td>
+<td>handle with access to the error</td>
+</tr>
+<tr>
+<td><code>if (expr) \|v\| {...} else \|err\| {...}</code></td>
+<td>branch on success/failure</td>
+</tr>
+<tr>
+<td><code>!T</code> in a return type</td>
+<td>let the compiler infer the error set from the body</td>
+</tr>
+</tbody>
+</table>
+<p><code>try x</code> is literally <code>x catch |err| return err</code>. It's the C idiom
+<code>if (rc &lt; 0) return rc;</code> in one keyword, and you can't forget it, because an
+unhandled error union won't compile.</p>
+<div class="why">
+<p>Compare this with the other languages in your plan. C: errors are invisible
+and easy to ignore. C++ exceptions: invisible, propagate by themselves,
+cost something on throw. Rust <code>Result</code> with <code>?</code>: visible, explicit,
+the same idea as Zig. Zig error sets are also <em>inferred</em> and <em>merged</em> by the
+compiler: <code>!T</code> collects every error the body can return, and <code>switch</code>ing on
+it is checked for exhaustiveness. You always know every way a function
+can fail.</p>
+</div>
+<h2>Error return traces</h2>
+<p>When an error propagates up to <code>main</code> in a Debug build, Zig prints an
+<strong>error return trace</strong>: the chain of <code>try</code>s it travelled through, with file
+and line for each. That's a stack trace for a value that was passed back
+through returns. In C you'd be adding <code>printf</code>s to find where the <code>-1</code>
+started.</p>
+<h2>Payloads? Use a diagnostics out-parameter</h2>
+<p>Zig errors carry no data, only the name. When a caller needs details
+(line number, offending token), the idiom is a diagnostics struct passed in:</p>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+const Diag = struct { line: usize = 0, msg: []const u8 = &quot;&quot; };
+
+fn parseConfig(text: []const u8, diag: *Diag) error{Syntax}!usize {
+    var it = std.mem.splitScalar(u8, text, '\n');
+    var line: usize = 0;
+    var count: usize = 0;
+    while (it.next()) |raw| {
+        line += 1;
+        const l = std.mem.trim(u8, raw, &quot; \t\r&quot;);
+        if (l.len == 0 or l[0] == '#') continue;
+        if (std.mem.indexOfScalar(u8, l, '=') == null) {
+            diag.* = .{ .line = line, .msg = &quot;expected key = value&quot; };
+            return error.Syntax;
+        }
+        count += 1;
+    }
+    return count;
+}
+
+test &quot;diagnostics&quot; {
+    var d: Diag = .{};
+    try std.testing.expectEqual(2, try parseConfig(&quot;a = 1\n# c\nb=2&quot;, &amp;d));
+    try std.testing.expectError(error.Syntax, parseConfig(&quot;a = 1\noops&quot;, &amp;d));
+    try std.testing.expectEqual(2, d.line);
+}
+</code></pre>
+<p>The standard library's JSON parser and the compiler itself do this. The
+error tells you <em>that</em> and <em>what kind</em>; the diagnostics struct tells you
+<em>where</em>.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Call <code>parseU8("1")</code> without <code>try</code> and use the result as a <code>u8</code>. Read the error.</li>
+<li>Remove one prong from <code>describe</code>'s error switch. Read the exhaustiveness error.</li>
+<li>Make <code>main</code> return an error from three functions deep in a Debug build and read the error return trace.</li>
+<li>Use <code>catch unreachable</code> on a parse of a literal you know is valid. Then on one that isn't, and read the panic.</li>
+<li>Merge two error sets with <code>||</code> (<code>const AllErrors = ParseError || error{Io};</code>).</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>fn parseRgb(s: []const u8) !struct { r: u8, g: u8, b: u8 }</code> for <code>#rrggbb</code>, with specific errors (<code>BadLength</code>, <code>MissingHash</code>, <code>BadHex</code>) and tests for each.</li>
+<li><code>fn safeDiv(a: i32, b: i32) error{DivByZero, Overflow}!i32</code>, including the <code>minInt(i32) / -1</code> case.</li>
+<li>A <code>cat</code> clone that keeps going on missing files (prints the error name with <code>@errorName(err)</code>) and fails at the end.</li>
+<li>Rewrite your <code>conv-zig</code> parser (chapter 5) to return specific errors instead of <code>null</code>. Which call sites got clearer?</li>
+<li>A tokenizer for <code>+ - * / ( )</code> and integers returning <code>error{UnexpectedChar}![]Token</code> with a diagnostics struct carrying the column.</li>
+</ol>
+<h3 class="project">⭐ Project: INI parser with diagnostics</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> Stage 1–2 "handles reasonable errors" practiced on the kind of config format every real tool needs; reused by later tools.</li>
+<li><strong>Teaches:</strong> error sets, <code>try</code> propagation through layers, diagnostics structs, exhaustive error handling at the top level.</li>
+<li><strong>MVP:</strong></li>
+<li>Parse <code>[section]</code>, <code>key = value</code>, <code>; comments</code>, <code># comments</code>, blank lines, quoted values with <code>\"</code> escapes.</li>
+<li>API: <code>fn parse(text: []const u8, out: *Config, diag: *Diag) ParseError!void</code> where <code>Config</code> stores up to N entries in fixed arrays (allocators come in chapter 14; port to <code>ArrayList</code> then).</li>
+<li>Errors: <code>UnterminatedSection</code>, <code>MissingEquals</code>, <code>EmptyKey</code>, <code>DuplicateKey</code>, <code>UnterminatedQuote</code>, <code>TooManyEntries</code>, each with line and column in the diagnostics.</li>
+<li><code>fn get(cfg: *const Config, section: []const u8, key: []const u8) ?[]const u8</code> and typed <code>getInt</code>/<code>getBool</code> returning error unions.</li>
+<li><strong>Extensions:</strong> multi-line values; <code>${section.key}</code> interpolation with cycle detection (an error, of course).</li>
+<li><strong>Done when:</strong> every error kind has a test asserting both the error and the reported line:col; a CLI prints <code>file.ini:3:7: error: missing '='</code> style messages; README.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="07-optionals.html">← 7. Optionals: NULL, but You Have to Check</a><a href="index.html">Contents</a><a href="09-defer-errdefer.html">9. defer and errdefer: Cleanup You Can&#x27;t Forget →</a></div>
+</body></html>

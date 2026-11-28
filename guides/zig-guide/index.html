@@ -3569,7 +3569,7 @@ x = 1, y = 2
 <p><em>Locally added study companion for this section — not part of the official reference. Aligned with <a href="../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a> (map: <a href="exercises-index.html">exercises-index.html</a>). All code idioms in this block were compile-verified against Zig 0.17.1. Default loop: <code>zig test</code>.</em></p>
 <h4>Drills <small>(minutes each)</small></h4><ol>
 <li>Fixed arrays: <code>var a = [_]i32{1, 2, 3};</code> — length is comptime-known (<code>a.len</code> is a comptime_int), bounds are checked in safe modes. Trigger the bounds panic on purpose (<code>a[10]</code>) and read it; then compile <code>-O ReleaseFast</code> and discuss what 'no checks' means. The C OOB lesson, but opt-in.</li>
-<li>Init patterns: <code>[_]i32{0} ** 10</code> (repeat), <code>undefined</code>, <code>.{}</code> empty. Show <code>[_]u8{0} ** 16</code> is the Zig idiom for C's <code>char buf[16] = {0}</code>.</li>
+<li>Init patterns: <code>const a: [10]i32 = @splat(0);</code> (fill: the old <code>[_]i32{0} ** 10</code> repetition operator was removed in 0.17), <code>undefined</code>, <code>.{}</code> empty. Show <code>var buf: [16]u8 = @splat(0);</code> is the Zig idiom for C's <code>char buf[16] = {0}</code>.</li>
 <li>Multidimensional: <code>var m = [_][3]i32{.{1,2,3}, .{4,5,6}};</code> — rectangular only (arrays of arrays). Index <code>m[r][c]</code> like C; row count via <code>m.len</code>, column count via <code>m[0].len</code>.</li>
 </ol>
 <h4>Exercises <small>(one sitting each)</small></h4><ol>
@@ -16009,7 +16009,7 @@ all your base are belong to us
 </ol>
 <h4>Exercises <small>(one sitting each)</small></h4><ol>
 <li>Interop exercise: take one self-contained .c/.h pair from your C projects (a parser utility, the checksum from ch.24), compile it into a Zig build, and drive it from a Zig test — compare results against your C test binary. Write the one-paragraph ADR: what was easy, what type friction appeared (strings! <code>[:0]const u8</code> vs <code>char *</code>).</li>
-<li>@cImport preview (needs libc headers): <code>@cImport(@cInclude(&quot;stdio.h&quot;))</code> and call <code>printf</code> — note it's a translation of C declarations, useful for big headers; prefer explicit extern for small surfaces. If your system lacks headers, skip with a note — the extern pattern above is the important one.</li>
+<li>Header translation preview: <code>@cImport</code> was <strong>removed in 0.17</strong>; whole C headers are now translated by the build system — <code>const tc = b.addTranslateC(.{ .root_source_file = b.path(&quot;src/thing.h&quot;), .target = target, .optimize = optimize });</code> then <code>mod.addImport(&quot;c&quot;, tc.createModule());</code> and <code>const c = @import(&quot;c&quot;);</code> in Zig (see the book's chapter 17). Prefer explicit extern for small surfaces — the extern pattern above is the important one.</li>
 </ol>
 <h4>⭐ Project: hexview-zig ⭐ — the port project</h4><dl>
 <dt>Time</dt><dd>2–4 weeks (roadmap: 2–4 weeks for the hexview/CHIP-8 port)</dd>

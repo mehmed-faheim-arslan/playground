@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>15. Errors: Exceptions, optional, and expected — Beej-Style Guide to Modern C++</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#e8f0f8; border-left:4px solid #00599c; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#e8f0f8, #fff 6em); }
+.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="14-algorithms-lambdas-ranges.html">← 14. Algorithms, Lambdas, and Ranges</a><a href="index.html">Contents</a><a href="16-polymorphism.html">16. Polymorphism: Virtual Functions and std::variant →</a></div>
+<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 15</p>
+<h1>15. Errors: Exceptions, <code>optional</code>, and <code>expected</code></h1>
+<p>C gives you one error-handling tool: return a special value (<code>-1</code>, <code>NULL</code>)
+and maybe set <code>errno</code>. It's simple, explicit, and nobody checks it.</p>
+<p>C++ gives you three tools. Knowing which to use when is most of the skill.</p>
+<h2>Exceptions</h2>
+<pre><code class="language-cpp">#include &lt;print&gt;
+#include &lt;stdexcept&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+double average(const std::vector&lt;double&gt; &amp;v)
+{
+    if (v.empty()) throw std::invalid_argument(&quot;average of empty vector&quot;);
+    double s = 0;
+    for (double x : v) s += x;
+    return s / static_cast&lt;double&gt;(v.size());
+}
+
+int main()
+{
+    try {
+        std::println(&quot;{}&quot;, average({1, 2, 3}));
+        std::println(&quot;{}&quot;, average({}));          // throws
+        std::println(&quot;never printed&quot;);
+    } catch (const std::invalid_argument &amp;e) {
+        std::println(stderr, &quot;bad input: {}&quot;, e.what());
+    } catch (const std::exception &amp;e) {           // catch-all for std errors
+        std::println(stderr, &quot;error: {}&quot;, e.what());
+    }
+}
+</code></pre>
+<p><code>throw</code> unwinds the stack: every function between the <code>throw</code> and the
+matching <code>catch</code> exits immediately, <strong>running destructors on the way</strong> (that's
+why RAII and exceptions are a pair). Catch by <code>const &amp;</code>, most specific type
+first.</p>
+<p>The standard hierarchy: <code>std::exception</code> → <code>std::logic_error</code> (bugs:
+<code>invalid_argument</code>, <code>out_of_range</code>) and <code>std::runtime_error</code> (the world was
+uncooperative: <code>system_error</code>, <code>filesystem_error</code>). Derive your own from
+<code>std::runtime_error</code> and you get <code>what()</code> for free.</p>
+<p><strong>Use exceptions for:</strong> errors that are rare and that the immediate caller
+usually <em>can't</em> handle — out of memory, corrupted file deep in a parser,
+constructor failure (constructors have no return value, so exceptions are the
+<em>only</em> way they can fail).</p>
+<div class="watch">
+<p>Exceptions are invisible in signatures: <code>int parse(std::string_view)</code> may or
+may not throw and nothing tells you. Mark functions that never throw
+<code>noexcept</code> (moves, destructors, swaps, simple getters) — it documents intent
+and lets <code>std::vector</code> use moves on reallocation. Some codebases (games,
+embedded, Google historically) compile with <code>-fno-exceptions</code> and use the
+tools below exclusively.</p>
+</div>
+<h2>Exception safety, in one paragraph</h2>
+<p>When something throws halfway through an operation, what state is your
+object in? The three guarantees: <strong>basic</strong> (no leaks, object still valid but
+contents unspecified), <strong>strong</strong> (either it fully succeeded or nothing
+changed — copy-and-swap from chapter 8 gives you this), <strong>nothrow</strong>. Aim for
+basic everywhere (RAII gives it to you almost free) and strong where it's
+cheap.</p>
+<h2><code>std::optional</code>: "maybe there's a value"</h2>
+<p>For "no result" that isn't really an error — lookup failed, line is empty,
+parse found nothing — use <code>std::optional&lt;T&gt;</code>:</p>
+<pre><code class="language-cpp">#include &lt;optional&gt;
+#include &lt;print&gt;
+#include &lt;string_view&gt;
+
+std::optional&lt;int&gt; parse_digit(char c)
+{
+    if (c &gt;= '0' &amp;&amp; c &lt;= '9') return c - '0';
+    return std::nullopt;                  // &quot;nothing&quot;
+}
+
+int main()
+{
+    for (char c : std::string_view{&quot;7x&quot;}) {
+        if (auto d = parse_digit(c))      // converts to bool
+            std::println(&quot;{} is digit {}&quot;, c, *d);
+        else
+            std::println(&quot;{} is not a digit&quot;, c);
+    }
+    std::println(&quot;{}&quot;, parse_digit('q').value_or(-1));
+}
+</code></pre>
+<p>It's a <code>T</code> plus a <code>bool</code>, on the stack, no allocation. It replaces "return -1
+and hope -1 isn't a valid answer" and "return a pointer that might be NULL".
+C++23 adds chaining: <code>.and_then(f)</code>, <code>.transform(f)</code>, <code>.or_else(f)</code>.</p>
+<h2><code>std::expected</code>: "a value, or a reason why not"</h2>
+<p><code>optional</code> says <em>that</em> it failed. <code>std::expected&lt;T, E&gt;</code> (C++23) says <em>why</em>:</p>
+<pre><code class="language-cpp">#include &lt;charconv&gt;
+#include &lt;expected&gt;
+#include &lt;print&gt;
+#include &lt;string&gt;
+#include &lt;string_view&gt;
+
+enum class ParseError { Empty, NotANumber, OutOfRange };
+
+std::string_view to_string(ParseError e)
+{
+    switch (e) {
+    case ParseError::Empty:      return &quot;empty input&quot;;
+    case ParseError::NotANumber: return &quot;not a number&quot;;
+    case ParseError::OutOfRange: return &quot;out of range&quot;;
+    }
+    return &quot;?&quot;;
+}
+
+std::expected&lt;int, ParseError&gt; parse_port(std::string_view s)
+{
+    if (s.empty()) return std::unexpected(ParseError::Empty);
+    int v = 0;
+    auto [p, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
+    if (ec != std::errc{} || p != s.data() + s.size())
+        return std::unexpected(ParseError::NotANumber);
+    if (v &lt; 1 || v &gt; 65535) return std::unexpected(ParseError::OutOfRange);
+    return v;
+}
+
+int main()
+{
+    for (std::string_view s : {&quot;8080&quot;, &quot;&quot;, &quot;http&quot;, &quot;70000&quot;}) {
+        auto r = parse_port(s);
+        if (r) std::println(&quot;'{}' -&gt; port {}&quot;, s, *r);
+        else   std::println(&quot;'{}' -&gt; error: {}&quot;, s, to_string(r.error()));
+    }
+}
+</code></pre>
+<p>This is the same idea as Rust's <code>Result&lt;T, E&gt;</code> and Zig's error unions — the
+error is part of the return type, so the caller can't forget it exists. The
+<code>enum class</code> (a scoped, strongly typed enum — <code>ParseError::Empty</code>, no
+implicit conversion to int) is the natural error type.</p>
+<h2>Which one?</h2>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Tool</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"not found" / "no value" is a normal outcome</td>
+<td><code>std::optional&lt;T&gt;</code></td>
+</tr>
+<tr>
+<td>caller should handle failure, needs to know why (parsing, validation, I/O in a loop)</td>
+<td><code>std::expected&lt;T, E&gt;</code></td>
+</tr>
+<tr>
+<td>rare, can't be handled locally, or a constructor failed</td>
+<td>exception</td>
+</tr>
+<tr>
+<td>a bug (violated precondition)</td>
+<td><code>assert</code> — crash loudly in debug builds</td>
+</tr>
+</tbody>
+</table>
+<h2>Assertions: for bugs, not errors</h2>
+<p><code>assert(index &lt; size)</code> from <code>&lt;cassert&gt;</code> documents an assumption and aborts
+if it's false (in builds without <code>-DNDEBUG</code>). Errors are things the world does
+to you — bad input, missing file. Bugs are things <em>you</em> did. Don't handle
+bugs; find them.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Throw from a function three calls deep with a <code>Noisy</code> object (chapter 7) in each frame. Watch the destructors during unwinding.</li>
+<li>Throw an <code>int</code> and catch it with <code>catch (const std::exception &amp;)</code>. What happens? Add <code>catch (...)</code>.</li>
+<li>Mark a function <code>noexcept</code> and throw from it. What happens?</li>
+<li>Write <code>std::optional&lt;std::size_t&gt; find_index(std::span&lt;const int&gt;, int)</code>.</li>
+<li>Chain <code>parse_port(s).transform([](int p){ return p + 1; })</code> and print the result or error.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write a <code>Config</code> loader for <code>key = value</code> lines: return <code>std::expected&lt;Config, ConfigError&gt;</code> where the error carries the line number and a message. Duplicate keys and malformed lines are errors.</li>
+<li>Convert your <code>Rational::parse</code> (chapter 6) to return <code>std::expected</code>. Keep the constructor throwing. Explain the split in a comment.</li>
+<li>Write a function using <code>std::optional</code> chaining: parse a string → if valid, look it up in a map → if found, transform it. No <code>if</code>s.</li>
+<li>Write a custom exception <code>class FileError : public std::runtime_error</code> carrying the path and <code>errno</code>, and use it in your RAII <code>File</code> class.</li>
+<li>Write the same small parser three ways (exceptions / optional / expected) and compare call-site readability in a README table.</li>
+</ol>
+<h3 class="project">⭐ Project: JSON parser (roadmap #10, C++ edition)</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 weeks.</li>
+<li><strong>Roadmap:</strong> #10 JSON parser (§12 Pre-Stage 3) and codingchallenges "Build Your Own JSON Parser". After yours works, read nlohmann/json or simdjson's API and compare designs.</li>
+<li><strong>Teaches:</strong> recursive descent, <code>std::variant</code> value trees (preview of chapter 16), <code>std::expected</code> error reporting with positions.</li>
+<li><strong>MVP:</strong></li>
+<li><code>using Value = std::variant&lt;std::nullptr_t, bool, double, std::string, Array, Object&gt;</code> where <code>Array</code> and <code>Object</code> are structs wrapping <code>std::vector&lt;Value&gt;</code> / <code>std::map&lt;std::string, Value&gt;</code> (the wrapper structs are how you make a recursive variant).</li>
+<li><code>std::expected&lt;Value, ParseError&gt; parse(std::string_view)</code> — errors carry line, column, and a message: <code>3:14: expected ',' or '}'</code>.</li>
+<li>Full string escapes including <code>\uXXXX</code> → UTF-8 (and surrogate pairs).</li>
+<li>A pretty-printer <code>dump(const Value&amp;, int indent)</code>.</li>
+<li><strong>Extensions:</strong></li>
+<li>Run the JSONTestSuite (github.com/nst/JSONTestSuite) <code>y_</code>/<code>n_</code> files and report your pass rate.</li>
+<li>A query mini-language: <code>jq</code>-style <code>.users[0].name</code>.</li>
+<li>Max nesting depth limit (defend against stack exhaustion — a real security issue).</li>
+<li>Benchmark against <code>python -m json.tool</code> on a 100 MB file.</li>
+<li><strong>Done when:</strong></li>
+<li>Passes all of codingchallenges' step tests and ≥95% of JSONTestSuite <code>y_</code>/<code>n_</code> cases.</li>
+<li><code>parse(dump(v)) == v</code> round-trip property tested on random generated values.</li>
+<li>README: grammar, error format, benchmark.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="14-algorithms-lambdas-ranges.html">← 14. Algorithms, Lambdas, and Ranges</a><a href="index.html">Contents</a><a href="16-polymorphism.html">16. Polymorphism: Virtual Functions and std::variant →</a></div>
+</body></html>

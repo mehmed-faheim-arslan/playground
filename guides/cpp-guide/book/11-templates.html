@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>11. Templates: Write It Once — Beej-Style Guide to Modern C++</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#e8f0f8; border-left:4px solid #00599c; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#e8f0f8, #fff 6em); }
+.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="10-operators-value-types.html">← 10. Operator Overloading and Value Types</a><a href="index.html">Contents</a><a href="12-concepts-constexpr.html">12. Concepts, constexpr, and Compile-Time Programming →</a></div>
+<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 11</p>
+<h1>11. Templates: Write It Once</h1>
+<p>Your <code>IntVec</code> from chapter 8 holds <code>int</code>s. Now you need one for <code>double</code>.
+And <code>std::string</code>. And <code>Vec2</code>. In C your options were: copy-paste the file
+and find-replace the type, write it with <code>void *</code> and <code>elem_size</code> and lose all
+type checking, or a macro horror like <code>DEFINE_VEC(int)</code>.</p>
+<p>C++ templates are the macro horror done properly: the compiler generates a
+separate, fully type-checked version for every type you use.</p>
+<h2>Function templates</h2>
+<pre><code class="language-cpp">#include &lt;print&gt;
+#include &lt;string&gt;
+
+template &lt;typename T&gt;
+T max_of(T a, T b)
+{
+    return (a &lt; b) ? b : a;
+}
+
+int main()
+{
+    std::println(&quot;{}&quot;, max_of(3, 7));                 // T = int
+    std::println(&quot;{}&quot;, max_of(2.5, 1.5));             // T = double
+    std::println(&quot;{}&quot;, max_of(std::string{&quot;pear&quot;}, std::string{&quot;apple&quot;}));
+    // max_of(3, 2.5);   // ERROR: T can't be both int and double
+    std::println(&quot;{}&quot;, max_of&lt;double&gt;(3, 2.5));       // explicit: T = double
+}
+</code></pre>
+<p><code>template &lt;typename T&gt;</code> says "T is a type parameter". When you call
+<code>max_of(3, 7)</code>, the compiler <strong>deduces</strong> <code>T = int</code> and stamps out
+<code>int max_of(int, int)</code>. That generated function is called an
+<em>instantiation</em>. The machine code is identical to what you'd have written by
+hand — zero cost again.</p>
+<p>The body is checked when it's instantiated: <code>max_of</code> works for any <code>T</code> that
+supports <code>&lt;</code> and copying. Call it with a type that has no <code>&lt;</code> and you get an
+error <em>inside the template</em> — the famous wall of template errors. Chapter 12's
+concepts fix the error messages; for now, read the first error and look for
+"required from here", which points at <em>your</em> line.</p>
+<h2>Class templates</h2>
+<pre><code class="language-cpp">#include &lt;cstddef&gt;
+#include &lt;print&gt;
+#include &lt;stdexcept&gt;
+
+template &lt;typename T, std::size_t N&gt;
+class RingBuffer {
+public:
+    bool push(const T &amp;v)
+    {
+        if (full()) return false;
+        data_[(head_ + count_) % N] = v;
+        ++count_;
+        return true;
+    }
+    T pop()
+    {
+        if (empty()) throw std::out_of_range(&quot;empty ring&quot;);
+        T v = data_[head_];
+        head_ = (head_ + 1) % N;
+        --count_;
+        return v;
+    }
+    bool empty() const { return count_ == 0; }
+    bool full() const { return count_ == N; }
+    std::size_t size() const { return count_; }
+
+private:
+    T data_[N]{};
+    std::size_t head_ = 0, count_ = 0;
+};
+
+int main()
+{
+    RingBuffer&lt;int, 4&gt; rb;
+    for (int i = 1; i &lt;= 5; ++i)
+        if (!rb.push(i)) std::println(&quot;full at {}&quot;, i);
+    while (!rb.empty()) std::print(&quot;{} &quot;, rb.pop());
+    std::println(&quot;&quot;);
+}
+</code></pre>
+<p>Two kinds of template parameters here: <code>typename T</code> (a type) and
+<code>std::size_t N</code> (a <strong>value</strong> known at compile time). <code>RingBuffer&lt;int, 4&gt;</code> and
+<code>RingBuffer&lt;int, 8&gt;</code> are different types. <code>std::array&lt;T, N&gt;</code> is built exactly
+this way.</p>
+<div class="tip">
+<p><strong>Templates live in headers.</strong> The compiler needs the full template body at
+the point of instantiation, so you can't put template member functions in a
+<code>.cpp</code> file the way you did for <code>Fraction</code>. Put the whole template in the
+<code>.hpp</code>. This is also why C++ builds are slow: every file that includes
+<code>&lt;vector&gt;</code> compiles the vector template again.</p>
+</div>
+<h2>Class template argument deduction</h2>
+<p>Since C++17 the compiler can often deduce class template arguments from the
+constructor:</p>
+<pre><code class="language-cpp">std::vector v{1, 2, 3};          // std::vector&lt;int&gt;
+std::pair p{1, 2.5};             // std::pair&lt;int, double&gt;
+</code></pre>
+<h2>Templates are how the standard library works</h2>
+<p>Now you can read the types you've been using: <code>std::vector&lt;T&gt;</code>,
+<code>std::unique_ptr&lt;T, Deleter&gt;</code>, <code>std::array&lt;T, N&gt;</code>, <code>std::span&lt;T&gt;</code>. And the
+"generic algorithm" idea of chapter 14 is just function templates that accept
+<em>iterators</em> of any type.</p>
+<h2>A peek under the hood</h2>
+<p>Templates are a compile-time code generator. You can see the instantiations:</p>
+<pre><code class="language-sh">g++ -std=c++23 -c ring.cpp &amp;&amp; nm -C ring.o | grep RingBuffer
+</code></pre>
+<p>You'll see <code>RingBuffer&lt;int, 4ul&gt;::push(int const&amp;)</code> and friends — one set per
+<code>T, N</code> combination you used. Use 20 different <code>T</code>s and you get 20 copies:
+this is <strong>code bloat</strong>, the price of zero-cost generics. (Rust generics work
+the same way — "monomorphization". Zig's <code>comptime</code> too. Same trade-off,
+three languages.)</p>
+<h2>Type aliases</h2>
+<pre><code class="language-cpp">using Grid = std::vector&lt;std::vector&lt;int&gt;&gt;;
+template &lt;typename T&gt; using Matrix = std::vector&lt;std::vector&lt;T&gt;&gt;;  // alias template
+</code></pre>
+<p><code>using</code> replaces C's <code>typedef</code> and can be templated.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Call <code>max_of(3, 2.5)</code> and read the deduction error. Fix it two ways.</li>
+<li>Call <code>max_of</code> with a struct that has no <code>&lt;</code>. Find the "required from here" line.</li>
+<li>Make <code>RingBuffer&lt;std::string, 3&gt;</code> and push 4 strings.</li>
+<li>Run <code>nm -C</code> on a file that uses <code>max_of</code> with three types. Count the instantiations.</li>
+<li>Write <code>template &lt;typename T&gt; void print_all(const std::vector&lt;T&gt; &amp;v)</code> and call it with ints and strings.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write <code>template &lt;typename T&gt; T sum(std::span&lt;const T&gt; xs)</code> and <code>average</code> (returns <code>double</code>). Test with <code>int</code>, <code>double</code>, and your <code>Rational</code> from chapter 10 (it should Just Work if <code>Rational</code> has <code>+</code>).</li>
+<li>Write <code>template &lt;typename T&gt; class Stack</code> backed by <code>std::vector&lt;T&gt;</code>, with <code>push</code>, <code>pop</code> (returns <code>T</code>), <code>top</code> (returns <code>const T&amp;</code>), <code>empty</code>.</li>
+<li>Write <code>template &lt;typename K, typename V&gt; class FlatMap</code> — a sorted <code>std::vector&lt;std::pair&lt;K,V&gt;&gt;</code> with binary-search <code>find</code>, <code>insert</code>, <code>erase</code>. Benchmark against <code>std::map</code> for 1,000 and 1,000,000 elements.</li>
+<li>Write <code>template &lt;typename T, std::size_t R, std::size_t C&gt; class Mat</code> with compile-time dimensions so that multiplying a 2×3 by a 2×3 <em>fails to compile</em>.</li>
+<li>Write <code>template &lt;typename F&gt; auto time_it(F f)</code> that calls <code>f()</code> and returns elapsed microseconds. Use it on three earlier exercises.</li>
+</ol>
+<h3 class="project">⭐ Project: Vec&lt;T&gt; and RingBuffer&lt;T&gt; — your generic toolkit</h3>
+<ul>
+<li><strong>Time:</strong> 1 week.</li>
+<li><strong>Roadmap:</strong> #5 dslab, now generic. The ring buffer becomes the audio buffer in the chiptune tracker and the event queue in CHIP-8.</li>
+<li><strong>Teaches:</strong> class templates, raw storage for non-default-constructible types, iterator basics.</li>
+<li><strong>MVP:</strong></li>
+<li>Convert <code>IntVec</code> into <code>template &lt;typename T&gt; class Vec</code>. All five special members, <code>noexcept</code> moves.</li>
+<li>Elements must <em>not</em> be default-constructed in unused capacity: allocate raw storage (<code>std::allocator&lt;T&gt;</code> or <code>::operator new</code>) and construct elements with <code>std::construct_at</code>, destroy with <code>std::destroy_at</code>. This is the real <code>std::vector</code> trick — and the real test.</li>
+<li><code>emplace_back(Args&amp;&amp;...)</code> using <code>std::forward</code> (look up "perfect forwarding"; copy the shape).</li>
+<li><code>RingBuffer&lt;T&gt;</code> with runtime capacity on top of the same raw-storage technique.</li>
+<li><strong>Extensions:</strong></li>
+<li>A real iterator type so <code>std::sort(v.begin(), v.end())</code> works.</li>
+<li>A <code>Vec</code> of a type with a noisy constructor/destructor proves construct/destroy counts match exactly.</li>
+<li><strong>Done when:</strong></li>
+<li>Works with <code>Vec&lt;std::string&gt;</code>, <code>Vec&lt;std::unique_ptr&lt;int&gt;&gt;</code> (move-only!), and a type with no default constructor.</li>
+<li>Construction/destruction counter test: counts equal at program end; ASan clean.</li>
+<li>README explains why <code>new T[cap]</code> is wrong for a vector.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="10-operators-value-types.html">← 10. Operator Overloading and Value Types</a><a href="index.html">Contents</a><a href="12-concepts-constexpr.html">12. Concepts, constexpr, and Compile-Time Programming →</a></div>
+</body></html>

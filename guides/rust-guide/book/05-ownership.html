@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>5. Ownership — Beej-Style Guide to Rust</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#f8ece6; border-left:4px solid #b7410e; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#f8ece6, #fff 6em); }
+.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="04-functions-control-flow.html">← 4. Functions, Expressions, and Control Flow</a><a href="index.html">Contents</a><a href="06-borrowing-slices.html">6. Borrowing, References, and Slices →</a></div>
+<p class="crumb">Beej-Style Guide to Rust · Chapter 5</p>
+<h1>5. Ownership</h1>
+<p>This is the chapter. Everything else in Rust is built on this, and once
+it clicks, the rest of the language follows from it fairly naturally.</p>
+<p>The good news: you already know ownership. You've been doing it informally
+in C your whole life. Every time you wrote a comment like <code>/* caller must
+free */</code> or <code>/* takes ownership of buf */</code>, that was ownership. Rust turns
+those comments into rules the compiler checks.</p>
+<h2>The three rules</h2>
+<ol>
+<li>Every value has exactly <strong>one owner</strong> (a variable, a struct field, a
+   vector slot…).</li>
+<li>When the owner goes out of scope, the value is <strong>dropped</strong> (freed). That's
+   automatic, deterministic, and happens exactly once.</li>
+<li>Ownership can be <strong>moved</strong> to a new owner. The old owner can't be used
+   afterwards.</li>
+</ol>
+<pre><code class="language-rust">fn main() {
+    let s = String::from(&quot;hello&quot;);   // s owns a heap buffer
+    {
+        let t = String::from(&quot;inner&quot;);
+        println!(&quot;{t}&quot;);
+    }                                // t dropped here: buffer freed
+    println!(&quot;{s}&quot;);
+}                                    // s dropped here
+</code></pre>
+<p>That's RAII, the same thing as C++ destructors (if you read the C++ book,
+it's chapter 7 there). In Rust it's universal: every type that owns resources
+frees them when its owner goes away. Files close, sockets close, locks
+unlock, memory is freed. There's no <code>free</code>, and you can't forget it.</p>
+<h2>Moves</h2>
+<p>Here's where Rust differs from C++ and from C:</p>
+<pre class="err"><code class="language-rust">fn main() {
+    let a = String::from(&quot;hello&quot;);
+    let b = a;              // the String is MOVED into b
+    println!(&quot;{a}&quot;);        // error[E0382]: borrow of moved value: `a`
+}
+</code></pre>
+<p>What does <code>let b = a;</code> do in memory? A <code>String</code> is three words on the stack
+(pointer, length, capacity) pointing at a heap buffer. The move copies those
+three words into <code>b</code>. That's a shallow copy, the same as <code>struct s b = a;</code> in
+C. In C you'd now have two structs pointing at one buffer, and a double-free
+waiting to happen. Rust's solution is simple: <strong>after the move, <code>a</code> is dead</strong>.
+The compiler won't let you use it, and won't drop it. One owner, one free.</p>
+<p>C++ has moves too, but a moved-from C++ object is still there in a "valid but
+unspecified" state, and using it is a runtime bug. In Rust it's a compile
+error.</p>
+<h2>Moving into and out of functions</h2>
+<p>Passing a value to a function moves it, and returning moves it back out:</p>
+<pre><code class="language-rust">fn consume(s: String) -&gt; usize {
+    s.len()
+}                                   // s dropped here
+
+fn make() -&gt; String {
+    String::from(&quot;fresh&quot;)           // ownership moves to the caller
+}
+
+fn main() {
+    let s = make();
+    let n = consume(s);             // s moved into consume
+    println!(&quot;{n}&quot;);
+    // println!(&quot;{s}&quot;);             // error: s was moved
+}
+</code></pre>
+<p>So now <code>consume</code> owns the string and frees it at its end. Sometimes that's
+exactly what you want (the function stores the value, or turns it into
+something else). Usually, though, you just want to let a function <em>look at</em>
+your data. That's called borrowing, and it's next chapter.</p>
+<h2><code>Copy</code> types: the exception</h2>
+<pre><code class="language-rust">fn main() {
+    let x = 5;
+    let y = x;           // copied, not moved
+    println!(&quot;{x} {y}&quot;); // fine
+}
+</code></pre>
+<p>Simple values that live entirely on the stack and own nothing (integers,
+floats, <code>bool</code>, <code>char</code>, and tuples/arrays of those) implement the <strong><code>Copy</code></strong>
+trait. Assigning them copies the bits and the original stays usable. The
+rule of thumb: if copying the bytes is a complete, correct copy (nothing
+owned on the heap), it can be <code>Copy</code>.</p>
+<h2><code>Clone</code>: an explicit deep copy</h2>
+<p>When you really do want two independent copies of an owning value, say so:</p>
+<pre><code class="language-rust">fn main() {
+    let a = String::from(&quot;hello&quot;);
+    let b = a.clone();         // new heap buffer, contents copied
+    println!(&quot;{a} {b}&quot;);       // both valid
+}
+</code></pre>
+<p><code>.clone()</code> is always visible in the code. Rust never deep-copies behind your
+back, so whenever an expensive copy happens, there's a <code>.clone()</code> on the
+screen. When you're stuck fighting the borrow checker, <code>.clone()</code> is a
+legitimate way out. Use it, get the program working, and come back to remove
+the clones later as an exercise.</p>
+<h2>Drop: your destructor</h2>
+<pre><code class="language-rust">struct Noisy(&amp;'static str);
+
+impl Drop for Noisy {
+    fn drop(&amp;mut self) {
+        println!(&quot;dropping {}&quot;, self.0);
+    }
+}
+
+fn main() {
+    let _a = Noisy(&quot;a&quot;);
+    let b = Noisy(&quot;b&quot;);
+    {
+        let _c = Noisy(&quot;c&quot;);
+    }                       // c dropped
+    drop(b);                // drop early, explicitly (it's just a move into a function!)
+    println!(&quot;end of main&quot;);
+}                           // a dropped
+</code></pre>
+<p>Output: <code>dropping c</code>, <code>dropping b</code>, <code>end of main</code>, <code>dropping a</code>. Values drop
+in reverse order of declaration. <code>std::mem::drop(x)</code> isn't magic. It's an
+empty function that takes ownership, so <code>x</code> gets dropped when that function
+ends. That's a nice demonstration of how simple the rules are.</p>
+<div class="why">
+<p>Ownership gives you C's performance (no GC, deterministic freeing, values on
+the stack) with none of C's lifetime bugs. Moves are cheap shallow copies.
+Drops happen at known points. And the "used after move" and "freed twice"
+bugs can't be written at all. Everything else in Rust (borrowing, lifetimes,
+smart pointers, thread safety) builds on these three rules.</p>
+</div>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Move a <code>String</code> and use the original. Read E0382 bottom-up, then <code>rustc --explain E0382</code>.</li>
+<li>Do the same with an <code>i32</code> and explain why it compiles.</li>
+<li>Move a <code>String</code> into a function, then try to use it after the call. Fix it twice: return it back from the function, and <code>.clone()</code> before the call.</li>
+<li>Implement <code>Drop</code> on a struct and predict the drop order of five values, some inside a nested block and one passed to <code>drop()</code>.</li>
+<li>Move a value inside a loop body (<code>for _ in 0..3 { consume(s); }</code>) and read the error ("value moved here, in previous iteration of loop").</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write <code>fn shout(s: String) -&gt; String</code> that returns the uppercase version. Chain three calls. What does ownership look like at each step?</li>
+<li>Make a <code>Vec&lt;String&gt;</code>, then move one element out with <code>v.remove(0)</code> and another with <code>std::mem::take(&amp;mut v[0])</code>. Print the vector after each. What did <code>take</code> leave behind?</li>
+<li>Write a struct <code>Buffer { data: Vec&lt;u8&gt; }</code> with <code>Drop</code> printing how many bytes it frees. Create buffers in a loop and observe drops.</li>
+<li>Write a function that takes ownership of a <code>Vec&lt;i32&gt;</code>, sorts it, and returns it. Compare with sorting in place (preview of next chapter).</li>
+<li>Write down, for each of the five C bugs in your Bug Ledger, whether ownership alone prevents it.</li>
+</ol>
+<h3 class="project">⭐ Project: hexview-rs (roadmap's Rust entry route)</h3>
+<ul>
+<li><strong>Time:</strong> ~1 week.</li>
+<li><strong>Roadmap:</strong> §3 "Entry route: port hexview again (classic ownership workout)". Roadmap #2 spec: output must diff clean against <code>xxd</code>.</li>
+<li><strong>Teaches:</strong> owned buffers, moving data into functions, reading files, error exits.</li>
+<li><strong>MVP:</strong></li>
+<li><code>hexview-rs FILE</code> prints offset, 16 hex bytes, and the ASCII column exactly like <code>xxd</code>.</li>
+<li>Read the file with <code>std::fs::read(path)</code> (returns <code>Result&lt;Vec&lt;u8&gt;, io::Error&gt;</code>; handle it with <code>match</code> for now) for the MVP. Then switch to chunked reads with <code>std::fs::File</code> + <code>std::io::Read::read</code> into a fixed <code>[u8; 4096]</code>. Note which version needs fewer ownership decisions, and why.</li>
+<li>Errors → stderr + <code>std::process::exit(1)</code>.</li>
+<li><strong>Extensions:</strong></li>
+<li><code>-n</code>, <code>-s</code>, <code>-c</code>, <code>-g</code> flags (hand-rolled parsing of <code>std::env::args()</code>).</li>
+<li>Reverse mode <code>-r</code>; colors when stdout is a TTY (<code>std::io::IsTerminal</code>).</li>
+<li><strong>Done when:</strong></li>
+<li><code>diff &lt;(xxd f) &lt;(hexview-rs f)</code> is empty for empty, 1-byte, 15/16/17-byte and 10 MB random files.</li>
+<li>README section "C vs Rust": which design decisions the compiler forced on you, and which of your C bugs would have been rejected.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="04-functions-control-flow.html">← 4. Functions, Expressions, and Control Flow</a><a href="index.html">Contents</a><a href="06-borrowing-slices.html">6. Borrowing, References, and Slices →</a></div>
+</body></html>

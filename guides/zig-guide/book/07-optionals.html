@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>7. Optionals: NULL, but You Have to Check — Beej-Style Guide to Zig</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #f7a41d; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#fdf3e3; border-left:4px solid #f7a41d; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #f7a41d; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#fdf3e3, #fff 6em); }
+.ex h2 { border-bottom:2px solid #f7a41d; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#f7a41d; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="06-control-flow.html">← 6. Control Flow: Everything Is an Expression</a><a href="index.html">Contents</a><a href="08-errors.html">8. Errors: The Feature You Came For →</a></div>
+<p class="crumb">Beej-Style Guide to Zig · Chapter 7</p>
+<h1>7. Optionals: NULL, but You Have to Check</h1>
+<p>Tony Hoare called the null reference his "billion-dollar mistake". In C, any
+pointer might be <code>NULL</code>, nothing in the type says which ones, and forgetting
+to check is a crash, or worse.</p>
+<p>Zig's fix: <strong>a normal pointer can never be null.</strong> If a value might be
+absent, its type says so with a <code>?</code>, and you can't use it until you've
+checked.</p>
+<h2><code>?T</code></h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+fn findFirstSpace(s: []const u8) ?usize {
+    for (s, 0..) |c, i| {
+        if (c == ' ') return i;
+    }
+    return null;
+}
+
+test &quot;optionals&quot; {
+    const a = findFirstSpace(&quot;hello world&quot;);
+    const b = findFirstSpace(&quot;nospace&quot;);
+
+    if (a) |i| {                                    // unwrap with a capture
+        try std.testing.expectEqual(5, i);
+    } else unreachable;
+
+    try std.testing.expect(b == null);
+    try std.testing.expectEqual(5, a.?);            // .? : &quot;I'm sure&quot; (panics if null)
+    try std.testing.expectEqual(0, b orelse 0);     // orelse: default value
+}
+</code></pre>
+<p>The four ways to open an optional:</p>
+<table>
+<thead>
+<tr>
+<th>Syntax</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>if (opt) \|v\| { ... } else { ... }</code></td>
+<td>branch on presence, <code>v</code> is the unwrapped value</td>
+</tr>
+<tr>
+<td><code>while (opt) \|v\|</code></td>
+<td>loop until null (iterators!)</td>
+</tr>
+<tr>
+<td><code>opt orelse default</code></td>
+<td>value or a fallback; the fallback can be <code>return</code>, <code>break</code>, or <code>unreachable</code></td>
+</tr>
+<tr>
+<td><code>opt.?</code></td>
+<td>assert present: panics in safe builds if null. Use when you've proven it</td>
+</tr>
+</tbody>
+</table>
+<p><code>orelse return error.NotFound</code> is a very common line. It turns "absent"
+into an error and leaves early.</p>
+<h2>Optional pointers cost nothing</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+const Node = struct {
+    value: i32,
+    next: ?*Node,
+};
+
+test &quot;optional pointers are plain pointers&quot; {
+    try std.testing.expectEqual(@sizeOf(*Node), @sizeOf(?*Node));   // null = address 0
+
+    var c = Node{ .value = 3, .next = null };
+    var b = Node{ .value = 2, .next = &amp;c };
+    const a = Node{ .value = 1, .next = &amp;b };
+
+    var sum: i32 = 0;
+    var cur: ?*const Node = &amp;a;
+    while (cur) |n| : (cur = n.next) sum += n.value;
+    try std.testing.expectEqual(6, sum);
+}
+</code></pre>
+<p><code>?*Node</code> uses address 0 for <code>null</code>, exactly like C, so it's the same size and
+speed. The difference is that <code>*Node</code> can't be null, and <code>?*Node</code> can't be
+dereferenced until you've checked it. <code>while (cur) |n| : (cur = n.next)</code> is
+the linked-list walk from C, but you can't forget the null test.</p>
+<div class="why">
+<p>In C, "can this pointer be NULL?" is answered in documentation, if at all.
+In Zig it's answered by the type, everywhere, always. Function signatures
+become honest: <code>fn find(...) ?*Item</code> tells every caller there might be
+nothing, and the compiler makes sure they handle it.</p>
+</div>
+<h2>Optionals of any type</h2>
+<p><code>?u32</code>, <code>?[]const u8</code>, <code>?Point</code> all work. For non-pointer types there's an
+extra flag byte (plus padding), like a <code>struct { T value; bool has; }</code>.
+Comparisons: <code>opt == null</code> works; to compare with a value, unwrap first or
+compare against <code>@as(?T, value)</code> as the tests above do.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Try to add <code>1</code> to a <code>?u32</code> without unwrapping. Read the error.</li>
+<li>Use <code>.?</code> on a null value in Debug. Read the panic.</li>
+<li>Write <code>const x = maybe orelse return;</code> in a <code>void</code> function.</li>
+<li>Print <code>@sizeOf(?u8)</code>, <code>@sizeOf(?u64)</code>, <code>@sizeOf(?*u8)</code>, <code>@sizeOf(?[]const u8)</code>. Explain each.</li>
+<li>Walk a 3-node linked list of <code>?*Node</code> with <code>while (cur) |n| : (cur = n.next)</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>fn indexOf(haystack: []const u8, needle: []const u8) ?usize</code> (naive search), tested on edge cases (empty needle, needle longer than haystack, match at end). Compare with <code>std.mem.indexOf</code>.</li>
+<li><code>fn parseDigit(c: u8) ?u4</code> and use it to build <code>fn parseHex(s: []const u8) ?u64</code>.</li>
+<li><code>fn maxOf(xs: []const i32) ?i32</code>. What should it return for an empty slice, and why is <code>?i32</code> better than returning <code>minInt(i32)</code>?</li>
+<li>A singly linked list with <code>?*Node</code> head where nodes live in a fixed array pool (no allocator yet): <code>push</code>, <code>pop</code> returning <code>?i32</code>, <code>find</code> returning <code>?*Node</code>.</li>
+<li><code>fn lastWord(s: []const u8) ?[]const u8</code> returning a sub-slice.</li>
+</ol>
+<h3 class="project">⭐ Project: roman — Roman numeral converter</h3>
+<ul>
+<li><strong>Time:</strong> 1 session.</li>
+<li><strong>Roadmap:</strong> Stage 1 "small finished programs" in Zig; a tight exercise in "absent vs present" design.</li>
+<li><strong>Teaches:</strong> optionals as return types, <code>orelse</code>, slices into caller-provided buffers, exhaustive tests.</li>
+<li><strong>MVP:</strong></li>
+<li><code>fn toRoman(buf: []u8, n: u16) ?[]const u8</code>: null for 0 or &gt; 3999, or when the buffer is too small.</li>
+<li><code>fn fromRoman(s: []const u8) ?u16</code>: null on invalid input. <em>Strict</em> parsing that rejects <code>IIII</code>, <code>VV</code>, <code>IC</code>, <code>MMMM</code>.</li>
+<li>Round-trip test over all 1..3999: <code>fromRoman(toRoman(n)) == n</code>.</li>
+<li>A CLI: number → roman, roman → number, auto-detected.</li>
+<li><strong>Extensions:</strong> lowercase input; an overline notation (<code>V̄</code> = 5000) for larger numbers; a <code>--table</code> mode.</li>
+<li><strong>Done when:</strong> the round-trip test and 20 invalid-input tests pass; README explains your strictness rules.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="06-control-flow.html">← 6. Control Flow: Everything Is an Expression</a><a href="index.html">Contents</a><a href="08-errors.html">8. Errors: The Feature You Came For →</a></div>
+</body></html>

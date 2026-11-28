@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>6. Borrowing, References, and Slices — Beej-Style Guide to Rust</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#f8ece6; border-left:4px solid #b7410e; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#f8ece6, #fff 6em); }
+.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="05-ownership.html">← 5. Ownership</a><a href="index.html">Contents</a><a href="07-structs-methods.html">7. Structs and Methods →</a></div>
+<p class="crumb">Beej-Style Guide to Rust · Chapter 6</p>
+<h1>6. Borrowing, References, and Slices</h1>
+<p>Last chapter ended with an annoyance: passing a <code>String</code> to a function
+moves it, so you lose it. You don't want to hand over your data every time a
+function needs to read it. In C you'd pass a pointer. In Rust you pass a
+<strong>reference</strong>, which is a pointer with rules. Creating one is called
+<strong>borrowing</strong>.</p>
+<h2>Shared references: <code>&amp;T</code></h2>
+<pre><code class="language-rust">fn length(s: &amp;String) -&gt; usize {   // borrows, doesn't own
+    s.len()
+}                                   // nothing dropped: we never owned it
+
+fn main() {
+    let s = String::from(&quot;hello&quot;);
+    let n = length(&amp;s);             // lend s
+    println!(&quot;{s} has {n} bytes&quot;);  // s still ours
+}
+</code></pre>
+<p><code>&amp;s</code> creates a reference, and the function's parameter type <code>&amp;String</code> says
+"I'm borrowing". A borrow never frees anything. When it ends, the owner
+still has the value.</p>
+<h2>Mutable references: <code>&amp;mut T</code></h2>
+<pre><code class="language-rust">fn add_exclamation(s: &amp;mut String) {
+    s.push('!');
+}
+
+fn main() {
+    let mut s = String::from(&quot;hello&quot;);
+    add_exclamation(&amp;mut s);
+    add_exclamation(&amp;mut s);
+    println!(&quot;{s}&quot;);
+}
+</code></pre>
+<p>Both the variable (<code>let mut</code>) and the borrow (<code>&amp;mut</code>) must say they're
+mutable. That way anyone reading the call site can see that the function
+modifies <code>s</code>.</p>
+<h2>The borrowing rule</h2>
+<p>Here is the rule the whole language is built around:</p>
+<blockquote>
+<p>At any moment, a value may have <strong>either</strong> any number of shared references
+(<code>&amp;T</code>), <strong>or</strong> exactly one mutable reference (<code>&amp;mut T</code>), but not both.
+And references must never outlive the value they point to.</p>
+</blockquote>
+<p>People shorten it to "aliasing XOR mutation". Here it is catching the bug
+from chapter 1's opening story:</p>
+<pre class="err"><code class="language-rust">fn main() {
+    let mut v = vec![1, 2, 3];
+    let first = &amp;v[0];          // shared borrow of v
+    v.push(4);                  // error[E0502]: cannot borrow `v` as mutable
+                                //               because it is also borrowed as immutable
+    println!(&quot;{first}&quot;);
+}
+</code></pre>
+<p><code>push</code> might reallocate the buffer, and then <code>first</code> would point at freed
+memory. That's exactly the <code>realloc</code> bug from C, or iterator invalidation
+in C++. In C that compiles. In C++ it compiles and ASan catches it at runtime
+if you're lucky. In Rust it doesn't compile.</p>
+<div class="tip">
+<p>Borrows last until their <strong>last use</strong>, not until the end of the scope
+("non-lexical lifetimes"). So if you move <code>println!("{first}")</code> above the
+<code>push</code>, it compiles, because <code>first</code> is finished before <code>push</code> happens.
+Often, fixing a borrow error just means reordering so that each borrow ends
+before the next conflicting one starts.</p>
+</div>
+<h2>Dangling references are impossible</h2>
+<pre class="err"><code class="language-rust">fn dangle() -&gt; &amp;String {        // error[E0106]: missing lifetime specifier
+    let s = String::from(&quot;hi&quot;);
+    &amp;s                          // s is dropped at the end of this function
+}
+fn main() {}
+</code></pre>
+<p>This is the C "return pointer to a local" bug. Rust refuses it, and the error
+message even tells you to return the <code>String</code> itself. (Lifetimes, chapter 14,
+are the formal machinery behind this.)</p>
+<h2>Slices: borrowing part of something</h2>
+<p>A <strong>slice</strong> is a reference to a contiguous run of elements, as a pointer and
+a length. It's the <code>(char *p, size_t n)</code> pair from C, glued together and
+bounds-checked.</p>
+<pre><code class="language-rust">fn sum(xs: &amp;[i32]) -&gt; i32 {          // a slice of i32s
+    let mut t = 0;
+    for x in xs { t += x; }
+    t
+}
+
+fn first_word(s: &amp;str) -&gt; &amp;str {     // &amp;str is a string slice
+    match s.find(' ') {
+        Some(i) =&gt; &amp;s[..i],
+        None =&gt; s,
+    }
+}
+
+fn main() {
+    let arr = [1, 2, 3, 4, 5];
+    let v = vec![10, 20, 30];
+    println!(&quot;{} {} {}&quot;, sum(&amp;arr), sum(&amp;v), sum(&amp;arr[1..3]));   // 15 60 5
+
+    let text = String::from(&quot;hello world&quot;);
+    let w = first_word(&amp;text);        // borrow of text
+    println!(&quot;{w}&quot;);
+    println!(&quot;{}&quot;, first_word(&quot;literal strings are &amp;str already&quot;));
+}
+</code></pre>
+<p><code>&amp;[i32]</code> accepts a borrowed array, a <code>Vec</code>, or a sub-range of either. <code>&amp;str</code>
+accepts a borrowed <code>String</code> or a literal. <strong>For function parameters, take
+slices (<code>&amp;[T]</code>, <code>&amp;str</code>), not <code>&amp;Vec&lt;T&gt;</code>/<code>&amp;String</code>.</strong> It's more flexible and
+costs nothing. Ranges: <code>[a..b]</code> (half-open), <code>[..b]</code>, <code>[a..]</code>, <code>[..]</code>.</p>
+<h2><code>String</code> vs <code>&amp;str</code></h2>
+<p>This trips up everyone, so here's the full picture:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>String</code></th>
+<th><code>&amp;str</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Owns its bytes?</td>
+<td>yes (heap buffer)</td>
+<td>no (borrows)</td>
+</tr>
+<tr>
+<td>Growable?</td>
+<td>yes</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Like C…</td>
+<td><code>char *buf = malloc(cap)</code> + len + cap</td>
+<td><code>const char *p</code> + len</td>
+</tr>
+<tr>
+<td>Use for</td>
+<td>building, storing, returning new text</td>
+<td>reading, parameters, slicing</td>
+</tr>
+</tbody>
+</table>
+<p>Both are <strong>UTF-8, always</strong>. That means <code>s[0]</code> doesn't compile, because byte
+0 might be half of a character. Use <code>s.as_bytes()[0]</code> for the byte,
+<code>s.chars()</code> to iterate characters, and <code>s.char_indices()</code> when you need
+positions. Byte ranges like <code>&amp;s[0..5]</code> are allowed but panic if they cut a
+character in half.</p>
+<h2>Mutable slices</h2>
+<pre><code class="language-rust">fn double_all(xs: &amp;mut [i32]) {
+    for x in xs.iter_mut() {
+        *x *= 2;                 // explicit deref to write through the reference
+    }
+}
+
+fn main() {
+    let mut v = vec![1, 2, 3];
+    double_all(&amp;mut v);
+    double_all(&amp;mut v[1..]);
+    let (left, right) = v.split_at_mut(1);   // two non-overlapping &amp;mut halves
+    left[0] += right[0];
+    println!(&quot;{v:?}&quot;);
+}
+</code></pre>
+<p><code>split_at_mut</code> is how you get two mutable references into one array. The
+borrow checker can't tell that <code>&amp;mut v[0]</code> and <code>&amp;mut v[1]</code> don't overlap, but
+<code>split_at_mut</code> guarantees it (it's implemented with a little <code>unsafe</code> inside
+the standard library, which is exactly what <code>unsafe</code> is for).</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Write the <code>first</code>/<code>push</code> example and read E0502. Fix it by reordering.</li>
+<li>Try to create two <code>&amp;mut</code> to the same variable at once. Read E0499.</li>
+<li>Index a <code>String</code> with <code>s[0]</code>. Read the error, then get the first byte and the first char correctly.</li>
+<li>Slice <code>"héllo"</code> with <code>&amp;s[0..2]</code> and observe the panic. Why?</li>
+<li>Change a function taking <code>&amp;Vec&lt;i32&gt;</code> to take <code>&amp;[i32]</code> and call it with an array.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>fn split_words(s: &amp;str) -&gt; Vec&lt;&amp;str&gt;</code> without using <code>split_whitespace</code> (iterate <code>char_indices</code>). The result borrows from the input. Why does that work?</li>
+<li><code>fn reverse_in_place(xs: &amp;mut [u8])</code> using two indices and <code>swap</code>. Then reverse each word of a sentence in place in a <code>Vec&lt;u8&gt;</code>.</li>
+<li><code>fn longest_line(text: &amp;str) -&gt; &amp;str</code> and <code>fn count_char(s: &amp;str, c: char) -&gt; usize</code>.</li>
+<li><code>fn rotate_left(xs: &amp;mut [i32], k: usize)</code> using the triple-reverse trick. Compare with <code>xs.rotate_left(k)</code>.</li>
+<li>A Caesar cipher over <code>&amp;mut [u8]</code> (ASCII only). Then try to make it work on <code>&amp;mut str</code>, and explain why that's much harder (UTF-8 length changes).</li>
+</ol>
+<h3 class="project">⭐ Project: wc-rs (roadmap #3)</h3>
+<ul>
+<li><strong>Time:</strong> a few days.</li>
+<li><strong>Roadmap:</strong> #3 wc clone (§12 Stage 1) and codingchallenges "Build Your Own wc".</li>
+<li><strong>Teaches:</strong> borrowing buffers, byte slices vs <code>str</code>, UTF-8 character counting, buffered reading.</li>
+<li><strong>MVP:</strong></li>
+<li><code>wc-rs [-c] [-l] [-w] [-m] [FILE...]</code>: bytes, lines, words, chars; default <code>-lwc</code>; reads stdin with no files; prints a total line for multiple files.</li>
+<li>Process input in chunks (<code>BufReader</code> + <code>read</code> into a <code>[u8; 64 * 1024]</code>), counting over <code>&amp;[u8]</code> slices. Words split on ASCII whitespace, same as <code>wc</code>.</li>
+<li><code>-m</code> counts UTF-8 characters. Handle a multi-byte character split across two chunks (count leading bytes: those that aren't <code>0b10xxxxxx</code>).</li>
+<li><strong>Extensions:</strong></li>
+<li><code>-L</code> longest line.</li>
+<li>Compare speed with GNU <code>wc</code> on a 1 GB file; profile with <code>perf</code>.</li>
+<li><strong>Done when:</strong> output identical to <code>wc</code> (same column widths) on the codingchallenges test file, empty input, binary input, and multiple files; README with timings.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="05-ownership.html">← 5. Ownership</a><a href="index.html">Contents</a><a href="07-structs-methods.html">7. Structs and Methods →</a></div>
+</body></html>

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>14. Memory: Allocators You Can See — Beej-Style Guide to Zig</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #f7a41d; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#fdf3e3; border-left:4px solid #f7a41d; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #f7a41d; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#fdf3e3, #fff 6em); }
+.ex h2 { border-bottom:2px solid #f7a41d; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#f7a41d; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="13-comptime.html">← 13. comptime: The Macro System C Deserved</a><a href="index.html">Contents</a><a href="15-files-io.html">15. Files, Arguments, and the std.Io Interface →</a></div>
+<p class="crumb">Beej-Style Guide to Zig · Chapter 14</p>
+<h1>14. Memory: Allocators You Can See</h1>
+<p>C has one allocator, <code>malloc</code>, and it's global. You can't see which
+functions allocate. You can't swap in a faster one for one subsystem, and
+you find leaks with Valgrind afterwards.</p>
+<p>Zig's rule: <strong>a function that allocates takes an allocator as a
+parameter.</strong> Which allocator to use is the caller's decision, and you can
+tell from a function's signature whether it allocates.</p>
+<h2>The interface</h2>
+<p><code>std.mem.Allocator</code> is a small interface (a pointer plus a vtable, the same
+pattern C uses with <code>struct file_operations</code>). The calls you'll use:</p>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+test &quot;allocator basics&quot; {
+    const alloc = std.testing.allocator;     // fails the test on any leak
+
+    const buf = try alloc.alloc(u8, 100);    // []u8 of 100 bytes (like malloc)
+    defer alloc.free(buf);
+    @memset(buf, 0);
+
+    const p = try alloc.create(i64);         // one item (like malloc(sizeof(i64)))
+    defer alloc.destroy(p);
+    p.* = 42;
+
+    const copy = try alloc.dupe(u8, &quot;hello&quot;); // like strdup
+    defer alloc.free(copy);
+
+    var grown = try alloc.alloc(u32, 4);
+    grown = try alloc.realloc(grown, 8);     // like realloc
+    defer alloc.free(grown);
+
+    try std.testing.expectEqual(8, grown.len);
+}
+</code></pre>
+<p>The <code>alloc</code>/<code>free</code> pair matches <code>malloc</code>/<code>free</code>, <code>create</code>/<code>destroy</code> is for
+single items, and every allocation can fail with <code>error.OutOfMemory</code>, which
+<code>try</code> propagates. Out-of-memory is an ordinary error you can test, not a
+NULL nobody checks.</p>
+<h2>Choosing an allocator</h2>
+<table>
+<thead>
+<tr>
+<th>Allocator</th>
+<th>What</th>
+<th>Use for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>init.gpa</code> (in <code>main</code>)</td>
+<td>the runtime's general-purpose allocator</td>
+<td>default in programs</td>
+</tr>
+<tr>
+<td><code>std.heap.DebugAllocator(.{})</code></td>
+<td>tracks every allocation; reports leaks, double frees, use-after-free</td>
+<td>development</td>
+</tr>
+<tr>
+<td><code>std.testing.allocator</code></td>
+<td>DebugAllocator for tests: <strong>a leak fails the test</strong></td>
+<td>every test</td>
+</tr>
+<tr>
+<td><code>std.heap.ArenaAllocator</code></td>
+<td>bump allocation; <code>deinit</code> frees everything at once</td>
+<td>parsers, per-request work, compilers</td>
+</tr>
+<tr>
+<td><code>std.heap.FixedBufferAllocator</code></td>
+<td>allocates from a buffer you give it; no heap at all</td>
+<td>embedded, hot paths</td>
+</tr>
+<tr>
+<td><code>std.heap.page_allocator</code></td>
+<td>straight to the OS (mmap)</td>
+<td>backing other allocators</td>
+</tr>
+<tr>
+<td><code>std.testing.FailingAllocator</code></td>
+<td>fails the Nth allocation</td>
+<td>testing error paths</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+test &quot;arena: free everything at once&quot; {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();                       // one free for all of it
+    const a = arena.allocator();
+
+    var it = std.mem.tokenizeScalar(u8, &quot;alpha beta gamma delta&quot;, ' ');
+    var count: usize = 0;
+    while (it.next()) |word| {
+        _ = try a.dupe(u8, word);               // never freed individually
+        count += 1;
+    }
+    try std.testing.expectEqual(4, count);
+}
+
+test &quot;fixed buffer: no heap at all&quot; {
+    var backing: [256]u8 = undefined;
+    var fba: std.heap.FixedBufferAllocator = .init(&amp;backing);
+    const a = fba.allocator();
+    const xs = try a.alloc(u32, 16);
+    try std.testing.expectEqual(16, xs.len);
+    try std.testing.expectError(error.OutOfMemory, a.alloc(u8, 1000));
+}
+</code></pre>
+<div class="why">
+<p>Arenas change how you design programs. A compiler allocates millions of
+AST nodes and frees them all at the end. A server allocates per-request
+and frees when the request finishes. With an arena, both become "allocate
+freely, one <code>deinit</code>", which is faster than <code>malloc</code> and makes leaks
+impossible within that lifetime. Most of the roadmap's interpreters and
+parsers want this.</p>
+</div>
+<h2>The standard containers take allocators too</h2>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+test &quot;ArrayList and HashMap&quot; {
+    const gpa = std.testing.allocator;
+
+    var list: std.ArrayList(u32) = .empty;      // unmanaged: no allocator stored
+    defer list.deinit(gpa);
+    for (0..10) |i| try list.append(gpa, @intCast(i * i));
+    try std.testing.expectEqual(81, list.items[9]);
+    try std.testing.expectEqual(@as(?u32, 81), list.pop());
+
+    var counts: std.StringHashMap(u32) = .init(gpa);
+    defer counts.deinit();
+    var it = std.mem.tokenizeScalar(u8, &quot;a b a c a b&quot;, ' ');
+    while (it.next()) |w| {
+        const gop = try counts.getOrPut(w);
+        if (!gop.found_existing) gop.value_ptr.* = 0;
+        gop.value_ptr.* += 1;
+    }
+    try std.testing.expectEqual(3, counts.get(&quot;a&quot;).?);
+    try std.testing.expectEqual(@as(?u32, null), counts.get(&quot;z&quot;));
+}
+</code></pre>
+<p><code>std.ArrayList(T)</code> is <em>unmanaged</em>: it doesn't store the allocator, so you pass
+it to every call that might allocate (<code>append(gpa, x)</code>, <code>deinit(gpa)</code>).
+That's more typing, but it's obvious at every call whether memory can be
+allocated. <code>std.StringHashMap</code> and <code>std.AutoHashMap</code> store their allocator
+(<code>.init(gpa)</code>); unmanaged variants exist too.</p>
+<div class="watch">
+<p>A <code>StringHashMap</code> stores the key <em>slice</em>, not a copy of the bytes. If the key
+came from a buffer you reuse (like a line reader's buffer), every key will
+end up pointing at the same changing memory. <code>dupe</code> keys into an arena or
+the map's allocator when they need to outlive the input. This is the Zig
+version of the lifetime problems Rust checks for at compile time.</p>
+</div>
+<h2>Ownership conventions</h2>
+<p>There's no borrow checker, so Zig relies on conventions, and std follows
+them strictly:</p>
+<ol>
+<li>A function that returns allocated memory says so in its name or docs
+   (<code>alloc</code>, <code>dupe</code>, <code>toOwnedSlice</code>), and <strong>the caller frees it</strong>.</li>
+<li>Types with resources have <code>init</code> and <code>deinit</code>. Whoever calls <code>init</code> writes
+   <code>defer x.deinit()</code> on the next line.</li>
+<li><code>errdefer</code> frees partial work when building something fails (chapter 9).</li>
+<li>Every test uses <code>std.testing.allocator</code>, so leaks fail CI.</li>
+</ol>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Remove a <code>defer free</code> in a test and read the leak report (it includes the allocation's stack trace).</li>
+<li>Free twice under <code>DebugAllocator</code> and read the report.</li>
+<li>Use <code>FailingAllocator</code> with <code>.fail_index = 0</code> on a function that allocates twice; check that it returns <code>error.OutOfMemory</code> and doesn't leak.</li>
+<li>Store keys from a reused buffer in a <code>StringHashMap</code> and watch them all change. Fix it with <code>dupe</code>.</li>
+<li>Run an arena-based tokenizer under <code>std.testing.allocator</code> as the arena's backing allocator; confirm one <code>deinit</code> is enough.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>fn readLines(alloc, text: []const u8) ![][]const u8</code> returning an owned slice of slices (pointing into <code>text</code>). Who frees what? Write it down in a doc comment, then test.</li>
+<li><code>fn joinWords(alloc, words: []const []const u8, sep: []const u8) ![]u8</code>, tested for no leaks and with <code>FailingAllocator</code> at every index.</li>
+<li>Word frequency with <code>StringHashMap</code>, keys duplicated into an arena, top 10 printed by sorting the entries.</li>
+<li>A string builder struct wrapping <code>std.ArrayList(u8)</code> with <code>appendFmt</code> (use <code>list.print(gpa, fmt, args)</code> if available in your std, or <code>bufPrint</code> into a temp).</li>
+<li>Implement a bump allocator yourself as a struct with <code>alloc(n, alignment)</code> and <code>reset()</code>, using <code>std.mem.alignForward</code>. Then read <code>lib/std/heap/arena_allocator.zig</code>.</li>
+</ol>
+<h3 class="project">⭐ Project: hashmap-zig — the dslab hash table (roadmap #5)</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 weeks.</li>
+<li><strong>Roadmap:</strong> #5 Data-structures lab (§12 Stage 2): "the project that makes clox possible; don't rush". clox's hash table is exactly this design.</li>
+<li><strong>Teaches:</strong> generic types + allocators, open addressing, tombstones, resizing, leak-free tests, benchmarking.</li>
+<li><strong>MVP:</strong></li>
+<li><code>fn HashMap(comptime K: type, comptime V: type, comptime hash: fn (K) u64, comptime eql: fn (K, K) bool) type</code> with linear probing, tombstones, and load-factor growth (max 0.75).</li>
+<li><code>init</code>, <code>deinit(alloc)</code>, <code>put(alloc, k, v)</code>, <code>get(k) ?V</code>, <code>remove(k) bool</code>, <code>count()</code>, and an iterator.</li>
+<li>Tests: randomized operations mirrored against <code>std.AutoHashMap</code>, checked after every step; zero leaks under <code>std.testing.allocator</code>; <code>FailingAllocator</code> during growth leaves the map unchanged and valid.</li>
+<li><strong>Extensions:</strong> Robin Hood hashing (probe-length variance); a <code>StringKey</code> variant with FNV-1a; benchmark against <code>std.AutoHashMap</code> for 1M inserts/lookups in ReleaseFast.</li>
+<li><strong>Done when:</strong> the randomized mirror test runs 1M operations green; README with a probing diagram and benchmark table.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="13-comptime.html">← 13. comptime: The Macro System C Deserved</a><a href="index.html">Contents</a><a href="15-files-io.html">15. Files, Arguments, and the std.Io Interface →</a></div>
+</body></html>

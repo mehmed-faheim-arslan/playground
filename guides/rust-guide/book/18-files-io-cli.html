@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>18. Files, I/O, and Command-Line Tools — Beej-Style Guide to Rust</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#f8ece6; border-left:4px solid #b7410e; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#f8ece6, #fff 6em); }
+.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="17-concurrency.html">← 17. Fearless Concurrency: Threads, Channels, Arc, and Mutex</a><a href="index.html">Contents</a><a href="19-networking.html">19. Networking: TCP Servers and Protocols →</a></div>
+<p class="crumb">Beej-Style Guide to Rust · Chapter 18</p>
+<h1>18. Files, I/O, and Command-Line Tools</h1>
+<p>Rust is a great language for command-line tools. ripgrep, fd, bat, uv and
+ruff are all Rust. This chapter covers the I/O layer: files, buffered
+readers and writers, binary formats, the environment, and exit codes.</p>
+<h2>The traits: <code>Read</code>, <code>Write</code>, <code>BufRead</code></h2>
+<p>Everything in <code>std::io</code> is built on a few traits:</p>
+<ul>
+<li><code>Read</code>: <code>read(&amp;mut self, buf: &amp;mut [u8]) -&gt; io::Result&lt;usize&gt;</code>, i.e. "fill
+  some of this buffer". It's <code>read(2)</code>, and like <code>read(2)</code> it can return fewer
+  bytes than you asked for.</li>
+<li><code>Write</code>: <code>write</code>, <code>write_all</code>, <code>flush</code>.</li>
+<li><code>BufRead</code>: buffered reading with <code>read_line</code>, <code>lines()</code>, <code>read_until</code>.</li>
+</ul>
+<p>Files, stdin/stdout, TCP sockets, <code>&amp;[u8]</code> and <code>Vec&lt;u8&gt;</code> all implement them.
+So a function that takes <code>impl Read</code> works on a file, a socket, or a test
+buffer in memory.</p>
+<pre><code class="language-rust">use std::fs::File;
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
+
+fn count_lines(r: impl Read) -&gt; io::Result&lt;usize&gt; {
+    let mut n = 0;
+    for line in BufReader::new(r).lines() {
+        line?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+fn main() -&gt; io::Result&lt;()&gt; {
+    {
+        let mut out = BufWriter::new(File::create(&quot;/tmp/demo.txt&quot;)?);
+        for i in 0..1000 { writeln!(out, &quot;line {i}&quot;)?; }
+    }                                                    // flushed + closed on drop
+    println!(&quot;{}&quot;, count_lines(File::open(&quot;/tmp/demo.txt&quot;)?)?);
+    println!(&quot;{}&quot;, count_lines(&quot;a\nb\nc\n&quot;.as_bytes())?);   // same function, in-memory input
+
+    let stdout = io::stdout();
+    let mut lock = stdout.lock();                        // lock once for fast output
+    writeln!(lock, &quot;done&quot;)?;
+    Ok(())
+}
+</code></pre>
+<div class="watch">
+<p><code>println!</code> locks stdout and <strong>flushes on every newline</strong> when stdout is a
+terminal, and it's line-buffered in any case. For tools that print millions
+of lines, wrap a locked stdout in a <code>BufWriter</code>. That's often a 10× speedup.
+Also: <code>BufWriter</code> flushes on drop, but <em>ignores errors</em> there. Call <code>.flush()?</code>
+explicitly at the end if write errors matter (disk full, broken pipe).</p>
+</div>
+<h2>Convenience functions</h2>
+<pre><code class="language-rust">let text: String = std::fs::read_to_string(path)?;   // whole file, UTF-8 checked
+let bytes: Vec&lt;u8&gt; = std::fs::read(path)?;           // whole file, raw
+std::fs::write(path, b&quot;contents&quot;)?;                  // create/truncate + write
+for entry in std::fs::read_dir(dir)? { let e = entry?; e.path(); e.metadata()?.len(); }
+std::fs::create_dir_all(&quot;a/b/c&quot;)?;
+std::fs::rename(from, to)?;  std::fs::remove_file(p)?;  std::fs::copy(a, b)?;
+</code></pre>
+<p><code>std::path::{Path, PathBuf}</code> work like <code>&amp;str</code>/<code>String</code> for paths:
+<code>path.join("x")</code>, <code>path.extension()</code>, <code>path.file_stem()</code>, <code>path.parent()</code>.
+Paths aren't guaranteed to be UTF-8 (they're <code>OsStr</code>), so use <code>.display()</code>
+to print them.</p>
+<h2>Binary data</h2>
+<p>Reading fixed-layout binary formats (BMP, WAV, CHIP-8 ROMs, your own
+formats) means reading bytes and assembling fields with explicit endianness:</p>
+<pre><code class="language-rust">use std::io::{self, Read};
+
+fn read_u32_le(r: &amp;mut impl Read) -&gt; io::Result&lt;u32&gt; {
+    let mut b = [0u8; 4];
+    r.read_exact(&amp;mut b)?;                 // error if fewer than 4 bytes remain
+    Ok(u32::from_le_bytes(b))
+}
+
+fn main() -&gt; io::Result&lt;()&gt; {
+    let data: &amp;[u8] = &amp;[0x42, 0x4D, 0x36, 0x00, 0x0C, 0x00];
+    let mut r = data;
+    let mut magic = [0u8; 2];
+    r.read_exact(&amp;mut magic)?;
+    let size = read_u32_le(&amp;mut r)?;
+    println!(&quot;{} {}&quot;, String::from_utf8_lossy(&amp;magic), size);
+    println!(&quot;{:?}&quot;, 0x0102_0304u32.to_be_bytes());
+    Ok(())
+}
+</code></pre>
+<p><code>from_le_bytes</code> / <code>from_be_bytes</code> / <code>to_le_bytes</code> exist on every integer
+type. That's the safe replacement for casting a buffer pointer to a struct
+pointer in C. <code>read_exact</code> turns a short read into an <code>UnexpectedEof</code> error
+instead of half-filled garbage.</p>
+<h2>Environment, arguments, exit codes</h2>
+<pre><code class="language-rust">use std::env;
+use std::process::ExitCode;
+
+fn main() -&gt; ExitCode {
+    let args: Vec&lt;String&gt; = env::args().skip(1).collect();
+    let verbose = args.iter().any(|a| a == &quot;-v&quot;);
+    let files: Vec&lt;&amp;String&gt; = args.iter().filter(|a| !a.starts_with('-')).collect();
+    let home = env::var(&quot;HOME&quot;).unwrap_or_else(|_| &quot;?&quot;.into());
+    if verbose { eprintln!(&quot;home={home} files={files:?}&quot;); }
+    if files.is_empty() {
+        eprintln!(&quot;usage: tool [-v] FILE...&quot;);
+        return ExitCode::from(2);
+    }
+    ExitCode::SUCCESS
+}
+</code></pre>
+<p>Hand-rolling argument parsing is a good exercise once or twice. For real
+tools, the <code>clap</code> crate (derive mode) is the standard choice. It generates
+<code>--help</code>, completions, and error messages.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Print a million lines with <code>println!</code> and then with a locked <code>BufWriter</code>, and time both (<code>time cargo run --release &gt; /dev/null</code>).</li>
+<li>Pipe your output to <code>head -1</code> and observe the broken-pipe panic. Handle <code>ErrorKind::BrokenPipe</code> gracefully.</li>
+<li><code>read_to_string</code> a binary file and read the error. Then use <code>read</code> + <code>String::from_utf8_lossy</code>.</li>
+<li>Print a <code>PathBuf</code> with <code>{}</code>. Read the error; use <code>.display()</code>.</li>
+<li>Return <code>ExitCode::from(3)</code> and check <code>echo $?</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>tee</code> clone: copy stdin to stdout and to every file named on the command line, with <code>-a</code> append mode.</li>
+<li><code>tree</code> clone with sizes, directories first, and a summary line; skip unreadable directories with a warning.</li>
+<li>BMP writer: generate a 256×256 gradient image (BITMAPINFOHEADER, 24-bit, correct row padding); then a filter tool that reads a BMP and writes a grayscale one.</li>
+<li>WAV writer: synthesize a 440 Hz sine for 2 seconds (16-bit PCM). Then a tiny "piano" that renders a melody from a text file of notes.</li>
+<li><code>dupefind</code> (roadmap #8): size → partial hash → full hash staging, with your own FNV-1a 64 hash.</li>
+</ol>
+<h3 class="project">⭐ Project: huff — Huffman compressor (roadmap #7)</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 weeks.</li>
+<li><strong>Roadmap:</strong> #7 Huffman compressor (§12 Stage 2) and codingchallenges "Compression Tool".</li>
+<li><strong>Teaches:</strong> bit-level I/O over <code>Read</code>/<code>Write</code>, <code>BinaryHeap</code> tree building, a self-designed file format, round-trip testing.</li>
+<li><strong>MVP:</strong></li>
+<li><code>huff compress IN OUT</code> / <code>huff decompress IN OUT</code>.</li>
+<li>Frequency count → <code>BinaryHeap&lt;Reverse&lt;…&gt;&gt;</code> → tree (arena of nodes with indices, chapter 16) → canonical code lengths.</li>
+<li><code>BitWriter&lt;W: Write&gt;</code> and <code>BitReader&lt;R: Read&gt;</code> structs, each with unit tests.</li>
+<li>File format: magic bytes, version, original length, canonical code lengths table, payload. Documented in the README with a byte-level diagram.</li>
+<li><strong>Extensions:</strong></li>
+<li>Canonical Huffman so the header only stores lengths (most likely already done if you followed the MVP).</li>
+<li>Stream large files in blocks with per-block tables.</li>
+<li>Compare ratio and speed against <code>gzip -9</code> and <code>zstd</code> on a text corpus, then read about how DEFLATE combines LZ77 + Huffman (and the §12.7 ANS project).</li>
+<li><strong>Done when:</strong> <code>decompress(compress(f)) == f</code> for empty, one-byte, one-symbol, random binary, and large text files (a property test with random inputs); corrupted files produce an error, not a panic; README with format diagram and benchmark table.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="17-concurrency.html">← 17. Fearless Concurrency: Threads, Channels, Arc, and Mutex</a><a href="index.html">Contents</a><a href="19-networking.html">19. Networking: TCP Servers and Protocols →</a></div>
+</body></html>

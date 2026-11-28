@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>3. Types, auto, const, and constexpr — Beej-Style Guide to Modern C++</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#e8f0f8; border-left:4px solid #00599c; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#e8f0f8, #fff 6em); }
+.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="02-hello-toolchain.html">← 2. Hello, World — and the Toolchain</a><a href="index.html">Contents</a><a href="04-references-functions.html">4. References, Functions, and Overloading →</a></div>
+<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 3</p>
+<h1>3. Types, <code>auto</code>, <code>const</code>, and <code>constexpr</code></h1>
+<p>Good news: all your C types are here. <code>int</code>, <code>double</code>, <code>char</code>, <code>unsigned</code>,
+<code>int32_t</code> (spelled <code>std::int32_t</code> from <code>&lt;cstdint&gt;</code>), pointers, arrays,
+structs. They work the same. This chapter is about the four things C++ adds
+to the <em>everyday</em> business of declaring variables.</p>
+<h2><code>bool</code> is a real type</h2>
+<p>C99 bolted on <code>_Bool</code>; C++ has always had <code>bool</code> with <code>true</code> and <code>false</code>
+built in. Comparisons produce <code>bool</code>. Use it.</p>
+<h2>Brace initialization: the safe one</h2>
+<p>C++ has a bunch of ways to initialize things. Learn this one first:</p>
+<pre><code class="language-cpp">#include &lt;print&gt;
+
+int main()
+{
+    int a{42};          // brace init
+    double d{3.5};
+    int zero{};         // value-initialized: 0. Never garbage.
+    // int bad{3.7};    // ERROR: narrowing double -&gt; int is refused
+
+    int c = 3.7;        // old style: silently truncates to 3 (-Wconversion warns)
+    std::println(&quot;{} {} {} {}&quot;, a, d, zero, c);
+}
+</code></pre>
+<p>Braces refuse <strong>narrowing conversions</strong> — the silent "you lost data" casts that
+C does without asking. <code>int x{};</code> gives you zero, not stack garbage. That
+alone kills a whole class of C bugs.</p>
+<div class="watch">
+<p>There's one famous trap: <code>std::vector&lt;int&gt; v{10};</code> is a vector containing
+<em>one</em> element, 10. <code>std::vector&lt;int&gt; v(10);</code> is ten zeros. Braces prefer
+"list of elements" when the type supports it. We'll meet <code>vector</code> in chapter 5;
+just file this away.</p>
+</div>
+<h2><code>auto</code>: let the compiler write the type</h2>
+<pre><code class="language-cpp">auto n = 42;          // int
+auto pi = 3.14159;    // double
+auto big = 42ull;     // unsigned long long
+auto name = &quot;beej&quot;;   // const char*   (not std::string!)
+</code></pre>
+<p><code>auto</code> means "the type of the initializer, exactly". It's not dynamic typing
+— the type is fixed at compile time, the compiler just fills it in. Use it
+when the type is obvious from the right-hand side or painfully long to write
+(you'll love it with iterators in chapter 13). Don't use it when the reader
+needs to know the type and can't see it.</p>
+<h2><code>const</code>: same idea, more teeth</h2>
+<p><code>const</code> means what it meant in C — "I promise not to modify this" — but C++
+leans on it much harder, and so will you:</p>
+<pre><code class="language-cpp">const int max_users = 100;      // a real constant: usable as an array size
+const double tau = 6.283185307;
+</code></pre>
+<p>In C, <code>const int n = 10; int arr[n];</code> is a VLA (or an error). In C++, a
+<code>const</code> integer initialized with a constant <em>is</em> a compile-time constant. So
+<strong>retire <code>#define</code> for constants.</strong> <code>#define MAX 100</code> has no type, no scope,
+and shows up in error messages as a mysterious <code>100</code>.</p>
+<h2><code>constexpr</code>: "compute this while compiling"</h2>
+<p><code>constexpr</code> goes further: the value <em>must</em> be computable at compile time, and
+functions can be <code>constexpr</code> too:</p>
+<pre><code class="language-cpp">#include &lt;print&gt;
+
+constexpr long factorial(int n)
+{
+    long r = 1;
+    for (int i = 2; i &lt;= n; ++i) r *= i;
+    return r;
+}
+
+int main()
+{
+    constexpr long f10 = factorial(10);   // computed by the compiler
+    static_assert(factorial(5) == 120);   // checked at compile time!
+    int arr[factorial(4)] = {};           // 24 elements
+    std::println(&quot;{} {}&quot;, f10, sizeof arr / sizeof arr[0]);
+}
+</code></pre>
+<p>That <code>static_assert</code> is a test that runs <em>in the compiler</em>. If you break
+<code>factorial</code>, the program doesn't build. We'll go much deeper in chapter 12,
+but start sprinkling <code>constexpr</code> on small pure functions now.</p>
+<h2>Fixed-width integers and the overflow story</h2>
+<p>Same deal as C — <code>&lt;cstdint&gt;</code> gives <code>std::uint8_t</code>, <code>std::int64_t</code>, etc. And the
+same rules: <strong>signed overflow is undefined behavior; unsigned wraps.</strong> C++ did
+not fix that. UBSan (<code>-fsanitize=undefined</code>) catches it at runtime; that's why
+it's in the daily-driver flags.</p>
+<pre><code class="language-cpp">#include &lt;cstdint&gt;
+#include &lt;limits&gt;
+std::uint8_t b = 250;
+b += 10;                                       // wraps to 4: fine, defined
+int big = std::numeric_limits&lt;int&gt;::max();     // INT_MAX, the C++ way
+</code></pre>
+<p><code>std::numeric_limits&lt;T&gt;</code> (from <code>&lt;limits&gt;</code>) replaces the <code>INT_MAX</code>-style
+macros and works for any numeric type — including ones that don't exist yet
+when you write your generic code.</p>
+<h2>Casts with names</h2>
+<p>C has one cast, <code>(int)x</code>, and it does <em>anything</em> — convert numbers, drop
+<code>const</code>, reinterpret bits. C++ splits that into named casts so you (and grep)
+can see which one you meant:</p>
+<table>
+<thead>
+<tr>
+<th>Cast</th>
+<th>Use for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>static_cast&lt;int&gt;(3.7)</code></td>
+<td>ordinary conversions (numbers, <code>void*</code> → <code>T*</code>)</td>
+</tr>
+<tr>
+<td><code>const_cast&lt;T*&gt;(p)</code></td>
+<td>removing <code>const</code> (smell: almost never)</td>
+</tr>
+<tr>
+<td><code>reinterpret_cast&lt;std::uint8_t*&gt;(p)</code></td>
+<td>"treat these bytes as" (low-level, hexview!)</td>
+</tr>
+<tr>
+<td><code>std::bit_cast&lt;std::uint32_t&gt;(1.0f)</code></td>
+<td>copy the bit pattern safely (C++20, <code>&lt;bit&gt;</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Rule: use <code>static_cast</code> by default; if you need the others, leave a comment
+saying why. Compile with <code>-Wold-style-cast</code> to catch C casts sneaking in.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Write <code>int x{3.0};</code> and <code>int y{3};</code> — which compiles? Why does <code>3.0</code> fail even though it's a whole number?</li>
+<li>Declare <code>auto a = 5u; auto b = 5.0f; auto c = 'x'; auto d = 5 / 2.0;</code> and print <code>sizeof</code> of each. Predict the types first.</li>
+<li>Make a <code>constexpr int square(int)</code> and <code>static_assert(square(7) == 49);</code>. Now change the assert to 50 and read the error.</li>
+<li>Use <code>std::numeric_limits</code> to print the min/max of <code>std::int8_t</code>, <code>int</code>, <code>long long</code>, <code>float</code>, <code>double</code>. (Careful: printing an <code>int8_t</code> with <code>{}</code> prints a number in C++23 <code>std::print</code>, but <code>std::cout</code> prints a char. Try both.)</li>
+<li>Print the bits of <code>1.0f</code> with <code>std::bit_cast&lt;std::uint32_t&gt;</code> in hex. Compare with the IEEE-754 layout on Wikipedia.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write <code>constexpr bool is_prime(int n)</code> and use <code>static_assert</code> to check five primes and five non-primes.</li>
+<li>Write a temperature table (−40 to 120 °F in steps of 10) using <code>constexpr</code> for every constant and <code>{:&gt;8.2f}</code> formatting. No <code>#define</code> anywhere.</li>
+<li>Read a number, and print it as <code>int8_t</code>, <code>uint8_t</code>, <code>int16_t</code>, <code>uint16_t</code> after <code>static_cast</code>. Explain each result for inputs 200, 300, and −1.</li>
+<li>Write a function that safely adds two <code>int</code>s and reports overflow using <code>__builtin_add_overflow</code> (GCC) and again by comparing against <code>numeric_limits</code> <em>before</em> adding.</li>
+<li>Build a <code>constexpr</code> lookup table: an array of the first 20 Fibonacci numbers computed by a <code>constexpr</code> function, and <code>static_assert</code> that element 19 is 4181.</li>
+</ol>
+<h3 class="project">⭐ Project: conv++ (port of roadmap #1)</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> #1 Number base converter (§12, Stage 1) — the same spec, now in C++. Put it in <code>src/cpp/conv</code> (the playground Makefile is C/Zig only; a one-file <code>g++</code> line or your own Makefile is fine).</li>
+<li><strong>Teaches:</strong> brace init, <code>constexpr</code>, named casts, <code>std::print</code> formatting, input validation with streams.</li>
+<li><strong>MVP:</strong></li>
+<li>Menu loop: decimal → binary / octal / hex, and back; quit.</li>
+<li>Digits generated by your own loop (not <code>{:b}</code> — use <code>{:b}</code> only in tests to check yourself).</li>
+<li>Garbage input is rejected and re-prompted: on failure, <code>std::cin.clear()</code> then <code>std::cin.ignore(std::numeric_limits&lt;std::streamsize&gt;::max(), '\n')</code>.</li>
+<li><strong>Extensions:</strong></li>
+<li>Any base 2–36; parse with your own function, return <code>-1</code> (for now — chapter 15 gives you <code>std::optional</code>/<code>std::expected</code>) on bad digits.</li>
+<li>Show 8/16/32-bit two's-complement views of negative numbers using <code>static_cast</code> to unsigned types.</li>
+<li>A <code>static_assert</code>-based self-test of the digit conversion for a handful of constants.</li>
+<li><strong>Done when:</strong></li>
+<li>Behaves identically to your C version on the same inputs (diff the outputs!).</li>
+<li>Zero warnings with <code>-Wconversion -Wold-style-cast</code> added.</li>
+<li>README notes: what got shorter vs the C version, what got longer, estimate vs actual.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="02-hello-toolchain.html">← 2. Hello, World — and the Toolchain</a><a href="index.html">Contents</a><a href="04-references-functions.html">4. References, Functions, and Overloading →</a></div>
+</body></html>

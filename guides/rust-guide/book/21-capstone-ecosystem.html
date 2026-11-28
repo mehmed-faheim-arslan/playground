@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>21. Performance, the Ecosystem, and the Capstone — Beej-Style Guide to Rust</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#f8ece6; border-left:4px solid #b7410e; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#f8ece6, #fff 6em); }
+.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="20-unsafe-ffi.html">← 20. unsafe and Talking to C</a><a href="index.html">Contents</a><a href="projects.html">Project catalog →</a></div>
+<p class="crumb">Beej-Style Guide to Rust · Chapter 21</p>
+<h1>21. Performance, the Ecosystem, and the Capstone</h1>
+<p>You've covered the language. This last chapter covers the things that make
+you productive in it: making code fast, the crates everyone uses, where
+Rust is heading (embedded, async), and a capstone that pulls everything
+together.</p>
+<h2>Performance</h2>
+<pre><code class="language-sh">cargo build --release                    # always benchmark this, never debug
+RUSTFLAGS=&quot;-C target-cpu=native&quot; cargo build --release
+perf record -g target/release/app &amp;&amp; perf report      # profiling works as in C
+cargo install flamegraph &amp;&amp; cargo flamegraph          # one-command flame graphs
+hyperfine 'target/release/app input' 'grep x input'   # CLI benchmarking
+</code></pre>
+<p><code>[profile.release]</code> knobs: <code>lto = "fat"</code>, <code>codegen-units = 1</code>,
+<code>panic = "abort"</code>, <code>debug = true</code> (symbols for profiling without losing
+optimization).</p>
+<p>What usually matters, in order (the same list as the C++ book, because the
+hardware is the same):</p>
+<ol>
+<li><strong>Algorithm and data layout.</strong> <code>Vec</code> of structs or struct of <code>Vec</code>s;
+   contiguous beats pointer-chasing.</li>
+<li><strong>Allocation.</strong> <code>with_capacity</code>, reuse buffers (<code>clear()</code> keeps
+   capacity), arenas, <code>&amp;str</code> instead of <code>String</code> in hot paths.</li>
+<li><strong>Hashing.</strong> Default <code>HashMap</code> uses SipHash (DoS-resistant, slower).
+   <code>rustc-hash</code> / <code>ahash</code> for trusted keys.</li>
+<li><strong>Bounds checks.</strong> Usually free; when they show up in profiles, iterators
+   or a single <code>assert!(i &lt; len)</code> before a loop let the optimizer remove them.</li>
+<li><strong>I/O buffering.</strong> <code>BufWriter</code> + locked stdout.</li>
+<li><strong>Parallelism.</strong> <code>rayon</code> turns <code>.iter()</code> into <code>.par_iter()</code> for
+   data-parallel loops. It's the easiest speedup in the ecosystem.</li>
+</ol>
+<p>For micro-benchmarks use <code>criterion</code> (statistics, warm-up, outlier
+detection) and <code>std::hint::black_box</code> to stop the optimizer deleting the
+work.</p>
+<h2>The crates you'll meet everywhere</h2>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Crate</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CLI args</td>
+<td><code>clap</code> (derive)</td>
+<td><code>--help</code> and errors for free</td>
+</tr>
+<tr>
+<td>errors (apps / libs)</td>
+<td><code>anyhow</code> / <code>thiserror</code></td>
+<td>you wrote both by hand in ch. 9</td>
+</tr>
+<tr>
+<td>serialization</td>
+<td><code>serde</code> + <code>serde_json</code>, <code>toml</code>, <code>bincode</code></td>
+<td>derive <code>Serialize</code>/<code>Deserialize</code></td>
+</tr>
+<tr>
+<td>async runtime</td>
+<td><code>tokio</code></td>
+<td>servers, many connections</td>
+</tr>
+<tr>
+<td>HTTP</td>
+<td><code>reqwest</code> (client), <code>axum</code> (server)</td>
+<td>built on tokio</td>
+</tr>
+<tr>
+<td>data parallelism</td>
+<td><code>rayon</code></td>
+<td><code>par_iter()</code></td>
+</tr>
+<tr>
+<td>logging</td>
+<td><code>tracing</code></td>
+<td>structured, async-aware</td>
+</tr>
+<tr>
+<td>testing</td>
+<td><code>proptest</code>, <code>insta</code> (snapshots), <code>criterion</code></td>
+<td></td>
+</tr>
+<tr>
+<td>graphics/games</td>
+<td><code>macroquad</code>, <code>wgpu</code>, <code>bevy</code></td>
+<td><code>bevy</code> is an ECS engine</td>
+</tr>
+<tr>
+<td>terminal UI</td>
+<td><code>ratatui</code>, <code>crossterm</code></td>
+<td>for your TUIs</td>
+</tr>
+<tr>
+<td>embedded</td>
+<td><code>embassy</code>, <code>rp-hal</code>, <code>probe-rs</code></td>
+<td>see below</td>
+</tr>
+</tbody>
+</table>
+<p>Rule for your learning projects: <strong>write it by hand first, then switch to
+the crate and compare.</strong> You did that for errors, thread pools, argument
+parsing, and JSON. That comparison is what teaches you why the crate's API
+looks the way it does.</p>
+<h2>Embedded Rust: where the roadmap is headed</h2>
+<p>The roadmap lists "embedded Rust on STM32/Pico" as an entry route, and the
+electronics sections (§12.4–12.6) are full of firmware projects. The
+landscape:</p>
+<ul>
+<li><code>#![no_std]</code>: no heap and no OS, only <code>core</code> (and <code>alloc</code> if you provide an
+  allocator). Everything from chapters 3–15 still works.</li>
+<li><strong>PACs/HALs</strong>: <code>rp235x-hal</code> / <code>rp2040-hal</code> (Pico), <code>stm32f4xx-hal</code>, which
+  give typed access to registers. Peripherals are <em>owned values</em>: you can't
+  configure pin 5 twice, because once it's moved into a UART you no longer
+  have it. That's ownership applied to hardware.</li>
+<li><strong>embassy</strong>: async/await on microcontrollers with no RTOS. Tasks are
+  futures and interrupts wake them.</li>
+<li><strong>probe-rs</strong>: flash and debug (<code>cargo run</code> flashes the board).</li>
+</ul>
+<p>The first embedded project to do is blinky → UART echo → reading a sensor over
+I²C → logging to flash. Then pick from roadmap §12.6.</p>
+<h2>Async in one paragraph</h2>
+<p><code>async fn</code> returns a future, a state machine the compiler generates from
+your function. <code>.await</code> suspends it until the result is ready. A runtime
+(tokio, or embassy on microcontrollers) polls futures when the OS says a
+socket or timer is ready. You get thousands of concurrent tasks on a few
+threads. The cost is extra concepts (pinning, <code>Send</code> futures, cancellation).
+Learn it by porting your thread-based redis-lite to tokio (catalog project).
+By then the blocking version will have taught you what the runtime is
+doing for you.</p>
+<h2>Where you are now</h2>
+<p>Look at the ladder: a converter, a Game of Life, a hex viewer, wc, a particle
+system, a Brainfuck interpreter, a CSV query engine, a Markov generator, a
+coreutils workspace, a plotting library, an A* framework, a zero-copy JSON
+parser, an L-system renderer, a virtual filesystem (twice), a parallel grep,
+a Huffman compressor, a Redis clone, and an allocator with a C bridge. That's
+a lot of Rust you designed and wrote yourself.</p>
+<p>Codebases worth reading, roughly from easier to harder: <code>ripgrep</code>, <code>bat</code>,
+<code>hyperfine</code>, <code>mini-redis</code> (tokio's teaching example: compare with yours!),
+<code>rustc</code>'s <code>library/alloc/src/vec</code>, <code>tokio</code>, <code>embassy</code>.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li><code>cargo flamegraph</code> one of your earlier projects and find its hottest function.</li>
+<li>Replace <code>HashMap</code> with <code>rustc_hash::FxHashMap</code> in <code>markov</code> and measure.</li>
+<li>Convert one hand-written <code>Display</code>+<code>Error</code> impl to <code>thiserror</code>, and your argument parser to <code>clap</code> derive. Compare line counts.</li>
+<li>Add <code>rayon</code> to a parallelizable exercise and compare with your scoped-thread version.</li>
+<li>Build any project with <code>panic = "abort"</code> + <code>lto</code> + <code>opt-level = "z"</code> and compare binary sizes.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Benchmark your <code>MinHeap</code> (ch. 13) vs <code>BinaryHeap</code> with <code>criterion</code> and write up the result.</li>
+<li>Serialize your vfs (ch. 16) with <code>serde</code> + <code>bincode</code> and compare with your hand-written format.</li>
+<li>Port <code>redis-lite</code> to tokio; compare throughput and memory at 50 and 5,000 connections.</li>
+<li>Build a <code>ratatui</code> front end for <code>logscope</code>-style log analysis or for your pgrep results.</li>
+<li>If you have a Pico: blinky → UART echo → I²C sensor with <code>embassy</code>. Write down which ownership rules you noticed on the hardware.</li>
+</ol>
+<h3 class="project">⭐ Project: Bitcask storage engine (roadmap #17), the Rust capstone</h3>
+<ul>
+<li><strong>Time:</strong> ~1 month.</li>
+<li><strong>Roadmap:</strong> #17 Bitcask storage engine (§12 Stage 5): "append-only WAL, in-memory index, compaction, crash recovery; read the Bitcask paper first". Storage engines are a big Rust niche (TiKV, sled, fjall), and this project carries real weight on a CV.</li>
+<li><strong>Teaches:</strong> binary formats, <code>Read</code>/<code>Write</code>/<code>Seek</code>, checksums, concurrency (readers during compaction), crash-safety testing, API design.</li>
+<li><strong>MVP:</strong></li>
+<li>Read the Bitcask paper (Basho, 2010, 6 pages).</li>
+<li>On-disk records: <code>crc32 | timestamp | key_len | value_len | key | value</code>, appended to the active segment file; tombstones for deletes.</li>
+<li>In-memory "keydir": <code>HashMap&lt;Vec&lt;u8&gt;, (file_id, offset, len)&gt;</code>; <code>get</code> is one seek + one read.</li>
+<li>Startup recovery scans segments and rebuilds the keydir; a torn final record (crash mid-write) is detected by CRC and truncated.</li>
+<li>API: <code>open(dir)</code>, <code>get</code>, <code>put</code>, <code>delete</code>, <code>list_keys</code>, <code>sync</code>; a CLI and a tiny TCP front end (reuse your RESP parser from ch. 19 so <code>redis-cli</code> can talk to it).</li>
+<li><strong>Extensions:</strong></li>
+<li>Compaction (merge) in a background thread while reads continue; hint files for fast startup.</li>
+<li>Crash testing: a harness that <code>kill -9</code>s the process at random points during a write workload and verifies every acknowledged write survives.</li>
+<li>Benchmarks (<code>criterion</code> + a YCSB-like workload) vs <code>sled</code> or SQLite.</li>
+<li>Then go further: an LSM tree (memtable + SSTables + bloom filters) is the next project up. Pick it from the <a href="projects.html">project catalog</a>.</li>
+<li><strong>Done when:</strong> the crash-test harness runs 1,000 kill cycles with zero lost acknowledged writes; README has the file format diagram, recovery algorithm, benchmark table, and the ADRs for your key decisions (roadmap rule #7).</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="20-unsafe-ffi.html">← 20. unsafe and Talking to C</a><a href="index.html">Contents</a><a href="projects.html">Project catalog →</a></div>
+</body></html>

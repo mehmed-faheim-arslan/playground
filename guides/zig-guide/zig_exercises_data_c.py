@@ -112,7 +112,7 @@ DATA = {
  ],
  "exercises": [
   "Interop exercise: take one self-contained .c/.h pair from your C projects (a parser utility, the checksum from ch.24), compile it into a Zig build, and drive it from a Zig test — compare results against your C test binary. Write the one-paragraph ADR: what was easy, what type friction appeared (strings! <code>[:0]const u8</code> vs <code>char *</code>).",
-  "@cImport preview (needs libc headers): <code>@cImport(@cInclude(&quot;stdio.h&quot;))</code> and call <code>printf</code> — note it's a translation of C declarations, useful for big headers; prefer explicit extern for small surfaces. If your system lacks headers, skip with a note — the extern pattern above is the important one.",
+  "Header translation preview: <code>@cImport</code> was <strong>removed in 0.17</strong>; whole C headers are now translated by the build system — <code>const tc = b.addTranslateC(.{ .root_source_file = b.path(&quot;src/thing.h&quot;), .target = target, .optimize = optimize });</code> then <code>mod.addImport(&quot;c&quot;, tc.createModule());</code> and <code>const c = @import(&quot;c&quot;);</code> in Zig (see the book's chapter 17). Prefer explicit extern for small surfaces — the extern pattern above is the important one.",
  ],
  "project": {
   "name": "hexview-zig ⭐ — the port project",

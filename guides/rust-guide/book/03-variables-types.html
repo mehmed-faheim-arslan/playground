@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>3. Variables, Mutability, and Types — Beej-Style Guide to Rust</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#f8ece6; border-left:4px solid #b7410e; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#f8ece6, #fff 6em); }
+.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="02-cargo-hello.html">← 2. Hello, Cargo</a><a href="index.html">Contents</a><a href="04-functions-control-flow.html">4. Functions, Expressions, and Control Flow →</a></div>
+<p class="crumb">Beej-Style Guide to Rust · Chapter 3</p>
+<h1>3. Variables, Mutability, and Types</h1>
+<p>Here's the first thing that surprises C programmers:</p>
+<pre class="err"><code class="language-rust">fn main() {
+    let x = 5;
+    x = 6;          // error[E0384]: cannot assign twice to immutable variable `x`
+    println!(&quot;{x}&quot;);
+}
+</code></pre>
+<p><strong>Variables are immutable by default.</strong> You opt into mutation with <code>mut</code>:</p>
+<pre><code class="language-rust">fn main() {
+    let mut x = 5;
+    x += 1;
+    println!(&quot;{x}&quot;);
+}
+</code></pre>
+<p>It's the opposite of C, where everything is mutable unless you write
+<code>const</code>. The reasoning: most variables never change after you set them, and
+the ones that do should stand out when you read the code. When you see
+<code>let mut</code>, that's the variable to keep an eye on.</p>
+<h2>Type inference, with annotations when you want them</h2>
+<pre><code class="language-rust">fn main() {
+    let a = 42;            // i32 (the default integer)
+    let b: u64 = 42;       // annotated
+    let c = 42u8;          // suffix
+    let d = 2.5;           // f64 (the default float)
+    let big = 1_000_000;   // underscores for readability
+    let flag = true;       // bool
+    let letter = 'λ';      // char: a 32-bit Unicode scalar value, not a byte!
+    println!(&quot;{a} {b} {c} {d} {big} {flag} {letter} {}&quot;, size_of::&lt;char&gt;());
+}
+</code></pre>
+<p>Rust infers types <em>within a function</em> from how values are used, but function
+signatures are always written out. That's a deliberate choice: signatures are
+the contracts between parts of your program.</p>
+<h2>The integer types</h2>
+<table>
+<thead>
+<tr>
+<th>Rust</th>
+<th>C equivalent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>i8 i16 i32 i64 i128</code></td>
+<td><code>int8_t</code> … <code>int64_t</code> (and a 128-bit one)</td>
+</tr>
+<tr>
+<td><code>u8 u16 u32 u64 u128</code></td>
+<td><code>uint8_t</code> … <code>uint64_t</code></td>
+</tr>
+<tr>
+<td><code>isize</code>, <code>usize</code></td>
+<td><code>ptrdiff_t</code>, <code>size_t</code>: pointer-sized</td>
+</tr>
+<tr>
+<td><code>f32</code>, <code>f64</code></td>
+<td><code>float</code>, <code>double</code></td>
+</tr>
+</tbody>
+</table>
+<p>No <code>int</code>/<code>long</code> with platform-dependent sizes. <strong>Indexes and lengths are
+always <code>usize</code></strong>, which you'll notice constantly because…</p>
+<h2>No implicit conversions. None.</h2>
+<pre class="err"><code class="language-rust">fn main() {
+    let a: i32 = 10;
+    let b: i64 = 20;
+    let c = a + b;        // error[E0308]: mismatched types
+}
+</code></pre>
+<p>C would silently promote. Rust makes you say what you mean:</p>
+<pre><code class="language-rust">fn main() {
+    let a: i32 = 10;
+    let b: i64 = 20;
+    let c = i64::from(a) + b;          // lossless widening: From
+    let d = b as i32;                  // `as`: C-style cast, may truncate. Use sparingly
+    let e = u8::try_from(300i32);      // checked: Err because 300 doesn't fit
+    println!(&quot;{c} {d} {e:?}&quot;);
+}
+</code></pre>
+<p>The three conversion tools: <code>From</code>/<code>into()</code> for conversions that can't lose
+data, <code>TryFrom</code>/<code>try_into()</code> for ones that can fail, and <code>as</code> for "I know,
+truncate it". Annoying for a week. After that you'll notice you no longer
+have sign-extension bugs.</p>
+<h2>Overflow: you choose, explicitly</h2>
+<pre><code class="language-rust">fn main() {
+    let x: u8 = 250;
+    println!(&quot;{:?}&quot;, x.checked_add(10));    // None: overflowed
+    println!(&quot;{}&quot;, x.wrapping_add(10));     // 4: like C unsigned
+    println!(&quot;{}&quot;, x.saturating_add(10));   // 255: clamps
+    println!(&quot;{:?}&quot;, x.overflowing_add(10));// (4, true)
+}
+</code></pre>
+<p>Plain <code>+</code> panics on overflow in debug builds and wraps in release. When
+wrap-around is what you <em>want</em> (hash functions, checksums, emulator
+registers), say so with <code>wrapping_*</code>. CHIP-8's <code>ADD Vx, byte</code> is literally
+<code>wrapping_add</code>.</p>
+<h2>Shadowing</h2>
+<p>You can declare a new variable with the same name, which hides the old one:</p>
+<pre><code class="language-rust">fn main() {
+    let input = &quot;  42  &quot;;
+    let input = input.trim();           // &amp;str, trimmed
+    let input: i32 = input.parse().unwrap();   // now an i32
+    println!(&quot;{}&quot;, input + 1);
+}
+</code></pre>
+<p>This is not mutation. Each <code>let</code> creates a new variable, and it can even
+change the type. It's idiomatic for "the same value, transformed in steps".</p>
+<h2>Constants and statics</h2>
+<pre><code class="language-rust">const MAX_PLAYERS: usize = 8;            // inlined everywhere, type required
+static GREETING: &amp;str = &quot;hello&quot;;         // one fixed address in memory
+
+fn main() {
+    let board = [0u8; MAX_PLAYERS];      // constant as array length
+    println!(&quot;{GREETING} {}&quot;, board.len());
+}
+</code></pre>
+<p><code>const</code> is like a typed <code>#define</code>: it's evaluated at compile time and can
+call <code>const fn</code> functions. <code>static</code> is a real global with an address.
+<code>static mut</code> exists, but using it requires <code>unsafe</code>, because a mutable global
+is a data race waiting to happen.</p>
+<h2>Tuples and arrays</h2>
+<pre><code class="language-rust">fn main() {
+    let pair: (i32, &amp;str) = (7, &quot;seven&quot;);
+    let (n, word) = pair;                    // destructuring
+    println!(&quot;{} {} {}&quot;, pair.0, n, word);
+
+    let primes = [2, 3, 5, 7, 11];           // [i32; 5]: length is part of the type
+    let zeros = [0u8; 16];                   // 16 zero bytes
+    println!(&quot;{} {} {}&quot;, primes[0], primes.len(), zeros.len());
+    // primes[10];  // compile-time error if the index is a constant;
+                    // a runtime panic (not UB!) if it isn't
+}
+</code></pre>
+<p>An out-of-bounds index <strong>panics</strong>: the program stops with a clear message
+instead of reading someone else's memory. That's the buffer-overflow row of
+chapter 1's table.</p>
+<h2>The unit type <code>()</code></h2>
+<p>A function with no return value returns <code>()</code>, "unit", an empty tuple. It's a
+real type with exactly one value. It plays the role of <code>void</code>, but because
+it's an actual value it composes better (you'll see <code>Result&lt;(), Error&gt;</code> a
+lot).</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Assign twice to an immutable variable and read E0384. Fix it with <code>mut</code>, then fix it with shadowing instead.</li>
+<li>Add an <code>i32</code> and a <code>u8</code>. Fix it three ways (<code>from</code>, <code>as</code>, <code>try_from</code>).</li>
+<li>Print <code>i8::MIN</code>, <code>i8::MAX</code>, <code>u64::MAX</code>, <code>f64::EPSILON</code>, <code>size_of::&lt;usize&gt;()</code>.</li>
+<li>Index an array out of bounds with an index read from input. Read the panic message.</li>
+<li>Print <code>300i32 as u8</code>, <code>-1i32 as u32</code>, <code>3.99f64 as i32</code>, <code>f64::NAN as i32</code>. Predict each first. (<code>as</code> on floats saturates instead of being UB the way it is in C.)</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Fahrenheit→Celsius table from −40 to 300 step 20, with <code>const</code>s and aligned output.</li>
+<li>Read an integer and print it as <code>i8</code>, <code>u8</code>, <code>i16</code>, <code>u16</code> via <code>as</code> and via <code>try_from</code>; explain the results for 200, 300 and −1 in comments.</li>
+<li>Write the sum of digits and digit-reversal from Beej's chapter 3 exercises in Rust.</li>
+<li>Compute the 93rd and 94th Fibonacci numbers in <code>u64</code> with <code>checked_add</code>; print where it overflows.</li>
+<li>Implement a 32-bit FNV-1a hash of a string using <code>wrapping_mul</code> and <code>^</code>. Compare with a known test vector.</li>
+</ol>
+<h3 class="project">⭐ Project: conv-rs (roadmap #1)</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> #1 Number base converter, the Rust edition. If you did it in C (and C++), diff the behaviour.</li>
+<li><strong>Teaches:</strong> integer types, explicit conversions, <code>checked_*</code>, parsing input.</li>
+<li><strong>MVP:</strong></li>
+<li>Menu loop: decimal → binary/octal/hex and back; quit.</li>
+<li>Your own digit loop (use <code>{:b}</code>/<code>{:x}</code> only in tests to check yourself).</li>
+<li>Garbage input → error message and re-prompt. EOF quits cleanly.</li>
+<li><strong>Extensions:</strong></li>
+<li>Any base 2–36, parse with your own function using <code>checked_mul</code>/<code>checked_add</code> so huge inputs report overflow instead of wrapping.</li>
+<li>Two's-complement views of negative numbers via <code>as u8 / u16 / u32</code>.</li>
+<li><strong>Done when:</strong> same outputs as your C version for a shared test input file (<code>cargo run &lt; tests.txt | diff - expected.txt</code>); clippy clean; README.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="02-cargo-hello.html">← 2. Hello, Cargo</a><a href="index.html">Contents</a><a href="04-functions-control-flow.html">4. Functions, Expressions, and Control Flow →</a></div>
+</body></html>

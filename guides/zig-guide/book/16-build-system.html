@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>16. The Build System: One build.zig — Beej-Style Guide to Zig</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #f7a41d; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#fdf3e3; border-left:4px solid #f7a41d; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #f7a41d; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#fdf3e3, #fff 6em); }
+.ex h2 { border-bottom:2px solid #f7a41d; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#f7a41d; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="15-files-io.html">← 15. Files, Arguments, and the std.Io Interface</a><a href="index.html">Contents</a><a href="17-c-interop.html">17. Talking to C: The Port Highway →</a></div>
+<p class="crumb">Beej-Style Guide to Zig · Chapter 16</p>
+<h1>16. The Build System: One <code>build.zig</code></h1>
+<p>C gave you Makefiles, <code>pkg-config</code>, include paths and cross-compilers you
+had to install separately. Zig replaces all of that with a <strong>build script
+written in Zig</strong>, plus a compiler that can target every platform out of the
+box.</p>
+<h2><code>zig init</code></h2>
+<pre><code class="language-sh">mkdir myproj &amp;&amp; cd myproj &amp;&amp; zig init
+</code></pre>
+<p>You get <code>build.zig</code>, <code>build.zig.zon</code> (package metadata and dependencies),
+<code>src/main.zig</code> (the executable) and <code>src/root.zig</code> (a library module). The
+generated <code>build.zig</code>, minus its comments, is:</p>
+<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+
+    const mod = b.addModule(&quot;myproj&quot;, .{
+        .root_source_file = b.path(&quot;src/root.zig&quot;),
+        .target = target,
+    });
+
+    const exe = b.addExecutable(.{
+        .name = &quot;myproj&quot;,
+        .root_module = b.createModule(.{
+            .root_source_file = b.path(&quot;src/main.zig&quot;),
+            .target = target,
+            .optimize = optimize,
+            .imports = &amp;.{.{ .name = &quot;myproj&quot;, .module = mod }},
+        }),
+    });
+    b.installArtifact(exe);
+
+    const run_step = b.step(&quot;run&quot;, &quot;Run the app&quot;);
+    const run_cmd = b.addRunArtifact(exe);
+    run_step.dependOn(&amp;run_cmd.step);
+    run_cmd.step.dependOn(b.getInstallStep());
+    run_cmd.addPassthruArgs();
+
+    const mod_tests = b.addTest(.{ .root_module = mod });
+    const exe_tests = b.addTest(.{ .root_module = exe.root_module });
+    const test_step = b.step(&quot;test&quot;, &quot;Run tests&quot;);
+    test_step.dependOn(&amp;b.addRunArtifact(mod_tests).step);
+    test_step.dependOn(&amp;b.addRunArtifact(exe_tests).step);
+}
+</code></pre>
+<p>(This is the 0.17.1 template, checked against <code>zig init</code> output.)</p>
+<p>The vocabulary:</p>
+<ul>
+<li>A <strong>module</strong> is a root <code>.zig</code> file plus its target, optimize mode and
+  imports. <code>b.createModule</code> makes one, <code>b.addModule</code> makes one that other
+  packages can import by name, and <code>.imports</code> wires one into another, so
+  <code>main.zig</code> can write <code>@import("myproj")</code>.</li>
+<li>An <strong>artifact</strong> is something built: <code>addExecutable</code>, <code>addLibrary</code>, <code>addTest</code>.</li>
+<li>A <strong>step</strong> is a named target in the build graph: <code>install</code>, <code>run</code>,
+  <code>test</code>, or your own with <code>b.step("name", "description")</code>.</li>
+</ul>
+<p>And the commands:</p>
+<pre><code class="language-sh">zig build                          # build + install into zig-out/
+zig build run -- arg1 arg2         # build and run, passing arguments
+zig build test                     # run all test steps
+zig build -Doptimize=ReleaseSafe   # optimize mode
+zig build --help                   # lists your steps and options
+</code></pre>
+<h2>Options: configure at build time</h2>
+<pre><code class="language-zig">const enable_color = b.option(bool, &quot;color&quot;, &quot;ANSI colors in output&quot;) orelse true;
+const opts = b.addOptions();
+opts.addOption(bool, &quot;color&quot;, enable_color);
+exe.root_module.addOptions(&quot;build_options&quot;, opts);
+// in main.zig:  const build_options = @import(&quot;build_options&quot;);
+//               if (build_options.color) { ... }
+</code></pre>
+<p><code>zig build -Dcolor=false</code> changes a comptime constant, and code inside an
+<code>if (build_options.color)</code> that's false is never compiled into the binary.
+That's C's <code>#ifdef</code>, checked by the compiler.</p>
+<h2>Cross-compilation</h2>
+<pre><code class="language-sh">zig build -Dtarget=x86_64-windows            # a Windows .exe from Linux
+zig build -Dtarget=aarch64-linux-musl        # static ARM64 Linux binary (Raspberry Pi)
+zig build -Dtarget=wasm32-wasi               # WebAssembly
+zig build -Dtarget=thumb-freestanding-eabi   # bare-metal ARM (with your own linker script)
+</code></pre>
+<p>No toolchain installs needed. Zig ships libc implementations for its
+targets. <code>zig cc</code> exposes the same cross-compilation for plain C projects,
+which is a nice thing to know for your C bundle too.</p>
+<h2>Dependencies</h2>
+<p><code>zig fetch --save &lt;url-to-tarball&gt;</code> adds a package to <code>build.zig.zon</code> with a
+content hash. In <code>build.zig</code>:
+<code>const dep = b.dependency("name", .{ .target = target, .optimize = optimize });</code>
+then <code>mod.addImport("name", dep.module("name"));</code>. There's no central
+registry. Packages are URLs plus hashes, and the build is reproducible.</p>
+<h2>The playground's build.zig</h2>
+<p>Read <code>~/_dev/playground/build.zig</code>: it scans <code>src/zig/*/main.zig</code> and creates
+an executable, a <code>run</code> and a <code>test</code> step per project, selected with
+<code>-Dtry=&lt;name&gt;</code>. That's a realistic example of a build script doing
+<em>discovery</em> at configure time (<code>b.dependOnDirectoryContents</code> re-runs it when
+projects are added).</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li><code>zig init</code> a project, run <code>zig build --help</code>, <code>zig build run</code>, and <code>zig build test</code>.</li>
+<li>Cross-compile hello world for <code>x86_64-windows</code>, <code>aarch64-linux-musl</code>, <code>riscv64-linux-musl</code>. Run <code>file</code> on each output.</li>
+<li>Add a <code>-Dcolor</code> option and print its value from <code>main</code> via <code>build_options</code>.</li>
+<li>Add a custom step <code>b.step("bench", ...)</code> that runs the executable with <code>-Doptimize=ReleaseFast</code> arguments.</li>
+<li>Read the playground's <code>build.zig</code> and explain <code>discoverProjects</code> in two sentences.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Split <code>hexview-zig</code> into a <code>hexview</code> module (formatting, options parsing) and <code>main.zig</code>, wired with <code>.imports</code>.</li>
+<li>Add a <code>version</code> string to the binary from <code>build.zig.zon</code> via <code>addOptions</code>, printed by <code>--version</code>.</li>
+<li>Build a static library from a Zig module (<code>addLibrary</code> with <code>.linkage = .static</code>) and link it from a C program with <code>zig cc</code>.</li>
+<li>Add a <code>fmt</code> step that runs <code>zig fmt --check src</code> (look for <code>b.addFmt</code>).</li>
+<li>Make <code>zig build test</code> also run an integration test: a run step that pipes a fixture file through the binary and compares with an expected file (<code>addRunArtifact</code> + <code>expectStdOutEqual</code>).</li>
+</ol>
+<h3 class="project">⭐ Project: hexview-zig, packaged</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> completes #15. A "graduated repo" with a proper build, ready for GitHub.</li>
+<li><strong>Teaches:</strong> modules, test steps, options, cross-compilation, release artifacts.</li>
+<li><strong>MVP:</strong></li>
+<li>Own repo layout from <code>zig init</code>; <code>src/root.zig</code> exports the formatting library, <code>src/main.zig</code> the CLI.</li>
+<li><code>zig build test</code> runs unit tests <em>and</em> golden-file tests (fixtures in <code>tests/</code> compared against stored <code>xxd</code> output).</li>
+<li><code>zig build -Doptimize=ReleaseSafe</code> produces the release binary.</li>
+<li><strong>Extensions:</strong> a <code>release</code> step that cross-compiles for Linux x86_64/aarch64, macOS and Windows into <code>zig-out/release/</code>; a GitHub Actions workflow running <code>zig build test</code> with mise or <code>setup-zig</code>.</li>
+<li><strong>Done when:</strong> a fresh clone needs only <code>zig build test</code> to verify everything; binaries for three OSes come from one command; README documents the steps.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="15-files-io.html">← 15. Files, Arguments, and the std.Io Interface</a><a href="index.html">Contents</a><a href="17-c-interop.html">17. Talking to C: The Port Highway →</a></div>
+</body></html>

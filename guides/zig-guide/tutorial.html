@@ -209,7 +209,7 @@ test "digitSum basics" {
 }
 
 test "digitSum max" {
-    try std.testing.expectEqual(42, digitSum(std.math.maxInt(u32)));
+    try std.testing.expectEqual(57, digitSum(std.math.maxInt(u32)));
 }</code></pre>
 <p>Notice the structure: the function and its tests are in one file, tests use
 plain function calls, and failure output shows expected-vs-actual. The helpers
@@ -481,7 +481,7 @@ back needs <code>@ptrCast</code> plus, if alignment might differ,
 audit.</p>
 <p>Fixed arrays <code>[N]T</code> are like C's, with three upgrades: length is
 comptime-known (<code>arr.len</code> is free), initialization repeats cleanly
-(<code>[_]u8{0} ** 16</code> is C's <code>{0}</code> idiom), and indexing is
+(<code>var buf: [16]u8 = @splat(0);</code> is C's <code>{0}</code> idiom; the old <code>**</code> repetition operator is gone in 0.17), and indexing is
 bounds-checked in safe builds. Multidimensional arrays are rectangular arrays
 of arrays — the same as C, including the <code>m[r][c]</code> habit.</p>
 <div class="tip"><strong>The C-to-Zig parameter translation table,</strong>
@@ -681,8 +681,7 @@ by file, testing at every seam, with both compilers validating the boundary.</p>
 themselves; C strings arriving from C are <code>[*:0]const u8</code> (many-item,
 sentinel-terminated) and become slices via
 <code>std.mem.span(ptr)</code>. For anything bigger than a function or two,
-<code>@cImport(@cInclude("thing.h"))</code> translates whole headers on the
-fly — but prefer explicit <code>extern</code> declarations for small surfaces:
+the build system translates whole headers (<code>b.addTranslateC</code>; the old <code>@cImport</code> builtin was removed in 0.17 — see <a href="book/17-c-interop.html">book chapter 17</a>) — but prefer explicit <code>extern</code> declarations for small surfaces:
 what you declare is what you depend on, readable and greppable.</p>
 <div class="why"><strong>Why this section ends the tutorial:</strong> you now
 have the whole language in working order — values, control flow, the error and

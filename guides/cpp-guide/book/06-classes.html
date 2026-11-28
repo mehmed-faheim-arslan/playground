@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>6. Classes: Structs That Protect Themselves — Beej-Style Guide to Modern C++</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#e8f0f8; border-left:4px solid #00599c; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#e8f0f8, #fff 6em); }
+.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="05-strings-vectors.html">← 5. Strings, string_view, Vectors, and Arrays</a><a href="index.html">Contents</a><a href="07-raii.html">7. RAII: Destructors and the End of Cleanup Code →</a></div>
+<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 6</p>
+<h1>6. Classes: Structs That Protect Themselves</h1>
+<p>You've written this C a hundred times:</p>
+<pre><code class="language-c">struct stack { int *data; size_t len, cap; };
+void stack_init(struct stack *s);
+void stack_push(struct stack *s, int x);
+int  stack_pop(struct stack *s);
+</code></pre>
+<p>A struct, plus a family of functions that take a pointer to it as the first
+argument, plus a gentlemen's agreement that nobody touches <code>len</code> directly.
+A C++ class is <em>that pattern</em>, with the compiler enforcing the agreement.</p>
+<h2>Member functions</h2>
+<pre><code class="language-cpp">#include &lt;print&gt;
+#include &lt;vector&gt;
+
+struct Counter {
+    int value = 0;               // default member initializer
+
+    void increment() { ++value; }          // member function
+    int get() const { return value; }      // const: promises not to modify
+};
+
+int main()
+{
+    Counter c;          // value is 0
+    c.increment();
+    c.increment();
+    std::println(&quot;{}&quot;, c.get());
+}
+</code></pre>
+<p><code>c.increment()</code> is, under the hood, <code>Counter::increment(&amp;c)</code>. The hidden
+pointer is called <strong><code>this</code></strong>: inside a member function, <code>value</code> means
+<code>this-&gt;value</code>. That's all the magic there is.</p>
+<p>The <code>const</code> after <code>get()</code> is important: it means "this function doesn't
+modify the object", so you can call it on a <code>const Counter</code>. Mark every
+member function that doesn't modify state <code>const</code>. If you forget, you'll find
+out when you pass your object by <code>const &amp;</code> and can't call anything.</p>
+<h2>Access control: <code>private</code> and <code>public</code></h2>
+<pre><code class="language-cpp">#include &lt;print&gt;
+#include &lt;stdexcept&gt;
+#include &lt;vector&gt;
+
+class Stack {
+public:
+    void push(int x) { data_.push_back(x); }
+    int pop()
+    {
+        if (data_.empty()) throw std::out_of_range(&quot;pop on empty stack&quot;);
+        int x = data_.back();
+        data_.pop_back();
+        return x;
+    }
+    bool empty() const { return data_.empty(); }
+    std::size_t size() const { return data_.size(); }
+
+private:
+    std::vector&lt;int&gt; data_;     // nobody outside can touch this
+};
+
+int main()
+{
+    Stack s;
+    s.push(1); s.push(2);
+    std::println(&quot;{} {}&quot;, s.pop(), s.size());
+    // s.data_.clear();   // ERROR: 'data_' is private
+}
+</code></pre>
+<p><code>class</code> and <code>struct</code> are <em>the same thing</em> in C++ except for the default:
+<code>struct</code> members are public by default, <code>class</code> members private. Convention:
+<code>struct</code> for plain bundles of data with no rules, <code>class</code> when there's an
+<strong>invariant</strong> to protect. (The trailing underscore on <code>data_</code> is a common
+naming convention for private members; pick one style and stick to it.)</p>
+<h2>Invariants: the actual point</h2>
+<p>An <strong>invariant</strong> is something that's always true about a valid object:
+"<code>len &lt;= cap</code>", "the fraction is in lowest terms", "the denominator is never
+zero". In C, anyone can break your invariant by poking a field. With private
+members, <em>only your member functions can</em>, so you only have to check them.</p>
+<p>That's the whole philosophy of classes in one sentence: <strong>make invalid states
+impossible to reach from outside.</strong></p>
+<h2>Constructors</h2>
+<p>A constructor is a member function with the class's name and no return type.
+It runs when the object is created, and its job is to establish the invariant:</p>
+<pre><code class="language-cpp">#include &lt;numeric&gt;
+#include &lt;print&gt;
+#include &lt;stdexcept&gt;
+
+class Fraction {
+public:
+    Fraction(long num, long den) : num_{num}, den_{den}   // member init list
+    {
+        if (den_ == 0) throw std::invalid_argument(&quot;zero denominator&quot;);
+        normalize();
+    }
+    explicit Fraction(long whole) : Fraction(whole, 1) {} // delegating ctor
+
+    long num() const { return num_; }
+    long den() const { return den_; }
+
+private:
+    void normalize()
+    {
+        if (den_ &lt; 0) { num_ = -num_; den_ = -den_; }
+        long g = std::gcd(num_, den_);
+        if (g != 0) { num_ /= g; den_ /= g; }
+    }
+    long num_, den_;
+};
+
+int main()
+{
+    Fraction f{6, -8};
+    std::println(&quot;{}/{}&quot;, f.num(), f.den());   // -3/4
+}
+</code></pre>
+<p>The bit after the colon — <code>: num_{num}, den_{den}</code> — is the <strong>member
+initializer list</strong>. Members are initialized there, before the body runs. Use
+it always; assigning in the body works but initializes twice.</p>
+<div class="watch">
+<p>Members are initialized in the order they're <strong>declared in the class</strong>, not
+the order you write them in the init list. If <code>den_</code> were declared before
+<code>num_</code> and its initializer used <code>num_</code>, you'd read garbage. <code>-Wall</code> warns
+(<code>-Wreorder</code>). Keep the two orders the same.</p>
+</div>
+<p><strong><code>explicit</code></strong> on a one-argument constructor stops sneaky implicit
+conversions. Without it, a function taking <code>Fraction</code> would silently accept
+<code>5</code>. Make single-argument constructors <code>explicit</code> unless you specifically want
+the conversion.</p>
+<h2>Static members and free functions</h2>
+<p><code>static</code> members belong to the class, not to any object — like a global
+with a namespace:</p>
+<pre><code class="language-cpp">class Id {
+public:
+    static int next() { return counter_++; }
+private:
+    static inline int counter_ = 0;
+};
+</code></pre>
+<p>And not everything needs to be a member. If a function can be written using
+only the public interface, make it a free function in the same namespace.
+Fewer members touching private data = fewer places invariants can break.</p>
+<h2>Header and source split</h2>
+<p>For real projects, the class definition goes in <code>fraction.hpp</code> and member
+function bodies in <code>fraction.cpp</code>:</p>
+<pre><code class="language-cpp">// fraction.hpp
+#pragma once
+class Fraction {
+public:
+    Fraction(long num, long den);
+    long num() const;
+private:
+    long num_, den_;
+};
+
+// fraction.cpp
+#include &quot;fraction.hpp&quot;
+Fraction::Fraction(long num, long den) : num_{num}, den_{den} { /* ... */ }
+long Fraction::num() const { return num_; }
+</code></pre>
+<p><code>#pragma once</code> is the universally supported replacement for include guards.
+Functions defined <em>inside</em> the class body are implicitly <code>inline</code> and may live
+in the header.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Remove <code>const</code> from <code>Counter::get()</code>, then call it on a <code>const Counter c2;</code>. Read the error.</li>
+<li>Make a <code>class</code> with no <code>public:</code> and try to call anything. Then switch to <code>struct</code>.</li>
+<li>Write the reordered-initializer bug on purpose and find the <code>-Wreorder</code> warning.</li>
+<li>Write a function <code>void show(Fraction f)</code> and call <code>show(5)</code> with and without <code>explicit</code> on the one-arg constructor.</li>
+<li>Print <code>sizeof(Counter)</code> and <code>sizeof(Stack)</code>. Methods take no space — why?</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write <code>class BankAccount</code> with deposit/withdraw/balance. Invariant: balance never negative; withdraw fails (returns <code>false</code>) instead of going negative. Keep a <code>std::vector</code> of transactions and a <code>history()</code> printer.</li>
+<li>Write <code>class Temperature</code> storing Kelvin internally with named constructors <code>static Temperature from_celsius(double)</code> and <code>from_fahrenheit(double)</code>. Reject below absolute zero.</li>
+<li>Write <code>class Matrix</code> (rows × cols, <code>std::vector&lt;double&gt;</code> storage, row-major) with <code>at(r, c)</code>, <code>rows()</code>, <code>cols()</code>, <code>transpose()</code>, and <code>multiply(const Matrix&amp;)</code> that throws on dimension mismatch.</li>
+<li>Split exercise 3 into <code>matrix.hpp</code>/<code>matrix.cpp</code>/<code>main.cpp</code> and build with one g++ command, then with a Makefile.</li>
+<li>Write <code>class Grid</code> for Conway's Game of Life with <code>step()</code> and <code>print()</code>; the edges wrap (torus). Run a glider for 20 generations.</li>
+</ol>
+<h3 class="project">⭐ Project: Rational — a number type with an invariant</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions now; operators are added in chapter 10.</li>
+<li><strong>Roadmap:</strong> Stage 1 "design from a spec" practice; the same object later gets operators (ch. 10) and becomes a template (ch. 11).</li>
+<li><strong>Teaches:</strong> invariants, constructors, <code>explicit</code>, <code>const</code> correctness, header/source split.</li>
+<li><strong>MVP:</strong></li>
+<li><code>class Rational</code> with <code>long long</code> numerator/denominator; always in lowest terms with a positive denominator; zero denominator throws <code>std::invalid_argument</code>.</li>
+<li>Member functions <code>add</code>, <code>sub</code>, <code>mul</code>, <code>div</code> returning new <code>Rational</code>s (no mutation), <code>to_double()</code>, <code>to_string()</code> (e.g. <code>"-3/4"</code>, <code>"2"</code>).</li>
+<li>Parse from <code>"3/4"</code>, <code>"-7"</code>, <code>" 10 / -4 "</code> via a <code>static Rational parse(std::string_view)</code>.</li>
+<li><strong>Extensions:</strong></li>
+<li>Overflow-safe multiplication: reduce cross terms with <code>gcd</code> before multiplying; detect overflow with <code>__builtin_mul_overflow</code> and throw.</li>
+<li><code>to_mixed()</code> → <code>"-1 1/4"</code>; <code>from_double(0.75, max_den)</code> via continued fractions.</li>
+<li><strong>Done when:</strong></li>
+<li>A <code>test.cpp</code> with 25+ <code>assert</code>s passes (<code>#include &lt;cassert&gt;</code>), covering signs, zero, normalization, parse errors.</li>
+<li>No public data members; every non-mutating member is <code>const</code>.</li>
+<li>README explains the invariant in one sentence and how each constructor enforces it.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="05-strings-vectors.html">← 5. Strings, string_view, Vectors, and Arrays</a><a href="index.html">Contents</a><a href="07-raii.html">7. RAII: Destructors and the End of Cleanup Code →</a></div>
+</body></html>

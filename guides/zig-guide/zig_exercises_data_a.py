@@ -160,7 +160,7 @@ DATA = {
  "title": "Arrays",
  "drills": [
   "Fixed arrays: <code>var a = [_]i32{1, 2, 3};</code> — length is comptime-known (<code>a.len</code> is a comptime_int), bounds are checked in safe modes. Trigger the bounds panic on purpose (<code>a[10]</code>) and read it; then compile <code>-O ReleaseFast</code> and discuss what 'no checks' means. The C OOB lesson, but opt-in.",
-  "Init patterns: <code>[_]i32{0} ** 10</code> (repeat), <code>undefined</code>, <code>.{}</code> empty. Show <code>[_]u8{0} ** 16</code> is the Zig idiom for C's <code>char buf[16] = {0}</code>.",
+  "Init patterns: <code>const a: [10]i32 = @splat(0);</code> (fill: the old <code>[_]i32{0} ** 10</code> repetition operator was removed in 0.17), <code>undefined</code>, <code>.{}</code> empty. Show <code>var buf: [16]u8 = @splat(0);</code> is the Zig idiom for C's <code>char buf[16] = {0}</code>.",
   "Multidimensional: <code>var m = [_][3]i32{.{1,2,3}, .{4,5,6}};</code> — rectangular only (arrays of arrays). Index <code>m[r][c]</code> like C; row count via <code>m.len</code>, column count via <code>m[0].len</code>.",
  ],
  "exercises": [

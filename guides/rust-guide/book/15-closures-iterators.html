@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>15. Closures and Iterators — Beej-Style Guide to Rust</title>
+<style>
+html { color:#1a1a1a; background:#fdfdfd; }
+body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
+h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
+h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
+h3 { margin-top:1.6em; }
+code { background:#f2efe8; padding:0 .3em; border-radius:3px;
+       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
+pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
+      border-radius:6px; font-size:.86em; line-height:1.42; }
+pre code { background:none; color:inherit; padding:0; font-size:1em; }
+pre.err { border-left:6px solid #c0392b; }
+pre.err::before { content:"✗ does not compile — on purpose"; display:block;
+      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
+table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
+th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
+th { background:#f0f0f0; }
+a { color:#a0522d; }
+blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
+.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
+.why { background:#f8ece6; border-left:4px solid #b7410e; }
+.watch { background:#fdeaea; border-left:4px solid #c0392b; }
+.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
+.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
+.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
+.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
+.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
+.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
+.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
+       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
+.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
+.nav a { text-decoration:none; }
+.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
+.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
+      background:linear-gradient(#f8ece6, #fff 6em); }
+.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
+.ex h3 { margin-bottom:.3em; }
+.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
+.ex li { margin:.25em 0; }
+.toc li { margin:.35em 0; }
+.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
+.meta { color:#666; font-size:.9em; }
+</style></head><body>
+<div class="nav"><a href="14-lifetimes.html">← 14. Lifetimes</a><a href="index.html">Contents</a><a href="16-smart-pointers.html">16. Smart Pointers: Box, Rc, RefCell, and Friends →</a></div>
+<p class="crumb">Beej-Style Guide to Rust · Chapter 15</p>
+<h1>15. Closures and Iterators</h1>
+<p>You've been seeing <code>|x| x * 2</code> and <code>.iter().map(...)</code> for a few chapters.
+This chapter explains them properly. Iterators are where Rust code starts to
+look different from C: instead of index loops you build pipelines, and they
+compile to the same tight loops you'd write by hand.</p>
+<h2>Closures</h2>
+<pre><code class="language-rust">fn main() {
+    let add = |a: i32, b: i32| a + b;          // types often inferred
+    let square = |x: i32| x * x;
+    println!(&quot;{} {}&quot;, add(2, 3), square(9));
+
+    let threshold = 50;
+    let above = |s: &amp;i32| *s &gt;= threshold;     // captures threshold by reference
+    let scores = vec![12, 80, 50, 49, 97];
+    println!(&quot;{}&quot;, scores.iter().filter(|s| above(s)).count());
+
+    let mut calls = 0;
+    let mut tick = || calls += 1;              // captures calls mutably
+    tick(); tick();
+    println!(&quot;{calls}&quot;);
+
+    let name = String::from(&quot;ada&quot;);
+    let greet = move || println!(&quot;hi {name}&quot;); // `move`: takes ownership of name
+    greet();
+    // println!(&quot;{name}&quot;);                     // error: name moved into the closure
+}
+</code></pre>
+<p>A closure is an anonymous struct holding its captured variables, plus a call
+method. Same as C++ lambdas. Captures are inferred from use: borrow if you
+only read, mutable borrow if you modify, move if you consume. Put <code>move</code> in
+front to force ownership. You need that when the closure outlives the
+current scope (threads, returned closures).</p>
+<h3>The three closure traits</h3>
+<table>
+<thead>
+<tr>
+<th>Trait</th>
+<th>Can be called</th>
+<th>Captures used as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Fn</code></td>
+<td>many times, concurrently</td>
+<td><code>&amp;</code></td>
+</tr>
+<tr>
+<td><code>FnMut</code></td>
+<td>many times, exclusively</td>
+<td><code>&amp;mut</code></td>
+</tr>
+<tr>
+<td><code>FnOnce</code></td>
+<td>once</td>
+<td>by value (consumed)</td>
+</tr>
+</tbody>
+</table>
+<p>Functions that accept closures say which they need:
+<code>fn apply&lt;F: Fn(i32) -&gt; i32&gt;(f: F)</code>, or <code>impl FnMut()</code>. Plain <code>fn</code> items
+work too. <code>fn(i32) -&gt; i32</code> is a function-pointer type, like C's.</p>
+<h2>Iterators</h2>
+<p>An iterator is anything that implements:</p>
+<pre><code class="language-rust">trait Iterator {
+    type Item;
+    fn next(&amp;mut self) -&gt; Option&lt;Self::Item&gt;;
+    // ...and ~75 provided methods built on top of next()
+}
+</code></pre>
+<p><code>for x in thing</code> calls <code>next()</code> until it returns <code>None</code>. Three ways to get
+one from a collection, matching the three ownership modes:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Yields</th>
+<th>Collection afterwards</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>v.iter()</code></td>
+<td><code>&amp;T</code></td>
+<td>unchanged</td>
+</tr>
+<tr>
+<td><code>v.iter_mut()</code></td>
+<td><code>&amp;mut T</code></td>
+<td>modified in place</td>
+</tr>
+<tr>
+<td><code>v.into_iter()</code></td>
+<td><code>T</code></td>
+<td>consumed</td>
+</tr>
+</tbody>
+</table>
+<h2>Adapters and consumers</h2>
+<pre><code class="language-rust">use std::collections::HashMap;
+
+fn main() {
+    let words = [&quot;apple&quot;, &quot;Bob&quot;, &quot;cat&quot;, &quot;Dodo&quot;, &quot;eel&quot;, &quot;fig&quot;, &quot;Gnu&quot;];
+
+    let caps: Vec&lt;String&gt; = words.iter()
+        .filter(|w| w.chars().next().is_some_and(|c| c.is_uppercase()))
+        .map(|w| w.to_lowercase())
+        .collect();
+    println!(&quot;{caps:?}&quot;);
+
+    let total_len: usize = words.iter().map(|w| w.len()).sum();
+    let longest = words.iter().max_by_key(|w| w.len());
+    let pos = words.iter().position(|&amp;w| w == &quot;cat&quot;);
+    println!(&quot;{total_len} {longest:?} {pos:?}&quot;);
+
+    let by_len: HashMap&lt;usize, Vec&lt;&amp;str&gt;&gt; = words.iter().fold(HashMap::new(), |mut m, &amp;w| {
+        m.entry(w.len()).or_insert_with(Vec::new).push(w);
+        m
+    });
+    println!(&quot;{:?}&quot;, by_len.get(&amp;3));
+
+    for (i, pair) in words.windows(2).enumerate().take(2) {
+        println!(&quot;{i}: {pair:?}&quot;);
+    }
+    let squares: Vec&lt;u64&gt; = (1..=10).map(|x| x * x).filter(|x| x % 2 == 1).collect();
+    let zipped: Vec&lt;(i32, char)&gt; = [1, 2, 3].into_iter().zip(&quot;abc&quot;.chars()).collect();
+    println!(&quot;{squares:?} {zipped:?}&quot;);
+}
+</code></pre>
+<p><strong>Adapters</strong> (<code>map</code>, <code>filter</code>, <code>enumerate</code>, <code>zip</code>, <code>take</code>, <code>skip</code>,
+<code>chain</code>, <code>flat_map</code>, <code>rev</code>, <code>peekable</code>, <code>step_by</code>, <code>take_while</code>, <code>scan</code>,
+<code>windows</code>/<code>chunks</code> on slices) are <strong>lazy</strong>. They just wrap the iterator.
+Nothing runs until a <strong>consumer</strong> (<code>collect</code>, <code>sum</code>, <code>count</code>, <code>fold</code>, <code>max</code>,
+<code>min_by_key</code>, <code>any</code>, <code>all</code>, <code>find</code>, <code>position</code>, <code>for_each</code>, or a <code>for</code> loop)
+pulls items through.</p>
+<p><code>collect()</code> can build almost any collection: <code>Vec</code>, <code>String</code>, <code>HashMap</code>,
+<code>HashSet</code>. It even turns an iterator of <code>Result&lt;T, E&gt;</code> into
+<code>Result&lt;Vec&lt;T&gt;, E&gt;</code>, stopping at the first error. That's very handy for
+parsing many lines.</p>
+<div class="why">
+<p>Is this slower than an index loop? No. After optimization, an iterator chain
+like the ones above usually compiles to the same machine code as a
+hand-written loop, often better, because bounds checks disappear when the
+compiler can see the iteration stays in range. Write the clear version and
+check <code>--release</code> assembly if you doubt it. That's Rust's version of C++'s
+zero-cost abstraction.</p>
+</div>
+<h2>Writing your own iterator</h2>
+<pre><code class="language-rust">struct Fib { a: u64, b: u64 }
+
+impl Iterator for Fib {
+    type Item = u64;
+    fn next(&amp;mut self) -&gt; Option&lt;u64&gt; {
+        let r = self.a;
+        let next = self.a.checked_add(self.b)?;   // stop on overflow
+        self.a = self.b;
+        self.b = next;
+        Some(r)
+    }
+}
+
+fn main() {
+    let fib = Fib { a: 0, b: 1 };
+    let even_sum: u64 = fib.take_while(|&amp;x| x &lt; 4_000_000).filter(|x| x % 2 == 0).sum();
+    println!(&quot;{even_sum}&quot;);
+    println!(&quot;{}&quot;, Fib { a: 0, b: 1 }.count());   // how many fit in u64
+}
+</code></pre>
+<p>Implement <code>next</code>, and you get all the adapters for free. That's a provided
+method on a trait, from chapter 12, doing the work.</p>
+<h2>Returning closures and iterators</h2>
+<pre><code class="language-rust">fn make_adder(n: i32) -&gt; impl Fn(i32) -&gt; i32 { move |x| x + n }
+fn evens(limit: u32) -&gt; impl Iterator&lt;Item = u32&gt; { (0..limit).filter(|x| x % 2 == 0) }
+fn boxed_ops() -&gt; Vec&lt;Box&lt;dyn Fn(f64) -&gt; f64&gt;&gt; { vec![Box::new(|x| x * 2.0), Box::new(f64::sqrt)] }
+</code></pre>
+<p><code>impl Trait</code> in return position means "some concrete type, I won't name it",
+which is how you return closures and iterator chains whose real types are
+unnameable. Use <code>Box&lt;dyn Fn&gt;</code> when you need different closures in one
+collection.</p>
+<section class="ex">
+<h2>Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Write a closure that moves a <code>String</code> in and call it twice. Then make it <code>FnOnce</code> by returning the string, and call it twice. Read the error.</li>
+<li>Build an iterator chain without a consumer and observe the "unused" warning (iterators are lazy and <code>#[must_use]</code>).</li>
+<li>Parse <code>"1 2 x 4"</code> with <code>.split_whitespace().map(str::parse::&lt;i32&gt;).collect::&lt;Result&lt;Vec&lt;_&gt;, _&gt;&gt;()</code>. Then remove the <code>x</code>.</li>
+<li>Write <code>(1..=n).product::&lt;u64&gt;()</code> for factorial and find where it overflows with <code>try_fold</code> and <code>checked_mul</code>.</li>
+<li>Implement <code>Iterator</code> for a countdown struct and use <code>.rev()</code> on it. Why doesn't that work? (Hint: <code>DoubleEndedIterator</code>.)</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Rewrite three index-based loops from earlier chapters as iterator chains. Did any get worse?</li>
+<li><code>fn top_k_words(text: &amp;str, k: usize) -&gt; Vec&lt;(&amp;str, usize)&gt;</code> as a single expression chain plus one <code>HashMap</code>.</li>
+<li>A <code>struct Primes</code> iterator using an incremental sieve; print the 10,001st prime.</li>
+<li>Implement <code>my_map</code>, <code>my_filter</code> and <code>my_take</code> as your own adapter structs wrapping another iterator, and chain them.</li>
+<li>Read <code>/usr/share/dict/words</code> (or any word list) and use iterators to find the longest word made only of letters from the first row of a keyboard ("qwertyuiop").</li>
+</ol>
+<h3 class="project">⭐ Project: lsys — L-system fractals to SVG</h3>
+<ul>
+<li><strong>Time:</strong> 1 week.</li>
+<li><strong>Roadmap:</strong> Stage 3 fun track, simulation/graphics interest spine; small code, beautiful output, rare on CVs. Uses the plotter's <code>SvgCanvas</code> from chapter 12 if you want.</li>
+<li><strong>Teaches:</strong> iterators that produce iterators (<code>flat_map</code>), closures as rewrite rules, lazy generation of huge strings, turtle graphics.</li>
+<li><strong>MVP:</strong></li>
+<li>Parse a rules file: axiom, rules like <code>F -&gt; F+F-F-F+F</code>, angle, iterations.</li>
+<li>Expand lazily: generation n is an iterator over <code>char</code>s produced by <code>flat_map</code> over generation n−1. Never materialize a gigabyte string. Measure peak memory.</li>
+<li>Turtle interpreter (<code>F</code> draw forward, <code>f</code> move, <code>+</code>/<code>-</code> turn, <code>[</code>/<code>]</code> push/pop state) producing line segments, auto-scaled into an SVG.</li>
+<li>Ship at least 6 presets: Koch snowflake, Sierpinski triangle, dragon curve, Hilbert curve, a fractal plant, Penrose tiling.</li>
+<li><strong>Extensions:</strong></li>
+<li>Stochastic rules (<code>F -&gt; 0.5: F[+F]F | 0.5: F[-F]F</code>) and parametric L-systems.</li>
+<li>Animated growth: an SVG/GIF sequence over generations.</li>
+<li>3D turtle (<code>&amp;</code>, <code>^</code>, <code>\</code>, <code>/</code>) rendered with a tiny perspective projection.</li>
+<li><strong>Done when:</strong> generation 12 of the dragon curve renders with flat memory; README gallery of all presets with their rule files.</li>
+</ul>
+</section>
+
+<div class="nav bottom"><a href="14-lifetimes.html">← 14. Lifetimes</a><a href="index.html">Contents</a><a href="16-smart-pointers.html">16. Smart Pointers: Box, Rc, RefCell, and Friends →</a></div>
+</body></html>
