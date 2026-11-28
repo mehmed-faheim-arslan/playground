@@ -171,7 +171,7 @@ of its own. Learn threads first (this chapter), build Redis-lite with threads
 4. Dining philosophers with `Mutex`es; show the deadlock, then fix it with lock ordering.
 5. A `struct ThreadPool` with a fixed number of workers pulling `Box<dyn FnOnce() + Send>` jobs from a shared channel (`Arc<Mutex<Receiver>>`), and a `Drop` that shuts down cleanly. (The Rust Book's final chapter builds one; build yours first, then compare.)
 
-### ⭐ Project: pgrep-rs — parallel grep (roadmap gap drawer)
+### ⭐ Project: pgrep-rs, parallel grep (roadmap gap drawer)
 
 - **Time:** 2 weeks.
 - **Roadmap:** §12.2 "Threads: thread pool / parallel grep". Ownership + concurrency together is exactly where the roadmap says Rust's payoff is strongest.

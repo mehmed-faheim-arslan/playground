@@ -143,10 +143,10 @@ learn Zig by porting.
 4. Link raylib (C library) via `build.zig` (system library with `mod.linkSystemLibrary("raylib", .{})`, or a dependency) and open a window.
 5. Write a Zig library with an `export` C API (opaque handle, create/destroy/operate functions) and use it from a C test program.
 
-### ⭐ Project: port bridge — your C project, converted to Zig file by file
+### ⭐ Project: port bridge, your C project, converted to Zig file by file
 
 - **Time:** 2–4 weeks.
-- **Roadmap:** §3 "Zig — learn it by porting a finished C project ... migration is incremental"; works with any finished C project from the C bundle (hexview, Huffman #7, json #10, or the CHIP-8 core #11).
+- **Roadmap:** §3 (learn Zig by porting a finished C project; migration is incremental); works with any finished C project from the C bundle (hexview, Huffman #7, json #10, or the CHIP-8 core #11).
 - **Teaches:** `addCSourceFiles`, `addTranslateC`, `export`, mixed-language testing, idiomatic API redesign.
 - **MVP:**
   - Step 1: the unchanged C project builds and passes its tests through `build.zig`.

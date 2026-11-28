@@ -182,7 +182,7 @@ collection.
 4. Implement `my_map`, `my_filter` and `my_take` as your own adapter structs wrapping another iterator, and chain them.
 5. Read `/usr/share/dict/words` (or any word list) and use iterators to find the longest word made only of letters from the first row of a keyboard ("qwertyuiop").
 
-### ⭐ Project: lsys — L-system fractals to SVG
+### ⭐ Project: lsys, L-system fractals to SVG
 
 - **Time:** 1 week.
 - **Roadmap:** Stage 3 fun track, simulation/graphics interest spine; small code, beautiful output, rare on CVs. Uses the plotter's `SvgCanvas` from chapter 12 if you want.

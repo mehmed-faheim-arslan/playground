@@ -210,7 +210,7 @@ corruption, and "generational indices" catch even that.
 4. A graph as an index arena with BFS, DFS, cycle detection and topological sort.
 5. Implement a memoizing struct with `RefCell<HashMap<u64, u64>>` and a `&self` method `fib(n)`.
 
-### ⭐ Project: vfs — an in-memory filesystem shell
+### ⭐ Project: vfs, an in-memory filesystem shell
 
 - **Time:** 1–2 weeks.
 - **Roadmap:** Stage 2→3 systems toy (roadmap interest map: "filesystem"); exactly the ownership puzzle that teaches when to use `Rc`/`Weak` and when to switch to an arena.

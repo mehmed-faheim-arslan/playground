@@ -213,7 +213,7 @@ std's "magic" is ordinary comptime code.
 4. A generic `debugPrint(value: anytype)` that prints any struct's fields as `name=value` using `inline for` over `@typeInfo(T).@"struct".field_names` and `field_types` (look up `@field(value, name)` to read each field).
 5. A `fn EnumMap(comptime E: type, comptime V: type) type` backed by an array indexed by `@intFromEnum`. Compare with `std.EnumArray`.
 
-### ⭐ Project: vec — a generic growable array, and comptime tables
+### ⭐ Project: vec, a generic growable array, and comptime tables
 
 - **Time:** 1 week.
 - **Roadmap:** Zig ladder "comptime → vec" (`../README.md`), the generic version of roadmap #5 dslab's dynamic array; then compare with `std.ArrayList`.

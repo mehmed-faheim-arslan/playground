@@ -1,6 +1,6 @@
 # Files, Streams, and `std::filesystem`
 
-You can keep using `fopen`/`fread` — they're in `<cstdio>`, and wrapped in a
+You can keep using `fopen`/`fread`. They're in `<cstdio>`, and wrapped in a
 `unique_ptr` (chapter 9) they're perfectly good C++. But C++ has its own I/O
 library, iostreams, which you'll see everywhere, plus `std::filesystem` for
 everything that `opendir`/`stat` used to do.
@@ -19,7 +19,7 @@ int main()
         if (!out) { std::println(stderr, "cannot write"); return 1; }
         out << "first line\n" << "second " << 42 << '\n';
         std::println(out, "third line, formatted: {:.2f}", 3.14159);   // C++23
-    }                                             // closed here — RAII
+    }                                             // closed here (RAII)
 
     std::ifstream in{"notes.txt"};
     if (!in) { std::println(stderr, "cannot read"); return 1; }
@@ -32,7 +32,7 @@ int main()
 
 Streams are RAII objects (no `close` needed) and convert to `false` when the
 last operation failed. The read-loop idiom is `while (std::getline(in,
-line))` — exactly like checking `fgets` for NULL.
+line))`, the equivalent of checking `fgets` for NULL.
 
 ## Reading a whole file
 
@@ -90,7 +90,7 @@ read bytes and assemble fields explicitly: `uint32_t v = b[0] | b[1] << 8 |
 
 ## String streams
 
-`std::istringstream` lets you use `>>` on a string — handy for quick parsing:
+`std::istringstream` lets you use `>>` on a string, which is handy for quick parsing:
 
 ```cpp-frag
 std::istringstream ss{"10 20 30"};
@@ -137,8 +137,8 @@ int main(int argc, char **argv)
 
 **Two error modes:** most functions throw `fs::filesystem_error` by default,
 or take a trailing `std::error_code &` and report through it instead. When
-walking a real file system — where permission errors and files vanishing
-mid-walk are *normal* — use the `error_code` overloads.
+walking a real file system, where permission errors and files vanishing
+mid-walk are *normal*, use the `error_code` overloads.
 
 ## Command-line arguments, properly
 
@@ -158,7 +158,7 @@ reuse it.
 ### Drills
 
 - Write a file, then read it back line by line with numbering (the example above). Then make the file unwritable (`chmod -w`) and check your error message.
-- Count lines, words, bytes of a file with `std::ifstream` — compare with `wc`.
+- Count lines, words, bytes of a file with `std::ifstream` and compare with `wc`.
 - Use `fs::path` to print the stem, extension, parent, and filename of `/usr/lib/libc.so.6`.
 - Walk your home directory with and without `skip_permission_denied` and `error_code`. What changes?
 - Read a 32-bit little-endian integer from a binary file byte by byte; check against `xxd`.
@@ -179,7 +179,7 @@ reuse it.
 - **MVP:**
   - `dupefind DIR...` finds files with identical content.
   - Stage 1: group by size (`unordered_map<uintmax_t, vector<path>>`); skip unique sizes.
-  - Stage 2: hash the first 4 KB of same-size files. Stage 3: full hash (FNV-1a 64 or your own CRC32 from chapter 12 — note collisions are possible; stage 4 byte-compare confirms).
+  - Stage 2: hash the first 4 KB of same-size files. Stage 3: full hash (FNV-1a 64 or your own CRC32 from chapter 12; collisions are possible, so stage 4 confirms with a byte comparison).
   - Output groups with sizes and total wasted space.
 - **Extensions:**
   - `--delete-dups` with an interactive confirm, or `--hardlink` to replace duplicates with hard links (test on a scratch directory!).

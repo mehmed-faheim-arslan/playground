@@ -152,7 +152,7 @@ at what was generated: `cargo build --release` then
 4. A generic `fn memoize<A: Hash + Eq + Clone, R: Clone>(f: impl Fn(A) -> R) -> impl FnMut(A) -> R`. (Closures are next chapter. Come back to this.)
 5. A min-heap `struct MinHeap<T: Ord>` from scratch on a `Vec<T>` with sift-up/sift-down; test against `BinaryHeap<Reverse<T>>`.
 
-### ⭐ Project: pathfind — generic graph search with A*
+### ⭐ Project: pathfind, generic graph search with A*
 
 - **Time:** 1 week.
 - **Roadmap:** Stage 2→3 algorithms; the generic search code works unchanged on mazes, puzzles (8-puzzle), and game maps, which is a nice demonstration of what generics buy you.

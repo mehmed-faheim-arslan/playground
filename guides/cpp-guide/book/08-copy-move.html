@@ -2,53 +2,70 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>8. Copy, Move, and the Rules of Zero, Three, and Five — Beej-Style Guide to Modern C++</title>
+<title>8. Copy, Move, and the Rules of Zero, Three, and Five | Modern C++ for C Programmers</title>
 <style>
-html { color:#1a1a1a; background:#fdfdfd; }
-body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
-       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
-h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
-h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
-h3 { margin-top:1.6em; }
-code { background:#f2efe8; padding:0 .3em; border-radius:3px;
-       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
-pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
-      border-radius:6px; font-size:.86em; line-height:1.42; }
-pre code { background:none; color:inherit; padding:0; font-size:1em; }
-pre.err { border-left:6px solid #c0392b; }
-pre.err::before { content:"✗ does not compile — on purpose"; display:block;
-      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
-table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
-th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
-th { background:#f0f0f0; }
-a { color:#a0522d; }
-blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
-.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
-.why { background:#e8f0f8; border-left:4px solid #00599c; }
-.watch { background:#fdeaea; border-left:4px solid #c0392b; }
-.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
-.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
-.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
-.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
-.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
-.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
-.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
-       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
-.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
-.nav a { text-decoration:none; }
-.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
-.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
-      background:linear-gradient(#e8f0f8, #fff 6em); }
-.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
-.ex h3 { margin-bottom:.3em; }
-.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
-.ex li { margin:.25em 0; }
-.toc li { margin:.35em 0; }
-.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
-.meta { color:#666; font-size:.9em; }
+:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
+        --accent:#2f6fb3; --warn:#b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
+          --warn:#ff7b72; }
+}
+* { box-sizing:border-box; }
+html { background:var(--bg); color:var(--fg); }
+body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
+       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+       -webkit-font-smoothing:antialiased; }
+h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
+h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
+h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
+h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
+p, ul, ol { margin:0 0 1rem; }
+li { margin:.2rem 0; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+strong { font-weight:600; }
+code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
+       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
+      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
+pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
+pre.err { border-left:3px solid var(--warn); }
+pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
+      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
+      text-transform:uppercase; color:var(--warn); }
+table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
+th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
+         border-bottom:1px solid var(--line); }
+th { font-weight:600; border-bottom-width:2px; }
+blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
+.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
+.why { border-left-color:var(--accent); }
+.watch { border-left-color:var(--warn); }
+.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
+      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.why::before { content:"Why it matters"; color:var(--accent); }
+.watch::before { content:"Caution"; color:var(--warn); }
+.tip::before { content:"Tip"; }
+.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
+.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
+       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.nav a { color:var(--muted); }
+.nav a:hover { color:var(--fg); }
+.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
+.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
+.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
+.ex h2 { margin-top:1rem; }
+.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
+.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
+                 padding-top:1.2rem; border-top:1px solid var(--line); }
+.toc { padding-left:1.6rem; }
+.toc li { margin:.45rem 0; }
+.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
+.meta { color:var(--muted); font-size:.92rem; }
 </style></head><body>
-<div class="nav"><a href="07-raii.html">← 7. RAII: Destructors and the End of Cleanup Code</a><a href="index.html">Contents</a><a href="09-smart-pointers.html">9. Smart Pointers: Ownership You Can See →</a></div>
-<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 8</p>
+<div class="nav"><a href="07-raii.html" title="7. RAII: Destructors and the End of Cleanup Code">← Chapter 7</a><a href="index.html">Contents</a><a href="09-smart-pointers.html" title="9. Smart Pointers: Ownership You Can See">Chapter 9 →</a></div>
+<p class="crumb">Modern C++ for C Programmers · Chapter 8</p>
 <h1>8. Copy, Move, and the Rules of Zero, Three, and Five</h1>
 <p>Last chapter's <code>File</code> class had two odd lines:</p>
 <pre><code class="language-cpp">File(const File &amp;) = delete;
@@ -62,11 +79,11 @@ contains a pointer to heap memory, now <em>two</em> structs point at the same bl
 and whoever frees it second has a double-free. You've hit this.</p>
 <p>C++ lets a class <em>define</em> what copying means, through two special members:</p>
 <ul>
-<li><strong>copy constructor</strong> <code>T(const T &amp;other)</code> — making a new object from an existing one,</li>
-<li><strong>copy assignment</strong> <code>T &amp;operator=(const T &amp;other)</code> — overwriting an existing object.</li>
+<li><strong>copy constructor</strong> <code>T(const T &amp;other)</code>: making a new object from an existing one,</li>
+<li><strong>copy assignment</strong> <code>T &amp;operator=(const T &amp;other)</code>: overwriting an existing object.</li>
 </ul>
 <p>If you don't write them, the compiler generates them: memberwise copy. For a
-class whose members are <code>std::string</code> and <code>std::vector</code>, that's perfect —
+class whose members are <code>std::string</code> and <code>std::vector</code>, that's correct:
 each member deep-copies itself. For a class holding a raw owning pointer,
 it's the C double-free bug again.</p>
 <h2>Let's write one by hand: a tiny buffer</h2>
@@ -88,7 +105,7 @@ public:
     Buffer &amp;operator=(const Buffer &amp;o)
     {
         if (this != &amp;o) {
-            Buffer tmp{o};          // copy first (may throw — we're unharmed)
+            Buffer tmp{o};          // copy first (if this throws, *this is untouched)
             swap(tmp);              // then swap; tmp's destructor frees our old block
         }
         return *this;
@@ -124,11 +141,11 @@ int main()
 }
 </code></pre>
 <p>(<code>new int[n]{}</code> / <code>delete[]</code> are C++'s <code>calloc</code>/<code>free</code>. You'll basically never
-write them outside of exercises like this one — that's what the next chapter
+write them outside of exercises like this one; the next chapter
 is for.)</p>
 <h2>Moves: "you're about to die anyway, give me your stuff"</h2>
 <p>Look at the move constructor: <code>Buffer(Buffer &amp;&amp;o)</code>. The <code>&amp;&amp;</code> is an <strong>rvalue
-reference</strong> — a reference to an object that's about to go away (a temporary,
+reference</strong>: a reference to an object that's about to go away (a temporary,
 or something you explicitly gave up with <code>std::move</code>). Since it's going away,
 we don't need to copy its heap block: we <em>steal the pointer</em> and set the
 source's pointer to null so its destructor frees nothing.</p>
@@ -138,10 +155,10 @@ temporary string doesn't copy the characters, and why sorting a vector of
 strings is fast.</p>
 <div class="watch">
 <p><strong><code>std::move</code> doesn't move anything.</strong> It's a cast that says "treat this as
-an rvalue — I'm done with it". The actual stealing happens in the move
+an rvalue; I'm done with it". The actual stealing happens in the move
 constructor that then gets picked. After <code>std::move(x)</code>, <code>x</code> is in a "valid
 but unspecified" state: you may assign to it or destroy it, but don't read it.
-Using a moved-from object is a classic C++ bug — and one Rust makes a
+Using a moved-from object is a classic C++ bug, and one Rust makes a
 compile error. Remember that when you get there.</p>
 </div>
 <h2>The rule of zero, three, and five</h2>
@@ -189,7 +206,7 @@ out of them with the rule of zero.</p>
 </tbody>
 </table>
 <p>So <code>File</code> from last chapter should get move operations: a file handle can't
-be meaningfully duplicated, but ownership of it can be handed off — e.g.
+be meaningfully duplicated, but ownership of it can be handed off, for example
 returning a <code>File</code> from a factory function.</p>
 <h2>Pass by value, then move</h2>
 <p>Remember the chapter 4 table row "function will keep its own copy anyway → by
@@ -212,7 +229,7 @@ constructors that store their arguments.</p>
 <ul>
 <li>Add <code>std::println</code> to each special member of <code>Buffer</code> and run: <code>Buffer b = a;</code>, <code>b = a;</code>, <code>Buffer c = std::move(a);</code>, <code>c = Buffer{8};</code>, returning a <code>Buffer</code> from a function. Which ran? Any surprises (copy elision)?</li>
 <li>Remove the copy constructor from <code>Buffer</code> (keep the destructor) and run <code>Buffer b = a;</code> under ASan. Read the double-free report.</li>
-<li>Read a moved-from <code>std::string</code> and print it. What do you get? (Unspecified — usually empty. Don't rely on it.)</li>
+<li>Read a moved-from <code>std::string</code> and print it. What do you get? (Unspecified, usually empty. Don't rely on it.)</li>
 <li>Mark the move constructor not-<code>noexcept</code> and push 10 <code>Buffer</code>s into a <code>std::vector&lt;Buffer&gt;</code>, printing which special members run on reallocation. Now restore <code>noexcept</code>. Why does <code>vector</code> care?</li>
 <li>Give <code>File</code> from chapter 7 a move constructor and move assignment.</li>
 </ul>
@@ -224,25 +241,31 @@ constructors that store their arguments.</p>
 <li>Measure: push 1,000,000 <code>std::string</code>s of length 100 into a vector with <code>push_back(s)</code> vs <code>push_back(std::move(s))</code> vs <code>emplace_back(...)</code>. Report times.</li>
 <li>Write the copy-and-swap assignment for <code>String</code> and explain in a comment why it's exception-safe.</li>
 </ol>
-<h3 class="project">⭐ Project: Vec — your C dynarray, rebuilt in C++</h3>
+<h3 class="project">Project: Vec, your C dynarray rebuilt in C++</h3>
 <ul>
 <li><strong>Time:</strong> 1 week.</li>
 <li><strong>Roadmap:</strong> #5 Data-structures lab (§12 Stage 2), C++ edition. In chapter 11 it becomes <code>Vec&lt;T&gt;</code>.</li>
 <li><strong>Teaches:</strong> rule of five, exception safety, growth strategy, raw memory.</li>
-<li><strong>MVP:</strong></li>
+<li><strong>MVP:</strong><ul>
 <li><code>class IntVec</code>: <code>push_back</code>, <code>pop_back</code>, <code>operator[]</code>, <code>at</code> (throws), <code>size</code>, <code>capacity</code>, <code>reserve</code>, <code>clear</code>, <code>begin()</code>/<code>end()</code> returning <code>int*</code> so range-for works.</li>
 <li>All five special members; move operations <code>noexcept</code>; copy uses copy-and-swap.</li>
-<li>Growth factor documented in README (2× vs 1.5× — look up why folly picked 1.5×).</li>
-<li><strong>Extensions:</strong></li>
+<li>Growth factor documented in README (2× vs 1.5×; look up why folly picked 1.5×).</li>
+</ul>
+</li>
+<li><strong>Extensions:</strong><ul>
 <li><code>insert(pos, value)</code> and <code>erase(pos)</code> with correct element shifting.</li>
 <li><code>shrink_to_fit()</code>; comparison <code>operator==</code>.</li>
 <li>Benchmark against <code>std::vector&lt;int&gt;</code> for 10M pushes with and without <code>reserve</code>.</li>
-<li><strong>Done when:</strong></li>
+</ul>
+</li>
+<li><strong>Done when:</strong><ul>
 <li>40+ asserts (incl. self-assignment, move-from then reuse via assignment, copying an empty vec) pass under ASan/UBSan.</li>
 <li>Valgrind or ASan reports zero leaks.</li>
 <li>README: diagram of size/capacity, growth factor, benchmark table.</li>
 </ul>
+</li>
+</ul>
 </section>
 
-<div class="nav bottom"><a href="07-raii.html">← 7. RAII: Destructors and the End of Cleanup Code</a><a href="index.html">Contents</a><a href="09-smart-pointers.html">9. Smart Pointers: Ownership You Can See →</a></div>
+<div class="nav bottom"><a href="07-raii.html" title="7. RAII: Destructors and the End of Cleanup Code">← Chapter 7</a><a href="index.html">Contents</a><a href="09-smart-pointers.html" title="9. Smart Pointers: Ownership You Can See">Chapter 9 →</a></div>
 </body></html>

@@ -2,53 +2,70 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>4. References, Functions, and Overloading — Beej-Style Guide to Modern C++</title>
+<title>4. References, Functions, and Overloading | Modern C++ for C Programmers</title>
 <style>
-html { color:#1a1a1a; background:#fdfdfd; }
-body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
-       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
-h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
-h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
-h3 { margin-top:1.6em; }
-code { background:#f2efe8; padding:0 .3em; border-radius:3px;
-       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
-pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
-      border-radius:6px; font-size:.86em; line-height:1.42; }
-pre code { background:none; color:inherit; padding:0; font-size:1em; }
-pre.err { border-left:6px solid #c0392b; }
-pre.err::before { content:"✗ does not compile — on purpose"; display:block;
-      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
-table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
-th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
-th { background:#f0f0f0; }
-a { color:#a0522d; }
-blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
-.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
-.why { background:#e8f0f8; border-left:4px solid #00599c; }
-.watch { background:#fdeaea; border-left:4px solid #c0392b; }
-.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
-.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
-.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
-.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
-.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
-.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
-.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
-       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
-.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
-.nav a { text-decoration:none; }
-.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
-.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
-      background:linear-gradient(#e8f0f8, #fff 6em); }
-.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
-.ex h3 { margin-bottom:.3em; }
-.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
-.ex li { margin:.25em 0; }
-.toc li { margin:.35em 0; }
-.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
-.meta { color:#666; font-size:.9em; }
+:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
+        --accent:#2f6fb3; --warn:#b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
+          --warn:#ff7b72; }
+}
+* { box-sizing:border-box; }
+html { background:var(--bg); color:var(--fg); }
+body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
+       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+       -webkit-font-smoothing:antialiased; }
+h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
+h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
+h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
+h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
+p, ul, ol { margin:0 0 1rem; }
+li { margin:.2rem 0; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+strong { font-weight:600; }
+code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
+       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
+      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
+pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
+pre.err { border-left:3px solid var(--warn); }
+pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
+      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
+      text-transform:uppercase; color:var(--warn); }
+table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
+th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
+         border-bottom:1px solid var(--line); }
+th { font-weight:600; border-bottom-width:2px; }
+blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
+.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
+.why { border-left-color:var(--accent); }
+.watch { border-left-color:var(--warn); }
+.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
+      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.why::before { content:"Why it matters"; color:var(--accent); }
+.watch::before { content:"Caution"; color:var(--warn); }
+.tip::before { content:"Tip"; }
+.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
+.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
+       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.nav a { color:var(--muted); }
+.nav a:hover { color:var(--fg); }
+.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
+.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
+.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
+.ex h2 { margin-top:1rem; }
+.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
+.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
+                 padding-top:1.2rem; border-top:1px solid var(--line); }
+.toc { padding-left:1.6rem; }
+.toc li { margin:.45rem 0; }
+.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
+.meta { color:var(--muted); font-size:.92rem; }
 </style></head><body>
-<div class="nav"><a href="03-types-auto-const.html">← 3. Types, auto, const, and constexpr</a><a href="index.html">Contents</a><a href="05-strings-vectors.html">5. Strings, string_view, Vectors, and Arrays →</a></div>
-<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 4</p>
+<div class="nav"><a href="03-types-auto-const.html" title="3. Types, auto, const, and constexpr">← Chapter 3</a><a href="index.html">Contents</a><a href="05-strings-vectors.html" title="5. Strings, string_view, Vectors, and Arrays">Chapter 5 →</a></div>
+<p class="crumb">Modern C++ for C Programmers · Chapter 4</p>
 <h1>4. References, Functions, and Overloading</h1>
 <p>In C, if you want a function to change the caller's variable, you pass a
 pointer and the caller writes <code>&amp;x</code>. You've done this a thousand times:</p>
@@ -77,7 +94,7 @@ int main()
 <ul>
 <li>must be initialized (there's no "null reference"),</li>
 <li>can never be re-seated to point at something else,</li>
-<li>is used with plain syntax — no <code>*</code> or <code>-&gt;</code>.</li>
+<li>is used with plain syntax: no <code>*</code> or <code>-&gt;</code>.</li>
 </ul>
 <p>Under the hood it's (usually) just a pointer. The difference is the
 <em>promises</em>: a reference always refers to a real object. That's why functions
@@ -85,7 +102,7 @@ taking references don't need <code>if (p == NULL)</code> checks.</p>
 <div class="tip">
 <p><strong>When to use which:</strong> reference when "there is definitely a thing here";
 pointer when "there might be nothing" (<code>nullptr</code>) or when you need to re-point
-it (walking an array, linked lists). C++ spells null <code>nullptr</code> — stop using
+it (walking an array, linked lists). C++ spells null <code>nullptr</code>; stop using
 <code>NULL</code> and <code>0</code>.</p>
 </div>
 <h2><code>const &amp;</code>: the default way to pass big things</h2>
@@ -157,7 +174,7 @@ have them.</p>
 <p>Return values by value. Really. Even big ones:</p>
 <pre><code class="language-cpp">std::vector&lt;int&gt; primes_below(int n);   // returning a whole vector is fine
 </code></pre>
-<p>C programmers flinch — "that copies the whole array!" It doesn't: the
+<p>This looks like it copies the whole array. It doesn't: the
 compiler constructs the result directly in the caller's variable (<em>return
 value optimization</em>, guaranteed in many cases since C++17), and otherwise
 <em>moves</em> it (chapter 8), which is three pointer copies. Output parameters
@@ -185,7 +202,7 @@ int main()
 </code></pre>
 <p>This is the C "return pointer to local" bug in a new costume. GCC warns
 (<code>-Wreturn-local-addr</code>), ASan catches it at runtime. A reference is only as
-good as the lifetime of what it refers to — which is <em>exactly</em> the problem
+good as the lifetime of what it refers to, which is the problem
 Rust's borrow checker was built to solve, and you'll meet it again there.</p>
 <h2><code>namespace</code>: your own prefix</h2>
 <pre><code class="language-cpp">namespace geom {
@@ -195,7 +212,7 @@ geom::area(2.0);
 </code></pre>
 <p>Put your project's code in a namespace. <strong>Never</strong> write <code>using namespace std;</code>
 in a header; in a <code>.cpp</code> file it's tolerable for tiny programs but you'll see
-I don't — <code>std::</code> is five characters and tells the reader where things live.</p>
+this book doesn't: <code>std::</code> is five characters and tells the reader where things live.</p>
 <section class="ex">
 <h2>Exercises &amp; Projects</h2>
 <h3>Drills</h3>
@@ -214,25 +231,31 @@ I don't — <code>std::</code> is five characters and tells the reader where thi
 <li>Write <code>namespace text { int count_vowels(std::string_view s); int count_words(std::string_view s); }</code> and use both from <code>main</code>.</li>
 <li>Write a recursive <code>long long power(long long base, unsigned exp)</code> using fast exponentiation (square-and-multiply). Count multiplications for exp=1000.</li>
 </ol>
-<h3 class="project">⭐ Project: calc — a REPL calculator</h3>
+<h3 class="project">Project: calc, a REPL calculator</h3>
 <ul>
 <li><strong>Time:</strong> 2–3 sessions.</li>
 <li><strong>Roadmap:</strong> Stage 1 "small finished programs"; this REPL's tokenizer comes back in the JSON parser (ch. 15) and expression interpreter (ch. 16).</li>
 <li><strong>Teaches:</strong> references for out-params vs return structs, overloading, namespaces, line-oriented input.</li>
-<li><strong>MVP:</strong></li>
-<li>Read lines like <code>3 + 4 * 2</code>, <code>(1 + 2) / 3</code>, <code>2 ^ 10</code>; print the result. Use two-stack <em>shunting-yard</em> or recursive descent — your choice, write which in the README.</li>
+<li><strong>MVP:</strong><ul>
+<li>Read lines like <code>3 + 4 * 2</code>, <code>(1 + 2) / 3</code>, <code>2 ^ 10</code>; print the result. Use two-stack <em>shunting-yard</em> or recursive descent; record your choice in the README.</li>
 <li>Integer mode and floating mode (<code>:int</code> / <code>:float</code> commands) implemented with overloaded <code>apply(op, a, b)</code> functions.</li>
 <li>Errors (division by zero, mismatched parens, unknown token) print a message with a caret under the offending column: <code>^</code>.</li>
-<li><strong>Extensions:</strong></li>
+</ul>
+</li>
+<li><strong>Extensions:</strong><ul>
 <li>Variables: <code>x = 3 * 4</code>, then <code>x + 1</code>.</li>
 <li><code>ans</code> holds the last result; <code>:hex</code> mode prints results in hex.</li>
 <li>Functions <code>sqrt</code>, <code>min(a, b)</code>, <code>max(a, b)</code>.</li>
-<li><strong>Done when:</strong></li>
+</ul>
+</li>
+<li><strong>Done when:</strong><ul>
 <li>A test file of 30 expressions with expected outputs passes via <code>./calc &lt; tests.txt | diff - expected.txt</code>.</li>
 <li>No crash on any input you can type, including empty lines and EOF.</li>
 <li>README with grammar written out (BNF-style) and lessons learned.</li>
 </ul>
+</li>
+</ul>
 </section>
 
-<div class="nav bottom"><a href="03-types-auto-const.html">← 3. Types, auto, const, and constexpr</a><a href="index.html">Contents</a><a href="05-strings-vectors.html">5. Strings, string_view, Vectors, and Arrays →</a></div>
+<div class="nav bottom"><a href="03-types-auto-const.html" title="3. Types, auto, const, and constexpr">← Chapter 3</a><a href="index.html">Contents</a><a href="05-strings-vectors.html" title="5. Strings, string_view, Vectors, and Arrays">Chapter 5 →</a></div>
 </body></html>

@@ -53,7 +53,7 @@ The pattern to copy:
    `*this` and return `*this` by reference.
 2. Implement the **binary** operators (`+`, `*`) as `friend` free functions in
    terms of the compound ones. Free functions let `2.0 * v` work as well as
-   `v * 2.0` — a member can't put your type on the right.
+   `v * 2.0`, because a member can't put your type on the right.
 
 `friend` inside a class body defines a free function that can see private
 members. Here it's mainly a convenient place to put them.
@@ -143,7 +143,7 @@ C++23 even allows multi-argument `operator[]`, so `m[r, c]` works for your
 
 A **value type** is one that behaves like an `int`: copying gives an
 independent copy, `==` compares contents, it can live on the stack, in
-vectors, in maps. `std::string`, `Vec2`, `Rational`, `Version` — all value
+vectors, in maps. `std::string`, `Vec2`, `Rational`, `Version` are all value
 types. Most of your types should be value types. They're easy to reason
 about (no aliasing surprises), easy to test (construct, operate, compare),
 and they work with every standard algorithm.
@@ -168,12 +168,12 @@ it should be a named function instead (`dot()`, `cross()`).
 ### Exercises
 
 1. Give `Rational` (chapter 6) the full set: `+ - * /` (and compound forms), unary `-`, `<=>`, `==`, and a formatter. Rewrite its tests with operators.
-2. Write `struct Vec3` with `+ - * /`, `dot`, `cross`, `length`, `normalized` — you'll reuse it verbatim in the ray tracer (chapter 18). Make every operation `constexpr` and `static_assert` a few.
+2. Write `struct Vec3` with `+ - * /`, `dot`, `cross`, `length`, `normalized`. You'll reuse it verbatim in the ray tracer (chapter 18). Make every operation `constexpr` and `static_assert` a few.
 3. Write `class Matrix2D` with `operator[](r, c)` (C++23) and `operator*` for matrix multiplication; check dimensions.
 4. Write `class Bitset64` with `operator[]` (read), `set/reset/flip`, `&`, `|`, `^`, `~`, `<<`, `>>`, `count()`. Compare behaviour with `std::bitset<64>`.
 5. Write `struct Money` storing cents in `std::int64_t`; `+`, `-`, `* int`, comparison, formatting as `$1,234.56`. Explain in a comment why it isn't `double`.
 
-### ⭐ Project: BigInt — arbitrary-precision integers
+### ⭐ Project: BigInt, arbitrary-precision integers
 
 - **Time:** 1–2 weeks.
 - **Roadmap:** feeds Weird Shelf "Deep-zoom Mandelbrot" (§12.3) and any crypto toys (RSA demo). A rare, interview-friendly showcase of operators and algorithms together.

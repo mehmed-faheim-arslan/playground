@@ -16,7 +16,7 @@ auto passed = std::ranges::count_if(scores, [](int s) { return s >= 50; });
 
 The second one says *what* it does. The name `count_if` tells you there's no
 early exit, no side effect, no off-by-one. This chapter is about the
-`<algorithm>` library and the little anonymous functions — lambdas — that
+`<algorithm>` library and the small anonymous functions (lambdas) that
 make it pleasant.
 
 ## Lambdas
@@ -58,15 +58,15 @@ state *inside itself*:
 
 | Capture | Meaning |
 |---|---|
-| `[]` | nothing — like a plain C function |
+| `[]` | nothing, like a plain C function |
 | `[x]` | copy `x` into the lambda |
-| `[&x]` | refer to `x` (lambda must not outlive it!) |
+| `[&x]` | refer to `x` (the lambda must not outlive it) |
 | `[=]` / `[&]` | everything used, by copy / by reference |
 | `[this]` | the current object (inside member functions) |
 | `[v = std::move(v)]` | init-capture: move something in |
 
 Under the hood a lambda is an unnamed struct with the captures as members and
-an `operator()` — you wrote exactly that by hand with `FileCloser` in chapter
+an `operator()`. You wrote exactly that by hand with `FileCloser` in chapter
 9. The compiler can inline it completely, which is why `std::sort` with a
 lambda is faster than C's `qsort` with a function pointer.
 
@@ -79,8 +79,8 @@ pointer to a local".
 
 ## `std::function`: storing any callable
 
-When you need to store "some callable with this signature" — a callback in a
-struct, a table of commands — use `std::function`:
+When you need to store "some callable with this signature" (a callback in a
+struct, a table of commands), use `std::function`:
 
 ```cpp
 #include <functional>
@@ -121,7 +121,7 @@ and a C++20 ranges form (`std::ranges::sort(v)`). Prefer ranges.
 | remove | `std::erase(v, x)`, `std::erase_if(v, pred)` (C++20) |
 
 `nth_element` deserves a special mention: it finds the k-th smallest element
-in O(n) on average — medians and top-k without a full sort.
+in O(n) on average, which gives medians and top-k without a full sort.
 
 ## Ranges and views: pipelines
 
@@ -153,7 +153,7 @@ int main()
 }
 ```
 
-Nothing is computed until you iterate — `filter` and `transform` just wrap
+Nothing is computed until you iterate; `filter` and `transform` just wrap
 the range. No temporary vectors. Useful views: `filter`, `transform`, `take`,
 `drop`, `reverse`, `iota`, `enumerate`, `zip`, `split`, `chunk`, `keys`,
 `values`, `join`.
@@ -161,7 +161,7 @@ the range. No temporary vectors. Useful views: `filter`, `transform`, `take`,
 :::tip
 Write the plain loop first if the pipeline gets hard to read. Algorithms are
 for clarity; a 6-stage view pipeline with nested lambdas is not clear. Rust's
-iterators and Zig's... well, Zig's `for` loops — are the same trade-off.
+iterators involve the same trade-off.
 :::
 
 ## Exercises & Projects
@@ -180,9 +180,9 @@ iterators and Zig's... well, Zig's `for` loops — are the same trade-off.
 2. Implement run-length encoding with `std::ranges::chunk_by` (C++23) or a manual loop; decode it back and test the round-trip.
 3. Build a command table `std::unordered_map<std::string, std::function<void(std::span<const std::string>)>>` and a mini shell that dispatches `echo`, `sum`, `sort`, `quit`.
 4. Use `std::views::zip` to compute the dot product of two vectors, then a moving average with `std::views::slide`.
-5. Rewrite the Dijkstra from chapter 13 so that the "neighbors" function is a lambda passed in — then reuse it for an 8-direction grid and a weighted graph.
+5. Rewrite the Dijkstra from chapter 13 so that the "neighbors" function is a lambda passed in, then reuse it for an 8-direction grid and a weighted graph.
 
-### ⭐ Project: logscope — a log analyzer
+### ⭐ Project: logscope, a log analyzer
 
 - **Time:** 1 week.
 - **Roadmap:** codingchallenges-style data tool (§13); practices exactly the skills used in backend/infra interviews: parsing, aggregation, top-k.

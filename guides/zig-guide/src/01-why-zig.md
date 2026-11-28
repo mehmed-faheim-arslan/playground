@@ -62,12 +62,10 @@ example from the internet doesn't compile, check its version first**, and
 read the std source (`lib/std/` in your Zig install) to see the current API.
 Reading std is a skill this book trains on purpose.
 
-:::beej
-If you find yourself thinking "this is just C with fewer footguns" two
-chapters in, good. That's the design. The interesting parts (comptime,
-allocators as values, error unions) will start to feel ordinary, and then C
-will start to feel unsafe.
-:::
+If Zig feels like "C with fewer traps" after two chapters, that is the
+intended design. The distinctive parts (comptime, allocators as values, error
+unions) become ordinary with use, and C's defaults start to look unsafe by
+comparison.
 
 ## Exercises & Projects
 

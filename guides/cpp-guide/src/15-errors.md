@@ -46,14 +46,14 @@ uncooperative: `system_error`, `filesystem_error`). Derive your own from
 `std::runtime_error` and you get `what()` for free.
 
 **Use exceptions for:** errors that are rare and that the immediate caller
-usually *can't* handle — out of memory, corrupted file deep in a parser,
+usually *can't* handle: out of memory, corrupted file deep in a parser,
 constructor failure (constructors have no return value, so exceptions are the
 *only* way they can fail).
 
 :::watch
 Exceptions are invisible in signatures: `int parse(std::string_view)` may or
 may not throw and nothing tells you. Mark functions that never throw
-`noexcept` (moves, destructors, swaps, simple getters) — it documents intent
+`noexcept` (moves, destructors, swaps, simple getters). It documents intent
 and lets `std::vector` use moves on reallocation. Some codebases (games,
 embedded, Google historically) compile with `-fno-exceptions` and use the
 tools below exclusively.
@@ -64,14 +64,14 @@ tools below exclusively.
 When something throws halfway through an operation, what state is your
 object in? The three guarantees: **basic** (no leaks, object still valid but
 contents unspecified), **strong** (either it fully succeeded or nothing
-changed — copy-and-swap from chapter 8 gives you this), **nothrow**. Aim for
+changed; copy-and-swap from chapter 8 gives you this), **nothrow**. Aim for
 basic everywhere (RAII gives it to you almost free) and strong where it's
 cheap.
 
 ## `std::optional`: "maybe there's a value"
 
-For "no result" that isn't really an error — lookup failed, line is empty,
-parse found nothing — use `std::optional<T>`:
+For "no result" that isn't really an error (lookup failed, line is empty,
+parse found nothing), use `std::optional<T>`:
 
 ```cpp
 #include <optional>
@@ -144,9 +144,9 @@ int main()
 }
 ```
 
-This is the same idea as Rust's `Result<T, E>` and Zig's error unions — the
+This is the same idea as Rust's `Result<T, E>` and Zig's error unions: the
 error is part of the return type, so the caller can't forget it exists. The
-`enum class` (a scoped, strongly typed enum — `ParseError::Empty`, no
+`enum class` (a scoped, strongly typed enum: `ParseError::Empty`, with no
 implicit conversion to int) is the natural error type.
 
 ## Which one?
@@ -156,13 +156,13 @@ implicit conversion to int) is the natural error type.
 | "not found" / "no value" is a normal outcome | `std::optional<T>` |
 | caller should handle failure, needs to know why (parsing, validation, I/O in a loop) | `std::expected<T, E>` |
 | rare, can't be handled locally, or a constructor failed | exception |
-| a bug (violated precondition) | `assert` — crash loudly in debug builds |
+| a bug (violated precondition) | `assert`: crash loudly in debug builds |
 
 ## Assertions: for bugs, not errors
 
 `assert(index < size)` from `<cassert>` documents an assumption and aborts
 if it's false (in builds without `-DNDEBUG`). Errors are things the world does
-to you — bad input, missing file. Bugs are things *you* did. Don't handle
+to you: bad input, a missing file. Bugs are things *you* did. Don't handle
 bugs; find them.
 
 ## Exercises & Projects
@@ -190,13 +190,13 @@ bugs; find them.
 - **Teaches:** recursive descent, `std::variant` value trees (preview of chapter 16), `std::expected` error reporting with positions.
 - **MVP:**
   - `using Value = std::variant<std::nullptr_t, bool, double, std::string, Array, Object>` where `Array` and `Object` are structs wrapping `std::vector<Value>` / `std::map<std::string, Value>` (the wrapper structs are how you make a recursive variant).
-  - `std::expected<Value, ParseError> parse(std::string_view)` — errors carry line, column, and a message: `3:14: expected ',' or '}'`.
+  - `std::expected<Value, ParseError> parse(std::string_view)`. Errors carry line, column and a message: `3:14: expected ',' or '}'`.
   - Full string escapes including `\uXXXX` → UTF-8 (and surrogate pairs).
   - A pretty-printer `dump(const Value&, int indent)`.
 - **Extensions:**
   - Run the JSONTestSuite (github.com/nst/JSONTestSuite) `y_`/`n_` files and report your pass rate.
   - A query mini-language: `jq`-style `.users[0].name`.
-  - Max nesting depth limit (defend against stack exhaustion — a real security issue).
+  - Max nesting depth limit (defends against stack exhaustion, a real security issue).
   - Benchmark against `python -m json.tool` on a 100 MB file.
 - **Done when:**
   - Passes all of codingchallenges' step tests and ≥95% of JSONTestSuite `y_`/`n_` cases.

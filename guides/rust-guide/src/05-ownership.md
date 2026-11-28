@@ -1,9 +1,9 @@
 # Ownership
 
-This is the chapter. Everything else in Rust is built on this, and once
-it clicks, the rest of the language follows from it fairly naturally.
+Everything else in Rust builds on ownership. Once it is clear, most of the
+rest of the language follows from it.
 
-The good news: you already know ownership. You've been doing it informally
+You already know the idea. You've been doing it informally
 in C your whole life. Every time you wrote a comment like `/* caller must
 free */` or `/* takes ownership of buf */`, that was ownership. Rust turns
 those comments into rules the compiler checks.

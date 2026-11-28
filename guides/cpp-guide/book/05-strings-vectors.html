@@ -2,57 +2,74 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>5. Strings, string_view, Vectors, and Arrays — Beej-Style Guide to Modern C++</title>
+<title>5. Strings, string_view, Vectors, and Arrays | Modern C++ for C Programmers</title>
 <style>
-html { color:#1a1a1a; background:#fdfdfd; }
-body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
-       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
-h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
-h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
-h3 { margin-top:1.6em; }
-code { background:#f2efe8; padding:0 .3em; border-radius:3px;
-       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
-pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
-      border-radius:6px; font-size:.86em; line-height:1.42; }
-pre code { background:none; color:inherit; padding:0; font-size:1em; }
-pre.err { border-left:6px solid #c0392b; }
-pre.err::before { content:"✗ does not compile — on purpose"; display:block;
-      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
-table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
-th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
-th { background:#f0f0f0; }
-a { color:#a0522d; }
-blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
-.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
-.why { background:#e8f0f8; border-left:4px solid #00599c; }
-.watch { background:#fdeaea; border-left:4px solid #c0392b; }
-.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
-.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
-.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
-.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
-.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
-.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
-.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
-       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
-.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
-.nav a { text-decoration:none; }
-.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
-.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
-      background:linear-gradient(#e8f0f8, #fff 6em); }
-.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
-.ex h3 { margin-bottom:.3em; }
-.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
-.ex li { margin:.25em 0; }
-.toc li { margin:.35em 0; }
-.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
-.meta { color:#666; font-size:.9em; }
+:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
+        --accent:#2f6fb3; --warn:#b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
+          --warn:#ff7b72; }
+}
+* { box-sizing:border-box; }
+html { background:var(--bg); color:var(--fg); }
+body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
+       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+       -webkit-font-smoothing:antialiased; }
+h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
+h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
+h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
+h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
+p, ul, ol { margin:0 0 1rem; }
+li { margin:.2rem 0; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+strong { font-weight:600; }
+code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
+       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
+      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
+pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
+pre.err { border-left:3px solid var(--warn); }
+pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
+      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
+      text-transform:uppercase; color:var(--warn); }
+table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
+th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
+         border-bottom:1px solid var(--line); }
+th { font-weight:600; border-bottom-width:2px; }
+blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
+.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
+.why { border-left-color:var(--accent); }
+.watch { border-left-color:var(--warn); }
+.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
+      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.why::before { content:"Why it matters"; color:var(--accent); }
+.watch::before { content:"Caution"; color:var(--warn); }
+.tip::before { content:"Tip"; }
+.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
+.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
+       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.nav a { color:var(--muted); }
+.nav a:hover { color:var(--fg); }
+.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
+.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
+.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
+.ex h2 { margin-top:1rem; }
+.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
+.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
+                 padding-top:1.2rem; border-top:1px solid var(--line); }
+.toc { padding-left:1.6rem; }
+.toc li { margin:.45rem 0; }
+.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
+.meta { color:var(--muted); font-size:.92rem; }
 </style></head><body>
-<div class="nav"><a href="04-references-functions.html">← 4. References, Functions, and Overloading</a><a href="index.html">Contents</a><a href="06-classes.html">6. Classes: Structs That Protect Themselves →</a></div>
-<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 5</p>
+<div class="nav"><a href="04-references-functions.html" title="4. References, Functions, and Overloading">← Chapter 4</a><a href="index.html">Contents</a><a href="06-classes.html" title="6. Classes: Structs That Protect Themselves">Chapter 6 →</a></div>
+<p class="crumb">Modern C++ for C Programmers · Chapter 5</p>
 <h1>5. Strings, <code>string_view</code>, Vectors, and Arrays</h1>
-<p>This is the chapter where C++ starts paying rent. In C, a string is a
-<code>char *</code> and a prayer. A growable array is a struct you write yourself, with
-a <code>realloc</code> you get wrong the first three times. C++ ships both, done right.</p>
+<p>This is where C++ starts to save real work. In C, a string is a <code>char *</code>
+with no length and no owner, and a growable array is a struct you write
+yourself around <code>realloc</code>. C++ provides both, tested and efficient.</p>
 <h2><code>std::string</code></h2>
 <pre><code class="language-cpp">#include &lt;print&gt;
 #include &lt;string&gt;
@@ -60,7 +77,7 @@ a <code>realloc</code> you get wrong the first three times. C++ ships both, done
 int main()
 {
     std::string s = &quot;hello&quot;;
-    s += &quot;, world&quot;;                 // grows as needed — no buffer size
+    s += &quot;, world&quot;;                 // grows as needed, no buffer size
     s.push_back('!');
     std::println(&quot;{} ({} chars)&quot;, s, s.size());
 
@@ -82,7 +99,7 @@ when you need to talk to C.</p>
 <div class="watch">
 <p><code>s[i]</code> does no bounds check (same speed as C). <code>s.at(i)</code> checks and throws
 on out-of-range. Under the sanitizer build, also add
-<code>-D_GLIBCXX_ASSERTIONS</code> to the compile line — it makes <code>[]</code> checked in debug
+<code>-D_GLIBCXX_ASSERTIONS</code> to the compile line. It makes <code>[]</code> checked in debug
 builds of libstdc++. Do it; it catches real bugs.</p>
 </div>
 <h2>Conversions</h2>
@@ -91,7 +108,7 @@ std::string t = std::to_string(3.5);     // &quot;3.500000&quot;
 </code></pre>
 <p><code>std::stoi</code> throws exceptions on bad input (chapter 15). For parsing you
 control, <code>std::from_chars</code> in <code>&lt;charconv&gt;</code> is the fast, non-throwing,
-locale-free one — same spirit as <code>strtol</code> but better:</p>
+locale-free one, in the spirit of <code>strtol</code>:</p>
 <pre><code class="language-cpp">#include &lt;charconv&gt;
 #include &lt;print&gt;
 #include &lt;string_view&gt;
@@ -107,7 +124,7 @@ int main()
 </code></pre>
 <h2><code>std::string_view</code>: a pointer and a length</h2>
 <p>A <code>string_view</code> is a non-owning window onto characters that live somewhere
-else — literally a <code>const char *</code> plus a <code>size_t</code>. It's cheap to copy, and
+else: a <code>const char *</code> plus a <code>size_t</code>. It's cheap to copy, and
 taking substrings of it allocates nothing.</p>
 <pre><code class="language-cpp">int count_spaces(std::string_view s)     // accepts string, literal, or another view
 {
@@ -117,14 +134,14 @@ taking substrings of it allocates nothing.</p>
 }
 </code></pre>
 <p>Use it for <strong>read-only string parameters</strong>. Don't store one unless you're
-sure the owner outlives it — a view into a string that got destroyed is a
+sure the owner outlives it. A view into a string that was destroyed is a
 dangling pointer with a nice name.</p>
 <h2>The range-based <code>for</code></h2>
 <p>You just saw it: <code>for (char c : s)</code>. It works on anything with a beginning
 and an end: strings, vectors, arrays, maps. Variations:</p>
 <pre><code class="language-cpp">for (char c : s)          // copy of each element
 for (char &amp;c : s)         // reference: modify in place
-for (const auto &amp;x : v)   // read-only, no copies — the default for big elements
+for (const auto &amp;x : v)   // read-only, no copies: the default for big elements
 </code></pre>
 <h2><code>std::vector</code>: the dynamic array you wrote in C, finished</h2>
 <pre><code class="language-cpp">#include &lt;print&gt;
@@ -157,13 +174,13 @@ has been tuned for decades and frees itself.</p>
 <p><strong>Iterator invalidation.</strong> <code>push_back</code> may reallocate, which moves every
 element. Any pointer, reference, or iterator into the vector you were holding
 is now dangling. You know this bug from C (<code>realloc</code> moved the block). Same
-bug, same cure: hold <em>indices</em>, not pointers, across pushes — or <code>reserve()</code>
+bug, same cure: hold <em>indices</em>, not pointers, across pushes, or <code>reserve()</code>
 up front.</p>
 </div>
 <h2><code>std::array</code>: a C array that behaves</h2>
 <pre><code class="language-cpp">#include &lt;array&gt;
 std::array&lt;int, 4&gt; a{1, 2, 3, 4};   // fixed size, on the stack, no heap
-a.size();                           // 4 — it knows!
+a.size();                           // 4: the size is part of the type
 auto b = a;                          // copies (C arrays can't be assigned)
 </code></pre>
 <p>It's a struct wrapping a C array: zero overhead, but it doesn't decay to a
@@ -172,7 +189,7 @@ raw <code>int a[4]</code> in new code.</p>
 <h2><code>std::span</code>: the view for arrays</h2>
 <p><code>string_view</code> is to <code>string</code> what <strong><code>std::span&lt;T&gt;</code></strong> is to arrays: a pointer +
 length, non-owning. A function taking <code>std::span&lt;const int&gt;</code> accepts a
-vector, a <code>std::array</code>, or a C array — no templates needed:</p>
+vector, a <code>std::array</code>, or a C array, with no templates:</p>
 <pre><code class="language-cpp">#include &lt;span&gt;
 long sum(std::span&lt;const int&gt; xs) { long s = 0; for (int x : xs) s += x; return s; }
 </code></pre>
@@ -194,28 +211,34 @@ you'll see it in every language you learn after this.</p>
 <li>Write <code>std::vector&lt;std::string_view&gt; split(std::string_view s, char delim)</code>. Test it on <code>"a,b,,c"</code>, <code>""</code>, and <code>","</code>. Decide (and document) what empty fields do.</li>
 <li>Write <code>std::string trim(std::string_view)</code> removing leading/trailing whitespace, and <code>bool is_palindrome(std::string_view)</code> ignoring case and non-letters.</li>
 <li>Read all lines of stdin into a <code>std::vector&lt;std::string&gt;</code>, then print them in reverse order with line numbers (<code>tac -n</code>).</li>
-<li>Implement the sieve of Eratosthenes with <code>std::vector&lt;bool&gt;</code> up to 10,000,000 and time it. Then try <code>std::vector&lt;char&gt;</code>. Which is faster and why? (Hint: <code>vector&lt;bool&gt;</code> is a bit-packed specialization — a famous wart.)</li>
+<li>Implement the sieve of Eratosthenes with <code>std::vector&lt;bool&gt;</code> up to 10,000,000 and time it. Then try <code>std::vector&lt;char&gt;</code>. Which is faster and why? (Hint: <code>vector&lt;bool&gt;</code> is a bit-packed specialization with unusual behaviour.)</li>
 <li>Write a Caesar/ROT-n cipher over a <code>std::string</code> in place using <code>for (char &amp;c : s)</code>.</li>
 </ol>
-<h3 class="project">⭐ Project: wordfreq</h3>
+<h3 class="project">Project: wordfreq</h3>
 <ul>
 <li><strong>Time:</strong> 2–3 sessions.</li>
 <li><strong>Roadmap:</strong> sibling of roadmap #3 (wc clone); a warm-up for #6 core-utils and the search engine in ch. 13.</li>
-<li><strong>Teaches:</strong> strings, <code>string_view</code> splitting, vectors, sorting (preview: <code>std::sort</code> with a comparison lambda — just copy the shape for now: <code>std::sort(v.begin(), v.end(), [](const auto &amp;a, const auto &amp;b){ return a.count &gt; b.count; });</code>).</li>
-<li><strong>MVP:</strong></li>
+<li><strong>Teaches:</strong> strings, <code>string_view</code> splitting, vectors, sorting (preview: <code>std::sort</code> with a comparison lambda; copy the shape for now: <code>std::sort(v.begin(), v.end(), [](const auto &amp;a, const auto &amp;b){ return a.count &gt; b.count; });</code>).</li>
+<li><strong>MVP:</strong><ul>
 <li>Read text from stdin (or a file named on the command line), split into lowercase words (letters and apostrophes).</li>
 <li>Count frequencies <em>without a hash map</em> (we haven't met it): a sorted <code>std::vector&lt;std::pair&lt;std::string,int&gt;&gt;</code> and binary search (<code>std::lower_bound</code>), or sort-then-count. Explain your choice in the README.</li>
 <li>Print the top N (default 10) as an aligned table with a bar of <code>#</code> scaled to the largest count.</li>
-<li><strong>Extensions:</strong></li>
+</ul>
+</li>
+<li><strong>Extensions:</strong><ul>
 <li><code>--stop words.txt</code> excludes stop words.</li>
 <li>Bigram mode: count pairs of adjacent words.</li>
 <li>Time it on a big book from Project Gutenberg; in chapter 13, swap in <code>std::unordered_map</code> and compare.</li>
-<li><strong>Done when:</strong></li>
+</ul>
+</li>
+<li><strong>Done when:</strong><ul>
 <li>Output matches <code>tr -cs "A-Za-z'" '\n' &lt; book.txt | tr A-Z a-z | sort | uniq -c | sort -rn | head</code> for the same N.</li>
 <li>Handles empty input, a file of only punctuation, and a missing file (error to stderr, exit 1).</li>
 <li>README with timing numbers.</li>
 </ul>
+</li>
+</ul>
 </section>
 
-<div class="nav bottom"><a href="04-references-functions.html">← 4. References, Functions, and Overloading</a><a href="index.html">Contents</a><a href="06-classes.html">6. Classes: Structs That Protect Themselves →</a></div>
+<div class="nav bottom"><a href="04-references-functions.html" title="4. References, Functions, and Overloading">← Chapter 4</a><a href="index.html">Contents</a><a href="06-classes.html" title="6. Classes: Structs That Protect Themselves">Chapter 6 →</a></div>
 </body></html>

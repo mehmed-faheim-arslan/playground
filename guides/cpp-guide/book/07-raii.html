@@ -2,57 +2,73 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>7. RAII: Destructors and the End of Cleanup Code — Beej-Style Guide to Modern C++</title>
+<title>7. RAII: Destructors and the End of Cleanup Code | Modern C++ for C Programmers</title>
 <style>
-html { color:#1a1a1a; background:#fdfdfd; }
-body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
-       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
-h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
-h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
-h3 { margin-top:1.6em; }
-code { background:#f2efe8; padding:0 .3em; border-radius:3px;
-       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
-pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
-      border-radius:6px; font-size:.86em; line-height:1.42; }
-pre code { background:none; color:inherit; padding:0; font-size:1em; }
-pre.err { border-left:6px solid #c0392b; }
-pre.err::before { content:"✗ does not compile — on purpose"; display:block;
-      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
-table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
-th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
-th { background:#f0f0f0; }
-a { color:#a0522d; }
-blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
-.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
-.why { background:#e8f0f8; border-left:4px solid #00599c; }
-.watch { background:#fdeaea; border-left:4px solid #c0392b; }
-.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
-.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
-.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
-.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
-.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
-.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
-.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
-       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
-.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
-.nav a { text-decoration:none; }
-.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
-.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
-      background:linear-gradient(#e8f0f8, #fff 6em); }
-.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
-.ex h3 { margin-bottom:.3em; }
-.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
-.ex li { margin:.25em 0; }
-.toc li { margin:.35em 0; }
-.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
-.meta { color:#666; font-size:.9em; }
+:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
+        --accent:#2f6fb3; --warn:#b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
+          --warn:#ff7b72; }
+}
+* { box-sizing:border-box; }
+html { background:var(--bg); color:var(--fg); }
+body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
+       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+       -webkit-font-smoothing:antialiased; }
+h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
+h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
+h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
+h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
+p, ul, ol { margin:0 0 1rem; }
+li { margin:.2rem 0; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+strong { font-weight:600; }
+code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
+       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
+      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
+pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
+pre.err { border-left:3px solid var(--warn); }
+pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
+      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
+      text-transform:uppercase; color:var(--warn); }
+table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
+th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
+         border-bottom:1px solid var(--line); }
+th { font-weight:600; border-bottom-width:2px; }
+blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
+.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
+.why { border-left-color:var(--accent); }
+.watch { border-left-color:var(--warn); }
+.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
+      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.why::before { content:"Why it matters"; color:var(--accent); }
+.watch::before { content:"Caution"; color:var(--warn); }
+.tip::before { content:"Tip"; }
+.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
+.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
+       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.nav a { color:var(--muted); }
+.nav a:hover { color:var(--fg); }
+.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
+.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
+.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
+.ex h2 { margin-top:1rem; }
+.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
+.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
+                 padding-top:1.2rem; border-top:1px solid var(--line); }
+.toc { padding-left:1.6rem; }
+.toc li { margin:.45rem 0; }
+.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
+.meta { color:var(--muted); font-size:.92rem; }
 </style></head><body>
-<div class="nav"><a href="06-classes.html">← 6. Classes: Structs That Protect Themselves</a><a href="index.html">Contents</a><a href="08-copy-move.html">8. Copy, Move, and the Rules of Zero, Three, and Five →</a></div>
-<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 7</p>
+<div class="nav"><a href="06-classes.html" title="6. Classes: Structs That Protect Themselves">← Chapter 6</a><a href="index.html">Contents</a><a href="08-copy-move.html" title="8. Copy, Move, and the Rules of Zero, Three, and Five">Chapter 8 →</a></div>
+<p class="crumb">Modern C++ for C Programmers · Chapter 7</p>
 <h1>7. RAII: Destructors and the End of Cleanup Code</h1>
-<p>If you only remember one chapter of this book, make it this one.</p>
-<p>Here is some C you have written, or will write, or will debug in someone else's
-code at 2am:</p>
+<p>This is the most important chapter in the book.</p>
+<p>Here is a common C pattern:</p>
 <pre><code class="language-c">int process(const char *path) {
     FILE *f = fopen(path, &quot;rb&quot;);
     if (!f) return -1;
@@ -70,7 +86,7 @@ and you leak. People invent <code>goto cleanup;</code> patterns to cope. It's st
 fragile.</p>
 <h2>Destructors</h2>
 <p>A <strong>destructor</strong> is a member function named <code>~ClassName()</code> that runs
-<em>automatically</em> when an object's lifetime ends — when it goes out of scope, on
+<em>automatically</em> when an object's lifetime ends: when it goes out of scope, on
 every path: normal end of block, <code>return</code>, <code>break</code>, or an exception flying
 through.</p>
 <pre><code class="language-cpp">#include &lt;print&gt;
@@ -88,7 +104,7 @@ int main()
         Noisy b{&quot;b&quot;};
         Noisy c{&quot;c&quot;};
         std::println(&quot;inner scope ending&quot;);
-    }   // c destroyed, then b — reverse order of construction
+    }   // c destroyed, then b: reverse order of construction
     std::println(&quot;main ending&quot;);
 }       // a destroyed
 </code></pre>
@@ -105,8 +121,8 @@ goodbye a
 <p>Destruction is in <strong>reverse order of construction</strong>, which is exactly what
 cleanup needs: the thing acquired last is released first.</p>
 <h2>The idea: tie resources to object lifetimes</h2>
-<p><strong>RAII</strong> — "Resource Acquisition Is Initialization", the worst-named good idea
-in programming — means: <em>acquire a resource in a constructor, release it in
+<p><strong>RAII</strong> ("Resource Acquisition Is Initialization", an unhelpful name for a
+very useful idea) means: <em>acquire a resource in a constructor, release it in
 the destructor.</em> Then the compiler writes your cleanup code, on every path,
 forever.</p>
 <pre><code class="language-cpp">#include &lt;cstdio&gt;
@@ -145,14 +161,14 @@ int main(int argc, char **argv)
         std::println(stderr, &quot;error: {}&quot;, e.what());
         return 1;
     }
-}   // no fclose anywhere in main — and none can be forgotten
+}   // no fclose anywhere in main, so none can be forgotten
 </code></pre>
 <p>Now look at what you <em>already</em> used: <code>std::string</code> frees its buffer in its
 destructor. <code>std::vector</code> too. That's why you never called <code>free</code> in chapter
 5. The standard library is RAII all the way down.</p>
 <div class="why">
 <p>RAII is the single biggest practical difference between C and C++. It's also
-the seed of Rust's entire ownership system — Rust's <code>Drop</code> trait <em>is</em> a
+the seed of Rust's entire ownership system: Rust's <code>Drop</code> trait <em>is</em> a
 destructor, and the borrow checker exists to make RAII impossible to misuse.
 Learn it deeply here and Rust will feel like "C++ with the rules enforced".</p>
 </div>
@@ -180,7 +196,7 @@ Learn it deeply here and Rust will feel like "C++ with the rules enforced".</p>
 <tr>
 <td>lock</td>
 <td><code>mutex.lock()</code></td>
-<td><code>mutex.unlock()</code> — <code>std::lock_guard</code></td>
+<td><code>mutex.unlock()</code> (<code>std::lock_guard</code>)</td>
 </tr>
 <tr>
 <td>socket</td>
@@ -233,7 +249,7 @@ a keyword precisely because C doesn't have destructors.)</p>
   by default; throwing from one calls <code>std::terminate</code>. If cleanup can fail
   (like <code>fclose</code> flushing to a full disk), offer an explicit <code>close()</code> that
   reports errors, and have the destructor do a best-effort fallback.</li>
-<li>If your class owns a resource, decide what copying means — usually "not
+<li>If your class owns a resource, decide what copying means: usually "not
   allowed" (<code>= delete</code>) or "transfer ownership" (moves, next chapter).</li>
 <li>If your class owns nothing directly (all members are strings, vectors, other
   RAII types), <strong>write no destructor at all</strong>. The members clean themselves.
@@ -243,10 +259,10 @@ a keyword precisely because C doesn't have destructors.)</p>
 <h2>Exercises &amp; Projects</h2>
 <h3>Drills</h3>
 <ul>
-<li>Run the <code>Noisy</code> program. Add a <code>Noisy d</code> inside a <code>for</code> loop running 3 times — predict the output.</li>
+<li>Run the <code>Noisy</code> program. Add a <code>Noisy d</code> inside a <code>for</code> loop running 3 times and predict the output.</li>
 <li>Add an early <code>return</code> in the inner block of <code>Noisy</code> and confirm destructors still run.</li>
 <li>Throw an exception from inside the inner block, catch it in <code>main</code>, and watch the destructors run during unwinding.</li>
-<li>Make the <code>File</code> destructor print something, then construct a <code>File</code> on a missing path. Does its destructor run? (No — construction never finished. Why is that the right answer?)</li>
+<li>Make the <code>File</code> destructor print something, then construct a <code>File</code> on a missing path. Does its destructor run? (No: construction never finished. Why is that the right answer?)</li>
 <li>Try to copy a <code>File</code>. Read the error mentioning <code>deleted function</code>.</li>
 </ul>
 <h3>Exercises</h3>
@@ -257,25 +273,31 @@ a keyword precisely because C doesn't have destructors.)</p>
 <li>Write a <code>Malloced</code> class wrapping <code>malloc</code>/<code>free</code> for a C library that hands you malloc'd buffers. Delete copying.</li>
 <li>Rewrite the C <code>process()</code> function at the top of this chapter in C++ with no explicit cleanup calls and every early return preserved.</li>
 </ol>
-<h3 class="project">⭐ Project: hexview++ (roadmap #2, ported)</h3>
+<h3 class="project">Project: hexview++ (roadmap #2, ported)</h3>
 <ul>
-<li><strong>Time:</strong> ~1 week (less if your C hexview is done — then it's a port).</li>
+<li><strong>Time:</strong> ~1 week (less if your C hexview is done, since then it's a port).</li>
 <li><strong>Roadmap:</strong> #2 hexview (§12 Stage 1). Compare line by line with your C version afterward.</li>
 <li><strong>Teaches:</strong> RAII file handling, <code>std::vector&lt;unsigned char&gt;</code> buffers, formatting, CLI args.</li>
-<li><strong>MVP:</strong></li>
+<li><strong>MVP:</strong><ul>
 <li><code>hexview++ FILE</code> prints offset, 16 hex bytes, and the ASCII column exactly like <code>xxd</code> (<code>xxd</code> output is the spec; diff against it).</li>
 <li>Files are read in fixed chunks through your RAII <code>File</code> class (no <code>fclose</code> in client code).</li>
 <li>Errors (missing file, unreadable file, directory) → message on stderr, exit 1.</li>
-<li><strong>Extensions:</strong></li>
+</ul>
+</li>
+<li><strong>Extensions:</strong><ul>
 <li><code>-n N</code> bytes, <code>-s OFFSET</code> start, <code>-c COLS</code> width, <code>-g GROUP</code> grouping (match <code>xxd</code> flag semantics).</li>
 <li>Reverse mode <code>-r</code>: hex dump back to binary (round-trip test: <code>xxd file | hexview++ -r | cmp - file</code>).</li>
 <li>Colorize: NUL bytes dim, printable green, high bytes yellow (ANSI codes; only when <code>isatty(1)</code>).</li>
-<li><strong>Done when:</strong></li>
+</ul>
+</li>
+<li><strong>Done when:</strong><ul>
 <li><code>diff &lt;(xxd f) &lt;(./hexview++ f)</code> is empty for: empty file, 1 byte, 15/16/17 bytes, a 10 MB random file.</li>
 <li>ASan/UBSan clean; zero warnings.</li>
 <li>README includes a "C vs C++" section: lines of code, which bugs from the C version became impossible.</li>
 </ul>
+</li>
+</ul>
 </section>
 
-<div class="nav bottom"><a href="06-classes.html">← 6. Classes: Structs That Protect Themselves</a><a href="index.html">Contents</a><a href="08-copy-move.html">8. Copy, Move, and the Rules of Zero, Three, and Five →</a></div>
+<div class="nav bottom"><a href="06-classes.html" title="6. Classes: Structs That Protect Themselves">← Chapter 6</a><a href="index.html">Contents</a><a href="08-copy-move.html" title="8. Copy, Move, and the Rules of Zero, Three, and Five">Chapter 8 →</a></div>
 </body></html>

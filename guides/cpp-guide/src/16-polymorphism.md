@@ -3,7 +3,7 @@
 "Polymorphism" means one piece of code working with many types. You've
 already seen the compile-time kind: templates and concepts (chapter 12). This
 chapter is the runtime kind, where *which code runs* is decided while the
-program runs — and C++ has two very different ways to do it.
+program runs. C++ has two very different ways to do it.
 
 ## The C way, for reference
 
@@ -70,13 +70,13 @@ int main()
 Things to notice:
 
 - `virtual` marks functions that derived classes may replace. `= 0` makes it
-  *pure* — `Shape` can't be instantiated; it's an interface.
+  *pure*: `Shape` can't be instantiated; it's an interface.
 - `override` on the derived version asks the compiler to check you actually
   overrode something. Misspell the name or forget `const` and it's an error
   instead of a silent new function. **Always write `override`.**
 - **A base class with virtual functions needs a virtual destructor.**
   Otherwise destroying a `Circle` through a `unique_ptr<Shape>` runs only
-  `~Shape` — undefined behavior and leaks. `-Wall` warns
+  `~Shape`, which is undefined behavior and leaks. `-Wall` warns
   (`-Wdelete-non-virtual-dtor`).
 - Polymorphic objects live behind pointers or references (`unique_ptr<Shape>`,
   `Shape&`). Copying a `Circle` into a `Shape` variable *slices* off the
@@ -85,7 +85,7 @@ Things to notice:
 Under the hood: each class with virtuals gets one **vtable** (array of
 function pointers), each object gets a hidden **vptr** to its class's vtable,
 and `s->area()` compiles to "load vptr, load slot, indirect call". Your C
-struct, automated. Print `sizeof(Circle)` — it's 16: the `double` plus the
+struct, automated. Print `sizeof(Circle)`: it's 16, the `double` plus the
 vptr.
 
 ## The cost, honestly
@@ -97,7 +97,7 @@ avoid virtuals in hot paths and keep each type in its own contiguous vector.
 
 ## Inheritance: keep it shallow
 
-Inheritance is for **interfaces** — "this thing can be used as a Shape". It is
+Inheritance is for **interfaces**: "this thing can be used as a Shape". It is
 *not* a code-reuse mechanism; for reuse, use composition (a member) or free
 functions. Deep hierarchies (`Animal → Mammal → Dog → GoldenRetriever`) are
 the thing modern C++ moved away from. One level of interface + implementations
@@ -152,8 +152,8 @@ you pass several lambdas to `visit`; copy it.)
 
 | | virtual functions | `std::variant` |
 |---|---|---|
-| Set of types | open — anyone can add a new subclass | closed — fixed in one place |
-| Set of operations | fixed in the base class | open — anyone can write a new `visit` |
+| Set of types | open: anyone can add a new subclass | closed: fixed in one place |
+| Set of operations | fixed in the base class | open: anyone can write a new `visit` |
 | Storage | heap, behind pointers | inline values |
 | Adding a type | easy | touch every visit |
 | Adding an operation | touch every class | easy |
@@ -181,7 +181,7 @@ Rust's `dyn Trait` is the virtual side.)
 4. Benchmark: sum areas of 10 million shapes as `vector<unique_ptr<Shape>>` vs `vector<variant<...>>` vs three separate `vector<Circle>`/`vector<Rect>`/... Explain the results with "cache" and "branch prediction".
 5. Implement a tiny state machine (traffic light or vending machine) with `std::variant` states and transitions as visits.
 
-### ⭐ Project: exprlang — an expression interpreter, two ways
+### ⭐ Project: exprlang, an expression interpreter built two ways
 
 - **Time:** 2 weeks.
 - **Roadmap:** warm-up for #12 clox (Stage 3); reuses the calc tokenizer from ch. 4. Feeds the Weird Shelf "Your own esolang".
@@ -193,7 +193,7 @@ Rust's `dyn Trait` is the virtual side.)
   - Error messages with line:column for parse errors and runtime errors (division by zero, unknown variable).
 - **Extensions:**
   - Functions with parameters and recursion (`fn fib(n) { ... }`) and closures.
-  - A pretty-printer and a constant-folding pass (a second visitor — notice how much easier it is in variant land).
+  - A pretty-printer and a constant-folding pass (a second visitor; notice how much easier it is with variants).
   - Compile the AST to a small bytecode and run it on a stack VM; compare speed to the tree walker on `fib(30)`.
 - **Done when:**
   - 40+ script tests (`tests/*.expr` with expected output) pass on both versions.

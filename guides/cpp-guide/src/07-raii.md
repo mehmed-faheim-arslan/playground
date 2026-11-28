@@ -1,9 +1,8 @@
 # RAII: Destructors and the End of Cleanup Code
 
-If you only remember one chapter of this book, make it this one.
+This is the most important chapter in the book.
 
-Here is some C you have written, or will write, or will debug in someone else's
-code at 2am:
+Here is a common C pattern:
 
 ```c
 int process(const char *path) {
@@ -26,7 +25,7 @@ fragile.
 ## Destructors
 
 A **destructor** is a member function named `~ClassName()` that runs
-*automatically* when an object's lifetime ends — when it goes out of scope, on
+*automatically* when an object's lifetime ends: when it goes out of scope, on
 every path: normal end of block, `return`, `break`, or an exception flying
 through.
 
@@ -46,7 +45,7 @@ int main()
         Noisy b{"b"};
         Noisy c{"c"};
         std::println("inner scope ending");
-    }   // c destroyed, then b — reverse order of construction
+    }   // c destroyed, then b: reverse order of construction
     std::println("main ending");
 }       // a destroyed
 ```
@@ -69,8 +68,8 @@ cleanup needs: the thing acquired last is released first.
 
 ## The idea: tie resources to object lifetimes
 
-**RAII** — "Resource Acquisition Is Initialization", the worst-named good idea
-in programming — means: *acquire a resource in a constructor, release it in
+**RAII** ("Resource Acquisition Is Initialization", an unhelpful name for a
+very useful idea) means: *acquire a resource in a constructor, release it in
 the destructor.* Then the compiler writes your cleanup code, on every path,
 forever.
 
@@ -111,7 +110,7 @@ int main(int argc, char **argv)
         std::println(stderr, "error: {}", e.what());
         return 1;
     }
-}   // no fclose anywhere in main — and none can be forgotten
+}   // no fclose anywhere in main, so none can be forgotten
 ```
 
 Now look at what you *already* used: `std::string` frees its buffer in its
@@ -120,7 +119,7 @@ destructor. `std::vector` too. That's why you never called `free` in chapter
 
 :::why
 RAII is the single biggest practical difference between C and C++. It's also
-the seed of Rust's entire ownership system — Rust's `Drop` trait *is* a
+the seed of Rust's entire ownership system: Rust's `Drop` trait *is* a
 destructor, and the borrow checker exists to make RAII impossible to misuse.
 Learn it deeply here and Rust will feel like "C++ with the rules enforced".
 :::
@@ -133,7 +132,7 @@ Anything with a "release" step fits the pattern:
 |---|---|---|
 | heap memory | `new` / `malloc` | `delete` / `free` |
 | file | `fopen` / `open` | `fclose` / `close` |
-| lock | `mutex.lock()` | `mutex.unlock()` — `std::lock_guard` |
+| lock | `mutex.lock()` | `mutex.unlock()` (`std::lock_guard`) |
 | socket | `socket()` | `close()` |
 | GPU buffer, SDL window, DB transaction | `create` | `destroy`, `rollback` unless committed |
 | terminal raw mode | `tcsetattr` raw | restore old settings |
@@ -178,7 +177,7 @@ a keyword precisely because C doesn't have destructors.)
   by default; throwing from one calls `std::terminate`. If cleanup can fail
   (like `fclose` flushing to a full disk), offer an explicit `close()` that
   reports errors, and have the destructor do a best-effort fallback.
-- If your class owns a resource, decide what copying means — usually "not
+- If your class owns a resource, decide what copying means: usually "not
   allowed" (`= delete`) or "transfer ownership" (moves, next chapter).
 - If your class owns nothing directly (all members are strings, vectors, other
   RAII types), **write no destructor at all**. The members clean themselves.
@@ -188,10 +187,10 @@ a keyword precisely because C doesn't have destructors.)
 
 ### Drills
 
-- Run the `Noisy` program. Add a `Noisy d` inside a `for` loop running 3 times — predict the output.
+- Run the `Noisy` program. Add a `Noisy d` inside a `for` loop running 3 times and predict the output.
 - Add an early `return` in the inner block of `Noisy` and confirm destructors still run.
 - Throw an exception from inside the inner block, catch it in `main`, and watch the destructors run during unwinding.
-- Make the `File` destructor print something, then construct a `File` on a missing path. Does its destructor run? (No — construction never finished. Why is that the right answer?)
+- Make the `File` destructor print something, then construct a `File` on a missing path. Does its destructor run? (No: construction never finished. Why is that the right answer?)
 - Try to copy a `File`. Read the error mentioning `deleted function`.
 
 ### Exercises
@@ -204,7 +203,7 @@ a keyword precisely because C doesn't have destructors.)
 
 ### ⭐ Project: hexview++ (roadmap #2, ported)
 
-- **Time:** ~1 week (less if your C hexview is done — then it's a port).
+- **Time:** ~1 week (less if your C hexview is done, since then it's a port).
 - **Roadmap:** #2 hexview (§12 Stage 1). Compare line by line with your C version afterward.
 - **Teaches:** RAII file handling, `std::vector<unsigned char>` buffers, formatting, CLI args.
 - **MVP:**

@@ -2,55 +2,72 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>13. The Standard Library Containers — Beej-Style Guide to Modern C++</title>
+<title>13. The Standard Library Containers | Modern C++ for C Programmers</title>
 <style>
-html { color:#1a1a1a; background:#fdfdfd; }
-body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
-       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
-h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
-h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
-h3 { margin-top:1.6em; }
-code { background:#f2efe8; padding:0 .3em; border-radius:3px;
-       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
-pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
-      border-radius:6px; font-size:.86em; line-height:1.42; }
-pre code { background:none; color:inherit; padding:0; font-size:1em; }
-pre.err { border-left:6px solid #c0392b; }
-pre.err::before { content:"✗ does not compile — on purpose"; display:block;
-      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
-table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
-th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
-th { background:#f0f0f0; }
-a { color:#a0522d; }
-blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
-.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
-.why { background:#e8f0f8; border-left:4px solid #00599c; }
-.watch { background:#fdeaea; border-left:4px solid #c0392b; }
-.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
-.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
-.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
-.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
-.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
-.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
-.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
-       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
-.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
-.nav a { text-decoration:none; }
-.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
-.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
-      background:linear-gradient(#e8f0f8, #fff 6em); }
-.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
-.ex h3 { margin-bottom:.3em; }
-.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
-.ex li { margin:.25em 0; }
-.toc li { margin:.35em 0; }
-.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
-.meta { color:#666; font-size:.9em; }
+:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
+        --accent:#2f6fb3; --warn:#b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
+          --warn:#ff7b72; }
+}
+* { box-sizing:border-box; }
+html { background:var(--bg); color:var(--fg); }
+body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
+       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+       -webkit-font-smoothing:antialiased; }
+h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
+h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
+h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
+h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
+p, ul, ol { margin:0 0 1rem; }
+li { margin:.2rem 0; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+strong { font-weight:600; }
+code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
+       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
+      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
+pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
+pre.err { border-left:3px solid var(--warn); }
+pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
+      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
+      text-transform:uppercase; color:var(--warn); }
+table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
+th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
+         border-bottom:1px solid var(--line); }
+th { font-weight:600; border-bottom-width:2px; }
+blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
+.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
+.why { border-left-color:var(--accent); }
+.watch { border-left-color:var(--warn); }
+.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
+      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.why::before { content:"Why it matters"; color:var(--accent); }
+.watch::before { content:"Caution"; color:var(--warn); }
+.tip::before { content:"Tip"; }
+.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
+.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
+       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.nav a { color:var(--muted); }
+.nav a:hover { color:var(--fg); }
+.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
+.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
+.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
+.ex h2 { margin-top:1rem; }
+.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
+.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
+                 padding-top:1.2rem; border-top:1px solid var(--line); }
+.toc { padding-left:1.6rem; }
+.toc li { margin:.45rem 0; }
+.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
+.meta { color:var(--muted); font-size:.92rem; }
 </style></head><body>
-<div class="nav"><a href="12-concepts-constexpr.html">← 12. Concepts, constexpr, and Compile-Time Programming</a><a href="index.html">Contents</a><a href="14-algorithms-lambdas-ranges.html">14. Algorithms, Lambdas, and Ranges →</a></div>
-<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 13</p>
+<div class="nav"><a href="12-concepts-constexpr.html" title="12. Concepts, constexpr, and Compile-Time Programming">← Chapter 12</a><a href="index.html">Contents</a><a href="14-algorithms-lambdas-ranges.html" title="14. Algorithms, Lambdas, and Ranges">Chapter 14 →</a></div>
+<p class="crumb">Modern C++ for C Programmers · Chapter 13</p>
 <h1>13. The Standard Library Containers</h1>
-<p>Remember the roadmap's data-structures lab — dynamic array, linked list,
+<p>Remember the roadmap's data-structures lab: dynamic array, linked list,
 stack, queue, hash table, each with tests? You built (or will build) those in
 C, and you rebuilt a couple in this book. Good: now you know what's inside
 the boxes. From here on, use the boxes.</p>
@@ -67,7 +84,7 @@ the boxes. From here on, use the boxes.</p>
 <tr>
 <td><code>std::vector&lt;T&gt;</code></td>
 <td>dynamic array</td>
-<td><strong>the default.</strong> Seriously.</td>
+<td><strong>the default</strong></td>
 </tr>
 <tr>
 <td><code>std::array&lt;T,N&gt;</code></td>
@@ -102,7 +119,7 @@ the boxes. From here on, use the boxes.</p>
 <tr>
 <td><code>std::priority_queue&lt;T&gt;</code></td>
 <td>binary heap (adapter)</td>
-<td>"give me the biggest next" — Dijkstra, schedulers</td>
+<td>"give me the biggest next": Dijkstra, schedulers</td>
 </tr>
 <tr>
 <td><code>std::stack&lt;T&gt;</code>, <code>std::queue&lt;T&gt;</code></td>
@@ -112,7 +129,7 @@ the boxes. From here on, use the boxes.</p>
 <tr>
 <td><code>std::flat_map</code> (C++23)</td>
 <td>sorted vector of pairs</td>
-<td>small read-mostly maps (your chapter 11 FlatMap!)</td>
+<td>small read-mostly maps (like your chapter 11 FlatMap)</td>
 </tr>
 </tbody>
 </table>
@@ -155,7 +172,7 @@ int main()
 <p><code>map[key]</code> <strong>inserts</strong> a default value if <code>key</code> is missing. So
 <code>if (ages["linus"] == 0)</code> silently adds linus. Use <code>find</code> or <code>contains</code> for
 lookups, <code>[]</code> only when you mean "insert or update". Also, <code>operator[]</code>
-doesn't exist on a <code>const</code> map — because it might insert.</p>
+doesn't exist on a <code>const</code> map, because it might insert.</p>
 </div>
 <p>The <code>if (init; cond)</code> form above (C++17) scopes the iterator to the <code>if</code>.
 Handy.</p>
@@ -167,7 +184,7 @@ For a map, it's a pointer to a tree node with a smart <code>++</code>.</p>
 <pre><code class="language-cpp">for (auto it = v.begin(); it != v.end(); ++it)  // what range-for expands to
     std::println(&quot;{}&quot;, *it);
 </code></pre>
-<p><code>end()</code> points <em>one past</em> the last element — the same half-open range
+<p><code>end()</code> points <em>one past</em> the last element: the same half-open range
 <code>[begin, end)</code> idea as C's <code>p &lt; arr + n</code>. Iterators are what make the
 algorithms in the next chapter work on any container.</p>
 <p>Iterator categories you'll hear about: <em>random access</em> (vector, deque,
@@ -220,25 +237,25 @@ int main()
 <td>index <code>[i]</code></td>
 <td>O(1)</td>
 <td>O(1)</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
+<td>n/a</td>
+<td>n/a</td>
+<td>n/a</td>
 </tr>
 <tr>
 <td>push/pop back</td>
 <td>O(1)*</td>
 <td>O(1)</td>
 <td>O(1)</td>
-<td>—</td>
-<td>—</td>
+<td>n/a</td>
+<td>n/a</td>
 </tr>
 <tr>
 <td>push/pop front</td>
 <td>O(n)</td>
 <td>O(1)</td>
 <td>O(1)</td>
-<td>—</td>
-<td>—</td>
+<td>n/a</td>
+<td>n/a</td>
 </tr>
 <tr>
 <td>insert middle</td>
@@ -285,26 +302,32 @@ int main()
 <li>Dijkstra's shortest path on a grid maze read from a text file using <code>std::priority_queue</code>. Print the path drawn onto the maze.</li>
 <li>Anagram groups: read a word list (<code>/usr/share/dict/words</code> if present) and print the 10 largest groups of anagrams using a map from sorted-letters to vector of words.</li>
 </ol>
-<h3 class="project">⭐ Project: minisearch — a tiny search engine</h3>
+<h3 class="project">Project: minisearch, a small search engine</h3>
 <ul>
 <li><strong>Time:</strong> 1–2 weeks.</li>
 <li><strong>Roadmap:</strong> Stage 2→3 bridge; a far more interesting resume line than "todo app". Uses everything from chapters 5–13. Sibling of codingchallenges "build your own grep/search".</li>
-<li><strong>Teaches:</strong> choosing containers, inverted indexes, ranking, file walking (preview <code>std::filesystem::recursive_directory_iterator</code> — chapter 17 covers it fully).</li>
-<li><strong>MVP:</strong></li>
+<li><strong>Teaches:</strong> choosing containers, inverted indexes, ranking, file walking (preview <code>std::filesystem::recursive_directory_iterator</code>; chapter 17 covers it fully).</li>
+<li><strong>MVP:</strong><ul>
 <li><code>minisearch index DIR</code> walks a directory of text files and builds an inverted index: <code>unordered_map&lt;std::string, std::vector&lt;Posting&gt;&gt;</code> where a posting is <code>(doc id, term frequency)</code>.</li>
 <li><code>minisearch query "words here"</code> ranks documents by TF-IDF and prints the top 10 with scores and a snippet showing the first match in context.</li>
 <li>Index saved to and loaded from a binary file of your own design (document the format in the README).</li>
-<li><strong>Extensions:</strong></li>
+</ul>
+</li>
+<li><strong>Extensions:</strong><ul>
 <li>Phrase queries (<code>"exact phrase"</code>) using stored positions.</li>
 <li>BM25 ranking instead of TF-IDF; compare result quality on a corpus (e.g. the man pages, <code>man -k .</code> → dump text).</li>
 <li>Prefix search with a trie or a sorted term list + <code>lower_bound</code>.</li>
 <li>An interactive REPL mode with timing per query.</li>
-<li><strong>Done when:</strong></li>
+</ul>
+</li>
+<li><strong>Done when:</strong><ul>
 <li>Indexes a 50 MB corpus in under ~10 s at <code>-O2</code> and answers queries in milliseconds (record your numbers).</li>
 <li>Tests for tokenizer, scoring on a 3-document toy corpus with hand-computed expected scores.</li>
 <li>README: architecture diagram, file format, container choices and why.</li>
 </ul>
+</li>
+</ul>
 </section>
 
-<div class="nav bottom"><a href="12-concepts-constexpr.html">← 12. Concepts, constexpr, and Compile-Time Programming</a><a href="index.html">Contents</a><a href="14-algorithms-lambdas-ranges.html">14. Algorithms, Lambdas, and Ranges →</a></div>
+<div class="nav bottom"><a href="12-concepts-constexpr.html" title="12. Concepts, constexpr, and Compile-Time Programming">← Chapter 12</a><a href="index.html">Contents</a><a href="14-algorithms-lambdas-ranges.html" title="14. Algorithms, Lambdas, and Ranges">Chapter 14 →</a></div>
 </body></html>

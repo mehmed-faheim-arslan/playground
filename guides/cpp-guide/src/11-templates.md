@@ -3,9 +3,9 @@
 Your `IntVec` from chapter 8 holds `int`s. Now you need one for `double`.
 And `std::string`. And `Vec2`. In C your options were: copy-paste the file
 and find-replace the type, write it with `void *` and `elem_size` and lose all
-type checking, or a macro horror like `DEFINE_VEC(int)`.
+type checking, or a macro like `DEFINE_VEC(int)` that generates the code.
 
-C++ templates are the macro horror done properly: the compiler generates a
+C++ templates are that macro approach done properly: the compiler generates a
 separate, fully type-checked version for every type you use.
 
 ## Function templates
@@ -34,11 +34,11 @@ int main()
 `max_of(3, 7)`, the compiler **deduces** `T = int` and stamps out
 `int max_of(int, int)`. That generated function is called an
 *instantiation*. The machine code is identical to what you'd have written by
-hand — zero cost again.
+hand: zero cost again.
 
 The body is checked when it's instantiated: `max_of` works for any `T` that
 supports `<` and copying. Call it with a type that has no `<` and you get an
-error *inside the template* — the famous wall of template errors. Chapter 12's
+error *inside the template*, which produces the long template errors C++ is known for. Chapter 12's
 concepts fix the error messages; for now, read the first error and look for
 "required from here", which points at *your* line.
 
@@ -124,11 +124,10 @@ Templates are a compile-time code generator. You can see the instantiations:
 g++ -std=c++23 -c ring.cpp && nm -C ring.o | grep RingBuffer
 ```
 
-You'll see `RingBuffer<int, 4ul>::push(int const&)` and friends — one set per
-`T, N` combination you used. Use 20 different `T`s and you get 20 copies:
-this is **code bloat**, the price of zero-cost generics. (Rust generics work
-the same way — "monomorphization". Zig's `comptime` too. Same trade-off,
-three languages.)
+You'll see `RingBuffer<int, 4ul>::push(int const&)` and the other members, one set per
+`T, N` combination you used. Use 20 different `T`s and you get 20 copies.
+This is **code bloat**, the price of zero-cost generics. Rust generics
+("monomorphization") and Zig's `comptime` generics make the same trade-off.
 
 ## Type aliases
 
@@ -153,18 +152,18 @@ template <typename T> using Matrix = std::vector<std::vector<T>>;  // alias temp
 
 1. Write `template <typename T> T sum(std::span<const T> xs)` and `average` (returns `double`). Test with `int`, `double`, and your `Rational` from chapter 10 (it should Just Work if `Rational` has `+`).
 2. Write `template <typename T> class Stack` backed by `std::vector<T>`, with `push`, `pop` (returns `T`), `top` (returns `const T&`), `empty`.
-3. Write `template <typename K, typename V> class FlatMap` — a sorted `std::vector<std::pair<K,V>>` with binary-search `find`, `insert`, `erase`. Benchmark against `std::map` for 1,000 and 1,000,000 elements.
+3. Write `template <typename K, typename V> class FlatMap`: a sorted `std::vector<std::pair<K,V>>` with binary-search `find`, `insert`, `erase`. Benchmark against `std::map` for 1,000 and 1,000,000 elements.
 4. Write `template <typename T, std::size_t R, std::size_t C> class Mat` with compile-time dimensions so that multiplying a 2×3 by a 2×3 *fails to compile*.
 5. Write `template <typename F> auto time_it(F f)` that calls `f()` and returns elapsed microseconds. Use it on three earlier exercises.
 
-### ⭐ Project: Vec&lt;T&gt; and RingBuffer&lt;T&gt; — your generic toolkit
+### ⭐ Project: Vec&lt;T&gt; and RingBuffer&lt;T&gt;, your generic toolkit
 
 - **Time:** 1 week.
 - **Roadmap:** #5 dslab, now generic. The ring buffer becomes the audio buffer in the chiptune tracker and the event queue in CHIP-8.
 - **Teaches:** class templates, raw storage for non-default-constructible types, iterator basics.
 - **MVP:**
   - Convert `IntVec` into `template <typename T> class Vec`. All five special members, `noexcept` moves.
-  - Elements must *not* be default-constructed in unused capacity: allocate raw storage (`std::allocator<T>` or `::operator new`) and construct elements with `std::construct_at`, destroy with `std::destroy_at`. This is the real `std::vector` trick — and the real test.
+  - Elements must *not* be default-constructed in unused capacity: allocate raw storage (`std::allocator<T>` or `::operator new`) and construct elements with `std::construct_at`, destroy with `std::destroy_at`. This is how `std::vector` really works, and the real test of this project.
   - `emplace_back(Args&&...)` using `std::forward` (look up "perfect forwarding"; copy the shape).
   - `RingBuffer<T>` with runtime capacity on top of the same raw-storage technique.
 - **Extensions:**

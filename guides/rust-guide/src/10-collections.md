@@ -140,7 +140,7 @@ own types to make them usable as keys.
 4. An inventory system: `HashMap<String, Item>`, with commands to add, remove, list sorted by price (`BTreeMap` index), and search by prefix.
 5. Implement LRU eviction with a `HashMap<K, usize>` into a `Vec` of nodes using index-based prev/next links (the Rust way to do linked structures without fighting ownership).
 
-### ⭐ Project: markov — a text generator
+### ⭐ Project: markov, a text generator
 
 - **Time:** a few days.
 - **Roadmap:** fun track, Stage 2; a small, delightful program that exercises maps and ownership decisions (owned vs borrowed keys).

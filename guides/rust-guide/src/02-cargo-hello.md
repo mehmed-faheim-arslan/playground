@@ -83,7 +83,8 @@ makes learning Rust much faster.
 ## Debug vs release builds
 
 Debug builds (`cargo build`) are unoptimized and **check integer overflow**:
-`255u8 + 1` panics with "attempt to add with overflow". Release builds
+adding 1 to a `u8` that holds 255 panics with "attempt to add with overflow"
+(when both operands are constants, the compiler rejects it outright). Release builds
 (`--release`) are optimized and wrap on overflow instead. Compare that with
 C, where signed overflow is undefined in every build. Benchmarks are always
 done with `--release`.

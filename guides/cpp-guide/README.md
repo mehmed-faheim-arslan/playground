@@ -1,11 +1,11 @@
-# Beej-Style Guide to Modern C++, with Exercises & Projects
+# Modern C++ for C Programmers (exercises and projects)
 
 Part of the learning bundles in `~/_dev/playground/guides/`. Hub:
 [`../index.html`](../index.html). Siblings: [C](../beej-c-guide/),
 [Zig](../zig-guide/), [Rust](../rust-guide/). Master document:
 [`../../Programming & Systems Roadmap v2.md`](../../Programming%20%26%20Systems%20Roadmap%20v2.md).
 
-A locally written C++23 book for people who learned C first, in the voice of
+A locally written C++23 book for people who learned C first, following the approach of
 Beej's guides. Every one of its 21 chapters ends with **Drills → Exercises →
 ⭐ Project** (MVP / Extensions / Done when / Time / Roadmap link).
 

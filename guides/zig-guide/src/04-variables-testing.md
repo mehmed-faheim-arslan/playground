@@ -30,8 +30,8 @@ pub fn main() void {
 ```
 
 **Unused variables and never-mutated `var`s are errors, not warnings.** This
-annoys everyone for a week. Then you notice your code has no dead variables
-and every `var` really does change. To deliberately ignore something, assign
+takes some adjustment, and the result is code with no dead variables where
+every `var` really does change. To deliberately ignore something, assign
 it to `_`: `_ = x;`.
 
 :::tip
@@ -135,7 +135,7 @@ multi-step logic. Shadowing (reusing a name from an outer scope) is
 4. `fn countBits(x: u64) u7` by hand (loop), tested against `@popCount`.
 5. Add tests to every function of your `calc` project from chapter 3.
 
-### ⭐ Project: statlib — a tested statistics module
+### ⭐ Project: statlib, a tested statistics module
 
 - **Time:** 1–2 sessions.
 - **Roadmap:** practices the "spec first, test plan" habit from roadmap §2 in its native Zig form.

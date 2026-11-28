@@ -20,13 +20,13 @@ T square(T x) { return x * x; }
 int main()
 {
     std::println("{} {}", square(7), square(1.5));
-    // square("hi");   // error: constraints not satisfied — Numeric<const char*> is false
+    // square("hi");   // error: constraints not satisfied: Numeric<const char*> is false
 }
 ```
 
 A concept is a compile-time predicate on types. Writing `template <Numeric T>`
 means "only instantiate this for types where `Numeric<T>` is true". Pass a
-`const char *` and the error says, in one line, *which requirement failed* —
+`const char *` and the error says, in one line, *which requirement failed*,
 instead of failing on `x * x` somewhere inside.
 
 The standard library ships many: `std::integral`, `std::floating_point`,
@@ -114,8 +114,8 @@ int main()
 }
 ```
 
-That CRC table — which in C you'd either compute at startup or paste in as
-256 magic numbers — is built by the compiler and baked into the binary. And
+That CRC table, which in C you'd either compute at startup or paste in as
+256 magic numbers, is built by the compiler and baked into the binary. And
 the `static_assert` proves the implementation is correct *before the program
 exists*. (CRC32 shows up in PNG and zip; you'll use this in the PNG decoder.)
 
@@ -160,9 +160,9 @@ them in `if constexpr` and `static_assert`.
 
 :::why
 Compile-time computation moves work and *checks* from runtime to build time.
-In embedded and systems code — the roadmap's home turf — that means smaller,
-faster binaries and bugs caught before flashing hardware. "If it compiles,
-the lookup table is right" is a superpower.
+In embedded and systems code, the roadmap's main territory, that means smaller,
+faster binaries and bugs caught before flashing hardware. Being able to say "if it compiles,
+the lookup table is right" is very valuable.
 :::
 
 ## Exercises & Projects
@@ -183,16 +183,16 @@ the lookup table is right" is a superpower.
 4. Write `consteval int parse_binary(const char *s)` so `parse_binary("1011")` is 11 and `parse_binary("1021")` fails to compile.
 5. Write a compile-time `is_prime` and generate a `std::array` of the first 100 primes as a `constexpr` variable.
 
-### ⭐ Project: Units — dimensional analysis in the type system
+### ⭐ Project: Units, dimensional analysis in the type system
 
 - **Time:** 1 week.
-- **Roadmap:** Stage 3 fun-track; pairs with the N-body sim (§12.2) and any physics project. A rare and memorable thing to show — the NASA Mars Climate Orbiter was lost to a unit error.
+- **Roadmap:** Stage 3 fun-track; pairs with the N-body sim (§12.2) and any physics project. A rare and memorable thing to show: NASA's Mars Climate Orbiter was lost to a unit error.
 - **Teaches:** non-type template parameters, operator templates, concepts, `constexpr`.
 - **MVP:**
-  - `template <int M, int L, int T> struct Quantity { double value; };` — exponents of mass, length, time.
+  - `template <int M, int L, int T> struct Quantity { double value; };`, where the parameters are the exponents of mass, length and time.
   - `+`/`-` only compile for identical dimensions; `*`/`/` add/subtract exponents (`Quantity<M1+M2, L1+L2, T1+T2>`).
   - Aliases `Meters`, `Seconds`, `Kilograms`, `Newtons`, `MetersPerSecond`; user-defined literals `5.0_m`, `2.0_s` (look up `operator""`).
-  - `static_assert` tests: `Meters{} / Seconds{}` is `MetersPerSecond`; `Meters + Seconds` is a compile error (prove it with a `requires` check in a `static_assert(!requires ...)`).
+  - `static_assert` tests: `Meters{} / Seconds{}` is `MetersPerSecond`; `Meters + Seconds` is a compile error. Prove the negative case with a concept: `template <class A, class B> concept Addable = requires(A a, B b) { a + b; };` then `static_assert(!Addable<Meters, Seconds>);`. (A bare `requires` expression outside a template doesn't work for this: an invalid expression there makes the program ill-formed instead of evaluating to `false`.)
 - **Extensions:**
   - A formatter that prints `9.81 m·s⁻²`.
   - Add current, temperature; compile-time prefixes (`_km`, `_ms`).

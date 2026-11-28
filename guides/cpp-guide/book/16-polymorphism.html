@@ -2,58 +2,75 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>16. Polymorphism: Virtual Functions and std::variant — Beej-Style Guide to Modern C++</title>
+<title>16. Polymorphism: Virtual Functions and std::variant | Modern C++ for C Programmers</title>
 <style>
-html { color:#1a1a1a; background:#fdfdfd; }
-body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
-       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
-h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
-h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
-h3 { margin-top:1.6em; }
-code { background:#f2efe8; padding:0 .3em; border-radius:3px;
-       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
-pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
-      border-radius:6px; font-size:.86em; line-height:1.42; }
-pre code { background:none; color:inherit; padding:0; font-size:1em; }
-pre.err { border-left:6px solid #c0392b; }
-pre.err::before { content:"✗ does not compile — on purpose"; display:block;
-      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
-table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
-th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
-th { background:#f0f0f0; }
-a { color:#a0522d; }
-blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
-.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
-.why { background:#e8f0f8; border-left:4px solid #00599c; }
-.watch { background:#fdeaea; border-left:4px solid #c0392b; }
-.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
-.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
-.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
-.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
-.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
-.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
-.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
-       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
-.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
-.nav a { text-decoration:none; }
-.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
-.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
-      background:linear-gradient(#e8f0f8, #fff 6em); }
-.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
-.ex h3 { margin-bottom:.3em; }
-.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
-.ex li { margin:.25em 0; }
-.toc li { margin:.35em 0; }
-.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
-.meta { color:#666; font-size:.9em; }
+:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
+        --accent:#2f6fb3; --warn:#b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
+          --warn:#ff7b72; }
+}
+* { box-sizing:border-box; }
+html { background:var(--bg); color:var(--fg); }
+body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
+       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+       -webkit-font-smoothing:antialiased; }
+h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
+h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
+h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
+h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
+p, ul, ol { margin:0 0 1rem; }
+li { margin:.2rem 0; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+strong { font-weight:600; }
+code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
+       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
+      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
+pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
+pre.err { border-left:3px solid var(--warn); }
+pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
+      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
+      text-transform:uppercase; color:var(--warn); }
+table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
+th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
+         border-bottom:1px solid var(--line); }
+th { font-weight:600; border-bottom-width:2px; }
+blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
+.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
+.why { border-left-color:var(--accent); }
+.watch { border-left-color:var(--warn); }
+.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
+      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.why::before { content:"Why it matters"; color:var(--accent); }
+.watch::before { content:"Caution"; color:var(--warn); }
+.tip::before { content:"Tip"; }
+.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
+.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
+       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.nav a { color:var(--muted); }
+.nav a:hover { color:var(--fg); }
+.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
+.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
+.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
+.ex h2 { margin-top:1rem; }
+.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
+.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
+                 padding-top:1.2rem; border-top:1px solid var(--line); }
+.toc { padding-left:1.6rem; }
+.toc li { margin:.45rem 0; }
+.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
+.meta { color:var(--muted); font-size:.92rem; }
 </style></head><body>
-<div class="nav"><a href="15-errors.html">← 15. Errors: Exceptions, optional, and expected</a><a href="index.html">Contents</a><a href="17-files-filesystem.html">17. Files, Streams, and std::filesystem →</a></div>
-<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 16</p>
+<div class="nav"><a href="15-errors.html" title="15. Errors: Exceptions, optional, and expected">← Chapter 15</a><a href="index.html">Contents</a><a href="17-files-filesystem.html" title="17. Files, Streams, and std::filesystem">Chapter 17 →</a></div>
+<p class="crumb">Modern C++ for C Programmers · Chapter 16</p>
 <h1>16. Polymorphism: Virtual Functions and <code>std::variant</code></h1>
 <p>"Polymorphism" means one piece of code working with many types. You've
 already seen the compile-time kind: templates and concepts (chapter 12). This
 chapter is the runtime kind, where <em>which code runs</em> is decided while the
-program runs — and C++ has two very different ways to do it.</p>
+program runs. C++ has two very different ways to do it.</p>
 <h2>The C way, for reference</h2>
 <p>In C, runtime polymorphism is a struct of function pointers:</p>
 <pre><code class="language-c">struct shape_vtable { double (*area)(const void *self); void (*destroy)(void *self); };
@@ -111,13 +128,13 @@ int main()
 <p>Things to notice:</p>
 <ul>
 <li><code>virtual</code> marks functions that derived classes may replace. <code>= 0</code> makes it
-  <em>pure</em> — <code>Shape</code> can't be instantiated; it's an interface.</li>
+  <em>pure</em>: <code>Shape</code> can't be instantiated; it's an interface.</li>
 <li><code>override</code> on the derived version asks the compiler to check you actually
   overrode something. Misspell the name or forget <code>const</code> and it's an error
   instead of a silent new function. <strong>Always write <code>override</code>.</strong></li>
 <li><strong>A base class with virtual functions needs a virtual destructor.</strong>
   Otherwise destroying a <code>Circle</code> through a <code>unique_ptr&lt;Shape&gt;</code> runs only
-  <code>~Shape</code> — undefined behavior and leaks. <code>-Wall</code> warns
+  <code>~Shape</code>, which is undefined behavior and leaks. <code>-Wall</code> warns
   (<code>-Wdelete-non-virtual-dtor</code>).</li>
 <li>Polymorphic objects live behind pointers or references (<code>unique_ptr&lt;Shape&gt;</code>,
   <code>Shape&amp;</code>). Copying a <code>Circle</code> into a <code>Shape</code> variable <em>slices</em> off the
@@ -126,7 +143,7 @@ int main()
 <p>Under the hood: each class with virtuals gets one <strong>vtable</strong> (array of
 function pointers), each object gets a hidden <strong>vptr</strong> to its class's vtable,
 and <code>s-&gt;area()</code> compiles to "load vptr, load slot, indirect call". Your C
-struct, automated. Print <code>sizeof(Circle)</code> — it's 16: the <code>double</code> plus the
+struct, automated. Print <code>sizeof(Circle)</code>: it's 16, the <code>double</code> plus the
 vptr.</p>
 <h2>The cost, honestly</h2>
 <p>A virtual call is an indirect branch the compiler usually can't inline. For a
@@ -134,7 +151,7 @@ million shapes in a hot loop, that matters; for a plugin system or a GUI
 event handler, it's irrelevant. Data-oriented designs (game engines) often
 avoid virtuals in hot paths and keep each type in its own contiguous vector.</p>
 <h2>Inheritance: keep it shallow</h2>
-<p>Inheritance is for <strong>interfaces</strong> — "this thing can be used as a Shape". It is
+<p>Inheritance is for <strong>interfaces</strong>: "this thing can be used as a Shape". It is
 <em>not</em> a code-reuse mechanism; for reuse, use composition (a member) or free
 functions. Deep hierarchies (<code>Animal → Mammal → Dog → GoldenRetriever</code>) are
 the thing modern C++ moved away from. One level of interface + implementations
@@ -191,13 +208,13 @@ you pass several lambdas to <code>visit</code>; copy it.)</p>
 <tbody>
 <tr>
 <td>Set of types</td>
-<td>open — anyone can add a new subclass</td>
-<td>closed — fixed in one place</td>
+<td>open: anyone can add a new subclass</td>
+<td>closed: fixed in one place</td>
 </tr>
 <tr>
 <td>Set of operations</td>
 <td>fixed in the base class</td>
-<td>open — anyone can write a new <code>visit</code></td>
+<td>open: anyone can write a new <code>visit</code></td>
 </tr>
 <tr>
 <td>Storage</td>
@@ -238,25 +255,31 @@ Rust's <code>dyn Trait</code> is the virtual side.)</p>
 <li>Benchmark: sum areas of 10 million shapes as <code>vector&lt;unique_ptr&lt;Shape&gt;&gt;</code> vs <code>vector&lt;variant&lt;...&gt;&gt;</code> vs three separate <code>vector&lt;Circle&gt;</code>/<code>vector&lt;Rect&gt;</code>/... Explain the results with "cache" and "branch prediction".</li>
 <li>Implement a tiny state machine (traffic light or vending machine) with <code>std::variant</code> states and transitions as visits.</li>
 </ol>
-<h3 class="project">⭐ Project: exprlang — an expression interpreter, two ways</h3>
+<h3 class="project">Project: exprlang, an expression interpreter built two ways</h3>
 <ul>
 <li><strong>Time:</strong> 2 weeks.</li>
 <li><strong>Roadmap:</strong> warm-up for #12 clox (Stage 3); reuses the calc tokenizer from ch. 4. Feeds the Weird Shelf "Your own esolang".</li>
 <li><strong>Teaches:</strong> ASTs, both polymorphism styles, recursive evaluation, environments.</li>
-<li><strong>MVP:</strong></li>
+<li><strong>MVP:</strong><ul>
 <li>Language: numbers, <code>+ - * / %</code>, comparisons, <code>let x = expr;</code>, <code>if (c) a else b</code>, <code>print expr;</code>, blocks <code>{}</code>, <code>while</code>.</li>
 <li>Tokenizer → recursive-descent parser → AST → tree-walking interpreter.</li>
 <li><strong>Build the AST twice:</strong> version A with a <code>Node</code> base class and virtual <code>eval</code>; version B with <code>std::variant</code> nodes and <code>std::visit</code>. Same tests for both.</li>
 <li>Error messages with line:column for parse errors and runtime errors (division by zero, unknown variable).</li>
-<li><strong>Extensions:</strong></li>
+</ul>
+</li>
+<li><strong>Extensions:</strong><ul>
 <li>Functions with parameters and recursion (<code>fn fib(n) { ... }</code>) and closures.</li>
-<li>A pretty-printer and a constant-folding pass (a second visitor — notice how much easier it is in variant land).</li>
+<li>A pretty-printer and a constant-folding pass (a second visitor; notice how much easier it is with variants).</li>
 <li>Compile the AST to a small bytecode and run it on a stack VM; compare speed to the tree walker on <code>fib(30)</code>.</li>
-<li><strong>Done when:</strong></li>
+</ul>
+</li>
+<li><strong>Done when:</strong><ul>
 <li>40+ script tests (<code>tests/*.expr</code> with expected output) pass on both versions.</li>
 <li>README: grammar, the virtual vs variant comparison with your measured numbers and your opinion.</li>
 </ul>
+</li>
+</ul>
 </section>
 
-<div class="nav bottom"><a href="15-errors.html">← 15. Errors: Exceptions, optional, and expected</a><a href="index.html">Contents</a><a href="17-files-filesystem.html">17. Files, Streams, and std::filesystem →</a></div>
+<div class="nav bottom"><a href="15-errors.html" title="15. Errors: Exceptions, optional, and expected">← Chapter 15</a><a href="index.html">Contents</a><a href="17-files-filesystem.html" title="17. Files, Streams, and std::filesystem">Chapter 17 →</a></div>
 </body></html>

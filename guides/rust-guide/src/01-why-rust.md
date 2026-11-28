@@ -84,11 +84,9 @@ Read it bottom-up: *where* it failed (line 4), *what* happened earlier that
 caused it (line 3), *why* that matters (line 2). Each error has a code;
 `rustc --explain E0382` prints a full tutorial on it. Use that a lot.
 
-:::beej
-I promise the compiler is on your side. It's like a very pedantic friend
-who reads over your shoulder and says "um, actually, that pointer could
-dangle". Annoying, and correct every time.
-:::
+The compiler is strict, but its errors almost always point at a real
+problem: a reference that could dangle, a value used after it moved, a
+missing case. Treat each one as a bug report on your design.
 
 ## Exercises & Projects
 

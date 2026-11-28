@@ -37,7 +37,7 @@ int main()
 
 `c.increment()` is, under the hood, `Counter::increment(&c)`. The hidden
 pointer is called **`this`**: inside a member function, `value` means
-`this->value`. That's all the magic there is.
+`this->value`. There is nothing more to it.
 
 The `const` after `get()` is important: it means "this function doesn't
 modify the object", so you can call it on a `const Counter`. Mark every
@@ -132,7 +132,7 @@ int main()
 }
 ```
 
-The bit after the colon — `: num_{num}, den_{den}` — is the **member
+The part after the colon, `: num_{num}, den_{den}`, is the **member
 initializer list**. Members are initialized there, before the body runs. Use
 it always; assigning in the body works but initializes twice.
 
@@ -150,7 +150,7 @@ the conversion.
 
 ## Static members and free functions
 
-`static` members belong to the class, not to any object — like a global
+`static` members belong to the class, not to any object, like a global
 with a namespace:
 
 ```cpp-frag
@@ -200,7 +200,7 @@ in the header.
 - Make a `class` with no `public:` and try to call anything. Then switch to `struct`.
 - Write the reordered-initializer bug on purpose and find the `-Wreorder` warning.
 - Write a function `void show(Fraction f)` and call `show(5)` with and without `explicit` on the one-arg constructor.
-- Print `sizeof(Counter)` and `sizeof(Stack)`. Methods take no space — why?
+- Print `sizeof(Counter)` and `sizeof(Stack)`. Methods take no space. Why?
 
 ### Exercises
 
@@ -210,7 +210,7 @@ in the header.
 4. Split exercise 3 into `matrix.hpp`/`matrix.cpp`/`main.cpp` and build with one g++ command, then with a Makefile.
 5. Write `class Grid` for Conway's Game of Life with `step()` and `print()`; the edges wrap (torus). Run a glider for 20 generations.
 
-### ⭐ Project: Rational — a number type with an invariant
+### ⭐ Project: Rational, a number type with an invariant
 
 - **Time:** 2 sessions now; operators are added in chapter 10.
 - **Roadmap:** Stage 1 "design from a spec" practice; the same object later gets operators (ch. 10) and becomes a template (ch. 11).

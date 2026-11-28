@@ -107,7 +107,7 @@ compare against `@as(?T, value)` as the tests above do.
 4. A singly linked list with `?*Node` head where nodes live in a fixed array pool (no allocator yet): `push`, `pop` returning `?i32`, `find` returning `?*Node`.
 5. `fn lastWord(s: []const u8) ?[]const u8` returning a sub-slice.
 
-### ⭐ Project: roman — Roman numeral converter
+### ⭐ Project: roman, Roman numeral converter
 
 - **Time:** 1 session.
 - **Roadmap:** Stage 1 "small finished programs" in Zig; a tight exercise in "absent vs present" design.

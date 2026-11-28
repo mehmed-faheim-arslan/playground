@@ -1,8 +1,8 @@
 # Strings, `string_view`, Vectors, and Arrays
 
-This is the chapter where C++ starts paying rent. In C, a string is a
-`char *` and a prayer. A growable array is a struct you write yourself, with
-a `realloc` you get wrong the first three times. C++ ships both, done right.
+This is where C++ starts to save real work. In C, a string is a `char *`
+with no length and no owner, and a growable array is a struct you write
+yourself around `realloc`. C++ provides both, tested and efficient.
 
 ## `std::string`
 
@@ -13,7 +13,7 @@ a `realloc` you get wrong the first three times. C++ ships both, done right.
 int main()
 {
     std::string s = "hello";
-    s += ", world";                 // grows as needed — no buffer size
+    s += ", world";                 // grows as needed, no buffer size
     s.push_back('!');
     std::println("{} ({} chars)", s, s.size());
 
@@ -37,7 +37,7 @@ when you need to talk to C.
 :::watch
 `s[i]` does no bounds check (same speed as C). `s.at(i)` checks and throws
 on out-of-range. Under the sanitizer build, also add
-`-D_GLIBCXX_ASSERTIONS` to the compile line — it makes `[]` checked in debug
+`-D_GLIBCXX_ASSERTIONS` to the compile line. It makes `[]` checked in debug
 builds of libstdc++. Do it; it catches real bugs.
 :::
 
@@ -50,7 +50,7 @@ std::string t = std::to_string(3.5);     // "3.500000"
 
 `std::stoi` throws exceptions on bad input (chapter 15). For parsing you
 control, `std::from_chars` in `<charconv>` is the fast, non-throwing,
-locale-free one — same spirit as `strtol` but better:
+locale-free one, in the spirit of `strtol`:
 
 ```cpp
 #include <charconv>
@@ -70,7 +70,7 @@ int main()
 ## `std::string_view`: a pointer and a length
 
 A `string_view` is a non-owning window onto characters that live somewhere
-else — literally a `const char *` plus a `size_t`. It's cheap to copy, and
+else: a `const char *` plus a `size_t`. It's cheap to copy, and
 taking substrings of it allocates nothing.
 
 ```cpp-frag
@@ -83,7 +83,7 @@ int count_spaces(std::string_view s)     // accepts string, literal, or another 
 ```
 
 Use it for **read-only string parameters**. Don't store one unless you're
-sure the owner outlives it — a view into a string that got destroyed is a
+sure the owner outlives it. A view into a string that was destroyed is a
 dangling pointer with a nice name.
 
 ## The range-based `for`
@@ -94,7 +94,7 @@ and an end: strings, vectors, arrays, maps. Variations:
 ```cpp-frag
 for (char c : s)          // copy of each element
 for (char &c : s)         // reference: modify in place
-for (const auto &x : v)   // read-only, no copies — the default for big elements
+for (const auto &x : v)   // read-only, no copies: the default for big elements
 ```
 
 ## `std::vector`: the dynamic array you wrote in C, finished
@@ -132,7 +132,7 @@ has been tuned for decades and frees itself.
 **Iterator invalidation.** `push_back` may reallocate, which moves every
 element. Any pointer, reference, or iterator into the vector you were holding
 is now dangling. You know this bug from C (`realloc` moved the block). Same
-bug, same cure: hold *indices*, not pointers, across pushes — or `reserve()`
+bug, same cure: hold *indices*, not pointers, across pushes, or `reserve()`
 up front.
 :::
 
@@ -141,7 +141,7 @@ up front.
 ```cpp-frag
 #include <array>
 std::array<int, 4> a{1, 2, 3, 4};   // fixed size, on the stack, no heap
-a.size();                           // 4 — it knows!
+a.size();                           // 4: the size is part of the type
 auto b = a;                          // copies (C arrays can't be assigned)
 ```
 
@@ -153,7 +153,7 @@ raw `int a[4]` in new code.
 
 `string_view` is to `string` what **`std::span<T>`** is to arrays: a pointer +
 length, non-owning. A function taking `std::span<const int>` accepts a
-vector, a `std::array`, or a C array — no templates needed:
+vector, a `std::array`, or a C array, with no templates:
 
 ```cpp-frag
 #include <span>
@@ -179,14 +179,14 @@ you'll see it in every language you learn after this.
 1. Write `std::vector<std::string_view> split(std::string_view s, char delim)`. Test it on `"a,b,,c"`, `""`, and `","`. Decide (and document) what empty fields do.
 2. Write `std::string trim(std::string_view)` removing leading/trailing whitespace, and `bool is_palindrome(std::string_view)` ignoring case and non-letters.
 3. Read all lines of stdin into a `std::vector<std::string>`, then print them in reverse order with line numbers (`tac -n`).
-4. Implement the sieve of Eratosthenes with `std::vector<bool>` up to 10,000,000 and time it. Then try `std::vector<char>`. Which is faster and why? (Hint: `vector<bool>` is a bit-packed specialization — a famous wart.)
+4. Implement the sieve of Eratosthenes with `std::vector<bool>` up to 10,000,000 and time it. Then try `std::vector<char>`. Which is faster and why? (Hint: `vector<bool>` is a bit-packed specialization with unusual behaviour.)
 5. Write a Caesar/ROT-n cipher over a `std::string` in place using `for (char &c : s)`.
 
 ### ⭐ Project: wordfreq
 
 - **Time:** 2–3 sessions.
 - **Roadmap:** sibling of roadmap #3 (wc clone); a warm-up for #6 core-utils and the search engine in ch. 13.
-- **Teaches:** strings, `string_view` splitting, vectors, sorting (preview: `std::sort` with a comparison lambda — just copy the shape for now: `std::sort(v.begin(), v.end(), [](const auto &a, const auto &b){ return a.count > b.count; });`).
+- **Teaches:** strings, `string_view` splitting, vectors, sorting (preview: `std::sort` with a comparison lambda; copy the shape for now: `std::sort(v.begin(), v.end(), [](const auto &a, const auto &b){ return a.count > b.count; });`).
 - **MVP:**
   - Read text from stdin (or a file named on the command line), split into lowercase words (letters and apostrophes).
   - Count frequencies *without a hash map* (we haven't met it): a sorted `std::vector<std::pair<std::string,int>>` and binary search (`std::lower_bound`), or sort-then-count. Explain your choice in the README.

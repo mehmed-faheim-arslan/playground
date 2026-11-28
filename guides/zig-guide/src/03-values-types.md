@@ -117,7 +117,7 @@ uninitialized local, made explicit and greppable.
 4. Print the IEEE-754 bits of `1.0` (`f32`) with `@bitCast` to `u32` and `{b:0>32}`.
 5. Count vowels in a string literal by looping over its bytes (`for (s) |ch|` – full loop syntax is chapter 6; copy the shape).
 
-### ⭐ Project: calc — a typed math toolkit
+### ⭐ Project: calc, a typed math toolkit
 
 - **Time:** 1–2 sessions.
 - **Roadmap:** Zig ladder step 1 (see `../README.md` "Project ladder": Operators → calc).
@@ -127,4 +127,4 @@ uninitialized local, made explicit and greppable.
   - A `main` that runs each on sample inputs and prints a formatted table.
   - Every function written for exact types (`u64` in, `u64` out) with casts only where justified by a comment.
 - **Extensions:** fixed-point `Q16.16` multiply and divide helpers; `factorial` with overflow detection (`@mulWithOverflow`, chapter 5); a Collatz length function.
-- **Done when:** tests for each function exist (come back after chapter 4 to add them — that's part of the project), and README explains every cast.
+- **Done when:** tests for each function exist (come back after chapter 4 to add them; that is part of the project), and README explains every cast.

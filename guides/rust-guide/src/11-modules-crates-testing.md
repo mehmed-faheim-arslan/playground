@@ -167,7 +167,7 @@ shared library with `common = { path = "../common" }`. `cargo build` and
 4. Make a `[features]` flag `color` that enables ANSI-colored output in `wc-rs`.
 5. Try `cargo add --dev proptest` (or `quickcheck`) and rewrite exercise 2 with it. How much shorter is it, and how much better are the failure reports (shrinking)?
 
-### ⭐ Project: coreutils-rs workspace — cut, sort, uniq, tr (roadmap #6)
+### ⭐ Project: coreutils-rs workspace, cut, sort, uniq, tr (roadmap #6)
 
 - **Time:** 1 week per tool (they get faster).
 - **Roadmap:** #6 Core-utils set (§12 Stage 2), and the codingchallenges specs for each.

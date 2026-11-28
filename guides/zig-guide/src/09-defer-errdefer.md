@@ -146,7 +146,7 @@ calls `init` (or `alloc`, or `open`) writes the `defer x.deinit()`.
 4. A function that writes a temp file and `defer`s its deletion, then fails mid-way. Confirm the file is gone.
 5. Build a 3-level nested data structure (struct of slices of slices) with `errdefer` at each level; test with `FailingAllocator` at every possible failure index.
 
-### ⭐ Project: safecp — crash-safe file copy
+### ⭐ Project: safecp, crash-safe file copy
 
 - **Time:** 2 sessions.
 - **Roadmap:** Stage 2 "tools" and a preview of the crash-safety thinking in #17 Bitcask.

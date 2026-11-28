@@ -47,9 +47,10 @@ fn main() -> io::Result<()> {
 ```
 
 :::watch
-`println!` locks stdout and **flushes on every newline** when stdout is a
-terminal, and it's line-buffered in any case. For tools that print millions
-of lines, wrap a locked stdout in a `BufWriter`. That's often a 10× speedup.
+Rust's stdout is **line-buffered** whether it goes to a terminal, a pipe or
+a file, so every newline costs a `write` system call, and each `println!`
+also takes the stdout lock. For tools that print millions of lines, lock
+stdout once and wrap it in a `BufWriter`. That's often a 10× speedup.
 Also: `BufWriter` flushes on drop, but *ignores errors* there. Call `.flush()?`
 explicitly at the end if write errors matter (disk full, broken pipe).
 :::
@@ -143,7 +144,7 @@ tools, the `clap` crate (derive mode) is the standard choice. It generates
 4. WAV writer: synthesize a 440 Hz sine for 2 seconds (16-bit PCM). Then a tiny "piano" that renders a melody from a text file of notes.
 5. `dupefind` (roadmap #8): size → partial hash → full hash staging, with your own FNV-1a 64 hash.
 
-### ⭐ Project: huff — Huffman compressor (roadmap #7)
+### ⭐ Project: huff, Huffman compressor (roadmap #7)
 
 - **Time:** 2–3 weeks.
 - **Roadmap:** #7 Huffman compressor (§12 Stage 2) and codingchallenges "Compression Tool".

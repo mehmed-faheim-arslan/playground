@@ -1,16 +1,15 @@
-Hello again! If you're reading this, you already survived C — pointers,
-`malloc`, the segfault that only happens on Thursdays. Good. This book assumes
-all of that and builds C++ on top of it, one idea at a time, the way Beej
-builds C: motivation first, then the feature, then the bit that will bite you,
-then a pile of things to go and *do*.
+This book teaches modern C++ to programmers who already know C: pointers,
+`malloc`, header files, and the debugging that comes with them. It builds C++
+on that base one idea at a time, in the order Beej's guide uses for C: why a
+feature exists, how it works, where it goes wrong, and then practice.
 
 ## How this book works
 
 Every chapter ends with a boxed **Exercises & Projects** section:
 
-- **Drills** — minutes each. Do all of them. They're the push-ups.
-- **Exercises** — one sitting each. Do most of them.
-- **⭐ Project** — days, not minutes. Has an MVP, extensions, a *done when*
+- **Drills:** a few minutes each. Do all of them.
+- **Exercises:** one sitting each. Do most of them.
+- **⭐ Project:** several days. Has an MVP, extensions, a *done when*
   list, a time estimate, and (where it applies) a link to your
   [roadmap](../../../Programming%20%26%20Systems%20Roadmap%20v2.md) project number.
 
@@ -42,7 +41,7 @@ g++ -std=c++23 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o prog 
 ## Where C++ sits in the plan
 
 The roadmap's spine is C → Zig → Rust. C++ is the language most of the
-industry's *existing* systems code is written in — game engines, browsers,
+industry's *existing* systems code is written in: game engines, browsers,
 compilers (LLVM, GCC itself), databases, trading systems, audio plugins,
 robotics. You learn it because jobs and codebases are in it, and because
 *Ray Tracing in One Weekend*, most graphics literature, and most HFT/embedded

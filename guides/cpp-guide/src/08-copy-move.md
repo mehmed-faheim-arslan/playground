@@ -18,11 +18,11 @@ and whoever frees it second has a double-free. You've hit this.
 
 C++ lets a class *define* what copying means, through two special members:
 
-- **copy constructor** `T(const T &other)` — making a new object from an existing one,
-- **copy assignment** `T &operator=(const T &other)` — overwriting an existing object.
+- **copy constructor** `T(const T &other)`: making a new object from an existing one,
+- **copy assignment** `T &operator=(const T &other)`: overwriting an existing object.
 
 If you don't write them, the compiler generates them: memberwise copy. For a
-class whose members are `std::string` and `std::vector`, that's perfect —
+class whose members are `std::string` and `std::vector`, that's correct:
 each member deep-copies itself. For a class holding a raw owning pointer,
 it's the C double-free bug again.
 
@@ -47,7 +47,7 @@ public:
     Buffer &operator=(const Buffer &o)
     {
         if (this != &o) {
-            Buffer tmp{o};          // copy first (may throw — we're unharmed)
+            Buffer tmp{o};          // copy first (if this throws, *this is untouched)
             swap(tmp);              // then swap; tmp's destructor frees our old block
         }
         return *this;
@@ -84,13 +84,13 @@ int main()
 ```
 
 (`new int[n]{}` / `delete[]` are C++'s `calloc`/`free`. You'll basically never
-write them outside of exercises like this one — that's what the next chapter
+write them outside of exercises like this one; the next chapter
 is for.)
 
 ## Moves: "you're about to die anyway, give me your stuff"
 
 Look at the move constructor: `Buffer(Buffer &&o)`. The `&&` is an **rvalue
-reference** — a reference to an object that's about to go away (a temporary,
+reference**: a reference to an object that's about to go away (a temporary,
 or something you explicitly gave up with `std::move`). Since it's going away,
 we don't need to copy its heap block: we *steal the pointer* and set the
 source's pointer to null so its destructor frees nothing.
@@ -102,10 +102,10 @@ strings is fast.
 
 :::watch
 **`std::move` doesn't move anything.** It's a cast that says "treat this as
-an rvalue — I'm done with it". The actual stealing happens in the move
+an rvalue; I'm done with it". The actual stealing happens in the move
 constructor that then gets picked. After `std::move(x)`, `x` is in a "valid
 but unspecified" state: you may assign to it or destroy it, but don't read it.
-Using a moved-from object is a classic C++ bug — and one Rust makes a
+Using a moved-from object is a classic C++ bug, and one Rust makes a
 compile error. Remember that when you get there.
 :::
 
@@ -132,7 +132,7 @@ out of them with the rule of zero.
 | Immovable | `= delete` | `= delete` | `std::mutex` (others hold pointers to it) |
 
 So `File` from last chapter should get move operations: a file handle can't
-be meaningfully duplicated, but ownership of it can be handed off — e.g.
+be meaningfully duplicated, but ownership of it can be handed off, for example
 returning a `File` from a factory function.
 
 ## Pass by value, then move
@@ -161,7 +161,7 @@ constructors that store their arguments.
 
 - Add `std::println` to each special member of `Buffer` and run: `Buffer b = a;`, `b = a;`, `Buffer c = std::move(a);`, `c = Buffer{8};`, returning a `Buffer` from a function. Which ran? Any surprises (copy elision)?
 - Remove the copy constructor from `Buffer` (keep the destructor) and run `Buffer b = a;` under ASan. Read the double-free report.
-- Read a moved-from `std::string` and print it. What do you get? (Unspecified — usually empty. Don't rely on it.)
+- Read a moved-from `std::string` and print it. What do you get? (Unspecified, usually empty. Don't rely on it.)
 - Mark the move constructor not-`noexcept` and push 10 `Buffer`s into a `std::vector<Buffer>`, printing which special members run on reallocation. Now restore `noexcept`. Why does `vector` care?
 - Give `File` from chapter 7 a move constructor and move assignment.
 
@@ -173,7 +173,7 @@ constructors that store their arguments.
 4. Measure: push 1,000,000 `std::string`s of length 100 into a vector with `push_back(s)` vs `push_back(std::move(s))` vs `emplace_back(...)`. Report times.
 5. Write the copy-and-swap assignment for `String` and explain in a comment why it's exception-safe.
 
-### ⭐ Project: Vec — your C dynarray, rebuilt in C++
+### ⭐ Project: Vec, your C dynarray rebuilt in C++
 
 - **Time:** 1 week.
 - **Roadmap:** #5 Data-structures lab (§12 Stage 2), C++ edition. In chapter 11 it becomes `Vec<T>`.
@@ -181,7 +181,7 @@ constructors that store their arguments.
 - **MVP:**
   - `class IntVec`: `push_back`, `pop_back`, `operator[]`, `at` (throws), `size`, `capacity`, `reserve`, `clear`, `begin()`/`end()` returning `int*` so range-for works.
   - All five special members; move operations `noexcept`; copy uses copy-and-swap.
-  - Growth factor documented in README (2× vs 1.5× — look up why folly picked 1.5×).
+  - Growth factor documented in README (2× vs 1.5×; look up why folly picked 1.5×).
 - **Extensions:**
   - `insert(pos, value)` and `erase(pos)` with correct element shifting.
   - `shrink_to_fit()`; comparison `operator==`.

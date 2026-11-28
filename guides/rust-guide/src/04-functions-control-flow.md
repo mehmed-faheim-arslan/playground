@@ -97,7 +97,7 @@ and collections, and indexing loops are less common than you'd expect
 (chapter 15). Labeled `break 'outer` replaces the C `goto` you used for
 breaking out of nested loops.
 
-## `match`: switch on steroids
+## `match`: a more powerful switch
 
 ```rust
 fn classify(n: i32) -> &'static str {
@@ -117,7 +117,7 @@ fn main() {
 }
 ```
 
-`match` is like `switch` with three superpowers. It must be **exhaustive**
+`match` is like `switch` with three important differences. It must be **exhaustive**
 (the `_` arm catches everything else; leave a case out and it won't
 compile). It matches **patterns**: ranges, alternatives `|`, guards `if`,
 and destructuring of tuples and structs. And it has **no fallthrough**,

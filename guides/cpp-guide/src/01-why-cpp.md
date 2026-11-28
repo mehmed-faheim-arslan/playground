@@ -1,12 +1,11 @@
 # Why C++ (and Why After C)
 
-Let's get the elephant out of the room first: C++ has a reputation. People
-say it's huge, that nobody knows all of it, that it has six ways to initialize
-a variable and they all mean slightly different things.
+C++ has a reputation for being huge. Nobody knows all of it, and it has
+several ways to initialize a variable that mean slightly different things.
 
-All true! And also mostly irrelevant to you, because you are going to learn
-the *modern* subset — the C++ that people write in 2026 when they're starting
-fresh — and you're going to learn it as "C, plus answers to C's pain".
+That is true, and mostly irrelevant here. You will learn the *modern* subset,
+the C++ people write when they start a project today, and you will learn it as
+"C, plus answers to C's problems".
 
 ## The pitch, in terms of things you've suffered
 
@@ -22,14 +21,14 @@ Think back to your C projects. Remember these?
 | Error codes nobody checks | `std::expected` and exceptions | 15 |
 | Function pointers + `void *ctx` for callbacks | **Lambdas** that capture what they need | 14 |
 
-That table is basically the book. Each row is a chapter where you'll go "oh.
-*Oh.* That's what I wanted all along."
+That table is an outline of the book: each row is a chapter that replaces
+a C workaround with a language or library feature.
 
 :::why
 C taught you what the machine does. C++ lets you build *abstractions that cost
-nothing* on top of that machine — a `std::vector<int>` compiles to the same
+nothing* on top of that machine. A `std::vector<int>` compiles to the same
 pointer-and-length code you'd write by hand, but you can't forget to free it.
-That idea, **zero-cost abstraction**, is the soul of the language. Whenever a
+That idea, **zero-cost abstraction**, is the central idea of the language. Whenever a
 feature confuses you, ask "what C would this compile to?" and it usually
 clicks.
 :::
@@ -38,7 +37,7 @@ clicks.
 
 It is not "C with classes" anymore. If you learned from an old tutorial that
 starts with `char name[20]`, `new`, `delete`, and a class hierarchy of
-`Animal`/`Dog`/`Cat` — forget it. Modern C++:
+`Animal`/`Dog`/`Cat`, set it aside. Modern C++:
 
 - almost never calls `new` or `delete` directly,
 - prefers values and composition over deep inheritance,
@@ -47,7 +46,7 @@ starts with `char name[20]`, `new`, `delete`, and a class hierarchy of
 
 It's also not a superset of C in practice. Most C compiles as C++, but good C
 is usually bad C++. You'll unlearn `malloc`, `#define` constants, and
-`void *` — not because they don't work but because better tools exist.
+`void *`, not because they don't work but because better tools exist.
 
 ## The version question
 
@@ -65,29 +64,25 @@ g++ -std=c++23 ...   # always say the standard explicitly
 ## How we'll learn it
 
 Same as with C: write tiny programs, break them on purpose, read the errors.
-C++ compiler errors have a reputation too — template errors can be pages
-long. Here's the secret: **read the first error only**, find the line in
-*your* file, ignore the rest. Fix, recompile. We'll practice that.
+C++ compiler errors can be long, especially from templates. The method:
+**read the first error only**, find the line in *your* file, ignore the rest,
+fix, and recompile.
 
-:::beej
-I'll be honest with you: the first two weeks of C++ after C feel like
-somebody rearranged your kitchen. Everything's still there, it's just in
-different drawers, and some drawers have a gadget that peels and dices at the
-same time. Give it the two weeks.
-:::
+Expect the first two weeks to feel slow. Most of what you know from C still
+applies; the work is learning which C++ tool replaces which C habit.
 
 ## Exercises & Projects
 
 ### Drills
 
-- Write down, from memory, three bugs you hit in your C projects that were about memory or cleanup. Keep the list — you'll check them off as C++ features fix them.
+- Write down, from memory, three bugs you hit in your C projects that were about memory or cleanup. Keep the list; you'll check items off as C++ features fix them.
 - Run `g++ --version` and `g++ -std=c++23 -dM -E -x c++ /dev/null | grep __cplusplus`. What number do you see, and what does it mean?
 - Take any C program you've written (hexview or conv) and compile it with `g++ -std=c++23 -Wall -Wextra -x c++ main.c`. List every new error or warning. (Common ones: implicit `void *` conversion from `malloc`, designated-initializer order, `char *` from string literals.)
 
 ### Exercises
 
 1. Make that C program compile cleanly as C++ with the *smallest* possible changes. Write one sentence per change explaining why C++ is stricter there.
-2. Read the "C++ Core Guidelines" introduction (isocpp.github.io/CppCoreGuidelines) — just the intro and section P (Philosophy). Write five bullet points you agree with and one you're suspicious of.
+2. Read the "C++ Core Guidelines" introduction (isocpp.github.io/CppCoreGuidelines): only the introduction and section P (Philosophy). Write five bullet points you agree with and one you're suspicious of.
 3. Find one open-source C++ project you'd like to understand one day (LLVM, SerenityOS, Godot, DuckDB, ClickHouse, a VST plugin). Clone it, find `main`, and note how many of the features in this chapter's table you can spot in the first 200 lines you read.
 
 ### ⭐ Project: The Pain Journal
@@ -95,5 +90,5 @@ same time. Give it the two weeks.
 - **Time:** 30 minutes now, 2 minutes per chapter afterward.
 - **Roadmap:** supports rule #3 (finished means README + lessons learned).
 - **MVP:** a `cpp-journal.md` in your playground with your C-pain list from the drills; after each chapter, one line: "Chapter N fixed / didn't fix: …".
-- **Extensions:** add a "C++ pain" column — new problems C++ introduced (you'll find some).
+- **Extensions:** add a "C++ pain" column for new problems C++ introduced.
 - **Done when:** at chapter 21 you can read the journal top to bottom and explain C++'s design to someone else in five minutes.

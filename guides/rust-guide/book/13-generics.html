@@ -2,53 +2,70 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>13. Generics and Trait Bounds — Beej-Style Guide to Rust</title>
+<title>13. Generics and Trait Bounds | Rust for C Programmers</title>
 <style>
-html { color:#1a1a1a; background:#fdfdfd; }
-body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
-       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
-h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
-h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
-h3 { margin-top:1.6em; }
-code { background:#f2efe8; padding:0 .3em; border-radius:3px;
-       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
-pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
-      border-radius:6px; font-size:.86em; line-height:1.42; }
-pre code { background:none; color:inherit; padding:0; font-size:1em; }
-pre.err { border-left:6px solid #c0392b; }
-pre.err::before { content:"✗ does not compile — on purpose"; display:block;
-      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
-table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
-th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
-th { background:#f0f0f0; }
-a { color:#a0522d; }
-blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
-.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
-.why { background:#f8ece6; border-left:4px solid #b7410e; }
-.watch { background:#fdeaea; border-left:4px solid #c0392b; }
-.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
-.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
-.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
-.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
-.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
-.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
-.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
-       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
-.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
-.nav a { text-decoration:none; }
-.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
-.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
-      background:linear-gradient(#f8ece6, #fff 6em); }
-.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
-.ex h3 { margin-bottom:.3em; }
-.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
-.ex li { margin:.25em 0; }
-.toc li { margin:.35em 0; }
-.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
-.meta { color:#666; font-size:.9em; }
+:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
+        --accent:#c2410c; --warn:#b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
+          --warn:#ff7b72; }
+}
+* { box-sizing:border-box; }
+html { background:var(--bg); color:var(--fg); }
+body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
+       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+       -webkit-font-smoothing:antialiased; }
+h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
+h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
+h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
+h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
+p, ul, ol { margin:0 0 1rem; }
+li { margin:.2rem 0; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+strong { font-weight:600; }
+code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
+       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
+      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
+pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
+pre.err { border-left:3px solid var(--warn); }
+pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
+      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
+      text-transform:uppercase; color:var(--warn); }
+table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
+th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
+         border-bottom:1px solid var(--line); }
+th { font-weight:600; border-bottom-width:2px; }
+blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
+.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
+.why { border-left-color:var(--accent); }
+.watch { border-left-color:var(--warn); }
+.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
+      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.why::before { content:"Why it matters"; color:var(--accent); }
+.watch::before { content:"Caution"; color:var(--warn); }
+.tip::before { content:"Tip"; }
+.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
+.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
+       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.nav a { color:var(--muted); }
+.nav a:hover { color:var(--fg); }
+.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
+.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
+.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
+.ex h2 { margin-top:1rem; }
+.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
+.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
+                 padding-top:1.2rem; border-top:1px solid var(--line); }
+.toc { padding-left:1.6rem; }
+.toc li { margin:.45rem 0; }
+.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
+.meta { color:var(--muted); font-size:.92rem; }
 </style></head><body>
-<div class="nav"><a href="12-traits.html">← 12. Traits: Shared Behaviour</a><a href="index.html">Contents</a><a href="14-lifetimes.html">14. Lifetimes →</a></div>
-<p class="crumb">Beej-Style Guide to Rust · Chapter 13</p>
+<div class="nav"><a href="12-traits.html" title="12. Traits: Shared Behaviour">← Chapter 12</a><a href="index.html">Contents</a><a href="14-lifetimes.html" title="14. Lifetimes">Chapter 14 →</a></div>
+<p class="crumb">Rust for C Programmers · Chapter 13</p>
 <h1>13. Generics and Trait Bounds</h1>
 <p>C has three ways to write a container that works for many types: copy-paste,
 <code>void *</code> with an element size, or macros. Rust generics are the clean
@@ -181,22 +198,26 @@ at what was generated: <code>cargo build --release</code> then
 <li>A generic <code>fn memoize&lt;A: Hash + Eq + Clone, R: Clone&gt;(f: impl Fn(A) -&gt; R) -&gt; impl FnMut(A) -&gt; R</code>. (Closures are next chapter. Come back to this.)</li>
 <li>A min-heap <code>struct MinHeap&lt;T: Ord&gt;</code> from scratch on a <code>Vec&lt;T&gt;</code> with sift-up/sift-down; test against <code>BinaryHeap&lt;Reverse&lt;T&gt;&gt;</code>.</li>
 </ol>
-<h3 class="project">⭐ Project: pathfind — generic graph search with A*</h3>
+<h3 class="project">Project: pathfind, generic graph search with A*</h3>
 <ul>
 <li><strong>Time:</strong> 1 week.</li>
 <li><strong>Roadmap:</strong> Stage 2→3 algorithms; the generic search code works unchanged on mazes, puzzles (8-puzzle), and game maps, which is a nice demonstration of what generics buy you.</li>
 <li><strong>Teaches:</strong> traits as abstractions over problems, generic functions with bounds, <code>BinaryHeap</code> with <code>Reverse</code>, <code>HashMap</code> with generic keys.</li>
-<li><strong>MVP:</strong></li>
+<li><strong>MVP:</strong><ul>
 <li><code>trait SearchProblem { type State: Clone + Eq + Hash; fn start(&amp;self) -&gt; Self::State; fn is_goal(&amp;self, s: &amp;Self::State) -&gt; bool; fn neighbors(&amp;self, s: &amp;Self::State) -&gt; Vec&lt;(Self::State, u32)&gt;; fn heuristic(&amp;self, s: &amp;Self::State) -&gt; u32; }</code>.</li>
 <li><code>fn astar&lt;P: SearchProblem&gt;(p: &amp;P) -&gt; Option&lt;(Vec&lt;P::State&gt;, u32)&gt;</code>, plus BFS and Dijkstra variants sharing the same trait.</li>
 <li>Two problems: a grid maze loaded from a text file (with path drawn back onto it), and the 8-puzzle.</li>
-<li><strong>Extensions:</strong></li>
+</ul>
+</li>
+<li><strong>Extensions:</strong><ul>
 <li>A terminal animation of the frontier expanding.</li>
 <li>A third problem: word ladder (<code>cold → warm</code>) over a dictionary.</li>
 <li>Count expanded nodes for BFS vs Dijkstra vs A* with different heuristics; table in the README.</li>
+</ul>
+</li>
 <li><strong>Done when:</strong> all algorithms agree on optimal costs on generated test mazes; README explains the trait design and has the comparison table.</li>
 </ul>
 </section>
 
-<div class="nav bottom"><a href="12-traits.html">← 12. Traits: Shared Behaviour</a><a href="index.html">Contents</a><a href="14-lifetimes.html">14. Lifetimes →</a></div>
+<div class="nav bottom"><a href="12-traits.html" title="12. Traits: Shared Behaviour">← Chapter 12</a><a href="index.html">Contents</a><a href="14-lifetimes.html" title="14. Lifetimes">Chapter 14 →</a></div>
 </body></html>

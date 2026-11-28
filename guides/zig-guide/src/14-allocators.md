@@ -159,10 +159,10 @@ them strictly:
 1. `fn readLines(alloc, text: []const u8) ![][]const u8` returning an owned slice of slices (pointing into `text`). Who frees what? Write it down in a doc comment, then test.
 2. `fn joinWords(alloc, words: []const []const u8, sep: []const u8) ![]u8`, tested for no leaks and with `FailingAllocator` at every index.
 3. Word frequency with `StringHashMap`, keys duplicated into an arena, top 10 printed by sorting the entries.
-4. A string builder struct wrapping `std.ArrayList(u8)` with `appendFmt` (use `list.print(gpa, fmt, args)` if available in your std, or `bufPrint` into a temp).
+4. A string builder struct wrapping `std.ArrayList(u8)` with `appendFmt` (`std.ArrayList(u8)` has `print(gpa, fmt, args)` in 0.17.1; read its source in `lib/std/array_list.zig`).
 5. Implement a bump allocator yourself as a struct with `alloc(n, alignment)` and `reset()`, using `std.mem.alignForward`. Then read `lib/std/heap/arena_allocator.zig`.
 
-### ⭐ Project: hashmap-zig — the dslab hash table (roadmap #5)
+### ⭐ Project: hashmap-zig, the dslab hash table (roadmap #5)
 
 - **Time:** 1–2 weeks.
 - **Roadmap:** #5 Data-structures lab (§12 Stage 2): "the project that makes clox possible; don't rush". clox's hash table is exactly this design.

@@ -2,7 +2,7 @@
 
 Your machine has many cores and your programs so far use one. In C you'd reach
 for pthreads. C++11 put threads into the language and standard library, and
-added a precise memory model — the same one C11 adopted.
+added a precise memory model, the same one C11 adopted.
 
 The rule for this chapter: **concurrency bugs are the hardest bugs you'll
 ever debug**, because they don't reproduce. So we'll lean on tools
@@ -25,7 +25,7 @@ int main()
 }   // jthread joins automatically in its destructor
 ```
 
-`std::jthread` (C++20) is a thread that **joins in its destructor** — RAII
+`std::jthread` (C++20) is a thread that **joins in its destructor**: RAII
 again. The older `std::thread` calls `std::terminate` if you forget to `join()`
 or `detach()`; prefer `jthread`. (The output lines may interleave in any
 order. That's the point.)
@@ -41,7 +41,7 @@ int counter = 0;
 `++counter` is load, add, store. Two threads interleave those steps and lose
 updates. In C++ (and C), two threads accessing the same memory where at least
 one writes, without synchronization, is a **data race = undefined behavior**.
-Not "might give a wrong number" — UB, the compiler may assume it never happens.
+Not "might give a wrong number" but UB: the compiler may assume it never happens.
 
 Compile with `-fsanitize=thread` (instead of address; they don't combine) and
 TSan reports races with both stack traces. Use it on every concurrent
@@ -74,7 +74,7 @@ int main()
 ```
 
 `std::lock_guard` is the RAII lock. Never call `m.lock()`/`m.unlock()` by
-hand — an exception or early return between them leaves it locked forever.
+hand; an exception or early return between them leaves it locked forever.
 `std::scoped_lock{m1, m2}` locks several mutexes without deadlocking.
 `std::unique_lock` is the flexible one (needed for condition variables).
 
@@ -105,11 +105,11 @@ int main()
 ```
 
 `memory_order_relaxed` says "I only need this operation to be atomic, not to
-order other memory accesses" — right for counters. The default
+order other memory accesses", which is right for counters. The default
 (`seq_cst`) is the safest and the one you should use until you've read about
 acquire/release. The roadmap's gap-drawer thread-pool project is where you'll
 learn those properly; Mara Bos's free book *Rust Atomics and Locks* is the
-best explanation of the memory model in any language — the concepts transfer
+best explanation of the memory model in any language, and the concepts transfer
 1:1 to C++.
 
 ## Condition variables: waiting for work
@@ -163,7 +163,7 @@ int main()
 }
 ```
 
-That's a thread-safe queue — the core of every thread pool, work queue, and
+That's a thread-safe queue, the core of every thread pool, work queue, and
 producer/consumer pipeline. Go has it built in; Rust has `std::sync::mpsc`;
 you just built it.
 
@@ -199,7 +199,7 @@ you just built it.
 
 ### Exercises
 
-1. Parallel sum of 100M numbers with 1, 2, 4, 8, ... threads (share nothing — each thread writes its own result slot). Plot speedup. Then put the per-thread sums in adjacent `long`s in an array vs padded to 64 bytes apart (`alignas(64)`) and measure: that's **false sharing**.
+1. Parallel sum of 100M numbers with 1, 2, 4, 8, ... threads (share nothing: each thread writes its own result slot). Plot speedup. Then put the per-thread sums in adjacent `long`s in an array vs padded to 64 bytes apart (`alignas(64)`) and measure: that's **false sharing**.
 2. Producer/consumer pipeline: reader thread → `Channel<std::string>` lines → 4 worker threads count words → results `Channel` → printer.
 3. A parallel merge sort with `std::async` that falls back to `std::sort` below a size threshold. Find the best threshold.
 4. Dining philosophers: implement a deadlocking version, then two fixes.
@@ -208,7 +208,7 @@ you just built it.
 ### ⭐ Project: Thread pool + parallel grep (roadmap gap drawer)
 
 - **Time:** 2 weeks.
-- **Roadmap:** §12.2 "Threads: thread pool / parallel grep" — "the list has zero concurrency"; prerequisite for Rust ownership making sense.
+- **Roadmap:** §12.2 "Threads: thread pool / parallel grep" ("the list has zero concurrency"); prerequisite for Rust ownership making sense.
 - **Teaches:** thread pools, work queues, futures, cancellation, measuring scalability.
 - **MVP:**
   - `class ThreadPool` with N `jthread` workers, a task queue of `std::move_only_function<void()>` (C++23), `submit(f)` returning `std::future<R>`, and clean shutdown in the destructor.

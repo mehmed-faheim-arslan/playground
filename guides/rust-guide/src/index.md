@@ -1,11 +1,10 @@
-Welcome! This is a Rust book for people who already know C, written in the
-spirit of Beej's guides: friendly, a little silly, and relentlessly practical.
-Each concept comes with the C pain it fixes, the confusion you're about to
-have, and something to go build.
+This book teaches Rust to programmers who already know C. It follows the
+approach of Beej's guides: each concept comes with the C problem it solves,
+the confusion it usually causes, and something to build with it.
 
 The roadmap's language plan says: *C teaches you the machine, Zig makes the
 machine pleasant, Rust makes the machine safe.* This book is the "safe" part.
-The famous Rust learning curve is real, but it's steepest for people who
+Rust's learning curve is real, but it's steepest for people who
 have never managed memory by hand. You have, so most of Rust's rules will
 look like things you already do in C, except that the compiler now checks
 them.

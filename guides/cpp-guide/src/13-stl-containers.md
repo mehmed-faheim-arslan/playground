@@ -1,6 +1,6 @@
 # The Standard Library Containers
 
-Remember the roadmap's data-structures lab — dynamic array, linked list,
+Remember the roadmap's data-structures lab: dynamic array, linked list,
 stack, queue, hash table, each with tests? You built (or will build) those in
 C, and you rebuilt a couple in this book. Good: now you know what's inside
 the boxes. From here on, use the boxes.
@@ -9,16 +9,16 @@ the boxes. From here on, use the boxes.
 
 | Container | What it is | Use when |
 |---|---|---|
-| `std::vector<T>` | dynamic array | **the default.** Seriously. |
+| `std::vector<T>` | dynamic array | **the default** |
 | `std::array<T,N>` | fixed array | size known at compile time |
 | `std::deque<T>` | chunked array, fast at both ends | queues that grow |
 | `std::list<T>` | doubly linked list | you splice a lot and need stable iterators (rare) |
 | `std::map<K,V>` | balanced tree (red-black), sorted | you need ordered keys or range queries |
 | `std::unordered_map<K,V>` | hash table | fast lookup by key, no ordering |
 | `std::set<T>` / `unordered_set<T>` | keys only | membership tests, dedupe |
-| `std::priority_queue<T>` | binary heap (adapter) | "give me the biggest next" — Dijkstra, schedulers |
+| `std::priority_queue<T>` | binary heap (adapter) | "give me the biggest next": Dijkstra, schedulers |
 | `std::stack<T>`, `std::queue<T>` | adapters over deque | when you want the restricted interface |
-| `std::flat_map` (C++23) | sorted vector of pairs | small read-mostly maps (your chapter 11 FlatMap!) |
+| `std::flat_map` (C++23) | sorted vector of pairs | small read-mostly maps (like your chapter 11 FlatMap) |
 
 :::why
 "Default to vector" isn't a slogan, it's physics. A vector's elements are
@@ -63,7 +63,7 @@ int main()
 `map[key]` **inserts** a default value if `key` is missing. So
 `if (ages["linus"] == 0)` silently adds linus. Use `find` or `contains` for
 lookups, `[]` only when you mean "insert or update". Also, `operator[]`
-doesn't exist on a `const` map — because it might insert.
+doesn't exist on a `const` map, because it might insert.
 :::
 
 The `if (init; cond)` form above (C++17) scopes the iterator to the `if`.
@@ -81,7 +81,7 @@ for (auto it = v.begin(); it != v.end(); ++it)  // what range-for expands to
     std::println("{}", *it);
 ```
 
-`end()` points *one past* the last element — the same half-open range
+`end()` points *one past* the last element: the same half-open range
 `[begin, end)` idea as C's `p < arr + n`. Iterators are what make the
 algorithms in the next chapter work on any container.
 
@@ -128,9 +128,9 @@ int main()
 
 | Operation | vector | deque | list | map | unordered_map |
 |---|---|---|---|---|---|
-| index `[i]` | O(1) | O(1) | — | — | — |
-| push/pop back | O(1)* | O(1) | O(1) | — | — |
-| push/pop front | O(n) | O(1) | O(1) | — | — |
+| index `[i]` | O(1) | O(1) | n/a | n/a | n/a |
+| push/pop back | O(1)* | O(1) | O(1) | n/a | n/a |
+| push/pop front | O(n) | O(1) | O(1) | n/a | n/a |
 | insert middle | O(n) | O(n) | O(1)† | O(log n) | O(1) avg |
 | find by key | O(n) | O(n) | O(n) | O(log n) | O(1) avg |
 | iterate in order | ✓ | ✓ | ✓ | sorted | arbitrary |
@@ -155,11 +155,11 @@ int main()
 4. Dijkstra's shortest path on a grid maze read from a text file using `std::priority_queue`. Print the path drawn onto the maze.
 5. Anagram groups: read a word list (`/usr/share/dict/words` if present) and print the 10 largest groups of anagrams using a map from sorted-letters to vector of words.
 
-### ⭐ Project: minisearch — a tiny search engine
+### ⭐ Project: minisearch, a small search engine
 
 - **Time:** 1–2 weeks.
 - **Roadmap:** Stage 2→3 bridge; a far more interesting resume line than "todo app". Uses everything from chapters 5–13. Sibling of codingchallenges "build your own grep/search".
-- **Teaches:** choosing containers, inverted indexes, ranking, file walking (preview `std::filesystem::recursive_directory_iterator` — chapter 17 covers it fully).
+- **Teaches:** choosing containers, inverted indexes, ranking, file walking (preview `std::filesystem::recursive_directory_iterator`; chapter 17 covers it fully).
 - **MVP:**
   - `minisearch index DIR` walks a directory of text files and builds an inverted index: `unordered_map<std::string, std::vector<Posting>>` where a posting is `(doc id, term frequency)`.
   - `minisearch query "words here"` ranks documents by TF-IDF and prints the top 10 with scores and a snippet showing the first match in context.

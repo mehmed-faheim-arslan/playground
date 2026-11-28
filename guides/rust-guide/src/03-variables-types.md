@@ -81,8 +81,8 @@ fn main() {
 
 The three conversion tools: `From`/`into()` for conversions that can't lose
 data, `TryFrom`/`try_into()` for ones that can fail, and `as` for "I know,
-truncate it". Annoying for a week. After that you'll notice you no longer
-have sign-extension bugs.
+truncate it". It takes some getting used to, and in return the
+sign-extension and silent-truncation bugs from C disappear.
 
 ## Overflow: you choose, explicitly
 

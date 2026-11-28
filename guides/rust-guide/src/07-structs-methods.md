@@ -161,7 +161,7 @@ C's exact layout, for FFI or file formats, add `#[repr(C)]`. Check sizes with
 4. A `Temperature` newtype storing Kelvin with `from_celsius`/`from_fahrenheit` constructors returning `Option<Self>` (None below absolute zero).
 5. `struct Rng(u64)` implementing xorshift64* with `next_u64`, `next_f64` (in [0,1)), and `range(lo, hi)`. You'll use it in the project below and many later ones.
 
-### ⭐ Project: particles — a terminal particle system
+### ⭐ Project: particles, a terminal particle system
 
 - **Time:** 1 week.
 - **Roadmap:** seed of #13 "Particle sim" (Stage 3 fun track) and the Weird Shelf "Particle Life" (§12.3).

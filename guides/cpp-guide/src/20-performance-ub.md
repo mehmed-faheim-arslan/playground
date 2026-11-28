@@ -1,8 +1,8 @@
 # Performance, Undefined Behavior, and Knowing the Machine
 
 C++ is chosen, over and over, for one reason: when it matters, you can make it
-*fast*. This chapter is about how — and about the shadow that comes with
-that speed, undefined behavior.
+*fast*. This chapter is about how, and about the risk that comes with
+that speed: undefined behavior.
 
 ## Rule zero: measure
 
@@ -65,7 +65,7 @@ exactly the bytes it needs and vectorizes beautifully; AoS drags `mass` and
 ## Undefined behavior: the deal you signed
 
 The compiler optimizes assuming your program has no UB. When it does, the
-results aren't "wrong number" — they can be "code deleted", "loop runs
+results aren't just a wrong number; they can be "code deleted", "loop runs
 forever", "security hole". C++ inherits all of C's UB and adds some:
 
 | UB | Example | Catch it with |
@@ -93,7 +93,7 @@ This is the deepest reason Zig and Rust exist. Zig makes overflow a checked,
 panicking operation in safe builds with explicit wrapping operators (`+%`).
 Rust makes it a panic in debug and wrapping in release, with explicit
 `checked_add`/`wrapping_add`. Both eliminate whole rows of this table by
-design. Understanding the table is what lets you appreciate them — and write
+design. Understanding the table is what lets you appreciate them, and to write
 C++ that doesn't need them.
 :::
 
@@ -105,7 +105,7 @@ C++ that doesn't need them.
 - Sanitizers: ASan+UBSan build and a TSan build, both in your test runs
 - Static analysis: `clang-tidy` with `modernize-*`, `bugprone-*`,
   `cppcoreguidelines-*`; GCC's `-fanalyzer`
-- Fuzzing: libFuzzer or AFL++ on every parser you write (JSON! PNG!) —
+- Fuzzing: libFuzzer or AFL++ on every parser you write (JSON, PNG);
   fuzzers find the inputs you didn't think of
 - Hardening for release: `-D_FORTIFY_SOURCE=3 -fstack-protector-strong`
 
@@ -130,10 +130,10 @@ C++ that doesn't need them.
 ### ⭐ Project: Memory-hierarchy microbench + "make the ray tracer fast"
 
 - **Time:** 1 week (microbench) + 1–2 weeks (optimization).
-- **Roadmap:** §12.3 Weird Shelf "Memory-hierarchy microbench" — "an instrument for knowing your own machine"; then applies it to #14b.
+- **Roadmap:** §12.3 Weird Shelf "Memory-hierarchy microbench" ("an instrument for knowing your own machine"), then applied to #14b.
 - **Teaches:** benchmarking methodology, caches and TLBs, profiling, data-oriented design.
 - **MVP (microbench):**
-  - Pointer-chasing latency test: a random cyclic permutation in arrays from 4 KB to 1 GB; nanoseconds per load vs working-set size. The plot shows your L1, L2, L3, and DRAM as steps — find your CPU's documented cache sizes and check.
+  - Pointer-chasing latency test: a random cyclic permutation in arrays from 4 KB to 1 GB; nanoseconds per load vs working-set size. The plot shows your L1, L2, L3, and DRAM as steps; find your CPU's documented cache sizes and check.
   - Bandwidth test: sequential read/write/copy GB/s vs size, single and multi-threaded.
   - Output CSV + a small script (gnuplot or Python) that draws the graph.
 - **MVP (optimization):**

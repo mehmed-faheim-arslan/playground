@@ -26,7 +26,7 @@ Header rules, short version:
 - Every header starts with `#pragma once`.
 - A header includes what *it* uses, so it compiles on its own (a good test:
   make each header the first include in its own `.cpp`).
-- Declarations in headers, definitions in `.cpp` files — except templates,
+- Declarations in headers, definitions in `.cpp` files, except templates,
   `inline`/`constexpr` functions, and functions defined inside class bodies.
 - Never `using namespace` in a header.
 - Forward-declare (`class Scene;`) instead of including when you only need a
@@ -37,12 +37,12 @@ Header rules, short version:
 If the same non-inline function or global is *defined* in two `.cpp` files
 (say, because you defined it in a header included twice), the linker
 complains: `multiple definition of ...`. Fix: declare in the header, define
-in one `.cpp` — or mark it `inline`. C has the same rule; C++ just has more
+in one `.cpp`, or mark it `inline`. C has the same rule; C++ just has more
 things (templates, inline variables) that are allowed to bend it.
 
 ## CMake, minimal and modern
 
-CMake doesn't build anything itself — it generates Makefiles or Ninja files.
+CMake doesn't build anything itself; it generates Makefiles or Ninja files.
 It's the de facto standard for C++, and every library you'll want to use
 supports it. Here's a complete, modern `CMakeLists.txt`:
 
@@ -84,7 +84,7 @@ The modern CMake mindset is **targets and properties**: `add_library`,
 `add_executable`, then `target_*` commands to attach include paths, flags,
 and dependencies to a target. `PUBLIC` means "me and anyone who links me",
 `PRIVATE` means "only me". Old tutorials use global `include_directories()`
-and `CMAKE_CXX_FLAGS` everywhere — avoid them.
+and `CMAKE_CXX_FLAGS` everywhere; avoid them.
 :::
 
 ## Pulling in a library
@@ -139,7 +139,7 @@ int main()
 }
 ```
 
-(The macro is one of the few remaining legit uses of the preprocessor — it
+(The macro is one of the few remaining legitimate uses of the preprocessor: it
 captures the expression *text* with `#e`. `std::source_location` gives the
 caller's file and line without `__FILE__`/`__LINE__`.)
 
@@ -179,8 +179,8 @@ All integrate with `ctest`.
 ### ⭐ Project: Ray Tracing in One Weekend (roadmap 14b)
 
 - **Time:** ~1 month for the first book; the series has three.
-- **Roadmap:** #14b (§12 Stage 4, graphics branch). The book is written in C++ — you're now reading it in its native language. Follow the math, but **design your own code structure** (rule #6) and keep it a proper CMake project.
-- **Teaches:** multi-file project structure, value types (`Vec3`, `Ray`, `Color`), polymorphism (materials, hittables — try both virtual and variant), testing math code.
+- **Roadmap:** #14b (§12 Stage 4, graphics branch). The book is written in C++, so you can now read it in its own language. Follow the math, but **design your own code structure** (rule #6) and keep it a proper CMake project.
+- **Teaches:** multi-file project structure, value types (`Vec3`, `Ray`, `Color`), polymorphism (materials and hittables; try both virtual and variant), testing math code.
 - **MVP:**
   - PPM output → sphere → normals → multiple objects → antialiasing → diffuse → metal → dielectric → camera with defocus blur → final scene. Commit an image at every stage (a gallery in the README is the best part).
   - Unit tests for `Vec3` operations, ray-sphere intersection (hit, miss, tangent, inside), and refraction (Snell's law check).

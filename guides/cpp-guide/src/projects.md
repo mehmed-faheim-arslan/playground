@@ -50,22 +50,22 @@ which classes of bug became impossible.
 
 | # | Project | C++ angle | Time |
 |---|---|---|---|
-| 1 | Number base converter | done in ch. 3 (conv++) | — |
-| 2 | hexview | done in ch. 7 | — |
+| 1 | Number base converter | done in ch. 3 (conv++) | n/a |
+| 2 | hexview | done in ch. 7 | n/a |
 | 3 | wc clone | `std::istreambuf_iterator`, `string_view` over a mmap'd file; match `wc` byte-for-byte including `-m` (UTF-8) | 2–3 days |
 | 4 | Game of Life | sparse `unordered_set<Point>` (ch. 13 ex. 3), or a dense `std::vector<std::uint8_t>` with SIMD-friendly neighbor counting | a weekend |
 | 5 | Data-structures lab | done across ch. 8, 9, 11; add a hash table with open addressing (Robin Hood hashing) and benchmark against `std::unordered_map` | 1–2 weeks |
 | 6 | cut, sort, uniq, tr | one CMake project, shared arg parser from ch. 17; `sort` with external merge sort for files bigger than RAM | 1 week each |
 | 7 | Huffman compressor | `BitWriter`/`BitReader` classes, `std::priority_queue` for the tree, own file format, round-trip property test | 2–3 weeks |
-| 8 | Duplicate file finder | done in ch. 17 | — |
+| 8 | Duplicate file finder | done in ch. 17 | n/a |
 
 ### Pre-Stage 3, Stage 2.5, Stage 3
 
 | # | Project | C++ angle | Time |
 |---|---|---|---|
 | 9 | Brainfuck interpreter | instructions as `std::vector<Op>` with pre-computed jump targets; then the Weird Shelf BF JIT (below) | one evening |
-| 10 | JSON parser | done in ch. 15 | — |
-| 11 | CHIP-8 emulator | done in ch. 21 | — |
+| 10 | JSON parser | done in ch. 15 | n/a |
+| 11 | CHIP-8 emulator | done in ch. 21 | n/a |
 | 12 | clox (*Crafting Interpreters* Part 2) | the book's C is a good fit as-is. In C++, do the *jlox* half (Part 1, Java) in C++ instead: the tree-walker maps cleanly onto ch. 16's variant AST. Then do clox in C as written | 1–3 months |
 | 13 | Particle sim / reaction-diffusion | SoA layout from ch. 20, raylib for display, Gray-Scott with a double-buffered grid | weekend per iteration |
 

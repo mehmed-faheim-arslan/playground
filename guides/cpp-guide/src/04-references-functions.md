@@ -34,7 +34,7 @@ A reference is like a pointer that:
 
 - must be initialized (there's no "null reference"),
 - can never be re-seated to point at something else,
-- is used with plain syntax — no `*` or `->`.
+- is used with plain syntax: no `*` or `->`.
 
 Under the hood it's (usually) just a pointer. The difference is the
 *promises*: a reference always refers to a real object. That's why functions
@@ -43,7 +43,7 @@ taking references don't need `if (p == NULL)` checks.
 :::tip
 **When to use which:** reference when "there is definitely a thing here";
 pointer when "there might be nothing" (`nullptr`) or when you need to re-point
-it (walking an array, linked lists). C++ spells null `nullptr` — stop using
+it (walking an array, linked lists). C++ spells null `nullptr`; stop using
 `NULL` and `0`.
 :::
 
@@ -116,7 +116,7 @@ Return values by value. Really. Even big ones:
 std::vector<int> primes_below(int n);   // returning a whole vector is fine
 ```
 
-C programmers flinch — "that copies the whole array!" It doesn't: the
+This looks like it copies the whole array. It doesn't: the
 compiler constructs the result directly in the caller's variable (*return
 value optimization*, guaranteed in many cases since C++17), and otherwise
 *moves* it (chapter 8), which is three pointer copies. Output parameters
@@ -151,7 +151,7 @@ int &bad()
 
 This is the C "return pointer to local" bug in a new costume. GCC warns
 (`-Wreturn-local-addr`), ASan catches it at runtime. A reference is only as
-good as the lifetime of what it refers to — which is *exactly* the problem
+good as the lifetime of what it refers to, which is the problem
 Rust's borrow checker was built to solve, and you'll meet it again there.
 
 ## `namespace`: your own prefix
@@ -165,7 +165,7 @@ geom::area(2.0);
 
 Put your project's code in a namespace. **Never** write `using namespace std;`
 in a header; in a `.cpp` file it's tolerable for tiny programs but you'll see
-I don't — `std::` is five characters and tells the reader where things live.
+this book doesn't: `std::` is five characters and tells the reader where things live.
 
 ## Exercises & Projects
 
@@ -185,13 +185,13 @@ I don't — `std::` is five characters and tells the reader where things live.
 4. Write `namespace text { int count_vowels(std::string_view s); int count_words(std::string_view s); }` and use both from `main`.
 5. Write a recursive `long long power(long long base, unsigned exp)` using fast exponentiation (square-and-multiply). Count multiplications for exp=1000.
 
-### ⭐ Project: calc — a REPL calculator
+### ⭐ Project: calc, a REPL calculator
 
 - **Time:** 2–3 sessions.
 - **Roadmap:** Stage 1 "small finished programs"; this REPL's tokenizer comes back in the JSON parser (ch. 15) and expression interpreter (ch. 16).
 - **Teaches:** references for out-params vs return structs, overloading, namespaces, line-oriented input.
 - **MVP:**
-  - Read lines like `3 + 4 * 2`, `(1 + 2) / 3`, `2 ^ 10`; print the result. Use two-stack *shunting-yard* or recursive descent — your choice, write which in the README.
+  - Read lines like `3 + 4 * 2`, `(1 + 2) / 3`, `2 ^ 10`; print the result. Use two-stack *shunting-yard* or recursive descent; record your choice in the README.
   - Integer mode and floating mode (`:int` / `:float` commands) implemented with overloaded `apply(op, a, b)` functions.
   - Errors (division by zero, mismatched parens, unknown token) print a message with a caret under the offending column: `^`.
 - **Extensions:**

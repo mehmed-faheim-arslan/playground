@@ -2,59 +2,76 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>11. Templates: Write It Once — Beej-Style Guide to Modern C++</title>
+<title>11. Templates: Write It Once | Modern C++ for C Programmers</title>
 <style>
-html { color:#1a1a1a; background:#fdfdfd; }
-body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
-       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
-h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
-h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
-h3 { margin-top:1.6em; }
-code { background:#f2efe8; padding:0 .3em; border-radius:3px;
-       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
-pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
-      border-radius:6px; font-size:.86em; line-height:1.42; }
-pre code { background:none; color:inherit; padding:0; font-size:1em; }
-pre.err { border-left:6px solid #c0392b; }
-pre.err::before { content:"✗ does not compile — on purpose"; display:block;
-      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
-table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
-th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
-th { background:#f0f0f0; }
-a { color:#a0522d; }
-blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
-.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
-.why { background:#e8f0f8; border-left:4px solid #00599c; }
-.watch { background:#fdeaea; border-left:4px solid #c0392b; }
-.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
-.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
-.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
-.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
-.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
-.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
-.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
-       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
-.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
-.nav a { text-decoration:none; }
-.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
-.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
-      background:linear-gradient(#e8f0f8, #fff 6em); }
-.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
-.ex h3 { margin-bottom:.3em; }
-.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
-.ex li { margin:.25em 0; }
-.toc li { margin:.35em 0; }
-.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
-.meta { color:#666; font-size:.9em; }
+:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
+        --accent:#2f6fb3; --warn:#b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
+          --warn:#ff7b72; }
+}
+* { box-sizing:border-box; }
+html { background:var(--bg); color:var(--fg); }
+body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
+       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+       -webkit-font-smoothing:antialiased; }
+h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
+h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
+h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
+h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
+p, ul, ol { margin:0 0 1rem; }
+li { margin:.2rem 0; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+strong { font-weight:600; }
+code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
+       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
+      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
+pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
+pre.err { border-left:3px solid var(--warn); }
+pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
+      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
+      text-transform:uppercase; color:var(--warn); }
+table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
+th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
+         border-bottom:1px solid var(--line); }
+th { font-weight:600; border-bottom-width:2px; }
+blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
+.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
+.why { border-left-color:var(--accent); }
+.watch { border-left-color:var(--warn); }
+.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
+      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.why::before { content:"Why it matters"; color:var(--accent); }
+.watch::before { content:"Caution"; color:var(--warn); }
+.tip::before { content:"Tip"; }
+.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
+.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
+       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.nav a { color:var(--muted); }
+.nav a:hover { color:var(--fg); }
+.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
+.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
+.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
+.ex h2 { margin-top:1rem; }
+.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
+.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
+                 padding-top:1.2rem; border-top:1px solid var(--line); }
+.toc { padding-left:1.6rem; }
+.toc li { margin:.45rem 0; }
+.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
+.meta { color:var(--muted); font-size:.92rem; }
 </style></head><body>
-<div class="nav"><a href="10-operators-value-types.html">← 10. Operator Overloading and Value Types</a><a href="index.html">Contents</a><a href="12-concepts-constexpr.html">12. Concepts, constexpr, and Compile-Time Programming →</a></div>
-<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 11</p>
+<div class="nav"><a href="10-operators-value-types.html" title="10. Operator Overloading and Value Types">← Chapter 10</a><a href="index.html">Contents</a><a href="12-concepts-constexpr.html" title="12. Concepts, constexpr, and Compile-Time Programming">Chapter 12 →</a></div>
+<p class="crumb">Modern C++ for C Programmers · Chapter 11</p>
 <h1>11. Templates: Write It Once</h1>
 <p>Your <code>IntVec</code> from chapter 8 holds <code>int</code>s. Now you need one for <code>double</code>.
 And <code>std::string</code>. And <code>Vec2</code>. In C your options were: copy-paste the file
 and find-replace the type, write it with <code>void *</code> and <code>elem_size</code> and lose all
-type checking, or a macro horror like <code>DEFINE_VEC(int)</code>.</p>
-<p>C++ templates are the macro horror done properly: the compiler generates a
+type checking, or a macro like <code>DEFINE_VEC(int)</code> that generates the code.</p>
+<p>C++ templates are that macro approach done properly: the compiler generates a
 separate, fully type-checked version for every type you use.</p>
 <h2>Function templates</h2>
 <pre><code class="language-cpp">#include &lt;print&gt;
@@ -79,10 +96,10 @@ int main()
 <code>max_of(3, 7)</code>, the compiler <strong>deduces</strong> <code>T = int</code> and stamps out
 <code>int max_of(int, int)</code>. That generated function is called an
 <em>instantiation</em>. The machine code is identical to what you'd have written by
-hand — zero cost again.</p>
+hand: zero cost again.</p>
 <p>The body is checked when it's instantiated: <code>max_of</code> works for any <code>T</code> that
 supports <code>&lt;</code> and copying. Call it with a type that has no <code>&lt;</code> and you get an
-error <em>inside the template</em> — the famous wall of template errors. Chapter 12's
+error <em>inside the template</em>, which produces the long template errors C++ is known for. Chapter 12's
 concepts fix the error messages; for now, read the first error and look for
 "required from here", which points at <em>your</em> line.</p>
 <h2>Class templates</h2>
@@ -152,11 +169,10 @@ std::pair p{1, 2.5};             // std::pair&lt;int, double&gt;
 <p>Templates are a compile-time code generator. You can see the instantiations:</p>
 <pre><code class="language-sh">g++ -std=c++23 -c ring.cpp &amp;&amp; nm -C ring.o | grep RingBuffer
 </code></pre>
-<p>You'll see <code>RingBuffer&lt;int, 4ul&gt;::push(int const&amp;)</code> and friends — one set per
-<code>T, N</code> combination you used. Use 20 different <code>T</code>s and you get 20 copies:
-this is <strong>code bloat</strong>, the price of zero-cost generics. (Rust generics work
-the same way — "monomorphization". Zig's <code>comptime</code> too. Same trade-off,
-three languages.)</p>
+<p>You'll see <code>RingBuffer&lt;int, 4ul&gt;::push(int const&amp;)</code> and the other members, one set per
+<code>T, N</code> combination you used. Use 20 different <code>T</code>s and you get 20 copies.
+This is <strong>code bloat</strong>, the price of zero-cost generics. Rust generics
+("monomorphization") and Zig's <code>comptime</code> generics make the same trade-off.</p>
 <h2>Type aliases</h2>
 <pre><code class="language-cpp">using Grid = std::vector&lt;std::vector&lt;int&gt;&gt;;
 template &lt;typename T&gt; using Matrix = std::vector&lt;std::vector&lt;T&gt;&gt;;  // alias template
@@ -176,29 +192,35 @@ template &lt;typename T&gt; using Matrix = std::vector&lt;std::vector&lt;T&gt;&g
 <ol>
 <li>Write <code>template &lt;typename T&gt; T sum(std::span&lt;const T&gt; xs)</code> and <code>average</code> (returns <code>double</code>). Test with <code>int</code>, <code>double</code>, and your <code>Rational</code> from chapter 10 (it should Just Work if <code>Rational</code> has <code>+</code>).</li>
 <li>Write <code>template &lt;typename T&gt; class Stack</code> backed by <code>std::vector&lt;T&gt;</code>, with <code>push</code>, <code>pop</code> (returns <code>T</code>), <code>top</code> (returns <code>const T&amp;</code>), <code>empty</code>.</li>
-<li>Write <code>template &lt;typename K, typename V&gt; class FlatMap</code> — a sorted <code>std::vector&lt;std::pair&lt;K,V&gt;&gt;</code> with binary-search <code>find</code>, <code>insert</code>, <code>erase</code>. Benchmark against <code>std::map</code> for 1,000 and 1,000,000 elements.</li>
+<li>Write <code>template &lt;typename K, typename V&gt; class FlatMap</code>: a sorted <code>std::vector&lt;std::pair&lt;K,V&gt;&gt;</code> with binary-search <code>find</code>, <code>insert</code>, <code>erase</code>. Benchmark against <code>std::map</code> for 1,000 and 1,000,000 elements.</li>
 <li>Write <code>template &lt;typename T, std::size_t R, std::size_t C&gt; class Mat</code> with compile-time dimensions so that multiplying a 2×3 by a 2×3 <em>fails to compile</em>.</li>
 <li>Write <code>template &lt;typename F&gt; auto time_it(F f)</code> that calls <code>f()</code> and returns elapsed microseconds. Use it on three earlier exercises.</li>
 </ol>
-<h3 class="project">⭐ Project: Vec&lt;T&gt; and RingBuffer&lt;T&gt; — your generic toolkit</h3>
+<h3 class="project">Project: Vec&lt;T&gt; and RingBuffer&lt;T&gt;, your generic toolkit</h3>
 <ul>
 <li><strong>Time:</strong> 1 week.</li>
 <li><strong>Roadmap:</strong> #5 dslab, now generic. The ring buffer becomes the audio buffer in the chiptune tracker and the event queue in CHIP-8.</li>
 <li><strong>Teaches:</strong> class templates, raw storage for non-default-constructible types, iterator basics.</li>
-<li><strong>MVP:</strong></li>
+<li><strong>MVP:</strong><ul>
 <li>Convert <code>IntVec</code> into <code>template &lt;typename T&gt; class Vec</code>. All five special members, <code>noexcept</code> moves.</li>
-<li>Elements must <em>not</em> be default-constructed in unused capacity: allocate raw storage (<code>std::allocator&lt;T&gt;</code> or <code>::operator new</code>) and construct elements with <code>std::construct_at</code>, destroy with <code>std::destroy_at</code>. This is the real <code>std::vector</code> trick — and the real test.</li>
+<li>Elements must <em>not</em> be default-constructed in unused capacity: allocate raw storage (<code>std::allocator&lt;T&gt;</code> or <code>::operator new</code>) and construct elements with <code>std::construct_at</code>, destroy with <code>std::destroy_at</code>. This is how <code>std::vector</code> really works, and the real test of this project.</li>
 <li><code>emplace_back(Args&amp;&amp;...)</code> using <code>std::forward</code> (look up "perfect forwarding"; copy the shape).</li>
 <li><code>RingBuffer&lt;T&gt;</code> with runtime capacity on top of the same raw-storage technique.</li>
-<li><strong>Extensions:</strong></li>
+</ul>
+</li>
+<li><strong>Extensions:</strong><ul>
 <li>A real iterator type so <code>std::sort(v.begin(), v.end())</code> works.</li>
 <li>A <code>Vec</code> of a type with a noisy constructor/destructor proves construct/destroy counts match exactly.</li>
-<li><strong>Done when:</strong></li>
+</ul>
+</li>
+<li><strong>Done when:</strong><ul>
 <li>Works with <code>Vec&lt;std::string&gt;</code>, <code>Vec&lt;std::unique_ptr&lt;int&gt;&gt;</code> (move-only!), and a type with no default constructor.</li>
 <li>Construction/destruction counter test: counts equal at program end; ASan clean.</li>
 <li>README explains why <code>new T[cap]</code> is wrong for a vector.</li>
 </ul>
+</li>
+</ul>
 </section>
 
-<div class="nav bottom"><a href="10-operators-value-types.html">← 10. Operator Overloading and Value Types</a><a href="index.html">Contents</a><a href="12-concepts-constexpr.html">12. Concepts, constexpr, and Compile-Time Programming →</a></div>
+<div class="nav bottom"><a href="10-operators-value-types.html" title="10. Operator Overloading and Value Types">← Chapter 10</a><a href="index.html">Contents</a><a href="12-concepts-constexpr.html" title="12. Concepts, constexpr, and Compile-Time Programming">Chapter 12 →</a></div>
 </body></html>

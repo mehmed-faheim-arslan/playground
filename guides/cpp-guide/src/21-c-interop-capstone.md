@@ -1,7 +1,7 @@
 # Talking to C, and the Capstone
 
-You know C. Most of the world's libraries — SDL, raylib, sqlite, zlib,
-libcurl, OpenSSL, POSIX itself — have C APIs. C++ can call all of it
+You know C. Most of the world's libraries (SDL, raylib, sqlite, zlib,
+libcurl, OpenSSL, POSIX itself) have C APIs. C++ can call all of it
 directly, and can be called *from* C (and therefore from Zig, Rust, Python,
 and everything else) if you're careful at the boundary.
 
@@ -29,8 +29,8 @@ int mylib_init(void);
 #endif
 ```
 
-Put that in every C header you write — your C dynarray and hexview libraries
-included — and they're instantly usable from C++.
+Put that in every C header you write, including your C dynarray and hexview
+libraries, and they're immediately usable from C++.
 
 ## Wrapping a C API the C++ way
 
@@ -124,11 +124,11 @@ That's the "opaque pointer" pattern from Beej's incomplete-types chapter,
 implemented in C++ behind the wall. It's how big C++ projects (LLVM's C API,
 DuckDB, many game engines) expose themselves to other languages, and it's the
 bridge you'll use in the Rust book's FFI chapter and the Zig book's C-interop
-chapter — the same C ABI all three languages speak.
+chapter: the same C ABI all three languages speak.
 
 :::watch
 The C ABI is the only stable one. C++ classes, templates, `std::string`,
-exceptions — none of these may cross a language boundary. Convert at the
+exceptions: none of these may cross a language boundary. Convert at the
 edge: `const char*` + length in, error codes out.
 :::
 
@@ -164,10 +164,10 @@ C++), **DuckDB**, **LLVM's ADT library**, **Godot**, **Dear ImGui**, **fmt**
 4. Link raylib (C library) from C++ and draw a bouncing ball with a wrapper class for the window (RAII `InitWindow`/`CloseWindow`).
 5. Read a C project's header (raylib.h, sqlite3.h) and write down three API design choices that make it easy to bind from other languages.
 
-### ⭐ Project: CHIP-8 emulator — the C++ capstone (roadmap #11)
+### ⭐ Project: CHIP-8 emulator, the C++ capstone (roadmap #11)
 
 - **Time:** 2–6 weeks.
-- **Roadmap:** #11 CHIP-8 (§12 Stage 2.5) — the first "cool project". If you already did it in C, do the C++ version as a *design* exercise: what does the code look like when the language helps? If not, this is your first one.
+- **Roadmap:** #11 CHIP-8 (§12 Stage 2.5), the roadmap's first substantial project. If you already did it in C, do the C++ version as a *design* exercise: what does the code look like when the language helps? If not, this is your first one.
 - **Teaches:** everything: value types, `std::array` memory, `std::variant` or switch decoding, RAII around raylib/SDL, testing against ROMs, CMake + FetchContent.
 - **MVP:**
   - Headless CPU core first: 4 KB memory (`std::array<std::uint8_t, 4096>`), 16 registers, I, PC, stack, timers; `step()` decodes and executes one opcode. No graphics dependency in the core library.
@@ -176,9 +176,9 @@ C++), **DuckDB**, **LLVM's ADT library**, **Godot**, **Dear ImGui**, **fmt**
   - A small debugger overlay or terminal mode: step, registers, disassembly around PC.
 - **Extensions:**
   - SUPER-CHIP / XO-CHIP modes (128×64, extra opcodes); a quirks config per ROM.
-  - Save states (serialize the whole machine — easy if your state is a value type!).
-  - Rewind (ring buffer of save states — your chapter 11 `RingBuffer`).
-  - A CHIP-8 assembler so you can write your own ROM — then a game in it.
+  - Save states (serialize the whole machine; easy if your state is a value type).
+  - Rewind (a ring buffer of save states, using your chapter 11 `RingBuffer`).
+  - A CHIP-8 assembler so you can write your own ROM, then a game in it.
 - **Done when:**
   - Test-suite ROMs pass; five classic public-domain games are playable.
   - CPU core has no dependency on the frontend (it compiles and tests without raylib).

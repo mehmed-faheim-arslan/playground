@@ -2,56 +2,73 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>9. Smart Pointers: Ownership You Can See — Beej-Style Guide to Modern C++</title>
+<title>9. Smart Pointers: Ownership You Can See | Modern C++ for C Programmers</title>
 <style>
-html { color:#1a1a1a; background:#fdfdfd; }
-body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
-       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
-h1 { border-bottom:3px solid #00599c; padding-bottom:.2em; line-height:1.2; }
-h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
-h3 { margin-top:1.6em; }
-code { background:#f2efe8; padding:0 .3em; border-radius:3px;
-       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
-pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
-      border-radius:6px; font-size:.86em; line-height:1.42; }
-pre code { background:none; color:inherit; padding:0; font-size:1em; }
-pre.err { border-left:6px solid #c0392b; }
-pre.err::before { content:"✗ does not compile — on purpose"; display:block;
-      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
-table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
-th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
-th { background:#f0f0f0; }
-a { color:#a0522d; }
-blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
-.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
-.why { background:#e8f0f8; border-left:4px solid #00599c; }
-.watch { background:#fdeaea; border-left:4px solid #c0392b; }
-.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
-.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
-.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
-.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
-.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
-.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
-.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
-       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
-.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
-.nav a { text-decoration:none; }
-.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
-.ex { border:2px solid #00599c; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
-      background:linear-gradient(#e8f0f8, #fff 6em); }
-.ex h2 { border-bottom:2px solid #00599c; margin-top:.8em; }
-.ex h3 { margin-bottom:.3em; }
-.ex h3.project { background:#00599c; color:#fff; padding:.25em .6em; border-radius:4px; }
-.ex li { margin:.25em 0; }
-.toc li { margin:.35em 0; }
-.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
-.meta { color:#666; font-size:.9em; }
+:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
+        --accent:#2f6fb3; --warn:#b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
+          --warn:#ff7b72; }
+}
+* { box-sizing:border-box; }
+html { background:var(--bg); color:var(--fg); }
+body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
+       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+       -webkit-font-smoothing:antialiased; }
+h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
+h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
+h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
+h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
+p, ul, ol { margin:0 0 1rem; }
+li { margin:.2rem 0; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+strong { font-weight:600; }
+code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
+       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
+      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
+pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
+pre.err { border-left:3px solid var(--warn); }
+pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
+      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
+      text-transform:uppercase; color:var(--warn); }
+table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
+th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
+         border-bottom:1px solid var(--line); }
+th { font-weight:600; border-bottom-width:2px; }
+blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
+.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
+.why { border-left-color:var(--accent); }
+.watch { border-left-color:var(--warn); }
+.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
+      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.why::before { content:"Why it matters"; color:var(--accent); }
+.watch::before { content:"Caution"; color:var(--warn); }
+.tip::before { content:"Tip"; }
+.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
+.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
+       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.nav a { color:var(--muted); }
+.nav a:hover { color:var(--fg); }
+.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
+.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
+.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
+.ex h2 { margin-top:1rem; }
+.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
+.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
+                 padding-top:1.2rem; border-top:1px solid var(--line); }
+.toc { padding-left:1.6rem; }
+.toc li { margin:.45rem 0; }
+.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
+.meta { color:var(--muted); font-size:.92rem; }
 </style></head><body>
-<div class="nav"><a href="08-copy-move.html">← 8. Copy, Move, and the Rules of Zero, Three, and Five</a><a href="index.html">Contents</a><a href="10-operators-value-types.html">10. Operator Overloading and Value Types →</a></div>
-<p class="crumb">Beej-Style Guide to Modern C++ · Chapter 9</p>
+<div class="nav"><a href="08-copy-move.html" title="8. Copy, Move, and the Rules of Zero, Three, and Five">← Chapter 8</a><a href="index.html">Contents</a><a href="10-operators-value-types.html" title="10. Operator Overloading and Value Types">Chapter 10 →</a></div>
+<p class="crumb">Modern C++ for C Programmers · Chapter 9</p>
 <h1>9. Smart Pointers: Ownership You Can See</h1>
 <p>So far our heap memory has hidden inside <code>std::vector</code> and <code>std::string</code>. But
-sometimes you need one object on the heap — a tree node, a big object you
+sometimes you need one object on the heap: a tree node, a big object you
 want to hand around, something polymorphic (chapter 16). In C that's
 <code>malloc</code> + "remember who frees it". In modern C++ it's a smart pointer, and
 the type itself says who frees it.</p>
@@ -82,13 +99,13 @@ int main()
 }                                       // boss destroyed -&gt; goblin freed
 </code></pre>
 <p>A <code>unique_ptr&lt;T&gt;</code> is a raw pointer with a destructor that calls <code>delete</code>. It's
-<strong>move-only</strong> (copying it would mean two owners — exactly the double-free you
+<strong>move-only</strong> (copying it would mean two owners, which is the double-free you
 used to debug). It costs nothing: same size as a raw pointer, same speed.</p>
 <div class="why">
 <p>Ownership is now in the <strong>type system</strong>. A function returning
 <code>std::unique_ptr&lt;T&gt;</code> says "you own this now". A function taking <code>T*</code> or <code>T&amp;</code>
 says "I'll look at it but not keep it". You can read a function signature and
-know who frees what — something C can only tell you in comments. Rust takes
+know who frees what, which C can only tell you in comments. Rust takes
 this idea and makes the compiler <em>check</em> it everywhere.</p>
 </div>
 <p><strong>Always create with <code>std::make_unique&lt;T&gt;(args...)</code></strong>, not <code>new</code>. You should be
@@ -124,7 +141,7 @@ For long lists write a destructor that unlinks iteratively. (Classic interview
 follow-up, and the reason linked lists are a famously hard exercise in Rust.)</p>
 </div>
 <h2><code>std::shared_ptr</code>: shared ownership, counted</h2>
-<p>Sometimes there genuinely isn't one owner — e.g. a texture used by several
+<p>Sometimes there genuinely isn't one owner, for example a texture used by several
 sprites, freed when the last sprite is gone.</p>
 <pre><code class="language-cpp">#include &lt;memory&gt;
 #include &lt;print&gt;
@@ -146,7 +163,7 @@ use <code>shared_ptr</code> only when you can name the reason ownership is share
 <h2>Cycles and <code>std::weak_ptr</code></h2>
 <p>Reference counting has one famous failure: if A holds a <code>shared_ptr</code> to B and
 B holds one to A, their counts never reach zero. Leak. The fix is
-<code>std::weak_ptr</code> — a non-owning handle that can check if the object still
+<code>std::weak_ptr</code>, a non-owning handle that can check if the object still
 exists:</p>
 <pre><code class="language-cpp">struct TreeNode {
     std::vector&lt;std::shared_ptr&lt;TreeNode&gt;&gt; children;  // parent owns children
@@ -167,7 +184,7 @@ if (auto p = node-&gt;parent.lock()) { /* p is a shared_ptr; parent alive */ }
 <tbody>
 <tr>
 <td><code>void f(const Widget &amp;w)</code></td>
-<td>f uses a widget; doesn't care who owns it (the default!)</td>
+<td>f uses a widget; doesn't care who owns it (the default)</td>
 </tr>
 <tr>
 <td><code>void f(Widget *w)</code></td>
@@ -207,7 +224,7 @@ int main()
 }
 </code></pre>
 <p>That's your chapter 7 <code>File</code> class, written in two lines. Use this for SDL
-windows, sqlite handles, <code>FILE*</code>s, OpenSSL contexts — anything with a
+windows, sqlite handles, <code>FILE*</code>s, OpenSSL contexts, or anything with a
 <code>create</code>/<code>destroy</code> pair.</p>
 <section class="ex">
 <h2>Exercises &amp; Projects</h2>
@@ -221,31 +238,37 @@ windows, sqlite handles, <code>FILE*</code>s, OpenSSL contexts — anything with
 </ul>
 <h3>Exercises</h3>
 <ol>
-<li>Write a singly linked <code>class IntList</code> with <code>push_front</code>, <code>pop_front</code>, <code>reverse()</code> (in place, no allocation), iteration, and an iterative destructor — owning <code>unique_ptr</code> links, observing raw pointers.</li>
+<li>Write a singly linked <code>class IntList</code> with <code>push_front</code>, <code>pop_front</code>, <code>reverse()</code> (in place, no allocation), iteration, and an iterative destructor. Links are owning <code>unique_ptr</code>s; traversal uses observing raw pointers.</li>
 <li>Write a doubly linked list where <code>next</code> is <code>unique_ptr</code> and <code>prev</code> is a raw pointer. Explain in a comment why <code>prev</code> can't be <code>unique_ptr</code>.</li>
 <li>Write an <code>ObjectPool&lt;Particle&gt;</code>-lite: a <code>std::vector&lt;std::unique_ptr&lt;Particle&gt;&gt;</code> where dead particles are removed with <code>std::erase_if</code> (C++20).</li>
 <li>Write a texture cache: <code>std::shared_ptr&lt;Texture&gt; get(std::string name)</code> that returns the cached texture if alive (store <code>weak_ptr</code>s in the cache) or loads a new one.</li>
 <li>Wrap a C API you know (e.g. <code>opendir</code>/<code>closedir</code>) with a custom-deleter <code>unique_ptr</code> and list a directory.</li>
 </ol>
-<h3>⭐ Project: Ordered map — a binary search tree with <code>unique_ptr</code></h3>
+<h3>Project: Ordered map, a binary search tree with <code>unique_ptr</code></h3>
 <ul>
 <li><strong>Time:</strong> 1 week.</li>
-<li><strong>Roadmap:</strong> #5 dslab continued (trees); the shape reappears in the Rust book (<code>Option&lt;Box&lt;Node&gt;&gt;</code>) — compare them later.</li>
+<li><strong>Roadmap:</strong> #5 dslab continued (trees); the shape reappears in the Rust book (<code>Option&lt;Box&lt;Node&gt;&gt;</code>); compare them later.</li>
 <li><strong>Teaches:</strong> ownership modeling, recursion over owned structures, observing pointers.</li>
-<li><strong>MVP:</strong></li>
+<li><strong>MVP:</strong><ul>
 <li><code>class TreeMap</code> mapping <code>std::string</code> → <code>int</code>: <code>insert</code> (overwrites), <code>find</code> (returns <code>const int*</code> or <code>nullptr</code>), <code>erase</code>, <code>size</code>, in-order <code>for_each</code>.</li>
 <li>Children are <code>std::unique_ptr&lt;Node&gt;</code>; no <code>new</code>/<code>delete</code> in your code.</li>
-<li><code>erase</code> handles all three cases (leaf, one child, two children) — the two-child case is the real test of your ownership thinking.</li>
-<li><strong>Extensions:</strong></li>
+<li><code>erase</code> handles all three cases (leaf, one child, two children). The two-child case is the real test of your ownership thinking.</li>
+</ul>
+</li>
+<li><strong>Extensions:</strong><ul>
 <li><code>height()</code>, and a pretty-printer that draws the tree sideways in the terminal.</li>
 <li>Make it self-balancing: AVL rotations (rotations with <code>unique_ptr</code> are an excellent puzzle) or a treap.</li>
 <li><code>lower_bound(key)</code> and range queries.</li>
-<li><strong>Done when:</strong></li>
+</ul>
+</li>
+<li><strong>Done when:</strong><ul>
 <li>A randomized test inserts/erases 100,000 keys, mirroring every operation in <code>std::map</code>, and checks they agree after each step.</li>
 <li>ASan clean, no leaks.</li>
 <li>README with complexity table and (if balanced) a height-vs-n graph or table.</li>
 </ul>
+</li>
+</ul>
 </section>
 
-<div class="nav bottom"><a href="08-copy-move.html">← 8. Copy, Move, and the Rules of Zero, Three, and Five</a><a href="index.html">Contents</a><a href="10-operators-value-types.html">10. Operator Overloading and Value Types →</a></div>
+<div class="nav bottom"><a href="08-copy-move.html" title="8. Copy, Move, and the Rules of Zero, Three, and Five">← Chapter 8</a><a href="index.html">Contents</a><a href="10-operators-value-types.html" title="10. Operator Overloading and Value Types">Chapter 10 →</a></div>
 </body></html>

@@ -144,7 +144,7 @@ paths.
 ### ⭐ Project: hexview-zig (roadmap #15, the official Zig port)
 
 - **Time:** 2–4 weeks.
-- **Roadmap:** #15 "Port hexview or CHIP-8 to Zig — fight the language, not the problem; line-by-line against your C version" (§12 Stage 4.5), and Zig ladder step "C → hexview-zig ⭐". Live in the playground: `make new PROJECT=hexview KIND=zig`.
+- **Roadmap:** #15, port hexview or CHIP-8 to Zig and compare it line by line against your C version, so you fight only the language, not the problem (§12 Stage 4.5), and Zig ladder step "C → hexview-zig ⭐". Live in the playground: `make new PROJECT=hexview KIND=zig`.
 - **Teaches:** everything so far: args, chunked buffered reads, formatting, error unions, tests, and a C-vs-Zig comparison.
 - **MVP:**
   - `hexview FILE` output identical to `xxd`: offset, 16 bytes in pairs, ASCII column.

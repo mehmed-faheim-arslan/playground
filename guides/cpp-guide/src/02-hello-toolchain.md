@@ -1,4 +1,4 @@
-# Hello, World — and the Toolchain
+# Hello, World and the Toolchain
 
 Here's the program. You know what it does:
 
@@ -20,20 +20,20 @@ g++ -std=c++23 -Wall -Wextra -Wpedantic -g -o hello hello.cpp
 
 Let's take it apart, because there's more going on than in the C version.
 
-**`#include <print>`** — same preprocessor you know, but C++ standard headers
+**`#include <print>`**: the same preprocessor you know, but C++ standard headers
 have no `.h`. (`<stdio.h>` still works; its C++ spelling is `<cstdio>`, which
 puts everything in `std::`.) `<print>` is new in C++23 and gives you
 `std::print` and `std::println`, which are what `printf` would be if it were
 designed this century.
 
-**`std::println`** — the `std::` is a **namespace**. In C, every library
+**`std::println`**: the `std::` is a **namespace**. In C, every library
 function lives in one giant global bucket, so libraries prefix everything
 (`SDL_Init`, `png_read_info`). C++ formalizes the prefix: the whole standard
 library lives in namespace `std`, and you write `std::thing`. `::` is the
-"scope resolution" operator — read it as "the `println` that belongs to
+"scope resolution" operator; read it as "the `println` that belongs to
 `std`".
 
-**`int main()`** — no `void` in the parens needed: in C++, `()` *means* "no
+**`int main()`**: no `void` needed in the parentheses: in C++, `()` *means* "no
 parameters". And falling off the end of `main` returns 0, so no `return 0;`.
 (Only `main` gets that perk.)
 
@@ -66,7 +66,7 @@ hex: 0xff  binary: 0b00000101  padded: [    42]
 Why is this better than `printf`? Because `printf("%d", 3.14)` compiles and
 prints garbage, while `std::println("{:d}", 3.14)` is a **compile-time
 error**. The format string is checked against the arguments while compiling.
-Type-safe I/O, at no runtime cost. Remember the zero-cost theme — this is it.
+Type-safe I/O, at no runtime cost. This is the zero-cost idea in practice.
 
 :::tip
 The mini-language after the colon: `{:>6}` right-align in 6, `{:<6}` left,
@@ -95,10 +95,10 @@ int main()
 }
 ```
 
-Note the `if (!(std::cin >> n))` — the stream converts to `false` when the
+Note the `if (!(std::cin >> n))`: the stream converts to `false` when the
 read fails. That's your `scanf` return-value check, and just like in C,
 **you must check it**. For whole lines use `std::getline(std::cin, line)`
-with a `std::string line;` — we'll meet strings properly in chapter 5.
+with a `std::string line;`. Strings are covered properly in chapter 5.
 
 ## The compiler pipeline is the same one
 
@@ -114,7 +114,7 @@ You'll see symbols like `_ZSt7printlnIJEEvSt19basic_format_string...`.
 Because C++ allows two functions with the same name and different parameter
 types (overloading, chapter 4), the compiler encodes the types into the
 symbol name. `nm -C` (demangle) turns it back into readable text. Remember
-this — it's exactly why calling C from C++ needs `extern "C"` (chapter 21).
+this; it is why calling C from C++ needs `extern "C"` (chapter 21).
 
 ## Build flags you'll use forever
 
@@ -128,8 +128,8 @@ g++ -std=c++23 -O2 -DNDEBUG -o prog main.cpp
 ```
 
 A minimal `Makefile` from your C days works unchanged with `CXX = g++` and
-`CXXFLAGS`. For multi-directory projects we'll use CMake in chapter 18 —
-for now, one file and one command line is plenty.
+`CXXFLAGS`. Multi-directory projects use CMake (chapter 18).
+For now, one file and one command line is plenty.
 
 :::watch
 `gcc hello.cpp` *compiles* C++ but doesn't link the C++ standard library, so
@@ -144,15 +144,15 @@ you get pages of "undefined reference to std::..." Use `g++` (or `gcc
 - Build hello world, then delete the `#include <print>` and read the first error only. Restore it.
 - Print `3.14159` with 0, 2, and 4 decimals, right-aligned in 10 columns, using one `std::println` per line.
 - Try `std::println("{:d}", 3.14);` and read the error. Find the line in *your* file in the message.
-- Run `nm hello.o` and `nm -C hello.o` and compare. Find `main` — why isn't it mangled?
+- Run `nm hello.o` and `nm -C hello.o` and compare. Find `main`. Why isn't it mangled?
 - Print `std::format("{:*^20}", "hi")`. Predict first.
 
 ### Exercises
 
 1. Write a program that prints a multiplication table 1–12 with perfectly aligned columns using only `{:>N}` formatting.
 2. Read integers from `std::cin` until end-of-file (Ctrl-D) and print count, sum, min, max, and mean (2 decimals). Handle "no numbers" gracefully.
-3. Read a line with `std::getline` and print it reversed, then print it in uppercase (look up `std::toupper` in `<cctype>` and cast to `unsigned char` first — same rule as C).
-4. Compile one program with `-O0` and `-O2` and compare `g++ -S` output sizes for a loop that sums 1..n. What did the optimizer do? (Spoiler: maybe it found the formula.)
+3. Read a line with `std::getline` and print it reversed, then print it in uppercase (look up `std::toupper` in `<cctype>` and cast to `unsigned char` first, as in C).
+4. Compile one program with `-O0` and `-O2` and compare `g++ -S` output sizes for a loop that sums 1..n. What did the optimizer do? (It may have replaced the loop with the closed-form formula.)
 5. Write a `Makefile` with targets `all`, `debug` (sanitizers), `release` (`-O2`), and `clean`.
 
 ### ⭐ Project: fortune++

@@ -47,13 +47,13 @@ different, or what to focus on, when you do it in Rust.
 
 | # | Project | Rust angle | Time |
 |---|---|---|---|
-| 1–4 | conv, hexview, wc, Life | done in ch. 3–6 | — |
+| 1–4 | conv, hexview, wc, Life | done in ch. 3–6 | n/a |
 | 5 | Data-structures lab | the classic Rust gauntlet: singly linked list (`Option<Box>`), doubly linked (`Rc<RefCell>`/`Weak`, then raw pointers with Miri), hash table with open addressing, all generic with iterators | 2–3 weeks |
-| 6 | cut, sort, uniq, tr | done in ch. 11 | — |
-| 7 | Huffman | done in ch. 18 | — |
+| 6 | cut, sort, uniq, tr | done in ch. 11 | n/a |
+| 7 | Huffman | done in ch. 18 | n/a |
 | 8 | Duplicate file finder | ch. 18 ex. 5; then parallelize hashing with `rayon` and compare with your thread pool | a few days |
 | 9 | Brainfuck | done in ch. 8; add the JIT from the Weird Shelf with `memmap2` + raw x86-64 bytes | 1 week |
-| 10 | JSON parser | done in ch. 14 (zero-copy) | — |
+| 10 | JSON parser | done in ch. 14 (zero-copy) | n/a |
 | 11 | CHIP-8 emulator | `struct Chip8 { mem: [u8; 4096], v: [u8; 16], … }`, opcodes decoded into an `enum Instr` (decode, then execute, and the enum makes the disassembler free), `macroquad` or `minifb` frontend, `wasm32` target so it runs in a browser | 2–6 weeks |
 | 12 | clox | do *Crafting Interpreters* Part 2 in Rust: the GC and `Value` representation force real `unsafe` design decisions. Or do it in C as the book does and port the VM afterwards | 1–3 months |
 | 13 | Particle sim / reaction-diffusion | extend ch. 7's particles; `rayon` for the update step; `pixels` or `macroquad` for display | weekend per iteration |
@@ -64,8 +64,8 @@ different, or what to focus on, when you do it in Rust.
 |---|---|---|---|
 | 14a | Game Boy emulator | ownership makes the CPU↔bus↔PPU split explicit: CPU owns nothing but registers, `Bus` owns memory and devices, and each step takes `&mut Bus`. Passing Blargg/mooneye tests is the done-when | 3–6+ months |
 | 14b | Ray tracing | follow *Ray Tracing in One Weekend* in Rust (operator traits from ch. 12, `rayon` for rows); compare with the C++ version from the C++ book if you did both | ~1 month |
-| 15 | Port to Zig | n/a: that's the Zig step | — |
-| 16 | Redis-lite | done in ch. 19; then the tokio port (ch. 21 ex. 3) | — |
+| 15 | Port to Zig | n/a: that's the Zig step | n/a |
+| 16 | Redis-lite | done in ch. 19; then the tokio port (ch. 21 ex. 3) | n/a |
 | 17 | Bitcask | done in ch. 21; next step up: an LSM tree (memtable skiplist, SSTables, bloom filters, leveled compaction) | 1–2 months |
 | 18 | NATS-lite broker | tokio, a subject trie with wildcard matching, bounded per-client channels for backpressure, and a protocol parser tested at every split point (ch. 19) | 1–2 months |
 | 19 | Text editor | `crossterm` raw mode with RAII restore, a rope or piece table, syntax highlighting; read `helix` or `kibi` afterwards | ~1 month |

@@ -1,7 +1,7 @@
 # Smart Pointers: Ownership You Can See
 
 So far our heap memory has hidden inside `std::vector` and `std::string`. But
-sometimes you need one object on the heap — a tree node, a big object you
+sometimes you need one object on the heap: a tree node, a big object you
 want to hand around, something polymorphic (chapter 16). In C that's
 `malloc` + "remember who frees it". In modern C++ it's a smart pointer, and
 the type itself says who frees it.
@@ -36,14 +36,14 @@ int main()
 ```
 
 A `unique_ptr<T>` is a raw pointer with a destructor that calls `delete`. It's
-**move-only** (copying it would mean two owners — exactly the double-free you
+**move-only** (copying it would mean two owners, which is the double-free you
 used to debug). It costs nothing: same size as a raw pointer, same speed.
 
 :::why
 Ownership is now in the **type system**. A function returning
 `std::unique_ptr<T>` says "you own this now". A function taking `T*` or `T&`
 says "I'll look at it but not keep it". You can read a function signature and
-know who frees what — something C can only tell you in comments. Rust takes
+know who frees what, which C can only tell you in comments. Rust takes
 this idea and makes the compiler *check* it everywhere.
 :::
 
@@ -87,7 +87,7 @@ follow-up, and the reason linked lists are a famously hard exercise in Rust.)
 
 ## `std::shared_ptr`: shared ownership, counted
 
-Sometimes there genuinely isn't one owner — e.g. a texture used by several
+Sometimes there genuinely isn't one owner, for example a texture used by several
 sprites, freed when the last sprite is gone.
 
 ```cpp
@@ -114,7 +114,7 @@ use `shared_ptr` only when you can name the reason ownership is shared.**
 
 Reference counting has one famous failure: if A holds a `shared_ptr` to B and
 B holds one to A, their counts never reach zero. Leak. The fix is
-`std::weak_ptr` — a non-owning handle that can check if the object still
+`std::weak_ptr`, a non-owning handle that can check if the object still
 exists:
 
 ```cpp-frag
@@ -132,7 +132,7 @@ Rule: ownership should form a **tree** (or DAG). Back-pointers are weak or raw.
 
 | Signature | Means |
 |---|---|
-| `void f(const Widget &w)` | f uses a widget; doesn't care who owns it (the default!) |
+| `void f(const Widget &w)` | f uses a widget; doesn't care who owns it (the default) |
 | `void f(Widget *w)` | same, but may be null |
 | `void f(std::unique_ptr<Widget> w)` | f **takes ownership** (caller must `std::move`) |
 | `void f(std::shared_ptr<Widget> w)` | f **shares ownership** (keeps a copy) |
@@ -163,7 +163,7 @@ int main()
 ```
 
 That's your chapter 7 `File` class, written in two lines. Use this for SDL
-windows, sqlite handles, `FILE*`s, OpenSSL contexts — anything with a
+windows, sqlite handles, `FILE*`s, OpenSSL contexts, or anything with a
 `create`/`destroy` pair.
 
 ## Exercises & Projects
@@ -178,21 +178,21 @@ windows, sqlite handles, `FILE*`s, OpenSSL contexts — anything with a
 
 ### Exercises
 
-1. Write a singly linked `class IntList` with `push_front`, `pop_front`, `reverse()` (in place, no allocation), iteration, and an iterative destructor — owning `unique_ptr` links, observing raw pointers.
+1. Write a singly linked `class IntList` with `push_front`, `pop_front`, `reverse()` (in place, no allocation), iteration, and an iterative destructor. Links are owning `unique_ptr`s; traversal uses observing raw pointers.
 2. Write a doubly linked list where `next` is `unique_ptr` and `prev` is a raw pointer. Explain in a comment why `prev` can't be `unique_ptr`.
 3. Write an `ObjectPool<Particle>`-lite: a `std::vector<std::unique_ptr<Particle>>` where dead particles are removed with `std::erase_if` (C++20).
 4. Write a texture cache: `std::shared_ptr<Texture> get(std::string name)` that returns the cached texture if alive (store `weak_ptr`s in the cache) or loads a new one.
 5. Wrap a C API you know (e.g. `opendir`/`closedir`) with a custom-deleter `unique_ptr` and list a directory.
 
-### ⭐ Project: Ordered map — a binary search tree with `unique_ptr`
+### ⭐ Project: Ordered map, a binary search tree with `unique_ptr`
 
 - **Time:** 1 week.
-- **Roadmap:** #5 dslab continued (trees); the shape reappears in the Rust book (`Option<Box<Node>>`) — compare them later.
+- **Roadmap:** #5 dslab continued (trees); the shape reappears in the Rust book (`Option<Box<Node>>`); compare them later.
 - **Teaches:** ownership modeling, recursion over owned structures, observing pointers.
 - **MVP:**
   - `class TreeMap` mapping `std::string` → `int`: `insert` (overwrites), `find` (returns `const int*` or `nullptr`), `erase`, `size`, in-order `for_each`.
   - Children are `std::unique_ptr<Node>`; no `new`/`delete` in your code.
-  - `erase` handles all three cases (leaf, one child, two children) — the two-child case is the real test of your ownership thinking.
+  - `erase` handles all three cases (leaf, one child, two children). The two-child case is the real test of your ownership thinking.
 - **Extensions:**
   - `height()`, and a pretty-printer that draws the tree sideways in the terminal.
   - Make it self-balancing: AVL rotations (rotations with `unique_ptr` are an excellent puzzle) or a treap.

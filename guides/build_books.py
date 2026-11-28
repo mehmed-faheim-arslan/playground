@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Beej-style tutorial books (C++, Rust, Zig) from Markdown.
+"""Build the tutorial books (C++, Rust, Zig) from Markdown.
 
 Layout per book (see BOOKS below):
     <dir>/src/index.md          front page text (intro, how to use the book)
@@ -9,7 +9,7 @@ Layout per book (see BOOKS below):
 
 Authoring conventions inside chapter Markdown:
     # Chapter Title                    first line, required
-    :::why / :::watch / :::tip / :::beej   ...   :::     callout boxes
+    :::why / :::watch / :::tip   ...   :::     callouts
     ```cpp  ```rust  ```zig             code (checked by verify_books.py)
     ```cpp-err / -nocheck / -frag       intentionally failing / not checked / fragment
     ## Exercises & Projects             everything after this heading is boxed
@@ -28,63 +28,80 @@ import markdown
 ROOT = pathlib.Path(__file__).resolve().parent
 
 BOOKS = {
-    "cpp": dict(dir="cpp-guide", title="Beej-Style Guide to Modern C++",
-                short="C++", accent="#00599c", tint="#e8f0f8",
+    "cpp": dict(dir="cpp-guide", title="Modern C++ for C Programmers",
+                short="C++", accent="#2f6fb3",
                 blurb="C++23 for people who learned C first. Verified with GCC 16."),
-    "rust": dict(dir="rust-guide", title="Beej-Style Guide to Rust",
-                 short="Rust", accent="#b7410e", tint="#f8ece6",
+    "rust": dict(dir="rust-guide", title="Rust for C Programmers",
+                 short="Rust", accent="#c2410c",
                  blurb="Rust for people who learned C first. Verified with rustc 1.100 (edition 2024)."),
-    "zig": dict(dir="zig-guide", title="Beej-Style Guide to Zig",
-                short="Zig", accent="#f7a41d", tint="#fdf3e3",
+    "zig": dict(dir="zig-guide", title="Zig for C Programmers",
+                short="Zig", accent="#b7791f",
                 blurb="Zig 0.17.1 for people who learned C first. Every complete example compile-verified."),
 }
 
 CSS = """
-html { color:#1a1a1a; background:#fdfdfd; }
-body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
-       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
-h1 { border-bottom:3px solid ACCENT; padding-bottom:.2em; line-height:1.2; }
-h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
-h3 { margin-top:1.6em; }
-code { background:#f2efe8; padding:0 .3em; border-radius:3px;
-       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
-pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
-      border-radius:6px; font-size:.86em; line-height:1.42; }
-pre code { background:none; color:inherit; padding:0; font-size:1em; }
-pre.err { border-left:6px solid #c0392b; }
-pre.err::before { content:"✗ does not compile — on purpose"; display:block;
-      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
-table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
-th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
-th { background:#f0f0f0; }
-a { color:#a0522d; }
-blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
-.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
-.why { background:TINT; border-left:4px solid ACCENT; }
-.watch { background:#fdeaea; border-left:4px solid #c0392b; }
-.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
-.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
-.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
-.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
-.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
-.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
-.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
-       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
-.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
-.nav a { text-decoration:none; }
-.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
-.ex { border:2px solid ACCENT; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
-      background:linear-gradient(TINT, #fff 6em); }
-.ex h2 { border-bottom:2px solid ACCENT; margin-top:.8em; }
-.ex h3 { margin-bottom:.3em; }
-.ex h3.project { background:ACCENT; color:#fff; padding:.25em .6em; border-radius:4px; }
-.ex li { margin:.25em 0; }
-.toc li { margin:.35em 0; }
-.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
-.meta { color:#666; font-size:.9em; }
+:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
+        --accent:ACCENT; --warn:#b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
+          --warn:#ff7b72; }
+}
+* { box-sizing:border-box; }
+html { background:var(--bg); color:var(--fg); }
+body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
+       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+       -webkit-font-smoothing:antialiased; }
+h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
+h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
+h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
+h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
+p, ul, ol { margin:0 0 1rem; }
+li { margin:.2rem 0; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+strong { font-weight:600; }
+code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
+       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
+pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
+      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
+pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
+pre.err { border-left:3px solid var(--warn); }
+pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
+      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
+      text-transform:uppercase; color:var(--warn); }
+table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
+th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
+         border-bottom:1px solid var(--line); }
+th { font-weight:600; border-bottom-width:2px; }
+blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
+.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
+.why { border-left-color:var(--accent); }
+.watch { border-left-color:var(--warn); }
+.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
+      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.why::before { content:"Why it matters"; color:var(--accent); }
+.watch::before { content:"Caution"; color:var(--warn); }
+.tip::before { content:"Tip"; }
+.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
+.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
+       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.nav a { color:var(--muted); }
+.nav a:hover { color:var(--fg); }
+.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
+.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
+.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
+.ex h2 { margin-top:1rem; }
+.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
+.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
+                 padding-top:1.2rem; border-top:1px solid var(--line); }
+.toc { padding-left:1.6rem; }
+.toc li { margin:.45rem 0; }
+.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
+.meta { color:var(--muted); font-size:.92rem; }
 """
 
-CALLOUT_RE = re.compile(r"^:::(why|watch|tip|beej)\s*$(.*?)^:::\s*$", re.M | re.S)
+CALLOUT_RE = re.compile(r"^:::(why|watch|tip)\s*$(.*?)^:::\s*$", re.M | re.S)
 FENCE_TAG_RE = re.compile(r"^```([a-z]+)(?:-(err|nocheck|frag))?\s*$", re.M)
 
 
@@ -97,7 +114,23 @@ def plain(title):
     return title.replace("`", "")
 
 
+def nest_lists(md_text):
+    """Python-Markdown needs 4-space indentation for nested lists; the sources use 2.
+    Double the indentation of indented list items outside fenced code blocks."""
+    out, in_fence = [], False
+    for line in md_text.split("\n"):
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+        if not in_fence:
+            m = re.match(r"^( +)([-*]|\d+\.) ", line)
+            if m:
+                line = " " * (len(m.group(1)) * 2) + line[len(m.group(1)):]
+        out.append(line)
+    return "\n".join(out)
+
+
 def preprocess(md_text):
+    md_text = nest_lists(md_text)
     md_text = CALLOUT_RE.sub(
         lambda m: f'<div class="{m.group(1)}" markdown="1">\n{m.group(2).strip()}\n\n</div>', md_text)
     # ```cpp-err -> ```cpp-err stays as language class "cpp-err"; fenced_code keeps it.
@@ -112,17 +145,17 @@ def render_md(md_text):
                  r'<pre class="err"><code class="language-\1">', out)
     out = re.sub(r'<code class="language-([a-z]+)-(?:nocheck|frag)">',
                  r'<code class="language-\1">', out)
-    out = re.sub(r"<h3>(⭐ Project:[^<]*)</h3>", r'<h3 class="project">\1</h3>', out)
-    return out
+    out = re.sub(r"<h3>⭐ (Project:[^<]*)</h3>", r'<h3 class="project">\1</h3>', out)
+    return out.replace("⭐ ", "").replace(" ⭐", "").replace("⭐", "")   # markers are for parsing only
 
 
 def page(book, title, body, nav_html=""):
-    css = CSS.replace("ACCENT", book["accent"]).replace("TINT", book["tint"])
+    css = CSS.replace("ACCENT", book["accent"])
     return f"""<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>{html.escape(title)} — {html.escape(book['title'])}</title>
+<title>{html.escape(title)} | {html.escape(book['title'])}</title>
 <style>{css}</style></head><body>
 {nav_html}
 {body}
@@ -131,9 +164,17 @@ def page(book, title, body, nav_html=""):
 """
 
 
+def short(label):
+    """'7. RAII: ...' -> 'Chapter 7'; other labels unchanged."""
+    num = label.split(".", 1)[0]
+    return f"Chapter {num}" if num.isdigit() else label
+
+
 def nav(prev, nxt):
-    left = f'<a href="{prev[0]}">← {html.escape(prev[1])}</a>' if prev else "<span></span>"
-    right = f'<a href="{nxt[0]}">{html.escape(nxt[1])} →</a>' if nxt else "<span></span>"
+    left = (f'<a href="{prev[0]}" title="{html.escape(prev[1])}">← {html.escape(short(prev[1]))}</a>'
+            if prev else "<span></span>")
+    right = (f'<a href="{nxt[0]}" title="{html.escape(nxt[1])}">{html.escape(short(nxt[1]))} →</a>'
+             if nxt else "<span></span>")
     return f'<div class="nav">{left}<a href="index.html">Contents</a>{right}</div>'
 
 
@@ -176,16 +217,16 @@ def build(key):
     for ch in chapters:
         proj = ""
         if ch["projects"]:
-            proj = ' <span class="proj">— ⭐ ' + "; ".join(html.escape(p) for p in ch["projects"]) + "</span>"
+            proj = ' <span class="proj">Project: ' + "; ".join(html.escape(p) for p in ch["projects"]) + "</span>"
         toc.append(f'<li><a href="{ch["slug"]}">{inline(ch["title"])}</a>{proj}</li>')
     toc.append("</ol>")
     body = f"<h1>{html.escape(book['title'])}</h1>\n<p class='meta'>{html.escape(book['blurb'])} " \
-           f"Part of <a href='../../index.html'>the guides hub</a> · " \
-           f"<a href='../../../Programming%20%26%20Systems%20Roadmap%20v2.md'>the roadmap</a>.</p>\n"
+           f"<a href='../../index.html'>All guides</a> · " \
+           f"<a href='../../../Programming%20%26%20Systems%20Roadmap%20v2.md'>Roadmap</a></p>\n"
     body += render_md(intro)
     body += "\n<h2>Contents</h2>\n" + "\n".join(toc)
-    body += '\n<p><strong>After the last chapter:</strong> <a href="projects.html">the project catalog</a> ' \
-            '· <a href="map.html">one-page exercise map</a></p>'
+    body += '\n<p class="meta">After the last chapter: <a href="projects.html">Project catalog</a> ' \
+            '· <a href="map.html">Exercise map</a></p>'
     first = (chapters[0]["slug"], f"{chapters[0]['num']}. {chapters[0]['title']}") if chapters else None
     (out / "index.html").write_text(page(book, "Contents", body, nav(None, first)))
 
@@ -196,17 +237,17 @@ def build(key):
         (out / "projects.html").write_text(page(book, "Project catalog", body, nav(last, ("map.html", "Exercise map"))))
 
     # one-page map
-    rows = ["<table><tr><th>#</th><th>Chapter</th><th>Drills</th><th>Exercises</th><th>⭐ Project</th></tr>"]
+    rows = ["<table><tr><th>#</th><th>Chapter</th><th>Drills</th><th>Exercises</th><th>Project</th></tr>"]
     for ch in chapters:
         ex = ch["ex"]
         d = len(re.findall(r"^\s*[-*] ", ex.split("### Exercises")[0].split("### Drills")[-1], re.M)) if "### Drills" in ex else 0
         e_part = ex.split("### Exercises")[1].split("### ⭐")[0] if "### Exercises" in ex else ""
         e = len(re.findall(r"^\s*\d+\. ", e_part, re.M))
         rows.append(f'<tr><td>{ch["num"]}</td><td><a href="{ch["slug"]}">{inline(ch["title"])}</a></td>'
-                    f'<td>{d}</td><td>{e}</td><td>{html.escape("; ".join(ch["projects"])) or "—"}</td></tr>')
+                    f'<td>{d}</td><td>{e}</td><td>{html.escape("; ".join(ch["projects"])) or "none"}</td></tr>')
     rows.append("</table>")
-    body = f"<h1>Exercise map — {book['short']}</h1>\n<p class='meta'>Every chapter, how many drills and " \
-           "exercises it carries, and the ⭐ project it ends with. Drills take minutes; exercises take a " \
+    body = f"<h1>Exercise map: {book['short']}</h1>\n<p class='meta'>Every chapter, how many drills and " \
+           "exercises it carries, and the project it ends with. Drills take minutes; exercises take a " \
            "sitting; projects take days and get a README.</p>\n" + "\n".join(rows)
     (out / "map.html").write_text(page(book, "Exercise map", body, nav(("projects.html", "Project catalog"), None)))
     print(f"{key}: {len(chapters)} chapters -> {out.relative_to(ROOT)}")

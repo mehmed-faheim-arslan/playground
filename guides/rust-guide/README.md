@@ -1,4 +1,4 @@
-# Beej-Style Guide to Rust, with Exercises & Projects
+# Rust for C Programmers (exercises and projects)
 
 Part of the learning bundles in `~/_dev/playground/guides/`. Hub:
 [`../index.html`](../index.html). Siblings: [C](../beej-c-guide/),

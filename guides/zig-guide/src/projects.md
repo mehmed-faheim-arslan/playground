@@ -51,36 +51,36 @@ what to focus on.
 
 | # | Project | Zig angle | Spec |
 |---|---|---|---|
-| 1–4 | conv, hexview, wc, Life | done in the book (ch. 5, 15, 10, 6) | — |
-| 5 | Data-structures lab | ch. 13–14 cover dynarray and hash map; add a linked list with `?*Node` and an intrusive list (`std.DoublyLinkedList` uses `@fieldParentPtr`: read it) | — |
-| 6 | cut, sort, uniq, tr | port your C versions one tool at a time; golden tests against GNU in `zig build test` | — |
-| 7 | Huffman | port from C via the ch. 17 port bridge; a `BitWriter` over `*std.Io.Writer` | — |
-| 8 | Duplicate file finder | `dir.walk`, size → partial-hash → full-hash staging, `std.hash.Wyhash` | — |
+| 1–4 | conv, hexview, wc, Life | done in the book (ch. 5, 15, 10, 6) | none |
+| 5 | Data-structures lab | ch. 13–14 cover dynarray and hash map; add a linked list with `?*Node` and an intrusive list (`std.DoublyLinkedList` uses `@fieldParentPtr`: read it) | none |
+| 6 | cut, sort, uniq, tr | port your C versions one tool at a time; golden tests against GNU in `zig build test` | none |
+| 7 | Huffman | port from C via the ch. 17 port bridge; a `BitWriter` over `*std.Io.Writer` | none |
+| 8 | Duplicate file finder | `dir.walk`, size → partial-hash → full-hash staging, `std.hash.Wyhash` | none |
 | 9 | Brainfuck | done in ch. 11; JIT in Tier 3 | `../projects.html` Tier 3 |
-| 10 | JSON parser | write fresh, then compare with `std.json`'s source: it's comptime-driven, which makes a good reading exercise | — |
-| 11 | CHIP-8 | done in ch. 12 + 18 | — |
+| 10 | JSON parser | write fresh, then compare with `std.json`'s source: it's comptime-driven, which makes a good reading exercise | none |
+| 11 | CHIP-8 | done in ch. 12 + 18 | none |
 | 12 | clox | Crafting Interpreters Part 2 in Zig: tagged-union `Value`, an arena for the compiler, a real GC with allocator plumbing. Very instructive | Tier 1 Forth is the warm-up |
-| 13 | Particle sim / reaction-diffusion | `@Vector` for the update, threads by rows, raylib via build.zig | — |
+| 13 | Particle sim / reaction-diffusion | `@Vector` for the update, threads by rows, raylib via build.zig | none |
 | 14a | Game Boy emulator | `packed struct` registers and flags, `u4`/`u12` widths, comptime opcode tables | `../projects.html` Tier 2 |
-| 14b | Ray tracing | port your C++ or C version; `@Vector(3, f64)` as the Vec3 type | — |
+| 14b | Ray tracing | port your C++ or C version; `@Vector(3, f64)` as the Vec3 type | none |
 | 15 | **Port to Zig** | done: hexview-zig (ch. 15–16) | Tier 0 |
-| 16 | Redis-lite | `std.Io` networking and `std.Io.Group` for concurrency (read `lib/std/Io.zig`: the 0.17 I/O model is built for this) | — |
+| 16 | Redis-lite | `std.Io` networking and `std.Io.Group` for concurrency (read `lib/std/Io.zig`: the 0.17 I/O model is built for this) | none |
 | 17 | Bitcask | crash-safety patterns from ch. 9 (`safecp`), CRC32 from ch. 13's comptime table | Tier 1 storage engine |
-| 18 | NATS-lite | subject trie in an arena, per-connection bounded queues | — |
-| 19 | Text editor | raw mode through translated `termios.h` (ch. 17), a gap buffer, `defer` restoring the terminal | — |
+| 18 | NATS-lite | subject trie in an arena, per-connection bounded queues | none |
+| 19 | Text editor | raw mode through translated `termios.h` (ch. 17), a gap buffer, `defer` restoring the terminal | none |
 
 ### Gap drawer (§12.2)
 
 | Project | Zig angle | Spec |
 |---|---|---|
 | Memory allocator | implement the `std.mem.Allocator` interface yourself, then run your other projects on it | Tier 1 malloc |
-| Threads / parallel grep | `std.Thread` + `std.Io.Mutex` + atomics (ch. 18) | — |
+| Threads / parallel grep | `std.Thread` + `std.Io.Mutex` + atomics (ch. 18) | none |
 | Custom ISA + assembler + VM | comptime-generated decode tables, `packed struct(u32)` instruction formats | Tier 1 ISA trio |
 | Embedded: bare-metal Pico | Zig's best niche: cross-compiles out of the box, `volatile` MMIO pointers, `packed struct` registers, `ReleaseSmall` | §4 below |
-| N-body → Barnes-Hut | `@Vector` force loop, quadtree in an arena | — |
-| Predator-prey ecosystem | data-oriented: struct-of-arrays via `std.MultiArrayList` (read it: it's comptime magic) | — |
+| N-body → Barnes-Hut | `@Vector` force loop, quadtree in an arena | none |
+| Predator-prey ecosystem | data-oriented: struct-of-arrays via `std.MultiArrayList` (read it: it's a good example of comptime type generation) | none |
 | Bootloader → tiny kernel | freestanding target, a linker script in build.zig, inline assembly | Tier 2 kernel |
-| LC-3 VM | one weekend; `u16` everywhere, a `switch` on 4-bit opcodes | — |
+| LC-3 VM | one weekend; `u16` everywhere, a `switch` on 4-bit opcodes | none |
 
 ### Weird Shelf (§12.3)
 

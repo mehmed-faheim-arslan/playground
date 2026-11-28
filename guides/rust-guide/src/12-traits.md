@@ -162,7 +162,7 @@ implements `Display` automatically gets `.to_string()`.
 4. `trait Observer { fn notify(&self, event: &str); }` and a `Subject` holding `Vec<Box<dyn Observer>>`. Then think about why storing `&dyn Observer` instead is hard (lifetimes, chapter 14).
 5. Write a generic `fn largest<T: PartialOrd + Copy>(xs: &[T]) -> Option<T>` and call it with ints, floats and chars.
 
-### ⭐ Project: plotter — a pluggable terminal and SVG plotting library
+### ⭐ Project: plotter, a pluggable terminal and SVG plotting library
 
 - **Time:** 1 week.
 - **Roadmap:** Stage 3 fun-track tool; reused for every later project that needs a graph (benchmarks, the microbench, simulations).

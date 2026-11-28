@@ -92,8 +92,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 ```
 
 `Box<dyn Error>` means "any error type, boxed". It's the quick way to collect
-mixed errors in applications. If `main` returns `Err`, the program prints it
-and exits with code 1.
+mixed errors in applications. If `main` returns `Err`, the program prints the
+error's `Debug` representation to stderr and exits with code 1.
 
 ## Your own error types
 
@@ -179,7 +179,7 @@ that errors should be values.
 4. Write the same function three ways: with `unwrap`, with `match`, and with `?`. Count lines.
 5. A safe calculator: `fn eval(a: &str, op: &str, b: &str) -> Result<i64, CalcError>` covering parse errors, unknown op, division by zero, and overflow (`checked_*` → `ok_or`).
 
-### ⭐ Project: csvq — query CSV files from the shell
+### ⭐ Project: csvq, query CSV files from the shell
 
 - **Time:** 1 week.
 - **Roadmap:** a data tool in the spirit of §13's Unix tools; a common backend-interview shape (parse → filter → aggregate) with serious error handling.
