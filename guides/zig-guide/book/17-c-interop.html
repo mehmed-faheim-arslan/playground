@@ -3,67 +3,9 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>17. Talking to C: The Port Highway | Zig for C Programmers</title>
-<style>
-:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
-        --accent:#b7791f; --warn:#b42318; }
-@media (prefers-color-scheme: dark) {
-  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
-          --warn:#ff7b72; }
-}
-* { box-sizing:border-box; }
-html { background:var(--bg); color:var(--fg); }
-body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
-       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-       -webkit-font-smoothing:antialiased; }
-h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
-h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
-h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
-h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
-p, ul, ol { margin:0 0 1rem; }
-li { margin:.2rem 0; }
-a { color:var(--accent); text-decoration:none; }
-a:hover { text-decoration:underline; }
-strong { font-weight:600; }
-code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
-       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
-pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
-      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
-pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
-pre.err { border-left:3px solid var(--warn); }
-pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
-      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
-      text-transform:uppercase; color:var(--warn); }
-table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
-th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
-         border-bottom:1px solid var(--line); }
-th { font-weight:600; border-bottom-width:2px; }
-blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
-.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
-.why { border-left-color:var(--accent); }
-.watch { border-left-color:var(--warn); }
-.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
-      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.why::before { content:"Why it matters"; color:var(--accent); }
-.watch::before { content:"Caution"; color:var(--warn); }
-.tip::before { content:"Tip"; }
-.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
-.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
-       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
-.nav a { color:var(--muted); }
-.nav a:hover { color:var(--fg); }
-.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
-.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
-.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
-.ex h2 { margin-top:1rem; }
-.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
-.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
-                 padding-top:1.2rem; border-top:1px solid var(--line); }
-.toc { padding-left:1.6rem; }
-.toc li { margin:.45rem 0; }
-.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
-.meta { color:var(--muted); font-size:.92rem; }
-</style></head><body>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
 <div class="nav"><a href="16-build-system.html" title="16. The Build System: One build.zig">← Chapter 16</a><a href="index.html">Contents</a><a href="18-threads-simd-capstone.html" title="18. Threads, Atomics, SIMD, and the Capstone">Chapter 18 →</a></div>
 <p class="crumb">Zig for C Programmers · Chapter 17</p>
 <h1>17. Talking to C: The Port Highway</h1>
@@ -73,16 +15,15 @@ into a Zig binary, call them from Zig, and replace them one file at a
 time, testing at every step.</p>
 <h2>Declaring C functions by hand</h2>
 <p>For a few functions, declare them with <code>extern</code> and link libc:</p>
-<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+<pre><code class="language-zig"><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span>
 
-extern &quot;c&quot; fn strlen(s: [*:0]const u8) usize;
-extern &quot;c&quot; fn abs(x: c_int) c_int;
+<span class="kr">extern</span><span class="w"> </span><span class="s">"c"</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">strlen</span><span class="p">(</span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="o">*:</span><span class="mi">0</span><span class="p">]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="kt">usize</span><span class="p">;</span>
+<span class="kr">extern</span><span class="w"> </span><span class="s">"c"</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">abs</span><span class="p">(</span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">c_int</span><span class="p">)</span><span class="w"> </span><span class="kt">c_int</span><span class="p">;</span>
 
-pub fn main() void {
-    const s: [*:0]const u8 = &quot;hello&quot;;
-    std.debug.print(&quot;{d} {d} {s}\n&quot;, .{ strlen(s), abs(-3), std.mem.span(s) });
-}
-</code></pre>
+<span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="o">*:</span><span class="mi">0</span><span class="p">]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hello"</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d} {s}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">strlen</span><span class="p">(</span><span class="n">s</span><span class="p">),</span><span class="w"> </span><span class="n">abs</span><span class="p">(</span><span class="o">-</span><span class="mi">3</span><span class="p">),</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">span</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">});</span>
+<span class="p">}</span></code></pre>
 <p>Run with <code>zig run -lc file.zig</code>. The type mapping:</p>
 <table>
 <thead>
@@ -131,53 +72,50 @@ result is imported like any other module.</p>
 <p>Say you have your C library from the C bundle, <code>src/mylib.c</code> +
 <code>src/mylib.h</code>. This <code>build.zig</code> compiles the C file, translates the header,
 and lets Zig call it:</p>
-<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+<pre><code class="language-zig"><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span>
 
-pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
+<span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">build</span><span class="p">(</span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">std</span><span class="p">.</span><span class="n">Build</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">standardTargetOptions</span><span class="p">(.{});</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">optimize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">standardOptimizeOption</span><span class="p">(.{});</span>
 
-    const tc = b.addTranslateC(.{
-        .root_source_file = b.path(&quot;src/mylib.h&quot;),
-        .target = target,
-        .optimize = optimize,
-    });
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">tc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addTranslateC</span><span class="p">(.{</span>
+<span class="w">        </span><span class="p">.</span><span class="n">root_source_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src/mylib.h"</span><span class="p">),</span>
+<span class="w">        </span><span class="p">.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">target</span><span class="p">,</span>
+<span class="w">        </span><span class="p">.</span><span class="n">optimize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">optimize</span><span class="p">,</span>
+<span class="w">    </span><span class="p">});</span>
 
-    const mod = b.createModule(.{
-        .root_source_file = b.path(&quot;src/main.zig&quot;),
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-    });
-    mod.addImport(&quot;c&quot;, tc.createModule());
-    mod.addCSourceFile(.{ .file = b.path(&quot;src/mylib.c&quot;), .flags = &amp;.{ &quot;-std=c17&quot;, &quot;-Wall&quot; } });
-    mod.addIncludePath(b.path(&quot;src&quot;));
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">mod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">createModule</span><span class="p">(.{</span>
+<span class="w">        </span><span class="p">.</span><span class="n">root_source_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src/main.zig"</span><span class="p">),</span>
+<span class="w">        </span><span class="p">.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">target</span><span class="p">,</span>
+<span class="w">        </span><span class="p">.</span><span class="n">optimize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">optimize</span><span class="p">,</span>
+<span class="w">        </span><span class="p">.</span><span class="n">link_libc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="n">mod</span><span class="p">.</span><span class="n">addImport</span><span class="p">(</span><span class="s">"c"</span><span class="p">,</span><span class="w"> </span><span class="n">tc</span><span class="p">.</span><span class="n">createModule</span><span class="p">());</span>
+<span class="w">    </span><span class="n">mod</span><span class="p">.</span><span class="n">addCSourceFile</span><span class="p">(.{</span><span class="w"> </span><span class="p">.</span><span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src/mylib.c"</span><span class="p">),</span><span class="w"> </span><span class="p">.</span><span class="n">flags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="p">.{</span><span class="w"> </span><span class="s">"-std=c17"</span><span class="p">,</span><span class="w"> </span><span class="s">"-Wall"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="n">mod</span><span class="p">.</span><span class="n">addIncludePath</span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src"</span><span class="p">));</span>
 
-    const exe = b.addExecutable(.{ .name = &quot;bridge&quot;, .root_module = mod });
-    b.installArtifact(exe);
-    const run = b.addRunArtifact(exe);
-    b.step(&quot;run&quot;, &quot;Run&quot;).dependOn(&amp;run.step);
-}
-</code></pre>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">exe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addExecutable</span><span class="p">(.{</span><span class="w"> </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"bridge"</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">root_module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mod</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="n">b</span><span class="p">.</span><span class="n">installArtifact</span><span class="p">(</span><span class="n">exe</span><span class="p">);</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">run</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addRunArtifact</span><span class="p">(</span><span class="n">exe</span><span class="p">);</span>
+<span class="w">    </span><span class="n">b</span><span class="p">.</span><span class="n">step</span><span class="p">(</span><span class="s">"run"</span><span class="p">,</span><span class="w"> </span><span class="s">"Run"</span><span class="p">).</span><span class="n">dependOn</span><span class="p">(</span><span class="o">&amp;</span><span class="n">run</span><span class="p">.</span><span class="n">step</span><span class="p">);</span>
+<span class="p">}</span></code></pre>
 <p>and in <code>src/main.zig</code>:</p>
-<pre><code class="language-zig">const std = @import(&quot;std&quot;);
-const c = @import(&quot;c&quot;);            // the translated header
+<pre><code class="language-zig"><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span>
+<span class="kr">const</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"c"</span><span class="p">);</span><span class="w">            </span><span class="c1">// the translated header</span>
 
-pub fn main() void {
-    std.debug.print(&quot;{d} {d}\n&quot;, .{ c.add(2, 3), c.count_char(&quot;banana&quot;, 'a') });
-}
-</code></pre>
+<span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">add</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">),</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">count_char</span><span class="p">(</span><span class="s">"banana"</span><span class="p">,</span><span class="w"> </span><span class="s">'a'</span><span class="p">)</span><span class="w"> </span><span class="p">});</span>
+<span class="p">}</span></code></pre>
 <p>(This exact project was built and run against 0.17.1 while writing this
 chapter; it prints <code>5 3</code>.) Note that Zig compiles your C file with its own
 bundled clang, using the flags you give, so the C code gets the same
 cross-compilation for free.</p>
 <h2>Calling Zig from C</h2>
-<pre><code class="language-zig">export fn checksum(data: [*]const u8, len: usize) u32 {
-    var h: u32 = 2166136261;
-    for (data[0..len]) |b| h = (h ^ b) *% 16777619;
-    return h;
-}
-</code></pre>
+<pre><code class="language-zig"><span class="kr">export</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">checksum</span><span class="p">(</span><span class="n">data</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="o">*</span><span class="p">]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">len</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">)</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">h</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2166136261</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="mi">0</span><span class="p">..</span><span class="n">len</span><span class="p">])</span><span class="w"> </span><span class="o">|</span><span class="n">b</span><span class="o">|</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">h</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="o">*%</span><span class="w"> </span><span class="mi">16777619</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">h</span><span class="p">;</span>
+<span class="p">}</span></code></pre>
 <p><code>export</code> gives the function the C calling convention and an unmangled
 symbol. Build a library with <code>b.addLibrary(.{ .linkage = .static, ... })</code> (or
 <code>zig build-lib</code>), declare <code>uint32_t checksum(const uint8_t *, size_t);</code> in a

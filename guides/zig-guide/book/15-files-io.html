@@ -3,67 +3,9 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>15. Files, Arguments, and the std.Io Interface | Zig for C Programmers</title>
-<style>
-:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
-        --accent:#b7791f; --warn:#b42318; }
-@media (prefers-color-scheme: dark) {
-  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
-          --warn:#ff7b72; }
-}
-* { box-sizing:border-box; }
-html { background:var(--bg); color:var(--fg); }
-body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
-       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-       -webkit-font-smoothing:antialiased; }
-h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
-h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
-h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
-h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
-p, ul, ol { margin:0 0 1rem; }
-li { margin:.2rem 0; }
-a { color:var(--accent); text-decoration:none; }
-a:hover { text-decoration:underline; }
-strong { font-weight:600; }
-code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
-       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
-pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
-      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
-pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
-pre.err { border-left:3px solid var(--warn); }
-pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
-      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
-      text-transform:uppercase; color:var(--warn); }
-table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
-th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
-         border-bottom:1px solid var(--line); }
-th { font-weight:600; border-bottom-width:2px; }
-blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
-.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
-.why { border-left-color:var(--accent); }
-.watch { border-left-color:var(--warn); }
-.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
-      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.why::before { content:"Why it matters"; color:var(--accent); }
-.watch::before { content:"Caution"; color:var(--warn); }
-.tip::before { content:"Tip"; }
-.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
-.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
-       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
-.nav a { color:var(--muted); }
-.nav a:hover { color:var(--fg); }
-.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
-.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
-.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
-.ex h2 { margin-top:1rem; }
-.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
-.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
-                 padding-top:1.2rem; border-top:1px solid var(--line); }
-.toc { padding-left:1.6rem; }
-.toc li { margin:.45rem 0; }
-.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
-.meta { color:var(--muted); font-size:.92rem; }
-</style></head><body>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
 <div class="nav"><a href="14-allocators.html" title="14. Memory: Allocators You Can See">← Chapter 14</a><a href="index.html">Contents</a><a href="16-build-system.html" title="16. The Build System: One build.zig">Chapter 16 →</a></div>
 <p class="crumb">Zig for C Programmers · Chapter 15</p>
 <h1>15. Files, Arguments, and the <code>std.Io</code> Interface</h1>
@@ -73,50 +15,49 @@ chapter is the one to trust for 0.17.1.</p>
 <h2>The five patterns</h2>
 <p>Everything below compiles against 0.17.1. Here are the five shapes you need
 for most programs:</p>
-<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+<pre><code class="language-zig"><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span>
 
-pub fn main(init: std.process.Init) !void {
-    const io = init.io;
-    const alloc = init.gpa;
+<span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="n">init</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">process</span><span class="p">.</span><span class="n">Init</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">io</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">io</span><span class="p">;</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">alloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">gpa</span><span class="p">;</span>
 
-    // 1. arguments
-    var args = init.minimal.args.iterate();
-    _ = args.next();                                   // program name
-    const path = args.next() orelse {
-        std.debug.print(&quot;usage: demo FILE\n&quot;, .{});
-        return error.MissingArgument;
-    };
+<span class="w">    </span><span class="c1">// 1. arguments</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">args</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">minimal</span><span class="p">.</span><span class="n">args</span><span class="p">.</span><span class="n">iterate</span><span class="p">();</span>
+<span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">next</span><span class="p">();</span><span class="w">                                   </span><span class="c1">// program name</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">next</span><span class="p">()</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"usage: demo FILE</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">MissingArgument</span><span class="p">;</span>
+<span class="w">    </span><span class="p">};</span>
 
-    // 2. read a whole file (up to a limit)
-    const file = try std.Io.Dir.cwd().openFile(io, path, .{});
-    defer file.close(io);
-    var rbuf: [4096]u8 = undefined;
-    var reader = file.readerStreaming(io, &amp;rbuf);
-    const data = try reader.interface.allocRemaining(alloc, .limited(16 &lt;&lt; 20));
-    defer alloc.free(data);
+<span class="w">    </span><span class="c1">// 2. read a whole file (up to a limit)</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Dir</span><span class="p">.</span><span class="n">cwd</span><span class="p">().</span><span class="n">openFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span>
+<span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">file</span><span class="p">.</span><span class="n">close</span><span class="p">(</span><span class="n">io</span><span class="p">);</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">rbuf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4096</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">reader</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">file</span><span class="p">.</span><span class="n">readerStreaming</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">rbuf</span><span class="p">);</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">reader</span><span class="p">.</span><span class="n">interface</span><span class="p">.</span><span class="n">allocRemaining</span><span class="p">(</span><span class="n">alloc</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">limited</span><span class="p">(</span><span class="mi">16</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">));</span>
+<span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">alloc</span><span class="p">.</span><span class="n">free</span><span class="p">(</span><span class="n">data</span><span class="p">);</span>
 
-    // 3. buffered, formatted stdout
-    var wbuf: [4096]u8 = undefined;
-    var stdout = std.Io.File.stdout().writerStreaming(io, &amp;wbuf);
-    const out = &amp;stdout.interface;
-    try out.print(&quot;{s}: {d} bytes\n&quot;, .{ path, data.len });
+<span class="w">    </span><span class="c1">// 3. buffered, formatted stdout</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">wbuf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4096</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">stdout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">File</span><span class="p">.</span><span class="n">stdout</span><span class="p">().</span><span class="n">writerStreaming</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">wbuf</span><span class="p">);</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">stdout</span><span class="p">.</span><span class="n">interface</span><span class="p">;</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s}: {d} bytes</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="p">});</span>
 
-    // 4. write a file
-    const copy = try std.Io.Dir.cwd().createFile(io, &quot;copy.out&quot;, .{});
-    defer copy.close(io);
-    try copy.writeStreamingAll(io, data);
+<span class="w">    </span><span class="c1">// 4. write a file</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">copy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Dir</span><span class="p">.</span><span class="n">cwd</span><span class="p">().</span><span class="n">createFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="s">"copy.out"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span>
+<span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">copy</span><span class="p">.</span><span class="n">close</span><span class="p">(</span><span class="n">io</span><span class="p">);</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">copy</span><span class="p">.</span><span class="n">writeStreamingAll</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="p">);</span>
 
-    // 5. read stdin line by line
-    var ibuf: [4096]u8 = undefined;
-    var stdin = std.Io.File.stdin().readerStreaming(io, &amp;ibuf);
-    var lines: usize = 0;
-    while (try stdin.interface.takeDelimiter('\n')) |line| {
-        if (line.len &gt; 0) lines += 1;
-    }
-    try out.print(&quot;{d} non-empty stdin lines\n&quot;, .{lines});
-    try out.flush();
-}
-</code></pre>
+<span class="w">    </span><span class="c1">// 5. read stdin line by line</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">ibuf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4096</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">stdin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">File</span><span class="p">.</span><span class="n">stdin</span><span class="p">().</span><span class="n">readerStreaming</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ibuf</span><span class="p">);</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">lines</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="k">try</span><span class="w"> </span><span class="n">stdin</span><span class="p">.</span><span class="n">interface</span><span class="p">.</span><span class="n">takeDelimiter</span><span class="p">(</span><span class="se">'\n'</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">line</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">line</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">lines</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} non-empty stdin lines</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">lines</span><span class="p">});</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">flush</span><span class="p">();</span>
+<span class="p">}</span></code></pre>
 <p>What each piece means:</p>
 <ul>
 <li><strong><code>std.Io.Dir.cwd().openFile(io, path, .{})</code></strong> opens relative to the
@@ -143,35 +84,33 @@ reading them is the skill this book keeps pushing.</p>
 <h2>Binary data</h2>
 <p>Read fixed-size fields from a byte slice with explicit endianness, never by
 casting the bytes to a struct pointer:</p>
-<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+<pre><code class="language-zig"><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span>
 
-test &quot;parse a little-endian header&quot; {
-    const bytes = [_]u8{ 'B', 'M', 0x36, 0x00, 0x0C, 0x00, 0, 0, 0, 0 };
-    try std.testing.expect(std.mem.eql(u8, bytes[0..2], &quot;BM&quot;));
-    const size = std.mem.readInt(u32, bytes[2..6], .little);
-    try std.testing.expectEqual(0x000C0036, size);
+<span class="k">test</span><span class="w"> </span><span class="s">"parse a little-endian header"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">u8</span><span class="p">{</span><span class="w"> </span><span class="s">'B'</span><span class="p">,</span><span class="w"> </span><span class="s">'M'</span><span class="p">,</span><span class="w"> </span><span class="mh">0x36</span><span class="p">,</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="mh">0x0C</span><span class="p">,</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">eql</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">[</span><span class="mi">0</span><span class="p">..</span><span class="mi">2</span><span class="p">],</span><span class="w"> </span><span class="s">"BM"</span><span class="p">));</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">readInt</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">[</span><span class="mi">2</span><span class="p">..</span><span class="mi">6</span><span class="p">],</span><span class="w"> </span><span class="p">.</span><span class="n">little</span><span class="p">);</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mh">0x000C0036</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">);</span>
 
-    var out: [4]u8 = undefined;
-    std.mem.writeInt(u32, &amp;out, 0xDEADBEEF, .big);
-    try std.testing.expectEqualSlices(u8, &amp;.{ 0xDE, 0xAD, 0xBE, 0xEF }, &amp;out);
-}
-</code></pre>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">out</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">writeInt</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="mh">0xDEADBEEF</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">big</span><span class="p">);</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqualSlices</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">.{</span><span class="w"> </span><span class="mh">0xDE</span><span class="p">,</span><span class="w"> </span><span class="mh">0xAD</span><span class="p">,</span><span class="w"> </span><span class="mh">0xBE</span><span class="p">,</span><span class="w"> </span><span class="mh">0xEF</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="o">&amp;</span><span class="n">out</span><span class="p">);</span>
+<span class="p">}</span></code></pre>
 <p><code>std.mem.readInt(T, slice_of_exact_len, endian)</code> and <code>writeInt</code> are the safe,
 portable versions of the C <code>*(uint32_t *)p</code> trick, with no alignment or
 aliasing undefined behaviour.</p>
 <h2>Directories</h2>
-<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+<pre><code class="language-zig"><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span>
 
-pub fn main(init: std.process.Init) !void {
-    const io = init.io;
-    var dir = try std.Io.Dir.cwd().openDir(io, &quot;.&quot;, .{ .iterate = true });
-    defer dir.close(io);
-    var it = dir.iterate();
-    while (try it.next(io)) |entry| {
-        std.debug.print(&quot;{s:&lt;30} {s}\n&quot;, .{ entry.name, @tagName(entry.kind) });
-    }
-}
-</code></pre>
+<span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="n">init</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">process</span><span class="p">.</span><span class="n">Init</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">io</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">io</span><span class="p">;</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Dir</span><span class="p">.</span><span class="n">cwd</span><span class="p">().</span><span class="n">openDir</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="s">"."</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">iterate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">dir</span><span class="p">.</span><span class="n">close</span><span class="p">(</span><span class="n">io</span><span class="p">);</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dir</span><span class="p">.</span><span class="n">iterate</span><span class="p">();</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="k">try</span><span class="w"> </span><span class="n">it</span><span class="p">.</span><span class="n">next</span><span class="p">(</span><span class="n">io</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">entry</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s:&lt;30} {s}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">entry</span><span class="p">.</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="nb">@tagName</span><span class="p">(</span><span class="n">entry</span><span class="p">.</span><span class="n">kind</span><span class="p">)</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre>
 <p>For recursive walks, <code>dir.walk(alloc)</code> exists. Read its signature in
 <code>lib/std/Io/Dir.zig</code> and its doc comment for ownership of the returned
 paths.</p>

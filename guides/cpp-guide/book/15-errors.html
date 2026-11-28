@@ -3,67 +3,9 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>15. Errors: Exceptions, optional, and expected | Modern C++ for C Programmers</title>
-<style>
-:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
-        --accent:#2f6fb3; --warn:#b42318; }
-@media (prefers-color-scheme: dark) {
-  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
-          --warn:#ff7b72; }
-}
-* { box-sizing:border-box; }
-html { background:var(--bg); color:var(--fg); }
-body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
-       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-       -webkit-font-smoothing:antialiased; }
-h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
-h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
-h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
-h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
-p, ul, ol { margin:0 0 1rem; }
-li { margin:.2rem 0; }
-a { color:var(--accent); text-decoration:none; }
-a:hover { text-decoration:underline; }
-strong { font-weight:600; }
-code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
-       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
-pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
-      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
-pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
-pre.err { border-left:3px solid var(--warn); }
-pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
-      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
-      text-transform:uppercase; color:var(--warn); }
-table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
-th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
-         border-bottom:1px solid var(--line); }
-th { font-weight:600; border-bottom-width:2px; }
-blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
-.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
-.why { border-left-color:var(--accent); }
-.watch { border-left-color:var(--warn); }
-.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
-      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.why::before { content:"Why it matters"; color:var(--accent); }
-.watch::before { content:"Caution"; color:var(--warn); }
-.tip::before { content:"Tip"; }
-.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
-.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
-       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
-.nav a { color:var(--muted); }
-.nav a:hover { color:var(--fg); }
-.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
-.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
-.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
-.ex h2 { margin-top:1rem; }
-.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
-.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
-                 padding-top:1.2rem; border-top:1px solid var(--line); }
-.toc { padding-left:1.6rem; }
-.toc li { margin:.45rem 0; }
-.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
-.meta { color:var(--muted); font-size:.92rem; }
-</style></head><body>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
 <div class="nav"><a href="14-algorithms-lambdas-ranges.html" title="14. Algorithms, Lambdas, and Ranges">← Chapter 14</a><a href="index.html">Contents</a><a href="16-polymorphism.html" title="16. Polymorphism: Virtual Functions and std::variant">Chapter 16 →</a></div>
 <p class="crumb">Modern C++ for C Programmers · Chapter 15</p>
 <h1>15. Errors: Exceptions, <code>optional</code>, and <code>expected</code></h1>
@@ -71,32 +13,31 @@ blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--lin
 and maybe set <code>errno</code>. It's simple, explicit, and nobody checks it.</p>
 <p>C++ gives you three tools. Knowing which to use when is most of the skill.</p>
 <h2>Exceptions</h2>
-<pre><code class="language-cpp">#include &lt;print&gt;
-#include &lt;stdexcept&gt;
-#include &lt;string&gt;
-#include &lt;vector&gt;
+<pre><code class="language-cpp"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
-double average(const std::vector&lt;double&gt; &amp;v)
-{
-    if (v.empty()) throw std::invalid_argument(&quot;average of empty vector&quot;);
-    double s = 0;
-    for (double x : v) s += x;
-    return s / static_cast&lt;double&gt;(v.size());
-}
+<span class="kt">double</span><span class="w"> </span><span class="nf">average</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="n">v</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">invalid_argument</span><span class="p">(</span><span class="s">"average of empty vector"</span><span class="p">);</span>
+<span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">size</span><span class="p">());</span>
+<span class="p">}</span>
 
-int main()
-{
-    try {
-        std::println(&quot;{}&quot;, average({1, 2, 3}));
-        std::println(&quot;{}&quot;, average({}));          // throws
-        std::println(&quot;never printed&quot;);
-    } catch (const std::invalid_argument &amp;e) {
-        std::println(stderr, &quot;bad input: {}&quot;, e.what());
-    } catch (const std::exception &amp;e) {           // catch-all for std errors
-        std::println(stderr, &quot;error: {}&quot;, e.what());
-    }
-}
-</code></pre>
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">average</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">}));</span>
+<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">average</span><span class="p">({}));</span><span class="w">          </span><span class="c1">// throws</span>
+<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"never printed"</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">invalid_argument</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"bad input: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">());</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">exception</span><span class="w"> </span><span class="o">&amp;</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">           </span><span class="c1">// catch-all for std errors</span>
+<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"error: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">());</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre>
 <p><code>throw</code> unwinds the stack: every function between the <code>throw</code> and the
 matching <code>catch</code> exits immediately, <strong>running destructors on the way</strong> (that's
 why RAII and exceptions are a pair). Catch by <code>const &amp;</code>, most specific type
@@ -127,70 +68,68 @@ cheap.</p>
 <h2><code>std::optional</code>: "maybe there's a value"</h2>
 <p>For "no result" that isn't really an error (lookup failed, line is empty,
 parse found nothing), use <code>std::optional&lt;T&gt;</code>:</p>
-<pre><code class="language-cpp">#include &lt;optional&gt;
-#include &lt;print&gt;
-#include &lt;string_view&gt;
+<pre><code class="language-cpp"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span>
 
-std::optional&lt;int&gt; parse_digit(char c)
-{
-    if (c &gt;= '0' &amp;&amp; c &lt;= '9') return c - '0';
-    return std::nullopt;                  // &quot;nothing&quot;
-}
+<span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parse_digit</span><span class="p">(</span><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="sc">'0'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="sc">'9'</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="sc">'0'</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">;</span><span class="w">                  </span><span class="c1">// "nothing"</span>
+<span class="p">}</span>
 
-int main()
-{
-    for (char c : std::string_view{&quot;7x&quot;}) {
-        if (auto d = parse_digit(c))      // converts to bool
-            std::println(&quot;{} is digit {}&quot;, c, *d);
-        else
-            std::println(&quot;{} is not a digit&quot;, c);
-    }
-    std::println(&quot;{}&quot;, parse_digit('q').value_or(-1));
-}
-</code></pre>
+<span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="p">{</span><span class="s">"7x"</span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_digit</span><span class="p">(</span><span class="n">c</span><span class="p">))</span><span class="w">      </span><span class="c1">// converts to bool</span>
+<span class="w">            </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} is digit {}"</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">d</span><span class="p">);</span>
+<span class="w">        </span><span class="k">else</span>
+<span class="w">            </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} is not a digit"</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">parse_digit</span><span class="p">(</span><span class="sc">'q'</span><span class="p">).</span><span class="n">value_or</span><span class="p">(</span><span class="mi">-1</span><span class="p">));</span>
+<span class="p">}</span></code></pre>
 <p>It's a <code>T</code> plus a <code>bool</code>, on the stack, no allocation. It replaces "return -1
 and hope -1 isn't a valid answer" and "return a pointer that might be NULL".
 C++23 adds chaining: <code>.and_then(f)</code>, <code>.transform(f)</code>, <code>.or_else(f)</code>.</p>
 <h2><code>std::expected</code>: "a value, or a reason why not"</h2>
 <p><code>optional</code> says <em>that</em> it failed. <code>std::expected&lt;T, E&gt;</code> (C++23) says <em>why</em>:</p>
-<pre><code class="language-cpp">#include &lt;charconv&gt;
-#include &lt;expected&gt;
-#include &lt;print&gt;
-#include &lt;string&gt;
-#include &lt;string_view&gt;
+<pre><code class="language-cpp"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;charconv&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;expected&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span>
 
-enum class ParseError { Empty, NotANumber, OutOfRange };
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">ParseError</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Empty</span><span class="p">,</span><span class="w"> </span><span class="n">NotANumber</span><span class="p">,</span><span class="w"> </span><span class="n">OutOfRange</span><span class="w"> </span><span class="p">};</span>
 
-std::string_view to_string(ParseError e)
-{
-    switch (e) {
-    case ParseError::Empty:      return &quot;empty input&quot;;
-    case ParseError::NotANumber: return &quot;not a number&quot;;
-    case ParseError::OutOfRange: return &quot;out of range&quot;;
-    }
-    return &quot;?&quot;;
-}
+<span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="nf">to_string</span><span class="p">(</span><span class="n">ParseError</span><span class="w"> </span><span class="n">e</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="no">ParseError</span><span class="o">::</span><span class="no">Empty</span><span class="p">:</span><span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="s">"empty input"</span><span class="p">;</span>
+<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="no">ParseError</span><span class="o">::</span><span class="no">NotANumber</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"not a number"</span><span class="p">;</span>
+<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="no">ParseError</span><span class="o">::</span><span class="no">OutOfRange</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"out of range"</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="s">"?"</span><span class="p">;</span>
+<span class="p">}</span>
 
-std::expected&lt;int, ParseError&gt; parse_port(std::string_view s)
-{
-    if (s.empty()) return std::unexpected(ParseError::Empty);
-    int v = 0;
-    auto [p, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
-    if (ec != std::errc{} || p != s.data() + s.size())
-        return std::unexpected(ParseError::NotANumber);
-    if (v &lt; 1 || v &gt; 65535) return std::unexpected(ParseError::OutOfRange);
-    return v;
-}
+<span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">ParseError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parse_port</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">s</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">(</span><span class="n">ParseError</span><span class="o">::</span><span class="n">Empty</span><span class="p">);</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="p">[</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">ec</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">from_chars</span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="n">v</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ec</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">errc</span><span class="p">{}</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">size</span><span class="p">())</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">(</span><span class="n">ParseError</span><span class="o">::</span><span class="n">NotANumber</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">v</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">65535</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">(</span><span class="n">ParseError</span><span class="o">::</span><span class="n">OutOfRange</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">v</span><span class="p">;</span>
+<span class="p">}</span>
 
-int main()
-{
-    for (std::string_view s : {&quot;8080&quot;, &quot;&quot;, &quot;http&quot;, &quot;70000&quot;}) {
-        auto r = parse_port(s);
-        if (r) std::println(&quot;'{}' -&gt; port {}&quot;, s, *r);
-        else   std::println(&quot;'{}' -&gt; error: {}&quot;, s, to_string(r.error()));
-    }
-}
-</code></pre>
+<span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="s">"8080"</span><span class="p">,</span><span class="w"> </span><span class="s">""</span><span class="p">,</span><span class="w"> </span><span class="s">"http"</span><span class="p">,</span><span class="w"> </span><span class="s">"70000"</span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_port</span><span class="p">(</span><span class="n">s</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"'{}' -&gt; port {}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">r</span><span class="p">);</span>
+<span class="w">        </span><span class="k">else</span><span class="w">   </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"'{}' -&gt; error: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="n">to_string</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">error</span><span class="p">()));</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre>
 <p>This is the same idea as Rust's <code>Result&lt;T, E&gt;</code> and Zig's error unions: the
 error is part of the return type, so the caller can't forget it exists. The
 <code>enum class</code> (a scoped, strongly typed enum: <code>ParseError::Empty</code>, with no

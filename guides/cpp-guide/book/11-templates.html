@@ -3,67 +3,9 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>11. Templates: Write It Once | Modern C++ for C Programmers</title>
-<style>
-:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
-        --accent:#2f6fb3; --warn:#b42318; }
-@media (prefers-color-scheme: dark) {
-  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
-          --warn:#ff7b72; }
-}
-* { box-sizing:border-box; }
-html { background:var(--bg); color:var(--fg); }
-body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
-       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-       -webkit-font-smoothing:antialiased; }
-h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
-h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
-h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
-h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
-p, ul, ol { margin:0 0 1rem; }
-li { margin:.2rem 0; }
-a { color:var(--accent); text-decoration:none; }
-a:hover { text-decoration:underline; }
-strong { font-weight:600; }
-code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
-       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
-pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
-      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
-pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
-pre.err { border-left:3px solid var(--warn); }
-pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
-      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
-      text-transform:uppercase; color:var(--warn); }
-table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
-th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
-         border-bottom:1px solid var(--line); }
-th { font-weight:600; border-bottom-width:2px; }
-blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
-.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
-.why { border-left-color:var(--accent); }
-.watch { border-left-color:var(--warn); }
-.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
-      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.why::before { content:"Why it matters"; color:var(--accent); }
-.watch::before { content:"Caution"; color:var(--warn); }
-.tip::before { content:"Tip"; }
-.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
-.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
-       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
-.nav a { color:var(--muted); }
-.nav a:hover { color:var(--fg); }
-.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
-.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
-.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
-.ex h2 { margin-top:1rem; }
-.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
-.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
-                 padding-top:1.2rem; border-top:1px solid var(--line); }
-.toc { padding-left:1.6rem; }
-.toc li { margin:.45rem 0; }
-.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
-.meta { color:var(--muted); font-size:.92rem; }
-</style></head><body>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
 <div class="nav"><a href="10-operators-value-types.html" title="10. Operator Overloading and Value Types">← Chapter 10</a><a href="index.html">Contents</a><a href="12-concepts-constexpr.html" title="12. Concepts, constexpr, and Compile-Time Programming">Chapter 12 →</a></div>
 <p class="crumb">Modern C++ for C Programmers · Chapter 11</p>
 <h1>11. Templates: Write It Once</h1>
@@ -74,24 +16,23 @@ type checking, or a macro like <code>DEFINE_VEC(int)</code> that generates the c
 <p>C++ templates are that macro approach done properly: the compiler generates a
 separate, fully type-checked version for every type you use.</p>
 <h2>Function templates</h2>
-<pre><code class="language-cpp">#include &lt;print&gt;
-#include &lt;string&gt;
+<pre><code class="language-cpp"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
 
-template &lt;typename T&gt;
-T max_of(T a, T b)
-{
-    return (a &lt; b) ? b : a;
-}
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span>
+<span class="n">T</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">b</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">a</span><span class="p">;</span>
+<span class="p">}</span>
 
-int main()
-{
-    std::println(&quot;{}&quot;, max_of(3, 7));                 // T = int
-    std::println(&quot;{}&quot;, max_of(2.5, 1.5));             // T = double
-    std::println(&quot;{}&quot;, max_of(std::string{&quot;pear&quot;}, std::string{&quot;apple&quot;}));
-    // max_of(3, 2.5);   // ERROR: T can't be both int and double
-    std::println(&quot;{}&quot;, max_of&lt;double&gt;(3, 2.5));       // explicit: T = double
-}
-</code></pre>
+<span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">));</span><span class="w">                 </span><span class="c1">// T = int</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="mf">2.5</span><span class="p">,</span><span class="w"> </span><span class="mf">1.5</span><span class="p">));</span><span class="w">             </span><span class="c1">// T = double</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">{</span><span class="s">"pear"</span><span class="p">},</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">{</span><span class="s">"apple"</span><span class="p">}));</span>
+<span class="w">    </span><span class="c1">// max_of(3, 2.5);   // ERROR: T can't be both int and double</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">max_of</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mf">2.5</span><span class="p">));</span><span class="w">       </span><span class="c1">// explicit: T = double</span>
+<span class="p">}</span></code></pre>
 <p><code>template &lt;typename T&gt;</code> says "T is a type parameter". When you call
 <code>max_of(3, 7)</code>, the compiler <strong>deduces</strong> <code>T = int</code> and stamps out
 <code>int max_of(int, int)</code>. That generated function is called an
@@ -103,46 +44,45 @@ error <em>inside the template</em>, which produces the long template errors C++ 
 concepts fix the error messages; for now, read the first error and look for
 "required from here", which points at <em>your</em> line.</p>
 <h2>Class templates</h2>
-<pre><code class="language-cpp">#include &lt;cstddef&gt;
-#include &lt;print&gt;
-#include &lt;stdexcept&gt;
+<pre><code class="language-cpp"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
 
-template &lt;typename T, std::size_t N&gt;
-class RingBuffer {
-public:
-    bool push(const T &amp;v)
-    {
-        if (full()) return false;
-        data_[(head_ + count_) % N] = v;
-        ++count_;
-        return true;
-    }
-    T pop()
-    {
-        if (empty()) throw std::out_of_range(&quot;empty ring&quot;);
-        T v = data_[head_];
-        head_ = (head_ + 1) % N;
-        --count_;
-        return v;
-    }
-    bool empty() const { return count_ == 0; }
-    bool full() const { return count_ == N; }
-    std::size_t size() const { return count_; }
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">N</span><span class="o">&gt;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">RingBuffer</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">push</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">&amp;</span><span class="n">v</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">full</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">        </span><span class="n">data_</span><span class="p">[(</span><span class="n">head_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">count_</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">N</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">;</span>
+<span class="w">        </span><span class="o">++</span><span class="n">count_</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">T</span><span class="w"> </span><span class="n">pop</span><span class="p">()</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">empty</span><span class="p">())</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">(</span><span class="s">"empty ring"</span><span class="p">);</span>
+<span class="w">        </span><span class="n">T</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">data_</span><span class="p">[</span><span class="n">head_</span><span class="p">];</span>
+<span class="w">        </span><span class="n">head_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">head_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">N</span><span class="p">;</span>
+<span class="w">        </span><span class="o">--</span><span class="n">count_</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">v</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">count_</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">full</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">count_</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">N</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">count_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
-private:
-    T data_[N]{};
-    std::size_t head_ = 0, count_ = 0;
-};
+<span class="k">private</span><span class="o">:</span>
+<span class="w">    </span><span class="n">T</span><span class="w"> </span><span class="n">data_</span><span class="p">[</span><span class="n">N</span><span class="p">]{};</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">head_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">count_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span>
 
-int main()
-{
-    RingBuffer&lt;int, 4&gt; rb;
-    for (int i = 1; i &lt;= 5; ++i)
-        if (!rb.push(i)) std::println(&quot;full at {}&quot;, i);
-    while (!rb.empty()) std::print(&quot;{} &quot;, rb.pop());
-    std::println(&quot;&quot;);
-}
-</code></pre>
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">RingBuffer</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="o">&gt;</span><span class="w"> </span><span class="n">rb</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">rb</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">i</span><span class="p">))</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"full at {}"</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">);</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">rb</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="s">"{} "</span><span class="p">,</span><span class="w"> </span><span class="n">rb</span><span class="p">.</span><span class="n">pop</span><span class="p">());</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">""</span><span class="p">);</span>
+<span class="p">}</span></code></pre>
 <p>Two kinds of template parameters here: <code>typename T</code> (a type) and
 <code>std::size_t N</code> (a <strong>value</strong> known at compile time). <code>RingBuffer&lt;int, 4&gt;</code> and
 <code>RingBuffer&lt;int, 8&gt;</code> are different types. <code>std::array&lt;T, N&gt;</code> is built exactly
@@ -157,9 +97,8 @@ the point of instantiation, so you can't put template member functions in a
 <h2>Class template argument deduction</h2>
 <p>Since C++17 the compiler can often deduce class template arguments from the
 constructor:</p>
-<pre><code class="language-cpp">std::vector v{1, 2, 3};          // std::vector&lt;int&gt;
-std::pair p{1, 2.5};             // std::pair&lt;int, double&gt;
-</code></pre>
+<pre><code class="language-cpp"><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="w"> </span><span class="n">v</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">};</span><span class="w">          </span><span class="c1">// std::vector&lt;int&gt;</span>
+<span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="w"> </span><span class="n">p</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mf">2.5</span><span class="p">};</span><span class="w">             </span><span class="c1">// std::pair&lt;int, double&gt;</span></code></pre>
 <h2>Templates are how the standard library works</h2>
 <p>Now you can read the types you've been using: <code>std::vector&lt;T&gt;</code>,
 <code>std::unique_ptr&lt;T, Deleter&gt;</code>, <code>std::array&lt;T, N&gt;</code>, <code>std::span&lt;T&gt;</code>. And the
@@ -167,16 +106,14 @@ std::pair p{1, 2.5};             // std::pair&lt;int, double&gt;
 <em>iterators</em> of any type.</p>
 <h2>A peek under the hood</h2>
 <p>Templates are a compile-time code generator. You can see the instantiations:</p>
-<pre><code class="language-sh">g++ -std=c++23 -c ring.cpp &amp;&amp; nm -C ring.o | grep RingBuffer
-</code></pre>
+<pre><code class="language-sh">g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-c<span class="w"> </span>ring.cpp<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>nm<span class="w"> </span>-C<span class="w"> </span>ring.o<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>RingBuffer</code></pre>
 <p>You'll see <code>RingBuffer&lt;int, 4ul&gt;::push(int const&amp;)</code> and the other members, one set per
 <code>T, N</code> combination you used. Use 20 different <code>T</code>s and you get 20 copies.
 This is <strong>code bloat</strong>, the price of zero-cost generics. Rust generics
 ("monomorphization") and Zig's <code>comptime</code> generics make the same trade-off.</p>
 <h2>Type aliases</h2>
-<pre><code class="language-cpp">using Grid = std::vector&lt;std::vector&lt;int&gt;&gt;;
-template &lt;typename T&gt; using Matrix = std::vector&lt;std::vector&lt;T&gt;&gt;;  // alias template
-</code></pre>
+<pre><code class="language-cpp"><span class="k">using</span><span class="w"> </span><span class="n">Grid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&gt;</span><span class="p">;</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span><span class="w"> </span><span class="k">using</span><span class="w"> </span><span class="n">Matrix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&gt;</span><span class="p">;</span><span class="w">  </span><span class="c1">// alias template</span></code></pre>
 <p><code>using</code> replaces C's <code>typedef</code> and can be templated.</p>
 <section class="ex">
 <h2>Exercises &amp; Projects</h2>

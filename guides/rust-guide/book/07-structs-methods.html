@@ -3,67 +3,9 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>7. Structs and Methods | Rust for C Programmers</title>
-<style>
-:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
-        --accent:#c2410c; --warn:#b42318; }
-@media (prefers-color-scheme: dark) {
-  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
-          --warn:#ff7b72; }
-}
-* { box-sizing:border-box; }
-html { background:var(--bg); color:var(--fg); }
-body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
-       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-       -webkit-font-smoothing:antialiased; }
-h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
-h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
-h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
-h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
-p, ul, ol { margin:0 0 1rem; }
-li { margin:.2rem 0; }
-a { color:var(--accent); text-decoration:none; }
-a:hover { text-decoration:underline; }
-strong { font-weight:600; }
-code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
-       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
-pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
-      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
-pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
-pre.err { border-left:3px solid var(--warn); }
-pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
-      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
-      text-transform:uppercase; color:var(--warn); }
-table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
-th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
-         border-bottom:1px solid var(--line); }
-th { font-weight:600; border-bottom-width:2px; }
-blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
-.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
-.why { border-left-color:var(--accent); }
-.watch { border-left-color:var(--warn); }
-.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
-      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.why::before { content:"Why it matters"; color:var(--accent); }
-.watch::before { content:"Caution"; color:var(--warn); }
-.tip::before { content:"Tip"; }
-.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
-.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
-       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
-.nav a { color:var(--muted); }
-.nav a:hover { color:var(--fg); }
-.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
-.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
-.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
-.ex h2 { margin-top:1rem; }
-.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
-.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
-                 padding-top:1.2rem; border-top:1px solid var(--line); }
-.toc { padding-left:1.6rem; }
-.toc li { margin:.45rem 0; }
-.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
-.meta { color:var(--muted); font-size:.92rem; }
-</style></head><body>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
 <div class="nav"><a href="06-borrowing-slices.html" title="6. Borrowing, References, and Slices">← Chapter 6</a><a href="index.html">Contents</a><a href="08-enums-match.html" title="8. Enums, Pattern Matching, and Option">Chapter 8 →</a></div>
 <p class="crumb">Rust for C Programmers · Chapter 7</p>
 <h1>7. Structs and Methods</h1>
@@ -71,20 +13,19 @@ blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--lin
 vtable. What's new is that you attach functions to them in <code>impl</code> blocks,
 and that ownership rules decide how each method uses <code>self</code>.</p>
 <h2>Defining and building structs</h2>
-<pre><code class="language-rust">#[derive(Debug, Clone, Copy, PartialEq)]
-struct Vec2 {
-    x: f64,
-    y: f64,
-}
+<pre><code class="language-rust"><span class="cp">#[derive(Debug, Clone, Copy, PartialEq)]</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">Vec2</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span>
+<span class="w">    </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span>
+<span class="p">}</span>
 
-fn main() {
-    let a = Vec2 { x: 1.0, y: 2.0 };
-    let b = Vec2 { x: 5.0, ..a };            // struct update: rest from a
-    let Vec2 { x, y } = b;                   // destructure
-    println!(&quot;{a:?} {b:?} {x} {y}&quot;);
-    println!(&quot;{}&quot;, a == Vec2 { x: 1.0, y: 2.0 });
-}
-</code></pre>
+<span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="mf">2.0</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="mf">5.0</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="n">a</span><span class="w"> </span><span class="p">};</span><span class="w">            </span><span class="c1">// struct update: rest from a</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w">                   </span><span class="c1">// destructure</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{a:?} {b:?} {x} {y}"</span><span class="p">);</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="mf">2.0</span><span class="w"> </span><span class="p">});</span>
+<span class="p">}</span></code></pre>
 <p><code>#[derive(...)]</code> asks the compiler to generate standard implementations:
 <code>Debug</code> (so <code>{:?}</code> works), <code>Clone</code>/<code>Copy</code> (this struct holds only floats, so
 copying the bits is a complete copy), <code>PartialEq</code> (<code>==</code>). You'll put
@@ -92,33 +33,32 @@ copying the bits is a complete copy), <code>PartialEq</code> (<code>==</code>). 
 <p>Every field must be initialized. There's no "garbage in the fields you
 forgot", which is one more C bug gone.</p>
 <h2>Methods: <code>impl</code> blocks</h2>
-<pre><code class="language-rust">#[derive(Debug, Clone, Copy)]
-struct Vec2 { x: f64, y: f64 }
+<pre><code class="language-rust"><span class="cp">#[derive(Debug, Clone, Copy)]</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">}</span>
 
-impl Vec2 {
-    // associated function (no self): a constructor by convention
-    fn new(x: f64, y: f64) -&gt; Self {
-        Self { x, y }                   // field init shorthand
-    }
-    fn length(&amp;self) -&gt; f64 {           // borrows self immutably
-        (self.x * self.x + self.y * self.y).sqrt()
-    }
-    fn scale(&amp;mut self, k: f64) {       // borrows self mutably
-        self.x *= k;
-        self.y *= k;
-    }
-    fn into_tuple(self) -&gt; (f64, f64) { // takes ownership of self
-        (self.x, self.y)
-    }
-}
+<span class="k">impl</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// associated function (no self): a constructor by convention</span>
+<span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">new</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Self</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="bp">Self</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">}</span><span class="w">                   </span><span class="c1">// field init shorthand</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">length</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">{</span><span class="w">           </span><span class="c1">// borrows self immutably</span>
+<span class="w">        </span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">y</span><span class="p">).</span><span class="n">sqrt</span><span class="p">()</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">scale</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="p">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">       </span><span class="c1">// borrows self mutably</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="n">k</span><span class="p">;</span>
+<span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="n">k</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">into_tuple</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="kt">f64</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="c1">// takes ownership of self</span>
+<span class="w">        </span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">y</span><span class="p">)</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
 
-fn main() {
-    let mut v = Vec2::new(3.0, 4.0);
-    println!(&quot;{}&quot;, v.length());          // 5
-    v.scale(2.0);
-    println!(&quot;{v:?} {:?}&quot;, v.into_tuple());
-}
-</code></pre>
+<span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Vec2</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="mf">3.0</span><span class="p">,</span><span class="w"> </span><span class="mf">4.0</span><span class="p">);</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">length</span><span class="p">());</span><span class="w">          </span><span class="c1">// 5</span>
+<span class="w">    </span><span class="n">v</span><span class="p">.</span><span class="n">scale</span><span class="p">(</span><span class="mf">2.0</span><span class="p">);</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{v:?} {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">into_tuple</span><span class="p">());</span>
+<span class="p">}</span></code></pre>
 <p>The first parameter of a method decides how it uses the object, and this is
 just chapters 5–6 applied to methods:</p>
 <table>
@@ -155,51 +95,49 @@ language. <code>new</code> is just a convention for an associated function that 
 <p>Fields are private to their <strong>module</strong> by default (modules are chapter 11).
 Within one file everything can see everything, so to protect an invariant
 you put the type in its own module and expose methods:</p>
-<pre><code class="language-rust">mod bank {
-    #[derive(Debug)]
-    pub struct Account {
-        balance_cents: i64,              // private: only this module touches it
-    }
+<pre><code class="language-rust"><span class="k">mod</span><span class="w"> </span><span class="nn">bank</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="cp">#[derive(Debug)]</span>
+<span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Account</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">balance_cents</span><span class="p">:</span><span class="w"> </span><span class="kt">i64</span><span class="p">,</span><span class="w">              </span><span class="c1">// private: only this module touches it</span>
+<span class="w">    </span><span class="p">}</span>
 
-    impl Account {
-        pub fn new() -&gt; Self { Self { balance_cents: 0 } }
-        pub fn deposit(&amp;mut self, cents: i64) {
-            assert!(cents &gt; 0, &quot;deposit must be positive&quot;);
-            self.balance_cents += cents;
-        }
-        pub fn withdraw(&amp;mut self, cents: i64) -&gt; bool {
-            if cents &lt;= 0 || cents &gt; self.balance_cents { return false; }
-            self.balance_cents -= cents;
-            true
-        }
-        pub fn balance(&amp;self) -&gt; i64 { self.balance_cents }
-    }
-}
+<span class="w">    </span><span class="k">impl</span><span class="w"> </span><span class="n">Account</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">new</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Self</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="bp">Self</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">balance_cents</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">deposit</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">cents</span><span class="p">:</span><span class="w"> </span><span class="kt">i64</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="fm">assert!</span><span class="p">(</span><span class="n">cents</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="s">"deposit must be positive"</span><span class="p">);</span>
+<span class="w">            </span><span class="bp">self</span><span class="p">.</span><span class="n">balance_cents</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">cents</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">withdraw</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">cents</span><span class="p">:</span><span class="w"> </span><span class="kt">i64</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="n">cents</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">cents</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">balance_cents</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">            </span><span class="bp">self</span><span class="p">.</span><span class="n">balance_cents</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="n">cents</span><span class="p">;</span>
+<span class="w">            </span><span class="kc">true</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">balance</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i64</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">balance_cents</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
 
-fn main() {
-    let mut acct = bank::Account::new();
-    acct.deposit(10_00);
-    println!(&quot;{} {}&quot;, acct.withdraw(25_00), acct.balance());
-    // acct.balance_cents = 1_000_000;   // error[E0616]: field is private
-}
-</code></pre>
+<span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">acct</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bank</span><span class="p">::</span><span class="n">Account</span><span class="p">::</span><span class="n">new</span><span class="p">();</span>
+<span class="w">    </span><span class="n">acct</span><span class="p">.</span><span class="n">deposit</span><span class="p">(</span><span class="mi">10_00</span><span class="p">);</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">acct</span><span class="p">.</span><span class="n">withdraw</span><span class="p">(</span><span class="mi">25_00</span><span class="p">),</span><span class="w"> </span><span class="n">acct</span><span class="p">.</span><span class="n">balance</span><span class="p">());</span>
+<span class="w">    </span><span class="c1">// acct.balance_cents = 1_000_000;   // error[E0616]: field is private</span>
+<span class="p">}</span></code></pre>
 <p>The idea is the same as in C++: make invalid states unreachable from outside,
 so only a few functions can break the invariant.</p>
 <h2>Tuple structs and the newtype pattern</h2>
-<pre><code class="language-rust">#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
-struct Meters(f64);
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
-struct Seconds(f64);
+<pre><code class="language-rust"><span class="cp">#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">Meters</span><span class="p">(</span><span class="kt">f64</span><span class="p">);</span>
+<span class="cp">#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">Seconds</span><span class="p">(</span><span class="kt">f64</span><span class="p">);</span>
 
-fn speed(d: Meters, t: Seconds) -&gt; f64 { d.0 / t.0 }
+<span class="k">fn</span><span class="w"> </span><span class="nf">speed</span><span class="p">(</span><span class="n">d</span><span class="p">:</span><span class="w"> </span><span class="nc">Meters</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">:</span><span class="w"> </span><span class="nc">Seconds</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">d</span><span class="p">.</span><span class="mi">0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="mi">0</span><span class="w"> </span><span class="p">}</span>
 
-fn main() {
-    let d = Meters(100.0);
-    let t = Seconds(9.58);
-    println!(&quot;{:.2} m/s&quot;, speed(d, t));
-    // speed(t, d);   // error: mismatched types. Units can't be swapped
-}
-</code></pre>
+<span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Meters</span><span class="p">(</span><span class="mf">100.0</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Seconds</span><span class="p">(</span><span class="mf">9.58</span><span class="p">);</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:.2} m/s"</span><span class="p">,</span><span class="w"> </span><span class="n">speed</span><span class="p">(</span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">));</span>
+<span class="w">    </span><span class="c1">// speed(t, d);   // error: mismatched types. Units can't be swapped</span>
+<span class="p">}</span></code></pre>
 <p>A one-field tuple struct (a "newtype") costs nothing at runtime: same layout
 as an <code>f64</code>. But it's a separate type, so the compiler stops you mixing up
 meters and seconds, user IDs and order IDs, or raw and escaped strings. Use

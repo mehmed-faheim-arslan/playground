@@ -3,67 +3,9 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>16. The Build System: One build.zig | Zig for C Programmers</title>
-<style>
-:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
-        --accent:#b7791f; --warn:#b42318; }
-@media (prefers-color-scheme: dark) {
-  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
-          --warn:#ff7b72; }
-}
-* { box-sizing:border-box; }
-html { background:var(--bg); color:var(--fg); }
-body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
-       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-       -webkit-font-smoothing:antialiased; }
-h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
-h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
-h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
-h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
-p, ul, ol { margin:0 0 1rem; }
-li { margin:.2rem 0; }
-a { color:var(--accent); text-decoration:none; }
-a:hover { text-decoration:underline; }
-strong { font-weight:600; }
-code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
-       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
-pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
-      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
-pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
-pre.err { border-left:3px solid var(--warn); }
-pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
-      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
-      text-transform:uppercase; color:var(--warn); }
-table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
-th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
-         border-bottom:1px solid var(--line); }
-th { font-weight:600; border-bottom-width:2px; }
-blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
-.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
-.why { border-left-color:var(--accent); }
-.watch { border-left-color:var(--warn); }
-.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
-      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.why::before { content:"Why it matters"; color:var(--accent); }
-.watch::before { content:"Caution"; color:var(--warn); }
-.tip::before { content:"Tip"; }
-.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
-.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
-       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
-.nav a { color:var(--muted); }
-.nav a:hover { color:var(--fg); }
-.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
-.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
-.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
-.ex h2 { margin-top:1rem; }
-.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
-.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
-                 padding-top:1.2rem; border-top:1px solid var(--line); }
-.toc { padding-left:1.6rem; }
-.toc li { margin:.45rem 0; }
-.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
-.meta { color:var(--muted); font-size:.92rem; }
-</style></head><body>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
 <div class="nav"><a href="15-files-io.html" title="15. Files, Arguments, and the std.Io Interface">← Chapter 15</a><a href="index.html">Contents</a><a href="17-c-interop.html" title="17. Talking to C: The Port Highway">Chapter 17 →</a></div>
 <p class="crumb">Zig for C Programmers · Chapter 16</p>
 <h1>16. The Build System: One <code>build.zig</code></h1>
@@ -72,46 +14,44 @@ had to install separately. Zig replaces all of that with a <strong>build script
 written in Zig</strong>, plus a compiler that can target every platform out of the
 box.</p>
 <h2><code>zig init</code></h2>
-<pre><code class="language-sh">mkdir myproj &amp;&amp; cd myproj &amp;&amp; zig init
-</code></pre>
+<pre><code class="language-sh">mkdir<span class="w"> </span>myproj<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>myproj<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>zig<span class="w"> </span>init</code></pre>
 <p>You get <code>build.zig</code>, <code>build.zig.zon</code> (package metadata and dependencies),
 <code>src/main.zig</code> (the executable) and <code>src/root.zig</code> (a library module). The
 generated <code>build.zig</code>, minus its comments, is:</p>
-<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+<pre><code class="language-zig"><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span>
 
-pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
+<span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">build</span><span class="p">(</span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">std</span><span class="p">.</span><span class="n">Build</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">standardTargetOptions</span><span class="p">(.{});</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">optimize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">standardOptimizeOption</span><span class="p">(.{});</span>
 
-    const mod = b.addModule(&quot;myproj&quot;, .{
-        .root_source_file = b.path(&quot;src/root.zig&quot;),
-        .target = target,
-    });
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">mod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addModule</span><span class="p">(</span><span class="s">"myproj"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span>
+<span class="w">        </span><span class="p">.</span><span class="n">root_source_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src/root.zig"</span><span class="p">),</span>
+<span class="w">        </span><span class="p">.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">target</span><span class="p">,</span>
+<span class="w">    </span><span class="p">});</span>
 
-    const exe = b.addExecutable(.{
-        .name = &quot;myproj&quot;,
-        .root_module = b.createModule(.{
-            .root_source_file = b.path(&quot;src/main.zig&quot;),
-            .target = target,
-            .optimize = optimize,
-            .imports = &amp;.{.{ .name = &quot;myproj&quot;, .module = mod }},
-        }),
-    });
-    b.installArtifact(exe);
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">exe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addExecutable</span><span class="p">(.{</span>
+<span class="w">        </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"myproj"</span><span class="p">,</span>
+<span class="w">        </span><span class="p">.</span><span class="n">root_module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">createModule</span><span class="p">(.{</span>
+<span class="w">            </span><span class="p">.</span><span class="n">root_source_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src/main.zig"</span><span class="p">),</span>
+<span class="w">            </span><span class="p">.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">target</span><span class="p">,</span>
+<span class="w">            </span><span class="p">.</span><span class="n">optimize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">optimize</span><span class="p">,</span>
+<span class="w">            </span><span class="p">.</span><span class="n">imports</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="p">.{.{</span><span class="w"> </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"myproj"</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mod</span><span class="w"> </span><span class="p">}},</span>
+<span class="w">        </span><span class="p">}),</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="n">b</span><span class="p">.</span><span class="n">installArtifact</span><span class="p">(</span><span class="n">exe</span><span class="p">);</span>
 
-    const run_step = b.step(&quot;run&quot;, &quot;Run the app&quot;);
-    const run_cmd = b.addRunArtifact(exe);
-    run_step.dependOn(&amp;run_cmd.step);
-    run_cmd.step.dependOn(b.getInstallStep());
-    run_cmd.addPassthruArgs();
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">run_step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">step</span><span class="p">(</span><span class="s">"run"</span><span class="p">,</span><span class="w"> </span><span class="s">"Run the app"</span><span class="p">);</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">run_cmd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addRunArtifact</span><span class="p">(</span><span class="n">exe</span><span class="p">);</span>
+<span class="w">    </span><span class="n">run_step</span><span class="p">.</span><span class="n">dependOn</span><span class="p">(</span><span class="o">&amp;</span><span class="n">run_cmd</span><span class="p">.</span><span class="n">step</span><span class="p">);</span>
+<span class="w">    </span><span class="n">run_cmd</span><span class="p">.</span><span class="n">step</span><span class="p">.</span><span class="n">dependOn</span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="n">getInstallStep</span><span class="p">());</span>
+<span class="w">    </span><span class="n">run_cmd</span><span class="p">.</span><span class="n">addPassthruArgs</span><span class="p">();</span>
 
-    const mod_tests = b.addTest(.{ .root_module = mod });
-    const exe_tests = b.addTest(.{ .root_module = exe.root_module });
-    const test_step = b.step(&quot;test&quot;, &quot;Run tests&quot;);
-    test_step.dependOn(&amp;b.addRunArtifact(mod_tests).step);
-    test_step.dependOn(&amp;b.addRunArtifact(exe_tests).step);
-}
-</code></pre>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">mod_tests</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addTest</span><span class="p">(.{</span><span class="w"> </span><span class="p">.</span><span class="n">root_module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mod</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">exe_tests</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addTest</span><span class="p">(.{</span><span class="w"> </span><span class="p">.</span><span class="n">root_module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">exe</span><span class="p">.</span><span class="n">root_module</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">test_step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">step</span><span class="p">(</span><span class="s">"test"</span><span class="p">,</span><span class="w"> </span><span class="s">"Run tests"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">test_step</span><span class="p">.</span><span class="n">dependOn</span><span class="p">(</span><span class="o">&amp;</span><span class="n">b</span><span class="p">.</span><span class="n">addRunArtifact</span><span class="p">(</span><span class="n">mod_tests</span><span class="p">).</span><span class="n">step</span><span class="p">);</span>
+<span class="w">    </span><span class="n">test_step</span><span class="p">.</span><span class="n">dependOn</span><span class="p">(</span><span class="o">&amp;</span><span class="n">b</span><span class="p">.</span><span class="n">addRunArtifact</span><span class="p">(</span><span class="n">exe_tests</span><span class="p">).</span><span class="n">step</span><span class="p">);</span>
+<span class="p">}</span></code></pre>
 <p>(This is the 0.17.1 template, checked against <code>zig init</code> output.)</p>
 <p>The vocabulary:</p>
 <ul>
@@ -124,29 +64,26 @@ pub fn build(b: *std.Build) void {
   <code>test</code>, or your own with <code>b.step("name", "description")</code>.</li>
 </ul>
 <p>And the commands:</p>
-<pre><code class="language-sh">zig build                          # build + install into zig-out/
-zig build run -- arg1 arg2         # build and run, passing arguments
-zig build test                     # run all test steps
-zig build -Doptimize=ReleaseSafe   # optimize mode
-zig build --help                   # lists your steps and options
-</code></pre>
+<pre><code class="language-sh">zig<span class="w"> </span>build<span class="w">                          </span><span class="c1"># build + install into zig-out/</span>
+zig<span class="w"> </span>build<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>arg1<span class="w"> </span>arg2<span class="w">         </span><span class="c1"># build and run, passing arguments</span>
+zig<span class="w"> </span>build<span class="w"> </span><span class="nb">test</span><span class="w">                     </span><span class="c1"># run all test steps</span>
+zig<span class="w"> </span>build<span class="w"> </span>-Doptimize<span class="o">=</span>ReleaseSafe<span class="w">   </span><span class="c1"># optimize mode</span>
+zig<span class="w"> </span>build<span class="w"> </span>--help<span class="w">                   </span><span class="c1"># lists your steps and options</span></code></pre>
 <h2>Options: configure at build time</h2>
-<pre><code class="language-zig">const enable_color = b.option(bool, &quot;color&quot;, &quot;ANSI colors in output&quot;) orelse true;
-const opts = b.addOptions();
-opts.addOption(bool, &quot;color&quot;, enable_color);
-exe.root_module.addOptions(&quot;build_options&quot;, opts);
-// in main.zig:  const build_options = @import(&quot;build_options&quot;);
-//               if (build_options.color) { ... }
-</code></pre>
+<pre><code class="language-zig"><span class="kr">const</span><span class="w"> </span><span class="n">enable_color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">option</span><span class="p">(</span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="s">"color"</span><span class="p">,</span><span class="w"> </span><span class="s">"ANSI colors in output"</span><span class="p">)</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="kr">const</span><span class="w"> </span><span class="n">opts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addOptions</span><span class="p">();</span>
+<span class="n">opts</span><span class="p">.</span><span class="n">addOption</span><span class="p">(</span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="s">"color"</span><span class="p">,</span><span class="w"> </span><span class="n">enable_color</span><span class="p">);</span>
+<span class="n">exe</span><span class="p">.</span><span class="n">root_module</span><span class="p">.</span><span class="n">addOptions</span><span class="p">(</span><span class="s">"build_options"</span><span class="p">,</span><span class="w"> </span><span class="n">opts</span><span class="p">);</span>
+<span class="c1">// in main.zig:  const build_options = @import("build_options");</span>
+<span class="c1">//               if (build_options.color) { ... }</span></code></pre>
 <p><code>zig build -Dcolor=false</code> changes a comptime constant, and code inside an
 <code>if (build_options.color)</code> that's false is never compiled into the binary.
 That's C's <code>#ifdef</code>, checked by the compiler.</p>
 <h2>Cross-compilation</h2>
-<pre><code class="language-sh">zig build -Dtarget=x86_64-windows            # a Windows .exe from Linux
-zig build -Dtarget=aarch64-linux-musl        # static ARM64 Linux binary (Raspberry Pi)
-zig build -Dtarget=wasm32-wasi               # WebAssembly
-zig build -Dtarget=thumb-freestanding-eabi   # bare-metal ARM (with your own linker script)
-</code></pre>
+<pre><code class="language-sh">zig<span class="w"> </span>build<span class="w"> </span>-Dtarget<span class="o">=</span>x86_64-windows<span class="w">            </span><span class="c1"># a Windows .exe from Linux</span>
+zig<span class="w"> </span>build<span class="w"> </span>-Dtarget<span class="o">=</span>aarch64-linux-musl<span class="w">        </span><span class="c1"># static ARM64 Linux binary (Raspberry Pi)</span>
+zig<span class="w"> </span>build<span class="w"> </span>-Dtarget<span class="o">=</span>wasm32-wasi<span class="w">               </span><span class="c1"># WebAssembly</span>
+zig<span class="w"> </span>build<span class="w"> </span>-Dtarget<span class="o">=</span>thumb-freestanding-eabi<span class="w">   </span><span class="c1"># bare-metal ARM (with your own linker script)</span></code></pre>
 <p>No toolchain installs needed. Zig ships libc implementations for its
 targets. <code>zig cc</code> exposes the same cross-compilation for plain C projects,
 which is a nice thing to know for your C bundle too.</p>

@@ -94,16 +94,7 @@ def render(d):
     return "\n".join(out)
 
 CSS = """
-  div.zig-exercises { margin:2.4em 0 1.2em; padding-top:.6em; border-top:2px solid currentColor; }
-  div.zig-exercises h3 { margin-top:.6em; }
-  div.zig-exercises h4 { font-size:.85em; letter-spacing:.05em; text-transform:uppercase; opacity:.7; margin:1.4em 0 .3em; }
-  div.zig-exercises h4 small, div.zig-exercises h5 small { font-weight:normal; text-transform:none; letter-spacing:0; }
-  div.zig-exercises dt { font-weight:600; float:left; clear:left; width:8em; }
-  div.zig-exercises dd { margin:0 0 .3em 8.5em; }
-  .opt-tag { font-size:.7em; opacity:.7; vertical-align:middle; font-weight:normal; }
-  .challenge { border-left:3px solid #d0d7de; padding:.1em 0 .1em 1em; margin:.9em 0; }
-  .challenge h5 { margin:.3em 0 .1em; }
-  .challenge .cmeta { margin:0 0 .4em; opacity:.7; font-size:.88em; }
+  /* exercise blocks are styled by ../assets/guide.css (see apply_theme.py) */
 """
 
 H2_RE = re.compile(r'<h2 id="[^"]+"')

@@ -3,98 +3,38 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>6. Classes: Structs That Protect Themselves | Modern C++ for C Programmers</title>
-<style>
-:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
-        --accent:#2f6fb3; --warn:#b42318; }
-@media (prefers-color-scheme: dark) {
-  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
-          --warn:#ff7b72; }
-}
-* { box-sizing:border-box; }
-html { background:var(--bg); color:var(--fg); }
-body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
-       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-       -webkit-font-smoothing:antialiased; }
-h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
-h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
-h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
-h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
-p, ul, ol { margin:0 0 1rem; }
-li { margin:.2rem 0; }
-a { color:var(--accent); text-decoration:none; }
-a:hover { text-decoration:underline; }
-strong { font-weight:600; }
-code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
-       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
-pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
-      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
-pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
-pre.err { border-left:3px solid var(--warn); }
-pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
-      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
-      text-transform:uppercase; color:var(--warn); }
-table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
-th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
-         border-bottom:1px solid var(--line); }
-th { font-weight:600; border-bottom-width:2px; }
-blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
-.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
-.why { border-left-color:var(--accent); }
-.watch { border-left-color:var(--warn); }
-.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
-      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.why::before { content:"Why it matters"; color:var(--accent); }
-.watch::before { content:"Caution"; color:var(--warn); }
-.tip::before { content:"Tip"; }
-.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
-.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
-       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
-.nav a { color:var(--muted); }
-.nav a:hover { color:var(--fg); }
-.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
-.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
-.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
-.ex h2 { margin-top:1rem; }
-.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
-.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
-                 padding-top:1.2rem; border-top:1px solid var(--line); }
-.toc { padding-left:1.6rem; }
-.toc li { margin:.45rem 0; }
-.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
-.meta { color:var(--muted); font-size:.92rem; }
-</style></head><body>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
 <div class="nav"><a href="05-strings-vectors.html" title="5. Strings, string_view, Vectors, and Arrays">← Chapter 5</a><a href="index.html">Contents</a><a href="07-raii.html" title="7. RAII: Destructors and the End of Cleanup Code">Chapter 7 →</a></div>
 <p class="crumb">Modern C++ for C Programmers · Chapter 6</p>
 <h1>6. Classes: Structs That Protect Themselves</h1>
 <p>You've written this C a hundred times:</p>
-<pre><code class="language-c">struct stack { int *data; size_t len, cap; };
-void stack_init(struct stack *s);
-void stack_push(struct stack *s, int x);
-int  stack_pop(struct stack *s);
-</code></pre>
+<pre><code class="language-c"><span class="k">struct</span><span class="w"> </span><span class="nc">stack</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">data</span><span class="p">;</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="n">cap</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">stack_init</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">stack</span><span class="w"> </span><span class="o">*</span><span class="n">s</span><span class="p">);</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">stack_push</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">stack</span><span class="w"> </span><span class="o">*</span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">);</span>
+<span class="kt">int</span><span class="w">  </span><span class="nf">stack_pop</span><span class="p">(</span><span class="k">struct</span><span class="w"> </span><span class="nc">stack</span><span class="w"> </span><span class="o">*</span><span class="n">s</span><span class="p">);</span></code></pre>
 <p>A struct, plus a family of functions that take a pointer to it as the first
 argument, plus a gentlemen's agreement that nobody touches <code>len</code> directly.
 A C++ class is <em>that pattern</em>, with the compiler enforcing the agreement.</p>
 <h2>Member functions</h2>
-<pre><code class="language-cpp">#include &lt;print&gt;
-#include &lt;vector&gt;
+<pre><code class="language-cpp"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
-struct Counter {
-    int value = 0;               // default member initializer
+<span class="k">struct</span><span class="w"> </span><span class="nc">Counter</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">               </span><span class="c1">// default member initializer</span>
 
-    void increment() { ++value; }          // member function
-    int get() const { return value; }      // const: promises not to modify
-};
+<span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="nf">increment</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">++</span><span class="n">value</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">          </span><span class="c1">// member function</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="nf">get</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">value</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">      </span><span class="c1">// const: promises not to modify</span>
+<span class="p">};</span>
 
-int main()
-{
-    Counter c;          // value is 0
-    c.increment();
-    c.increment();
-    std::println(&quot;{}&quot;, c.get());
-}
-</code></pre>
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">Counter</span><span class="w"> </span><span class="n">c</span><span class="p">;</span><span class="w">          </span><span class="c1">// value is 0</span>
+<span class="w">    </span><span class="n">c</span><span class="p">.</span><span class="n">increment</span><span class="p">();</span>
+<span class="w">    </span><span class="n">c</span><span class="p">.</span><span class="n">increment</span><span class="p">();</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">get</span><span class="p">());</span>
+<span class="p">}</span></code></pre>
 <p><code>c.increment()</code> is, under the hood, <code>Counter::increment(&amp;c)</code>. The hidden
 pointer is called <strong><code>this</code></strong>: inside a member function, <code>value</code> means
 <code>this-&gt;value</code>. There is nothing more to it.</p>
@@ -103,35 +43,34 @@ modify the object", so you can call it on a <code>const Counter</code>. Mark eve
 member function that doesn't modify state <code>const</code>. If you forget, you'll find
 out when you pass your object by <code>const &amp;</code> and can't call anything.</p>
 <h2>Access control: <code>private</code> and <code>public</code></h2>
-<pre><code class="language-cpp">#include &lt;print&gt;
-#include &lt;stdexcept&gt;
-#include &lt;vector&gt;
+<pre><code class="language-cpp"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
-class Stack {
-public:
-    void push(int x) { data_.push_back(x); }
-    int pop()
-    {
-        if (data_.empty()) throw std::out_of_range(&quot;pop on empty stack&quot;);
-        int x = data_.back();
-        data_.pop_back();
-        return x;
-    }
-    bool empty() const { return data_.empty(); }
-    std::size_t size() const { return data_.size(); }
+<span class="k">class</span><span class="w"> </span><span class="nc">Stack</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="n">push</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">data_</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">x</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">pop</span><span class="p">()</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">data_</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">(</span><span class="s">"pop on empty stack"</span><span class="p">);</span>
+<span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">data_</span><span class="p">.</span><span class="n">back</span><span class="p">();</span>
+<span class="w">        </span><span class="n">data_</span><span class="p">.</span><span class="n">pop_back</span><span class="p">();</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">data_</span><span class="p">.</span><span class="n">empty</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">data_</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
-private:
-    std::vector&lt;int&gt; data_;     // nobody outside can touch this
-};
+<span class="k">private</span><span class="o">:</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">data_</span><span class="p">;</span><span class="w">     </span><span class="c1">// nobody outside can touch this</span>
+<span class="p">};</span>
 
-int main()
-{
-    Stack s;
-    s.push(1); s.push(2);
-    std::println(&quot;{} {}&quot;, s.pop(), s.size());
-    // s.data_.clear();   // ERROR: 'data_' is private
-}
-</code></pre>
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">Stack</span><span class="w"> </span><span class="n">s</span><span class="p">;</span>
+<span class="w">    </span><span class="n">s</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">pop</span><span class="p">(),</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">size</span><span class="p">());</span>
+<span class="w">    </span><span class="c1">// s.data_.clear();   // ERROR: 'data_' is private</span>
+<span class="p">}</span></code></pre>
 <p><code>class</code> and <code>struct</code> are <em>the same thing</em> in C++ except for the default:
 <code>struct</code> members are public by default, <code>class</code> members private. Convention:
 <code>struct</code> for plain bundles of data with no rules, <code>class</code> when there's an
@@ -147,38 +86,37 @@ impossible to reach from outside.</strong></p>
 <h2>Constructors</h2>
 <p>A constructor is a member function with the class's name and no return type.
 It runs when the object is created, and its job is to establish the invariant:</p>
-<pre><code class="language-cpp">#include &lt;numeric&gt;
-#include &lt;print&gt;
-#include &lt;stdexcept&gt;
+<pre><code class="language-cpp"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;numeric&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
 
-class Fraction {
-public:
-    Fraction(long num, long den) : num_{num}, den_{den}   // member init list
-    {
-        if (den_ == 0) throw std::invalid_argument(&quot;zero denominator&quot;);
-        normalize();
-    }
-    explicit Fraction(long whole) : Fraction(whole, 1) {} // delegating ctor
+<span class="k">class</span><span class="w"> </span><span class="nc">Fraction</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="n">Fraction</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="n">num</span><span class="p">,</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">den</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">num_</span><span class="p">{</span><span class="n">num</span><span class="p">},</span><span class="w"> </span><span class="n">den_</span><span class="p">{</span><span class="n">den</span><span class="p">}</span><span class="w">   </span><span class="c1">// member init list</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">den_</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">invalid_argument</span><span class="p">(</span><span class="s">"zero denominator"</span><span class="p">);</span>
+<span class="w">        </span><span class="n">normalize</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">explicit</span><span class="w"> </span><span class="n">Fraction</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="n">whole</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">Fraction</span><span class="p">(</span><span class="n">whole</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="c1">// delegating ctor</span>
 
-    long num() const { return num_; }
-    long den() const { return den_; }
+<span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">num</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">num_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">den</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">den_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
-private:
-    void normalize()
-    {
-        if (den_ &lt; 0) { num_ = -num_; den_ = -den_; }
-        long g = std::gcd(num_, den_);
-        if (g != 0) { num_ /= g; den_ /= g; }
-    }
-    long num_, den_;
-};
+<span class="k">private</span><span class="o">:</span>
+<span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="n">normalize</span><span class="p">()</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">den_</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">num_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="n">num_</span><span class="p">;</span><span class="w"> </span><span class="n">den_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="n">den_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="kt">long</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">gcd</span><span class="p">(</span><span class="n">num_</span><span class="p">,</span><span class="w"> </span><span class="n">den_</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">g</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">num_</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="n">g</span><span class="p">;</span><span class="w"> </span><span class="n">den_</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="n">g</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">num_</span><span class="p">,</span><span class="w"> </span><span class="n">den_</span><span class="p">;</span>
+<span class="p">};</span>
 
-int main()
-{
-    Fraction f{6, -8};
-    std::println(&quot;{}/{}&quot;, f.num(), f.den());   // -3/4
-}
-</code></pre>
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="n">Fraction</span><span class="w"> </span><span class="n">f</span><span class="p">{</span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="mi">-8</span><span class="p">};</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}/{}"</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">num</span><span class="p">(),</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">den</span><span class="p">());</span><span class="w">   </span><span class="c1">// -3/4</span>
+<span class="p">}</span></code></pre>
 <p>The part after the colon, <code>: num_{num}, den_{den}</code>, is the <strong>member
 initializer list</strong>. Members are initialized there, before the body runs. Use
 it always; assigning in the body works but initializes twice.</p>
@@ -195,34 +133,32 @@ the conversion.</p>
 <h2>Static members and free functions</h2>
 <p><code>static</code> members belong to the class, not to any object, like a global
 with a namespace:</p>
-<pre><code class="language-cpp">class Id {
-public:
-    static int next() { return counter_++; }
-private:
-    static inline int counter_ = 0;
-};
-</code></pre>
+<pre><code class="language-cpp"><span class="k">class</span><span class="w"> </span><span class="nc">Id</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">next</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">counter_</span><span class="o">++</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="k">private</span><span class="o">:</span>
+<span class="w">    </span><span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">counter_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span></code></pre>
 <p>And not everything needs to be a member. If a function can be written using
 only the public interface, make it a free function in the same namespace.
 Fewer members touching private data = fewer places invariants can break.</p>
 <h2>Header and source split</h2>
 <p>For real projects, the class definition goes in <code>fraction.hpp</code> and member
 function bodies in <code>fraction.cpp</code>:</p>
-<pre><code class="language-cpp">// fraction.hpp
-#pragma once
-class Fraction {
-public:
-    Fraction(long num, long den);
-    long num() const;
-private:
-    long num_, den_;
-};
+<pre><code class="language-cpp"><span class="c1">// fraction.hpp</span>
+<span class="cp">#pragma once</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Fraction</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="n">Fraction</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="n">num</span><span class="p">,</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">den</span><span class="p">);</span>
+<span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="nf">num</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="k">private</span><span class="o">:</span>
+<span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">num_</span><span class="p">,</span><span class="w"> </span><span class="n">den_</span><span class="p">;</span>
+<span class="p">};</span>
 
-// fraction.cpp
-#include &quot;fraction.hpp&quot;
-Fraction::Fraction(long num, long den) : num_{num}, den_{den} { /* ... */ }
-long Fraction::num() const { return num_; }
-</code></pre>
+<span class="c1">// fraction.cpp</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"fraction.hpp"</span>
+<span class="n">Fraction</span><span class="o">::</span><span class="n">Fraction</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="n">num</span><span class="p">,</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">den</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">num_</span><span class="p">{</span><span class="n">num</span><span class="p">},</span><span class="w"> </span><span class="n">den_</span><span class="p">{</span><span class="n">den</span><span class="p">}</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* ... */</span><span class="w"> </span><span class="p">}</span>
+<span class="kt">long</span><span class="w"> </span><span class="n">Fraction</span><span class="o">::</span><span class="n">num</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">num_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></code></pre>
 <p><code>#pragma once</code> is the universally supported replacement for include guards.
 Functions defined <em>inside</em> the class body are implicitly <code>inline</code> and may live
 in the header.</p>

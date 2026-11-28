@@ -89,3 +89,7 @@ If you upgrade Zig, re-run the verification habit on these patterns before trust
 
 Reference content © the Zig Software Foundation; used under the terms on
 ziglang.org. Companion content is locally written for personal study.
+
+## Styling
+
+Every page uses the shared stylesheet `../assets/guide.css` (Literata for text, Inter for headings, JetBrains Mono for code; fonts bundled in `../assets/fonts/` under the SIL Open Font License). The upstream pages get it linked by `python3 ../apply_theme.py`; re-run that after re-extracting or replacing the upstream HTML.

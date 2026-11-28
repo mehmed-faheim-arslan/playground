@@ -106,18 +106,7 @@ def render_chapter(slug, d):
 
 CSS = """
   /* local-exercises:start */
-  section.local-exercises { margin:2.4em 0; padding-top:.6em; border-top:2px solid currentColor; }
-  section.local-exercises h3 { font-size:.95em; letter-spacing:.04em; text-transform:uppercase; opacity:.75; }
-  section.local-exercises h3#project { font-size:1.1em; letter-spacing:0; text-transform:none; opacity:1;
-      padding-top:.8em; border-top:1px solid #d0d7de; }
-  section.local-exercises h3 small { font-weight:normal; text-transform:none; letter-spacing:0; }
-  section.local-exercises dt { font-weight:600; float:left; clear:left; width:8em; }
-  section.local-exercises dd { margin:0 0 .3em 8.5em; }
-  .opt-tag { font-size:.6em; opacity:.7; vertical-align:middle; font-weight:normal; }
-  .challenge { border-left:3px solid #d0d7de; padding:.1em 0 .1em 1em; margin:1em 0; }
-  .challenge h4 { margin:.3em 0 .1em; }
-  .challenge h4 small { font-weight:normal; font-size:.75em; }
-  .challenge .cmeta { margin:0 0 .5em; opacity:.7; font-size:.9em; }
+  /* styled by ../../assets/guide.css (see apply_theme.py) */
   /* local-exercises:end */
 """
 

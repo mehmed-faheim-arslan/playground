@@ -3,67 +3,9 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>10. Slices and Strings | Zig for C Programmers</title>
-<style>
-:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
-        --accent:#b7791f; --warn:#b42318; }
-@media (prefers-color-scheme: dark) {
-  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
-          --warn:#ff7b72; }
-}
-* { box-sizing:border-box; }
-html { background:var(--bg); color:var(--fg); }
-body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
-       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-       -webkit-font-smoothing:antialiased; }
-h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
-h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
-h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
-h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
-p, ul, ol { margin:0 0 1rem; }
-li { margin:.2rem 0; }
-a { color:var(--accent); text-decoration:none; }
-a:hover { text-decoration:underline; }
-strong { font-weight:600; }
-code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
-       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
-pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
-      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
-pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
-pre.err { border-left:3px solid var(--warn); }
-pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
-      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
-      text-transform:uppercase; color:var(--warn); }
-table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
-th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
-         border-bottom:1px solid var(--line); }
-th { font-weight:600; border-bottom-width:2px; }
-blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
-.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
-.why { border-left-color:var(--accent); }
-.watch { border-left-color:var(--warn); }
-.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
-      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.why::before { content:"Why it matters"; color:var(--accent); }
-.watch::before { content:"Caution"; color:var(--warn); }
-.tip::before { content:"Tip"; }
-.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
-.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
-       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
-.nav a { color:var(--muted); }
-.nav a:hover { color:var(--fg); }
-.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
-.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
-.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
-.ex h2 { margin-top:1rem; }
-.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
-.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
-                 padding-top:1.2rem; border-top:1px solid var(--line); }
-.toc { padding-left:1.6rem; }
-.toc li { margin:.45rem 0; }
-.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
-.meta { color:var(--muted); font-size:.92rem; }
-</style></head><body>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
 <div class="nav"><a href="09-defer-errdefer.html" title="9. defer and errdefer: Cleanup You Can&#x27;t Forget">← Chapter 9</a><a href="index.html">Contents</a><a href="11-pointers-arrays.html" title="11. Pointers and Arrays: What Survived the Crossing">Chapter 11 →</a></div>
 <p class="crumb">Zig for C Programmers · Chapter 10</p>
 <h1>10. Slices and Strings</h1>
@@ -72,22 +14,21 @@ pointer and a length together: <code>[]T</code> (mutable) or <code>[]const T</co
 It's the type of strings, of buffers, of sub-ranges of arrays, and of most
 parameters you'd have written as <code>T *p, size_t n</code> in C.</p>
 <h2>Making and using slices</h2>
-<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+<pre><code class="language-zig"><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span>
 
-test &quot;slices&quot; {
-    var arr = [_]u8{ 'h', 'e', 'l', 'l', 'o' };   // [5]u8: a fixed array
-    const all: []u8 = &amp;arr;                         // slice of the whole array
-    const mid: []const u8 = arr[1..4];              // &quot;ell&quot;: half-open range
-    const tail = arr[2..];                          // &quot;llo&quot;
+<span class="k">test</span><span class="w"> </span><span class="s">"slices"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">arr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">u8</span><span class="p">{</span><span class="w"> </span><span class="s">'h'</span><span class="p">,</span><span class="w"> </span><span class="s">'e'</span><span class="p">,</span><span class="w"> </span><span class="s">'l'</span><span class="p">,</span><span class="w"> </span><span class="s">'l'</span><span class="p">,</span><span class="w"> </span><span class="s">'o'</span><span class="w"> </span><span class="p">};</span><span class="w">   </span><span class="c1">// [5]u8: a fixed array</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">all</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">arr</span><span class="p">;</span><span class="w">                         </span><span class="c1">// slice of the whole array</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">mid</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">arr</span><span class="p">[</span><span class="mi">1</span><span class="p">..</span><span class="mi">4</span><span class="p">];</span><span class="w">              </span><span class="c1">// "ell": half-open range</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">tail</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">arr</span><span class="p">[</span><span class="mi">2</span><span class="p">..];</span><span class="w">                          </span><span class="c1">// "llo"</span>
 
-    try std.testing.expectEqual(5, all.len);
-    try std.testing.expectEqualStrings(&quot;ell&quot;, mid);
-    try std.testing.expectEqualStrings(&quot;llo&quot;, tail);
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="n">all</span><span class="p">.</span><span class="n">len</span><span class="p">);</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqualStrings</span><span class="p">(</span><span class="s">"ell"</span><span class="p">,</span><span class="w"> </span><span class="n">mid</span><span class="p">);</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqualStrings</span><span class="p">(</span><span class="s">"llo"</span><span class="p">,</span><span class="w"> </span><span class="n">tail</span><span class="p">);</span>
 
-    all[0] = 'j';                                   // writes through to arr
-    try std.testing.expectEqualStrings(&quot;jello&quot;, &amp;arr);
-}
-</code></pre>
+<span class="w">    </span><span class="n">all</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">'j'</span><span class="p">;</span><span class="w">                                   </span><span class="c1">// writes through to arr</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqualStrings</span><span class="p">(</span><span class="s">"jello"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">arr</span><span class="p">);</span>
+<span class="p">}</span></code></pre>
 <p>Things that disappear compared to C: the separate length parameter,
 <code>strlen</code>, any doubt about whether a function may write through the
 pointer (<code>[]const u8</code> vs <code>[]u8</code> says so), and off-by-one length
@@ -127,31 +68,30 @@ arithmetic (<code>arr[1..4]</code> means elements 1, 2, 3). Indexing and slicing
 <p>If you're about to write a function that takes a pointer and a length,
 take a slice instead.</p>
 <h2><code>std.mem</code>: your string library</h2>
-<pre><code class="language-zig">const std = @import(&quot;std&quot;);
-const mem = std.mem;
+<pre><code class="language-zig"><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span>
+<span class="kr">const</span><span class="w"> </span><span class="n">mem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">;</span>
 
-test &quot;std.mem toolbox&quot; {
-    const s = &quot;  key = value  &quot;;
-    const t = mem.trim(u8, s, &quot; &quot;);
-    try std.testing.expectEqualStrings(&quot;key = value&quot;, t);
-    try std.testing.expect(mem.startsWith(u8, t, &quot;key&quot;));
-    try std.testing.expectEqual(@as(?usize, 4), mem.indexOfScalar(u8, t, '='));
+<span class="k">test</span><span class="w"> </span><span class="s">"std.mem toolbox"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"  key = value  "</span><span class="p">;</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mem</span><span class="p">.</span><span class="n">trim</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="s">" "</span><span class="p">);</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqualStrings</span><span class="p">(</span><span class="s">"key = value"</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">);</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="n">mem</span><span class="p">.</span><span class="n">startsWith</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">,</span><span class="w"> </span><span class="s">"key"</span><span class="p">));</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="nb">@as</span><span class="p">(</span><span class="o">?</span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">),</span><span class="w"> </span><span class="n">mem</span><span class="p">.</span><span class="n">indexOfScalar</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">,</span><span class="w"> </span><span class="s">'='</span><span class="p">));</span>
 
-    var words: usize = 0;
-    var it = mem.tokenizeAny(u8, &quot;the  quick\tbrown\nfox&quot;, &quot; \t\n&quot;);   // skips empty runs
-    while (it.next()) |_| words += 1;
-    try std.testing.expectEqual(4, words);
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">words</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mem</span><span class="p">.</span><span class="n">tokenizeAny</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="s">"the  quick</span><span class="se">\t</span><span class="s">brown</span><span class="se">\n</span><span class="s">fox"</span><span class="p">,</span><span class="w"> </span><span class="s">" </span><span class="se">\t\n</span><span class="s">"</span><span class="p">);</span><span class="w">   </span><span class="c1">// skips empty runs</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">it</span><span class="p">.</span><span class="n">next</span><span class="p">())</span><span class="w"> </span><span class="o">|</span><span class="n">_</span><span class="o">|</span><span class="w"> </span><span class="n">words</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="n">words</span><span class="p">);</span>
 
-    var fields: usize = 0;
-    var sp = mem.splitScalar(u8, &quot;a,,b&quot;, ',');                         // keeps empty fields
-    while (sp.next()) |_| fields += 1;
-    try std.testing.expectEqual(3, fields);
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">fields</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">sp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mem</span><span class="p">.</span><span class="n">splitScalar</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="s">"a,,b"</span><span class="p">,</span><span class="w"> </span><span class="s">','</span><span class="p">);</span><span class="w">                         </span><span class="c1">// keeps empty fields</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">sp</span><span class="p">.</span><span class="n">next</span><span class="p">())</span><span class="w"> </span><span class="o">|</span><span class="n">_</span><span class="o">|</span><span class="w"> </span><span class="n">fields</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">fields</span><span class="p">);</span>
 
-    try std.testing.expect(mem.eql(u8, &quot;abc&quot;, &quot;abc&quot;));
-    try std.testing.expectEqual(.lt, mem.order(u8, &quot;apple&quot;, &quot;banana&quot;));
-    try std.testing.expect(std.ascii.eqlIgnoreCase(&quot;Zig&quot;, &quot;zIG&quot;));
-}
-</code></pre>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="n">mem</span><span class="p">.</span><span class="n">eql</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="s">"abc"</span><span class="p">,</span><span class="w"> </span><span class="s">"abc"</span><span class="p">));</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(.</span><span class="n">lt</span><span class="p">,</span><span class="w"> </span><span class="n">mem</span><span class="p">.</span><span class="n">order</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="s">"apple"</span><span class="p">,</span><span class="w"> </span><span class="s">"banana"</span><span class="p">));</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="n">std</span><span class="p">.</span><span class="n">ascii</span><span class="p">.</span><span class="n">eqlIgnoreCase</span><span class="p">(</span><span class="s">"Zig"</span><span class="p">,</span><span class="w"> </span><span class="s">"zIG"</span><span class="p">));</span>
+<span class="p">}</span></code></pre>
 <table>
 <thead>
 <tr>
@@ -205,15 +145,14 @@ passed to C functions expecting <code>const char *</code>. <code>std.mem.span(pt
 a C string pointer (<code>[*:0]const u8</code>) into a slice by finding its length.
 Use sentinels at C boundaries, and plain slices everywhere else.</p>
 <h2>Formatting into a buffer, without allocating</h2>
-<pre><code class="language-zig">const std = @import(&quot;std&quot;);
+<pre><code class="language-zig"><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span>
 
-test &quot;bufPrint&quot; {
-    var buf: [64]u8 = undefined;
-    const s = try std.fmt.bufPrint(&amp;buf, &quot;{s}-{d:0&gt;4}&quot;, .{ &quot;id&quot;, 42 });
-    try std.testing.expectEqualStrings(&quot;id-0042&quot;, s);
-    try std.testing.expectError(error.NoSpaceLeft, std.fmt.bufPrint(buf[0..3], &quot;{d}&quot;, .{12345}));
-}
-</code></pre>
+<span class="k">test</span><span class="w"> </span><span class="s">"bufPrint"</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">buf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">64</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">bufPrint</span><span class="p">(</span><span class="o">&amp;</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="s">"{s}-{d:0&gt;4}"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="s">"id"</span><span class="p">,</span><span class="w"> </span><span class="mi">42</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqualStrings</span><span class="p">(</span><span class="s">"id-0042"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">);</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectError</span><span class="p">(</span><span class="k">error</span><span class="p">.</span><span class="n">NoSpaceLeft</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">bufPrint</span><span class="p">(</span><span class="n">buf</span><span class="p">[</span><span class="mi">0</span><span class="p">..</span><span class="mi">3</span><span class="p">],</span><span class="w"> </span><span class="s">"{d}"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="mi">12345</span><span class="p">}));</span>
+<span class="p">}</span></code></pre>
 <p><code>bufPrint</code> is <code>snprintf</code> that returns the written slice and an <em>error</em>
 when the buffer is too small, instead of silently truncating.</p>
 <h2>UTF-8</h2>

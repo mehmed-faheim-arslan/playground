@@ -3,67 +3,9 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>10. Collections: Vec, String, HashMap, and Friends | Rust for C Programmers</title>
-<style>
-:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
-        --accent:#c2410c; --warn:#b42318; }
-@media (prefers-color-scheme: dark) {
-  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
-          --warn:#ff7b72; }
-}
-* { box-sizing:border-box; }
-html { background:var(--bg); color:var(--fg); }
-body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
-       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-       -webkit-font-smoothing:antialiased; }
-h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
-h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
-h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
-h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
-p, ul, ol { margin:0 0 1rem; }
-li { margin:.2rem 0; }
-a { color:var(--accent); text-decoration:none; }
-a:hover { text-decoration:underline; }
-strong { font-weight:600; }
-code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
-       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
-pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
-      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
-pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
-pre.err { border-left:3px solid var(--warn); }
-pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
-      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
-      text-transform:uppercase; color:var(--warn); }
-table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
-th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
-         border-bottom:1px solid var(--line); }
-th { font-weight:600; border-bottom-width:2px; }
-blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
-.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
-.why { border-left-color:var(--accent); }
-.watch { border-left-color:var(--warn); }
-.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
-      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.why::before { content:"Why it matters"; color:var(--accent); }
-.watch::before { content:"Caution"; color:var(--warn); }
-.tip::before { content:"Tip"; }
-.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
-.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
-       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
-.nav a { color:var(--muted); }
-.nav a:hover { color:var(--fg); }
-.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
-.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
-.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
-.ex h2 { margin-top:1rem; }
-.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
-.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
-                 padding-top:1.2rem; border-top:1px solid var(--line); }
-.toc { padding-left:1.6rem; }
-.toc li { margin:.45rem 0; }
-.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
-.meta { color:var(--muted); font-size:.92rem; }
-</style></head><body>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
 <div class="nav"><a href="09-errors.html" title="9. Error Handling: Result and ?">← Chapter 9</a><a href="index.html">Contents</a><a href="11-modules-crates-testing.html" title="11. Modules, Crates, Workspaces, and Testing">Chapter 11 →</a></div>
 <p class="crumb">Rust for C Programmers · Chapter 10</p>
 <h1>10. Collections: <code>Vec</code>, <code>String</code>, <code>HashMap</code>, and Friends</h1>
@@ -71,31 +13,30 @@ blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--lin
 tested, and tuned. The ownership rules you've learned decide how you put
 things in and get things out.</p>
 <h2><code>Vec&lt;T&gt;</code></h2>
-<pre><code class="language-rust">fn main() {
-    let mut v: Vec&lt;i32&gt; = Vec::new();
-    v.push(3);
-    v.extend([1, 4, 1, 5]);
-    let w = vec![0; 10];                     // ten zeros
-    println!(&quot;{v:?} len={} cap={} {}&quot;, v.len(), v.capacity(), w.len());
+<pre><code class="language-rust"><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">v</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Vec</span><span class="p">::</span><span class="n">new</span><span class="p">();</span>
+<span class="w">    </span><span class="n">v</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="mi">3</span><span class="p">);</span>
+<span class="w">    </span><span class="n">v</span><span class="p">.</span><span class="n">extend</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">]);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="mi">10</span><span class="p">];</span><span class="w">                     </span><span class="c1">// ten zeros</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{v:?} len={} cap={} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">len</span><span class="p">(),</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">capacity</span><span class="p">(),</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">len</span><span class="p">());</span>
 
-    let third = v[2];                        // panics if out of bounds
-    let maybe = v.get(99);                   // Option&lt;&amp;i32&gt;: None, no panic
-    println!(&quot;{third} {maybe:?}&quot;);
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">third</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="mi">2</span><span class="p">];</span><span class="w">                        </span><span class="c1">// panics if out of bounds</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">maybe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="mi">99</span><span class="p">);</span><span class="w">                   </span><span class="c1">// Option&lt;&amp;i32&gt;: None, no panic</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{third} {maybe:?}"</span><span class="p">);</span>
 
-    v.sort();
-    v.dedup();                               // remove consecutive duplicates
-    v.retain(|&amp;x| x != 4);                   // keep elements matching a predicate
-    v.insert(0, 9);
-    let last = v.pop();                      // Option&lt;i32&gt;
-    println!(&quot;{v:?} popped {last:?}&quot;);
+<span class="w">    </span><span class="n">v</span><span class="p">.</span><span class="n">sort</span><span class="p">();</span>
+<span class="w">    </span><span class="n">v</span><span class="p">.</span><span class="n">dedup</span><span class="p">();</span><span class="w">                               </span><span class="c1">// remove consecutive duplicates</span>
+<span class="w">    </span><span class="n">v</span><span class="p">.</span><span class="n">retain</span><span class="p">(</span><span class="o">|&amp;</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span><span class="w">                   </span><span class="c1">// keep elements matching a predicate</span>
+<span class="w">    </span><span class="n">v</span><span class="p">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">last</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">pop</span><span class="p">();</span><span class="w">                      </span><span class="c1">// Option&lt;i32&gt;</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{v:?} popped {last:?}"</span><span class="p">);</span>
 
-    for x in &amp;v { print!(&quot;{x} &quot;); }          // borrow each
-    for x in &amp;mut v { *x *= 10; }            // mutably borrow each
-    for x in v { print!(&quot;{x} &quot;); }           // consume the vector (moves each out)
-    println!();
-    // v is gone now: it was moved into the loop
-}
-</code></pre>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="o">&amp;</span><span class="n">v</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">print!</span><span class="p">(</span><span class="s">"{x} "</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w">          </span><span class="c1">// borrow each</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">            </span><span class="c1">// mutably borrow each</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">print!</span><span class="p">(</span><span class="s">"{x} "</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w">           </span><span class="c1">// consume the vector (moves each out)</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">();</span>
+<span class="w">    </span><span class="c1">// v is gone now: it was moved into the loop</span>
+<span class="p">}</span></code></pre>
 <p>Notice the three <code>for</code> forms, because they're the ownership rules again:
 <code>&amp;v</code> lends the elements, <code>&amp;mut v</code> lends them mutably, and <code>v</code> gives them
 away.</p>
@@ -107,45 +48,43 @@ it (<code>&amp;names[0]</code>), clone it, <code>remove(i)</code>/<code>swap_rem
 <code>std::mem::take(&amp;mut names[0])</code> (which leaves a default value behind).</p>
 </div>
 <h2><code>String</code>, a bit more</h2>
-<pre><code class="language-rust">fn main() {
-    let mut s = String::with_capacity(32);
-    s.push_str(&quot;hello&quot;);
-    s += &quot;, &quot;;
-    s += &amp;String::from(&quot;world&quot;);    // += takes a &amp;str
-    let t = format!(&quot;{s}! x{}&quot;, 3);
-    println!(&quot;{t}&quot;);
+<pre><code class="language-rust"><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">with_capacity</span><span class="p">(</span><span class="mi">32</span><span class="p">);</span>
+<span class="w">    </span><span class="n">s</span><span class="p">.</span><span class="n">push_str</span><span class="p">(</span><span class="s">"hello"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">s</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">", "</span><span class="p">;</span>
+<span class="w">    </span><span class="n">s</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="o">&amp;</span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"world"</span><span class="p">);</span><span class="w">    </span><span class="c1">// += takes a &amp;str</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">"{s}! x{}"</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{t}"</span><span class="p">);</span>
 
-    for word in t.split_whitespace() { print!(&quot;[{word}] &quot;); }
-    println!();
-    println!(&quot;{}&quot;, t.replace(&quot;l&quot;, &quot;L&quot;));
-    println!(&quot;{:?}&quot;, t.split_once(&quot;, &quot;));
-    println!(&quot;{} {}&quot;, t.to_uppercase(), t.chars().filter(|c| c.is_alphabetic()).count());
-}
-</code></pre>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">word</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">split_whitespace</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">print!</span><span class="p">(</span><span class="s">"[{word}] "</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">();</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">replace</span><span class="p">(</span><span class="s">"l"</span><span class="p">,</span><span class="w"> </span><span class="s">"L"</span><span class="p">));</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">split_once</span><span class="p">(</span><span class="s">", "</span><span class="p">));</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">to_uppercase</span><span class="p">(),</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">chars</span><span class="p">().</span><span class="n">filter</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">is_alphabetic</span><span class="p">()).</span><span class="n">count</span><span class="p">());</span>
+<span class="p">}</span></code></pre>
 <h2><code>HashMap&lt;K, V&gt;</code></h2>
-<pre><code class="language-rust">use std::collections::HashMap;
+<pre><code class="language-rust"><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">collections</span><span class="p">::</span><span class="n">HashMap</span><span class="p">;</span>
 
-fn main() {
-    let text = &quot;the quick brown fox jumps over the lazy dog the end&quot;;
-    let mut counts: HashMap&lt;&amp;str, usize&gt; = HashMap::new();
-    for word in text.split_whitespace() {
-        *counts.entry(word).or_insert(0) += 1;     // the entry API
-    }
+<span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"the quick brown fox jumps over the lazy dog the end"</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">counts</span><span class="p">:</span><span class="w"> </span><span class="nc">HashMap</span><span class="o">&lt;&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="kt">usize</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HashMap</span><span class="p">::</span><span class="n">new</span><span class="p">();</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">word</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">split_whitespace</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="o">*</span><span class="n">counts</span><span class="p">.</span><span class="n">entry</span><span class="p">(</span><span class="n">word</span><span class="p">).</span><span class="n">or_insert</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">     </span><span class="c1">// the entry API</span>
+<span class="w">    </span><span class="p">}</span>
 
-    let mut sorted: Vec&lt;(&amp;str, usize)&gt; = counts.into_iter().collect();
-    sorted.sort_by(|a, b| b.1.cmp(&amp;a.1).then(a.0.cmp(b.0)));
-    for (w, c) in sorted.iter().take(3) {
-        println!(&quot;{w:&gt;6} {c}&quot;);
-    }
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">sorted</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="p">(</span><span class="o">&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="kt">usize</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">into_iter</span><span class="p">().</span><span class="n">collect</span><span class="p">();</span>
+<span class="w">    </span><span class="n">sorted</span><span class="p">.</span><span class="n">sort_by</span><span class="p">(</span><span class="o">|</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">|</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="mf">1.</span><span class="n">cmp</span><span class="p">(</span><span class="o">&amp;</span><span class="n">a</span><span class="p">.</span><span class="mi">1</span><span class="p">).</span><span class="n">then</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="mf">0.</span><span class="n">cmp</span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="mi">0</span><span class="p">)));</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">sorted</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">take</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{w:&gt;6} {c}"</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
 
-    let mut ages = HashMap::from([(&quot;ada&quot;, 36), (&quot;alan&quot;, 41)]);
-    ages.insert(&quot;grace&quot;, 85);
-    if let Some(age) = ages.get(&quot;ada&quot;) { println!(&quot;ada {age}&quot;); }
-    if let Some(age) = ages.get_mut(&quot;alan&quot;) { *age += 1; }
-    ages.remove(&quot;grace&quot;);
-    println!(&quot;{} entries, contains linus: {}&quot;, ages.len(), ages.contains_key(&quot;linus&quot;));
-}
-</code></pre>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">ages</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HashMap</span><span class="p">::</span><span class="n">from</span><span class="p">([(</span><span class="s">"ada"</span><span class="p">,</span><span class="w"> </span><span class="mi">36</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="s">"alan"</span><span class="p">,</span><span class="w"> </span><span class="mi">41</span><span class="p">)]);</span>
+<span class="w">    </span><span class="n">ages</span><span class="p">.</span><span class="n">insert</span><span class="p">(</span><span class="s">"grace"</span><span class="p">,</span><span class="w"> </span><span class="mi">85</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">age</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"ada"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"ada {age}"</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">age</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">get_mut</span><span class="p">(</span><span class="s">"alan"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">*</span><span class="n">age</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="n">ages</span><span class="p">.</span><span class="n">remove</span><span class="p">(</span><span class="s">"grace"</span><span class="p">);</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} entries, contains linus: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">len</span><span class="p">(),</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">contains_key</span><span class="p">(</span><span class="s">"linus"</span><span class="p">));</span>
+<span class="p">}</span></code></pre>
 <p>The <strong>entry API</strong> is the idiom: <code>map.entry(key)</code> gives you a handle to the
 slot, which may be occupied or empty, and <code>.or_insert(v)</code> /
 <code>.or_insert_with(f)</code> / <code>.or_default()</code> returns <code>&amp;mut V</code>. That's one hash

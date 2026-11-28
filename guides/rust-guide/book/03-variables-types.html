@@ -3,100 +3,39 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>3. Variables, Mutability, and Types | Rust for C Programmers</title>
-<style>
-:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
-        --accent:#c2410c; --warn:#b42318; }
-@media (prefers-color-scheme: dark) {
-  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
-          --warn:#ff7b72; }
-}
-* { box-sizing:border-box; }
-html { background:var(--bg); color:var(--fg); }
-body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
-       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-       -webkit-font-smoothing:antialiased; }
-h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
-h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
-h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
-h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
-p, ul, ol { margin:0 0 1rem; }
-li { margin:.2rem 0; }
-a { color:var(--accent); text-decoration:none; }
-a:hover { text-decoration:underline; }
-strong { font-weight:600; }
-code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
-       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
-pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
-      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
-pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
-pre.err { border-left:3px solid var(--warn); }
-pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
-      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
-      text-transform:uppercase; color:var(--warn); }
-table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
-th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
-         border-bottom:1px solid var(--line); }
-th { font-weight:600; border-bottom-width:2px; }
-blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
-.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
-.why { border-left-color:var(--accent); }
-.watch { border-left-color:var(--warn); }
-.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
-      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.why::before { content:"Why it matters"; color:var(--accent); }
-.watch::before { content:"Caution"; color:var(--warn); }
-.tip::before { content:"Tip"; }
-.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
-.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
-       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
-.nav a { color:var(--muted); }
-.nav a:hover { color:var(--fg); }
-.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
-.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
-.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
-.ex h2 { margin-top:1rem; }
-.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
-.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
-                 padding-top:1.2rem; border-top:1px solid var(--line); }
-.toc { padding-left:1.6rem; }
-.toc li { margin:.45rem 0; }
-.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
-.meta { color:var(--muted); font-size:.92rem; }
-</style></head><body>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
 <div class="nav"><a href="02-cargo-hello.html" title="2. Hello, Cargo">← Chapter 2</a><a href="index.html">Contents</a><a href="04-functions-control-flow.html" title="4. Functions, Expressions, and Control Flow">Chapter 4 →</a></div>
 <p class="crumb">Rust for C Programmers · Chapter 3</p>
 <h1>3. Variables, Mutability, and Types</h1>
 <p>Here's the first thing that surprises C programmers:</p>
-<pre class="err"><code class="language-rust">fn main() {
-    let x = 5;
-    x = 6;          // error[E0384]: cannot assign twice to immutable variable `x`
-    println!(&quot;{x}&quot;);
-}
-</code></pre>
+<pre class="err"><code class="language-rust"><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span>
+<span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">6</span><span class="p">;</span><span class="w">          </span><span class="c1">// error[E0384]: cannot assign twice to immutable variable `x`</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{x}"</span><span class="p">);</span>
+<span class="p">}</span></code></pre>
 <p><strong>Variables are immutable by default.</strong> You opt into mutation with <code>mut</code>:</p>
-<pre><code class="language-rust">fn main() {
-    let mut x = 5;
-    x += 1;
-    println!(&quot;{x}&quot;);
-}
-</code></pre>
+<pre><code class="language-rust"><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span>
+<span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{x}"</span><span class="p">);</span>
+<span class="p">}</span></code></pre>
 <p>It's the opposite of C, where everything is mutable unless you write
 <code>const</code>. The reasoning: most variables never change after you set them, and
 the ones that do should stand out when you read the code. When you see
 <code>let mut</code>, that's the variable to keep an eye on.</p>
 <h2>Type inference, with annotations when you want them</h2>
-<pre><code class="language-rust">fn main() {
-    let a = 42;            // i32 (the default integer)
-    let b: u64 = 42;       // annotated
-    let c = 42u8;          // suffix
-    let d = 2.5;           // f64 (the default float)
-    let big = 1_000_000;   // underscores for readability
-    let flag = true;       // bool
-    let letter = 'λ';      // char: a 32-bit Unicode scalar value, not a byte!
-    println!(&quot;{a} {b} {c} {d} {big} {flag} {letter} {}&quot;, size_of::&lt;char&gt;());
-}
-</code></pre>
+<pre><code class="language-rust"><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span><span class="p">;</span><span class="w">            </span><span class="c1">// i32 (the default integer)</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span><span class="p">;</span><span class="w">       </span><span class="c1">// annotated</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span><span class="k">u8</span><span class="p">;</span><span class="w">          </span><span class="c1">// suffix</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">2.5</span><span class="p">;</span><span class="w">           </span><span class="c1">// f64 (the default float)</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">big</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1_000_000</span><span class="p">;</span><span class="w">   </span><span class="c1">// underscores for readability</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">flag</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span><span class="w">       </span><span class="c1">// bool</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">letter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">'λ'</span><span class="p">;</span><span class="w">      </span><span class="c1">// char: a 32-bit Unicode scalar value, not a byte!</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{a} {b} {c} {d} {big} {flag} {letter} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">size_of</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;</span><span class="p">());</span>
+<span class="p">}</span></code></pre>
 <p>Rust infers types <em>within a function</em> from how values are used, but function
 signatures are always written out. That's a deliberate choice: signatures are
 the contracts between parts of your program.</p>
@@ -130,76 +69,70 @@ the contracts between parts of your program.</p>
 <p>No <code>int</code>/<code>long</code> with platform-dependent sizes. <strong>Indexes and lengths are
 always <code>usize</code></strong>, which you'll notice constantly because…</p>
 <h2>No implicit conversions. None.</h2>
-<pre class="err"><code class="language-rust">fn main() {
-    let a: i32 = 10;
-    let b: i64 = 20;
-    let c = a + b;        // error[E0308]: mismatched types
-}
-</code></pre>
+<pre class="err"><code class="language-rust"><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">i64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">20</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w">        </span><span class="c1">// error[E0308]: mismatched types</span>
+<span class="p">}</span></code></pre>
 <p>C would silently promote. Rust makes you say what you mean:</p>
-<pre><code class="language-rust">fn main() {
-    let a: i32 = 10;
-    let b: i64 = 20;
-    let c = i64::from(a) + b;          // lossless widening: From
-    let d = b as i32;                  // `as`: C-style cast, may truncate. Use sparingly
-    let e = u8::try_from(300i32);      // checked: Err because 300 doesn't fit
-    println!(&quot;{c} {d} {e:?}&quot;);
-}
-</code></pre>
+<pre><code class="language-rust"><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">i64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">20</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">i64</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="n">a</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w">          </span><span class="c1">// lossless widening: From</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">i32</span><span class="p">;</span><span class="w">                  </span><span class="c1">// `as`: C-style cast, may truncate. Use sparingly</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">u8</span><span class="p">::</span><span class="n">try_from</span><span class="p">(</span><span class="mi">300</span><span class="k">i32</span><span class="p">);</span><span class="w">      </span><span class="c1">// checked: Err because 300 doesn't fit</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{c} {d} {e:?}"</span><span class="p">);</span>
+<span class="p">}</span></code></pre>
 <p>The three conversion tools: <code>From</code>/<code>into()</code> for conversions that can't lose
 data, <code>TryFrom</code>/<code>try_into()</code> for ones that can fail, and <code>as</code> for "I know,
 truncate it". It takes some getting used to, and in return the
 sign-extension and silent-truncation bugs from C disappear.</p>
 <h2>Overflow: you choose, explicitly</h2>
-<pre><code class="language-rust">fn main() {
-    let x: u8 = 250;
-    println!(&quot;{:?}&quot;, x.checked_add(10));    // None: overflowed
-    println!(&quot;{}&quot;, x.wrapping_add(10));     // 4: like C unsigned
-    println!(&quot;{}&quot;, x.saturating_add(10));   // 255: clamps
-    println!(&quot;{:?}&quot;, x.overflowing_add(10));// (4, true)
-}
-</code></pre>
+<pre><code class="language-rust"><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">250</span><span class="p">;</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">checked_add</span><span class="p">(</span><span class="mi">10</span><span class="p">));</span><span class="w">    </span><span class="c1">// None: overflowed</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">wrapping_add</span><span class="p">(</span><span class="mi">10</span><span class="p">));</span><span class="w">     </span><span class="c1">// 4: like C unsigned</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">saturating_add</span><span class="p">(</span><span class="mi">10</span><span class="p">));</span><span class="w">   </span><span class="c1">// 255: clamps</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">overflowing_add</span><span class="p">(</span><span class="mi">10</span><span class="p">));</span><span class="c1">// (4, true)</span>
+<span class="p">}</span></code></pre>
 <p>Plain <code>+</code> panics on overflow in debug builds and wraps in release. When
 wrap-around is what you <em>want</em> (hash functions, checksums, emulator
 registers), say so with <code>wrapping_*</code>. CHIP-8's <code>ADD Vx, byte</code> is literally
 <code>wrapping_add</code>.</p>
 <h2>Shadowing</h2>
 <p>You can declare a new variable with the same name, which hides the old one:</p>
-<pre><code class="language-rust">fn main() {
-    let input = &quot;  42  &quot;;
-    let input = input.trim();           // &amp;str, trimmed
-    let input: i32 = input.parse().unwrap();   // now an i32
-    println!(&quot;{}&quot;, input + 1);
-}
-</code></pre>
+<pre><code class="language-rust"><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">input</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"  42  "</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">input</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">input</span><span class="p">.</span><span class="n">trim</span><span class="p">();</span><span class="w">           </span><span class="c1">// &amp;str, trimmed</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">input</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">input</span><span class="p">.</span><span class="n">parse</span><span class="p">().</span><span class="n">unwrap</span><span class="p">();</span><span class="w">   </span><span class="c1">// now an i32</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">input</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="p">}</span></code></pre>
 <p>This is not mutation. Each <code>let</code> creates a new variable, and it can even
 change the type. It's idiomatic for "the same value, transformed in steps".</p>
 <h2>Constants and statics</h2>
-<pre><code class="language-rust">const MAX_PLAYERS: usize = 8;            // inlined everywhere, type required
-static GREETING: &amp;str = &quot;hello&quot;;         // one fixed address in memory
+<pre><code class="language-rust"><span class="k">const</span><span class="w"> </span><span class="n">MAX_PLAYERS</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="p">;</span><span class="w">            </span><span class="c1">// inlined everywhere, type required</span>
+<span class="k">static</span><span class="w"> </span><span class="n">GREETING</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hello"</span><span class="p">;</span><span class="w">         </span><span class="c1">// one fixed address in memory</span>
 
-fn main() {
-    let board = [0u8; MAX_PLAYERS];      // constant as array length
-    println!(&quot;{GREETING} {}&quot;, board.len());
-}
-</code></pre>
+<span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">board</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="n">MAX_PLAYERS</span><span class="p">];</span><span class="w">      </span><span class="c1">// constant as array length</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{GREETING} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">board</span><span class="p">.</span><span class="n">len</span><span class="p">());</span>
+<span class="p">}</span></code></pre>
 <p><code>const</code> is like a typed <code>#define</code>: it's evaluated at compile time and can
 call <code>const fn</code> functions. <code>static</code> is a real global with an address.
 <code>static mut</code> exists, but using it requires <code>unsafe</code>, because a mutable global
 is a data race waiting to happen.</p>
 <h2>Tuples and arrays</h2>
-<pre><code class="language-rust">fn main() {
-    let pair: (i32, &amp;str) = (7, &quot;seven&quot;);
-    let (n, word) = pair;                    // destructuring
-    println!(&quot;{} {} {}&quot;, pair.0, n, word);
+<pre><code class="language-rust"><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">pair</span><span class="p">:</span><span class="w"> </span><span class="p">(</span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="s">"seven"</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">word</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pair</span><span class="p">;</span><span class="w">                    </span><span class="c1">// destructuring</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">pair</span><span class="p">.</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">word</span><span class="p">);</span>
 
-    let primes = [2, 3, 5, 7, 11];           // [i32; 5]: length is part of the type
-    let zeros = [0u8; 16];                   // 16 zero bytes
-    println!(&quot;{} {} {}&quot;, primes[0], primes.len(), zeros.len());
-    // primes[10];  // compile-time error if the index is a constant;
-                    // a runtime panic (not UB!) if it isn't
-}
-</code></pre>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">primes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="mi">11</span><span class="p">];</span><span class="w">           </span><span class="c1">// [i32; 5]: length is part of the type</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">zeros</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">16</span><span class="p">];</span><span class="w">                   </span><span class="c1">// 16 zero bytes</span>
+<span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">primes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="w"> </span><span class="n">primes</span><span class="p">.</span><span class="n">len</span><span class="p">(),</span><span class="w"> </span><span class="n">zeros</span><span class="p">.</span><span class="n">len</span><span class="p">());</span>
+<span class="w">    </span><span class="c1">// primes[10];  // compile-time error if the index is a constant;</span>
+<span class="w">                    </span><span class="c1">// a runtime panic (not UB!) if it isn't</span>
+<span class="p">}</span></code></pre>
 <p>An out-of-bounds index <strong>panics</strong>: the program stops with a clear message
 instead of reading someone else's memory. That's the buffer-overflow row of
 chapter 1's table.</p>

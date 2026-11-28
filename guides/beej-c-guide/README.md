@@ -47,3 +47,7 @@ bitset (ch. 24) feeds Huffman (roadmap #7); BMP tool (ch. 37) closes the loop wi
 
 Guide content © Brian "Beej" Hall, used per the terms on his site; exercise
 content is locally written for personal study.
+
+## Styling
+
+Every page uses the shared stylesheet `../assets/guide.css` (Literata for text, Inter for headings, JetBrains Mono for code; fonts bundled in `../assets/fonts/` under the SIL Open Font License). The upstream pages get it linked by `python3 ../apply_theme.py`; re-run that after re-extracting or replacing the upstream HTML.

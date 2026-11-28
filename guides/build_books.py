@@ -24,82 +24,24 @@ import re
 import sys
 
 import markdown
+from pygments import highlight
+from pygments.formatters import HtmlFormatter
+from pygments.lexers import get_lexer_by_name
+from pygments.util import ClassNotFound
 
 ROOT = pathlib.Path(__file__).resolve().parent
 
 BOOKS = {
     "cpp": dict(dir="cpp-guide", title="Modern C++ for C Programmers",
-                short="C++", accent="#2f6fb3",
+                short="C++", accent=("#3b5bdb", "#91a7ff"),
                 blurb="C++23 for people who learned C first. Verified with GCC 16."),
     "rust": dict(dir="rust-guide", title="Rust for C Programmers",
-                 short="Rust", accent="#c2410c",
+                 short="Rust", accent=("#b4441b", "#ff9e6b"),
                  blurb="Rust for people who learned C first. Verified with rustc 1.100 (edition 2024)."),
     "zig": dict(dir="zig-guide", title="Zig for C Programmers",
-                short="Zig", accent="#b7791f",
+                short="Zig", accent=("#9a5f0a", "#f5b955"),
                 blurb="Zig 0.17.1 for people who learned C first. Every complete example compile-verified."),
 }
-
-CSS = """
-:root { --fg:#1f2328; --muted:#656d76; --line:#e4e7eb; --code-bg:#f6f8fa; --bg:#ffffff;
-        --accent:ACCENT; --warn:#b42318; }
-@media (prefers-color-scheme: dark) {
-  :root { --fg:#e6edf3; --muted:#8d96a0; --line:#30363d; --code-bg:#161b22; --bg:#0d1117;
-          --warn:#ff7b72; }
-}
-* { box-sizing:border-box; }
-html { background:var(--bg); color:var(--fg); }
-body { margin:0 auto; max-width:46rem; padding:3rem 1.5rem 5rem;
-       font:16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
-       -webkit-font-smoothing:antialiased; }
-h1, h2, h3 { line-height:1.25; font-weight:600; letter-spacing:-0.01em; }
-h1 { font-size:2rem; margin:.4rem 0 1.5rem; }
-h2 { font-size:1.35rem; margin:2.6rem 0 .8rem; }
-h3 { font-size:1.08rem; margin:2rem 0 .5rem; }
-p, ul, ol { margin:0 0 1rem; }
-li { margin:.2rem 0; }
-a { color:var(--accent); text-decoration:none; }
-a:hover { text-decoration:underline; }
-strong { font-weight:600; }
-code { font:.86em/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-       font-variant-ligatures:none; font-feature-settings:"liga" 0, "calt" 0;
-       background:var(--code-bg); padding:.1em .35em; border-radius:4px; }
-pre { background:var(--code-bg); border:1px solid var(--line); border-radius:6px;
-      padding:.9rem 1.1rem; overflow-x:auto; margin:0 0 1.2rem; font-size:.84rem; line-height:1.5; }
-pre code { background:none; padding:0; font-size:inherit; line-height:inherit; }
-pre.err { border-left:3px solid var(--warn); }
-pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.5rem;
-      font:600 .7rem/1 -apple-system, "Segoe UI", sans-serif; letter-spacing:.06em;
-      text-transform:uppercase; color:var(--warn); }
-table { border-collapse:collapse; width:100%; margin:0 0 1.4rem; font-size:.92rem; }
-th, td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0;
-         border-bottom:1px solid var(--line); }
-th { font-weight:600; border-bottom-width:2px; }
-blockquote { margin:0 0 1rem; padding-left:1rem; border-left:3px solid var(--line); color:var(--muted); }
-.why, .watch, .tip { margin:1.4rem 0; padding:.1rem 0 .1rem 1rem; border-left:3px solid var(--line); }
-.why { border-left-color:var(--accent); }
-.watch { border-left-color:var(--warn); }
-.why::before, .watch::before, .tip::before { display:block; margin:.1rem 0 .3rem;
-      font-size:.7rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-.why::before { content:"Why it matters"; color:var(--accent); }
-.watch::before { content:"Caution"; color:var(--warn); }
-.tip::before { content:"Tip"; }
-.why p:last-child, .watch p:last-child, .tip p:last-child { margin-bottom:0; }
-.nav { display:flex; justify-content:space-between; gap:1rem; font-size:.85rem;
-       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
-.nav a { color:var(--muted); }
-.nav a:hover { color:var(--fg); }
-.nav.bottom { margin-top:4rem; padding:1rem 0 0; border-bottom:none; border-top:1px solid var(--line); }
-.crumb { color:var(--muted); font-size:.8rem; letter-spacing:.04em; text-transform:uppercase; margin:2rem 0 0; }
-.ex { margin-top:3.5rem; padding-top:.5rem; border-top:2px solid var(--fg); }
-.ex h2 { margin-top:1rem; }
-.ex h3 { font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
-.ex h3.project { font-size:1.08rem; letter-spacing:-0.01em; text-transform:none; color:var(--fg);
-                 padding-top:1.2rem; border-top:1px solid var(--line); }
-.toc { padding-left:1.6rem; }
-.toc li { margin:.45rem 0; }
-.toc .proj { display:block; color:var(--muted); font-size:.85rem; }
-.meta { color:var(--muted); font-size:.92rem; }
-"""
 
 CALLOUT_RE = re.compile(r"^:::(why|watch|tip)\s*$(.*?)^:::\s*$", re.M | re.S)
 FENCE_TAG_RE = re.compile(r"^```([a-z]+)(?:-(err|nocheck|frag))?\s*$", re.M)
@@ -146,17 +88,35 @@ def render_md(md_text):
     out = re.sub(r'<code class="language-([a-z]+)-(?:nocheck|frag)">',
                  r'<code class="language-\1">', out)
     out = re.sub(r"<h3>⭐ (Project:[^<]*)</h3>", r'<h3 class="project">\1</h3>', out)
+    out = re.sub(r'(<pre(?: class="err")?>)<code class="language-([a-z0-9+]+)">(.*?)</code></pre>',
+                 _highlight, out, flags=re.S)
     return out.replace("⭐ ", "").replace(" ⭐", "").replace("⭐", "")   # markers are for parsing only
 
 
+_FORMATTER = HtmlFormatter(nowrap=True)
+
+
+def _highlight(m):
+    """Syntax-highlight one rendered code block with Pygments (short CSS classes,
+    coloured by assets/guide.css)."""
+    pre, lang, body = m.group(1), m.group(2), html.unescape(m.group(3))
+    try:
+        lexer = get_lexer_by_name({"sh": "bash", "text": "text"}.get(lang, lang), stripnl=False)
+    except ClassNotFound:
+        return m.group(0)
+    return f'{pre}<code class="language-{lang}">{highlight(body, lexer, _FORMATTER).rstrip(chr(10))}</code></pre>'
+
+
 def page(book, title, body, nav_html=""):
-    css = CSS.replace("ACCENT", book["accent"])
+    light, dark = book["accent"]
     return f"""<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>{html.escape(title)} | {html.escape(book['title'])}</title>
-<style>{css}</style></head><body>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root {{ --accent:{light}; }} @media (prefers-color-scheme: dark) {{ :root {{ --accent:{dark}; }} }}</style>
+</head><body class="g-page">
 {nav_html}
 {body}
 {nav_html.replace('class="nav"', 'class="nav bottom"')}
