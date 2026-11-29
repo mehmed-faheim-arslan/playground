@@ -1,6 +1,6 @@
 # My Complete Programming & Systems Engineering Roadmap
 
-> **Version 2.7** — v2.7 adds computer-science foundations (§15: study method, a book and free course per area, a phase schedule, self-checks) and reading great code (§16: method, code-reading reports, a reading ladder, the path to contributing), both wired into every phase of §11. v2.6 added the step-by-step path (§11: ten phases with study/build/hardware/exit checks, weekly rhythm, progress tracker) and project playbooks (§14: a universal build procedure, templates, and milestone-by-milestone guides for #1–#19, the Woz Path and the big hardware/signal projects). v2.5 added the Woz Path (§12.4), the electronics bench (§12.5), hardware+software builds (§12.6), signal software projects (§12.7), the hire-worthiness checklist (§12.8), a C++ track in §3, and Beej-style tutorial books for C++, Rust and Zig in `guides/`. v2.4 added the Weird Shelf (§12.3): deliberately one-of-a-kind builds for portfolio distinctiveness, and points the resource list (§10) at the local study bundles in `guides/`. v2.3 added the master project list (§12), the gap drawer (§12.2), and the complete codingchallenges.fyi catalog (§13). v2.2 integrated the merged C/Zig playground as the daily practice environment. Original roadmap refined with advice on sequencing, Zig/Rust strategy, architect-level knowledge, and complementary skills.
+> **Version 2.9** — the path to follow is §11; everything else supports it. Changes per version are in the changelog at the end.
 
 
 ## How to use this document
@@ -10,6 +10,7 @@
 - **Wondering why?** §1–§3 (goal, rules, languages) and §7–§8 (architect and complementary skills).
 - **Looking for what to build next?** §12 (master list, gap drawer, weird shelf, Woz Path, electronics, hardware+software, signal projects, the engine iceberg) and §13 (codingchallenges catalog).
 - **Theory and code reading:** §15 (computer-science foundations: a book and free course per area, scheduled by phase) and §16 (how to read great code, and what to read when).
+- **Everything else an engineer needs:** §17: design patterns, system design and architecture, reliability, security, testing, craft, more maths, the hardware (Woz) shelf, and leadership, each with a concept checklist, books and a phase schedule.
 - **Study material:** `guides/index.html`: C (Beej + exercises), Zig, C++ and Rust books, each with a ⭐ project at the end of every chapter.
 
 | § | Section | § | Section |
@@ -23,6 +24,7 @@
 | 7 | Architect & Lead Engineer Knowledge | **14** | **Project Playbooks** |
 |  |  | 15 | Computer-Science Foundations |
 |  |  | 16 | Reading Great Code |
+|  |  | 17 | The Rest of the Engineer |
 
 ---
 
@@ -101,21 +103,21 @@ cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program 
 
 Zig tries slot into the same playground as the C ones: `make new PROJECT=<name> KIND=zig` creates `src/zig/<name>/`, and `make run PROJECT=<name>` handles either language (see §9).
 
-### Rust — third, deferred until a real need
+### Rust — fourth, when a project gives it a real job (Phase 7)
 
 - Most expensive to learn: ownership/borrowing is a genuinely different mental model
 - Payoff is strongest in large codebases, concurrency, safety-critical tooling
 - Weak fit for the small solo hobby projects dominating the next two years
 - Entry route when the time comes: port hexview again (classic ownership workout), or embedded Rust on STM32/Pico
 
-### C++ — the industry track (alongside Zig or right after it)
+### C++ — third, the industry track (right after Zig, Phase 6)
 
 - The language most existing systems code is written in: game engines, browsers, compilers (LLVM/GCC), databases, trading systems, audio plugins, robotics, and a lot of firmware tooling
 - Learn it **after C**, as "C plus answers to C's pain": RAII, templates, the standard library, `std::expected`. Don't run it at the same time as Zig. Pick whichever a real project needs first
 - Natural first projects: *Ray Tracing in One Weekend* (#14b) is written in C++, and so are most graphics, DSP and HFT references
 - Entry route: `guides/cpp-guide/book/` (34 chapters, each ending in exercises + a step-by-step project; the ladder ends with a C++ CHIP-8)
 
-**Mental model:** C teaches you the machine. Zig makes the machine pleasant. Rust makes the machine safe. Learn in that order so each one makes sense as an answer to the previous one's pain.
+**Mental model:** C teaches you the machine. Zig makes the machine pleasant. C++ is how most of industry tames it. Rust makes the machine safe. Learn in that order so each one makes sense as an answer to the previous one's pain.
 
 ---
 
@@ -180,6 +182,8 @@ Choose based on what pulls harder when you get there:
 Do not do both simultaneously.
 
 ### Stage 4.5 — Zig port
+
+Despite the number, §11 schedules this *before* Stage 4 (Phase 5, then Phase 6): a small port is the cheapest way to learn Zig, and the Stage 4 project then gets your full attention.
 
 - Port a finished project (hexview or CHIP-8) to Zig
 - If the hardware itch is strong: embedded Zig on a Raspberry Pi Pico
@@ -277,6 +281,11 @@ Organized by branch — revisit after Stage 4:
 | ⭐ | *The Staff Engineer's Path* — Tanya Reilly / *Staff Engineer* — Will Larson (later) |
 | ongoing | Public engineering postmortems and architecture blogs |
 
+The full concept checklist (building blocks, data, distribution, resilience,
+styles, DDD, documentation), a weekly design-practice method and the complete
+book schedule are in **§17.2**; reliability, security and leadership in §17.3,
+§17.4 and §17.9.
+
 ---
 
 ## 8. Complementary Skills
@@ -288,7 +297,7 @@ Organized by branch — revisit after Stage 4:
   - Boolean algebra, modular arithmetic, bit manipulation — absorbed naturally through C/emulators
   - Discrete math (graphs, state machines, logic) — compiler/theory backbone, as needed
   - Rule: never do a math course first; learn each piece when a project demands it
-- **Reading other people's code:** after CHIP-8 works, read others' implementations plus small high-quality C codebases (stb libraries, sqlite) until you can explain their design choices
+- **Reading other people's code:** after CHIP-8 works, read others' implementations plus small high-quality C codebases (stb libraries, sqlite) until you can explain their design choices. §16 has the method and a reading list for each phase
 - **Writing:** commit messages, READMEs, bug reports, design docs; the ceiling on a technical career is usually communication
 
 ### The engineering craft layer
@@ -374,7 +383,7 @@ Keep early projects self-contained; split into modules only as they grow. `make 
 - **CS:APP** (*Computer Systems: A Programmer's Perspective*) — https://csapp.cs.cmu.edu/
 - **Ray Tracing in One Weekend** — https://raytracing.github.io/
 - **Designing Data-Intensive Applications** — Kleppmann (architect track core)
-- **Coding Challenges** — https://codingchallenges.fyi/ (106 specced projects; see §5)
+- **Coding Challenges** — https://codingchallenges.fyi/ (110 specced projects; full list in §13, stage mapping in §5)
 - **Local study bundles** — `guides/beej-c-guide` (Beej's C + per-chapter exercises/projects, mapped to §12); Beej-style tutorial books with exercises and a ⭐ project at the end of every chapter: `guides/cpp-guide/book/`, `guides/rust-guide/book/`, `guides/zig-guide/book/` (each with a project catalog mapping §12 onto that language); plus `guides/zig-guide` (drilled reference, Tier 0–3 catalog). Start at `guides/index.html`
 - CHIP-8 spec + test ROMs (first "read the primary source" exercise)
 
@@ -389,9 +398,9 @@ a method and a reading ladder, is **§16**.
 
 Each guide has a professional-practice section: C at
 `guides/beej-c-guide/bgc/c-standards.html` (C17/C23, POSIX, CERT C, MISRA C,
-Power of Ten), C++ chapter 22 (Core Guidelines, clang-format/clang-tidy,
-CERT C++, MISRA C++), Rust chapter 22 (rustfmt, Clippy, the API Guidelines,
-unsafe-code rules) and Zig chapter 19 (the official style guide, TigerStyle).
+Power of Ten), C++ chapter 33 (Core Guidelines, clang-format/clang-tidy,
+CERT C++, MISRA C++), Rust chapter 33 (rustfmt, Clippy, the API Guidelines,
+unsafe-code rules) and Zig chapter 33 (the official style guide, TigerStyle).
 Apply them from the standards-audit projects onward (Phase 8).
 
 Use resources as references and guides. The central practice is always: build, debug, finish, extend.
@@ -428,6 +437,7 @@ today**.
 | 4 (fun track) | the current fun-track project, or the hardware step | keeps motivation alive |
 | 5 (review, ~1 h coding + ~1 h other) | finish the week's milestone, update the README/journal, write one ADR if you made a decision, then ~45 min **reading code** from the phase's list (§16) | the "finished" habit, architect track, taste |
 | daily, 20–30 min, away from the desk | **Mon/Wed/Fri:** the phase's foundations book (§15), with exercises · **Tue/Thu:** DDIA or postmortems (§7) | theory and the knowledge half of architect skill |
+| weekend, ~45 min | the phase's **main §17 book** (design, architecture, craft); from Phase 7, also one design problem a week (§17.2) | the rest of the engineer: design judgment and breadth |
 
 End every week by writing three lines in `~/_dev/playground/LOG.md`: *done*,
 *stuck on*, *next session starts with*. The third line removes "where was I?"
@@ -674,6 +684,8 @@ project per track at a time — everything else on this list waits its
 turn. Playground = `~/_dev/playground` (§9); **own repo** = a new repo
 under `~/_dev/c/`.
 
+**Stages vs phases.** Stage numbers (from §4) say what a project builds on; §11's phases say when you do it. They line up except for one swap: Stage 4.5 (#15, the Zig port) runs in Phase 5, before Stage 4 (#14a/#14b) in Phase 6.
+
 ### Stage 1 — C fundamentals (learning track, playground)
 
 | # | Project | Where | Time | Teaches / done when |
@@ -736,7 +748,7 @@ Fun track anytime: Tetris → Snake → Pong → Minesweeper (challenge specs, r
 | 18 | NATS-lite broker | 1–2 months | pub/sub, subject matching, backpressure — §7 concepts hands-on |
 | 19 | Text editor / finish `shell` | ~1 month | kilo-style; read `~/_dev/reference/kilo` *after* building yours |
 
-**Sequencing in one line:** 1→2→3 → (4 fun) → 5 → 6 → 7 → (8 fun) → 9 → 10 → **11** → **12** + (13) → 14a *or* 14b → 15 → 16→17→18→19.
+**Sequencing in one line (the §11 order):** 1→2→3 → (4 fun) → 5 → 6 → 7 → (8 fun) → 9 → 10 → **11** → **12** + (13) → 15 → 14a *or* 14b → 16→17→18→19.
 
 ### 12.2 The Gap Drawer (unique projects; pull only when the itch is real)
 
@@ -973,8 +985,8 @@ instead of handling the edge cases. (Ports are still on this roadmap, but only
 sequence (§12) still decides what comes next. Use the list when choosing
 between candidates at a stage boundary, and as a portfolio check: five of these
 finished to the §12.8 standard (one per tier from B up) is a stronger CV than
-any number of wrapper apps. The four study books' project catalogs
-(`guides/*/book/projects.html`) each have an "Engine Iceberg" section on doing
+any number of wrapper apps. The three book project catalogs
+(`guides/{cpp,rust,zig}-guide/book/projects.html`) each have an "Engine Iceberg" section on doing
 these in that language.
 
 ---
@@ -1744,3 +1756,325 @@ feedback from experienced engineers (and the roadmap's Phase 6 goal):
 
 Read the project's `CONTRIBUTING.md` first, match its style exactly, keep
 PRs small, and expect review comments. They are free mentoring.
+
+---
+
+## 17. The Rest of the Engineer (design, architecture, craft, hardware)
+
+§15 is the computer-science theory and §7 names the architect's domains.
+This section is everything else a complete engineer knows: code-level
+design and patterns, system design, reliability, security, testing beyond
+unit tests, the craft tools, more maths, the hardware engineer's shelf (the
+Woz track), and the human half. Each part has a **concept checklist** (what
+you should be able to explain and use), the books, and when to read them.
+
+**How to read this section without derailing.**
+
+- **One main book at a time**, in the weekend reading slot (§11.2). That's
+  about one book per phase. Everything else is marked *dip in*: read the
+  chapter you need when a project needs it.
+- **A book counts as read when you've used one of its ideas** on a project
+  and written it down, in the README's *Design* section or an ADR. Reading
+  without applying doesn't count.
+- **Concept checklists are self-tests.** Tick an item when you can explain
+  it from memory, with an example from your own code.
+
+### 17.1 Code-level design and design patterns
+
+**Concepts:**
+
+- [ ] Coupling and cohesion; information hiding; *deep* modules (small interface, lots of behavior) vs shallow ones
+- [ ] Dependency direction (depend on what changes less); dependency injection with plain parameters and interfaces, no framework
+- [ ] SOLID: what each letter means, and where applying it makes code worse
+- [ ] Composition over inheritance; when inheritance is still the right tool
+- [ ] Data-oriented design: struct-of-arrays vs array-of-structs, designing around cache lines and access patterns
+- [ ] Value semantics and immutability; "functional core, imperative shell"
+- [ ] Error-handling design: error codes vs exceptions vs result types; fail fast; validate at trust boundaries, assert invariants inside
+- [ ] State machines as a design tool (CPUs, parsers, protocols, UIs)
+- [ ] Library API design: small surface, hard to misuse, stable across versions
+- [ ] Refactoring in small safe steps; recognizing code smells; naming
+
+**Patterns to know cold, and where you'll meet them on this roadmap:**
+
+| Pattern | Where it shows up |
+|---|---|
+| Strategy (function pointer / interface) | `qsort` comparators, Zig's `Allocator`, pluggable hash functions in dslab |
+| Observer / publish-subscribe | eventbus-rs, NATS-lite (#18) |
+| Command (+ undo stack) | the text editor's undo (#19), VM instructions |
+| Interpreter, Visitor, Composite | clox and exprlang ASTs (#12), the JSON value type |
+| State | CHIP-8 and Game Boy CPUs, the TCP state machine |
+| Iterator | every book; Rust and C++ ranges |
+| Builder, Factory | `std.Build` in Zig, config objects, test fixtures |
+| Adapter, Facade | zstream++ and zlib-zig (wrapping a C library), C interop layers |
+| Decorator | buffered reader/writer stacks, middleware in the HTTP server |
+| Object pool, Flyweight | particles (#13), pool-list, arena allocators |
+| Game loop, Update method, Double buffer, Component (ECS) | every raylib project, the emulators' frame loop |
+| RAII / scope guard / `defer` | C++ ch. 12, Rust ch. 23, Zig ch. 17 |
+| Newtype, Type-state | Rust's units and builders; making invalid states unrepresentable |
+| Ports and adapters (hexagonal) at code level | an emulator core with no I/O, and front ends for terminal, raylib and the Pico |
+
+**Books:**
+
+| Book | When | Apply it to |
+|---|---|---|
+| *A Philosophy of Software Design*, Ousterhout | **main, Phase 2** | dslab's module interfaces |
+| *The Practice of Programming*, Kernighan & Pike | dip in, Phase 1–2 | C style, testing, debugging chapters |
+| *The Art of Unix Programming*, Raymond (free online) | dip in, Phase 2 | the core-utils set (#6) |
+| *Programming Pearls*, Bentley | dip in, Phase 2 | estimation, binary search, performance thinking |
+| *Game Programming Patterns*, Nystrom (free online) | **main, Phase 3** | CHIP-8's loop, particles; the gentlest route into the classic patterns |
+| *Refactoring* (2nd ed.), Fowler | **main, Phase 4** | cleaning up clox after it works |
+| *Design Patterns* ("Gang of Four"), Gamma, Helm, Johnson & Vlissides | dip in, Phase 6 | the reference when you meet a pattern in C++ |
+| *Data-Oriented Design*, Fabian (free online), and Mike Acton's CppCon 2014 talk | dip in, Phase 6 | the microbench, the ray tracer or the Game Boy PPU |
+
+### 17.2 System design and software architecture
+
+This extends §7: §7 says *why* and lists the domains; this is the
+checklist and the practice method.
+
+**Concepts:**
+
+- [ ] **Estimation:** latency numbers every programmer should know; back-of-the-envelope QPS, storage and bandwidth; throughput vs latency; Little's Law; tail latency (p99, p999) and why the mean lies
+- [ ] **Building blocks:** load balancers (L4 vs L7), reverse proxies, CDNs, caches (cache-aside, read-through, write-through, write-back), message queues vs logs, blob storage, search indexes, rate limiters (token bucket, sliding window), unique-ID generation (Snowflake, UUIDv7), consistent hashing
+- [ ] **Caching problems:** invalidation, stampedes, hot keys, stale reads, penetration
+- [ ] **Data:** choosing a store by access pattern; indexes; replication (leader/follower, multi-leader, leaderless quorums); partitioning and hot spots; transactions and isolation levels (read committed, snapshot, serializable) and the anomalies each allows
+- [ ] **Data movement:** change data capture, event sourcing, CQRS, the outbox pattern, schema evolution (protobuf/Avro compatibility rules)
+- [ ] **Distribution:** CAP and PACELC; consistency models (linearizable, sequential, causal, eventual); consensus; clocks (physical, Lamport, vector, hybrid logical); idempotency keys; "exactly once" = at-least-once + deduplication; sagas vs two-phase commit
+- [ ] **Resilience:** timeouts, retries with exponential backoff and jitter, circuit breakers, bulkheads, backpressure, load shedding, graceful degradation, retry storms
+- [ ] **Architecture styles:** layered, hexagonal (ports and adapters), modular monolith, microservices, event-driven, pipes and filters, microkernel/plug-in, serverless, and when each one is the wrong choice
+- [ ] **Domain-driven design:** ubiquitous language, bounded contexts, context maps, aggregates and their consistency boundary; Conway's law (systems copy the org chart) and the inverse Conway maneuver
+- [ ] **Interfaces between services:** REST vs gRPC vs GraphQL vs WebSocket; pagination (cursor vs offset); versioning and backward compatibility; contracts and consumer-driven tests
+- [ ] **Quality attributes and trade-offs:** naming the "-ilities" a system needs, trade-off analysis, fitness functions (automated checks that an architecture property still holds)
+- [ ] **Documenting architecture:** C4 diagrams (context, container, component), ADRs (rule #7), RFCs and design docs, arc42 as a template
+
+**Practice method (from Phase 7, in the Tue/Thu slot once DDIA is finished):**
+
+1. Once a week, take one classic design problem: URL shortener, rate
+   limiter, chat, news feed, distributed KV store, notification system,
+   payment system, ride sharing, web crawler, video streaming.
+2. 45 minutes on paper: requirements and scale → estimates → API → data
+   model → high-level diagram → deep dive on the hardest part → bottlenecks
+   and failure modes.
+3. Then compare with the matching *System Design Interview* chapter and
+   write down what you missed.
+4. Every finished Stage 5 project (#16–#18, Raft) gets a short design doc:
+   "this at 100× the load, across three regions". That doc is portfolio
+   material (§12.8).
+
+**Books:**
+
+| Book | When | Apply it to |
+|---|---|---|
+| *Understanding Distributed Systems*, Vitillo | **main, Phase 6** | the gentlest complete tour; read it before the heavier books |
+| *Designing Data-Intensive Applications*, Kleppmann | Tue/Thu slot, Phases 1–7 (§11) | everything; already scheduled |
+| *Release It!* (2nd ed.), Nygard | **main, Phase 7 (first half)** | stability patterns in Redis-lite and NATS-lite |
+| *Fundamentals of Software Architecture*, Richards & Ford | **main, Phase 7 (second half)** | styles and trade-off analysis; ADRs for your projects |
+| *Database Internals*, Petrov | dip in, Phase 7–8 | Bitcask (#17), the LSM tree and B-tree engines (§12.9) |
+| *System Design Interview* vol. 1 (Xu) and vol. 2 (Xu & Lam) | Tue/Thu slot from Phase 7 | the weekly practice above |
+| *Enterprise Integration Patterns*, Hohpe & Woolf | dip in, Phase 7 | the reference for messaging; NATS-lite |
+| *Software Architecture: The Hard Parts*, Ford, Richards, Sadalage & Dehghani | **main, Phase 8 (first half)** | distributed trade-offs: data ownership, sagas, granularity |
+| *Learning Domain-Driven Design*, Khononov | **main, Phase 8 (second half)** | bounded contexts; Evans' *Domain-Driven Design* as the later reference |
+| *Building Microservices* (2nd ed.) and *Monolith to Microservices*, Newman | dip in, Phase 9 | mostly to learn when *not* to split |
+| *Building Evolutionary Architectures* (2nd ed.), Ford, Parsons, Kua & Sadalage | dip in, Phase 9 | fitness functions |
+| *The Software Architect Elevator*, Hohpe | **main, Phase 9** | the architect's job inside a company |
+
+### 17.3 Reliability, operations and delivery
+
+**Concepts:**
+
+- [ ] Observability: structured logs, metrics, traces; cardinality; what to alert on (symptoms, not causes)
+- [ ] SLIs, SLOs and error budgets; RED and USE methods
+- [ ] Incident response, on-call, blameless postmortems
+- [ ] Capacity planning and load testing
+- [ ] Continuous integration and delivery; trunk-based development; feature flags; blue-green and canary releases; rollback plans and safe database migrations
+- [ ] Infrastructure as code; containers; Kubernetes concepts (pods, services, deployments, why it exists); cost awareness
+
+**Apply:** give Redis-lite a metrics endpoint and one SLO with a load test
+that proves it; write a real postmortem for your own worst bug.
+
+| Book | When |
+|---|---|
+| *Site Reliability Engineering*, Google (free online): ch. 1–6, 10–15 | dip in, Phase 7 |
+| *Observability Engineering*, Majors, Fong-Jones & Miranda | dip in, Phase 8 |
+| *Accelerate*, Forsgren, Humble & Kim | dip in, Phase 9 (the evidence behind DevOps practices) |
+| *Continuous Delivery*, Humble & Farley | reference |
+
+### 17.4 Security
+
+**Concepts:**
+
+- [ ] Threat modeling with STRIDE; trust boundaries on a diagram
+- [ ] Memory-safety bugs (overflow, use-after-free, format strings) and the mitigations (ASLR, stack canaries, NX, CFI, sanitizers, safe languages)
+- [ ] Input validation at trust boundaries; injection of every kind
+- [ ] Authentication vs authorization; sessions vs tokens; OAuth 2.0 and OpenID Connect flows; least privilege
+- [ ] Secrets management; supply-chain security (pinned dependencies, SBOMs, signed releases)
+- [ ] Using cryptography correctly: authenticated encryption, key derivation, password hashing, TLS; why you never ship your own crypto, and why you should still implement it once to learn
+- [ ] Side channels (timing attacks, constant-time comparison)
+
+| Resource | When | Apply it to |
+|---|---|---|
+| *Hacking: The Art of Exploitation*, Erickson | dip in, Phase 3 | why the sanitizer flags in §3 exist; your own C projects |
+| OverTheWire (Bandit, then Narnia) or pwn.college, free | fun-track evenings from Phase 3 | the attacker's view |
+| *Serious Cryptography* (2nd ed.), Aumasson | dip in, Phase 7 | with the Cryptopals challenges (free), which you implement and break |
+| *Threat Modeling: Designing for Security*, Shostack | dip in, Phase 8 | a STRIDE model of NATS-lite or the Raft KV for the portfolio |
+| *Security Engineering* (3rd ed.), Anderson (chapters free online) | reference | security as architecture |
+
+### 17.5 Testing and correctness beyond unit tests
+
+**Concepts:**
+
+- [ ] What to test at each level (unit, integration, end-to-end) and what each level costs
+- [ ] Golden-file and snapshot tests; **differential testing** against a reference (xxd, real `wc`, real Redis)
+- [ ] Property-based testing: invariants instead of examples
+- [ ] Fuzzing with libFuzzer, AFL++ or `cargo fuzz`; corpus and crash minimization
+- [ ] Mutation testing (do your tests notice a broken program?)
+- [ ] Deterministic simulation testing (§12.7) and model checking
+- [ ] Formal specification with TLA+: specifying a protocol and letting a checker find the bug
+- [ ] Assertions as documentation of invariants (TigerStyle, Power of Ten)
+- [ ] Testing code you didn't write: seams, characterization tests
+
+| Resource | When | Apply it to |
+|---|---|---|
+| *The Fuzzing Book* (free online) | dip in, Phase 4 | fuzz the JSON parser and clox's scanner |
+| *Working Effectively with Legacy Code*, Feathers | dip in, Phase 6 | before your first open-source PR |
+| *Learn TLA+*, Hillel Wayne (free at learntla.com) | dip in, Phase 8 | specify Raft before implementing it |
+
+### 17.6 Craft, tools and habits
+
+| Book | When | Why |
+|---|---|---|
+| *Pro Git*, Chacon & Straub (free online): ch. 1–3, 7, 10 | Phase 0–1 | branching, history rewriting, and how git stores objects |
+| *The Pragmatic Programmer* (20th anniversary ed.), Thomas & Hunt | **main, Phase 1** | the habits: tracer bullets, DRY done right, automation |
+| *Debugging: The 9 Indispensable Rules*, Agans | dip in, Phase 1 (short) | a method for the hardest hour of every project |
+| *Software Estimation*, McConnell | dip in, Phase 2 | calibrating `ESTIMATES.md` (rule #5) |
+| *The Linux Programming Interface*, Kerrisk | reference from Phase 2 | the syscall reference: processes, signals, files, sockets |
+| *Linkers and Loaders*, Levine | dip in, Phase 5 | symbols and relocations for the port bridge, then the toolchain projects |
+| *Systems Performance* (2nd ed.), Gregg | dip in, Phase 6 | perf, flame graphs, the USE method; with the microbench |
+| *Hacker's Delight* (2nd ed.), Warren | reference | bit tricks for emulators, compression, hashing |
+
+### 17.7 Maths beyond §15
+
+| Area | Resource | When | Used by |
+|---|---|---|---|
+| Calculus | 3Blue1Brown, "Essence of Calculus" | Phase 4 | particle and physics sims, control, circuits |
+| Probability and statistics | Harvard Stat 110 (free) or *Think Stats* (free) | Phase 6 | honest benchmarks (variance, confidence intervals), the hardware RNG tests, ML |
+| Numerical methods | *Numerical Methods for Scientists and Engineers*, Hamming | Phase 8 | SPICE-lite, the fluid sim, SGP4 |
+| Concrete maths | *Concrete Mathematics*, Graham, Knuth & Patashnik | stretch | algorithm analysis |
+| Information theory | *Information Theory, Inference, and Learning Algorithms*, MacKay (free) | stretch | Huffman, ANS, error-correcting codes |
+
+Slot these into the Mon/Wed/Fri foundations reading once the phase's §15
+book is done, following §8's rule: learn each piece when a project needs it.
+
+### 17.8 The Woz track: the hardware engineer's shelf
+
+What made Wozniak exceptional was owning the whole stack, from analog
+signals to the ROM code, and doing it with fewer chips than anyone thought
+possible. He read datasheets the way you read RFCs, and he thought in
+timing diagrams. The Woz Path (§12.4) gives the builds; this is the
+knowledge behind them.
+
+**Concepts:**
+
+- [ ] Ohm's and Kirchhoff's laws; voltage dividers; RC and RL time constants; reading a schematic
+- [ ] Diodes; BJTs and MOSFETs as switches and as amplifiers; op-amps and negative feedback
+- [ ] Power: linear regulators vs switchers; decoupling capacitors and why every chip needs one; grounding
+- [ ] Logic families (TTL, CMOS, 74HC vs 74HCT); fan-out; pull-up and pull-down resistors; open-drain outputs
+- [ ] Timing: propagation delay, setup and hold time, clock skew, metastability; reading and drawing timing diagrams
+- [ ] **Reading datasheets:** absolute maximum ratings vs operating conditions, timing tables, application circuits
+- [ ] Sequential logic: latches, flip-flops, counters, state machines built from chips
+- [ ] Buses, address decoding, memory maps, wait states; DRAM vs SRAM; DRAM refresh
+- [ ] Video timing: sync pulses, blanking, how the Apple II made color from NTSC artifacts
+- [ ] Serial protocols on the wire: UART, SPI, I²C, USB basics
+- [ ] ADCs and DACs, sampling, anti-aliasing filters; analog front ends for sensors
+- [ ] PCB design: layout, ground planes, trace width, decoupling placement; signal integrity basics; EMC basics
+- [ ] Hardware description languages (Verilog/SystemVerilog), simulation, testbenches, synthesis for FPGAs
+- [ ] The bench: multimeter, oscilloscope triggering, logic analyzer, current-limited bench supply, soldering and rework
+- [ ] Minimizing parts: sharing one counter for several jobs, doing in software what others do with chips (the Disk II controller)
+
+**Books and courses:**
+
+| Resource | When (Woz step) | Why |
+|---|---|---|
+| *Code: The Hidden Language of Computer Hardware and Software* (2nd ed.), Petzold | Phase 0–1, bedtime | from switches to a CPU, for intuition before the bench |
+| *Make: Electronics* (3rd ed.), Platt | W1–W2 | learning by doing (and burning parts) |
+| *Practical Electronics for Inventors* (4th ed.), Scherz & Monk | bench reference from W1 | the practical everyday reference |
+| *Digital Design and Computer Architecture, RISC-V Edition*, Harris & Harris | ch. 1–5 before W3; ch. 6–7 for W11 | gates → sequential logic → Verilog → a CPU; matches the Woz Path exactly |
+| Ben Eater's 8-bit computer and 6502 video series | W3, W5 | already the W3 reference |
+| *Learning the Art of Electronics*, Hayes & Horowitz, then *The Art of Electronics* (3rd ed.), Horowitz & Hill | lab course from W3–W4; AoE as the lifelong reference | the serious analog and digital electronics course |
+| MIT 6.002 Circuits and Electronics (OCW, free) | alongside LAoE | the theory under the lab work |
+| *Programming the 6502*, Zaks, or *6502 Assembly Language Programming*, Leventhal | W5–W7 | the instruction set and its idioms |
+| *Understanding the Apple II*, Sather | after W5, for W8–W10 | Woz's design explained chip by chip: the textbook on saving chips |
+| *Making Embedded Systems* (2nd ed.), White | **main, Phase 5** | firmware architecture for the Pico projects |
+| *Getting Started with FPGAs*, Merrick | before W11 | the practical route onto a real board |
+| *Feedback Systems*, Åström & Murray (free) | the self-balancing robot (§12.6) | control theory: PID and why it works |
+| *The Scientist and Engineer's Guide to Digital Signal Processing*, Smith (free online) | beside Lyons (§15) | the hands-on DSP companion |
+| *The ARRL Handbook*, plus an amateur radio licence | the SDR and satellite projects | RF and antennas; the licence lets you transmit legally |
+| Phil's Lab and Robert Feranec (YouTube), the KiCad docs | before the first PCB | PCB design from practising engineers |
+| *High-Speed Digital Design*, Johnson & Graham | once boards run above tens of MHz | signal integrity |
+
+**For the mindset:** *iWoz* (Wozniak's autobiography), *The Soul of a New
+Machine* (Kidder), and *Hackers* (Levy).
+
+### 17.9 Leadership and the human half
+
+**Concepts:**
+
+- [ ] Writing design docs and RFCs that get decisions made
+- [ ] Code review: giving it (kind, specific, prioritized) and receiving it
+- [ ] Estimation and planning; managing technical debt on purpose
+- [ ] Mentoring; influencing without authority; disagreeing and committing
+- [ ] Running an incident, a meeting, a project kickoff
+- [ ] Explaining a trade-off to non-engineers; saying no with a reason
+
+| Resource | When |
+|---|---|
+| *On Writing Well*, Zinsser | dip in, Phase 3, before the first public writeup |
+| *The Mythical Man-Month*, Brooks | dip in, Phase 4 |
+| Google's engineering practices guide on code review (free) | Phase 6, before the first open-source PR |
+| *Peopleware*, DeMarco & Lister | dip in, Phase 6 |
+| *The Staff Engineer's Path*, Reilly (§7) | dip in, Phase 8 |
+| *Team Topologies*, Skelton & Pais | dip in, Phase 9 |
+| *The Manager's Path*, Fournier | when the career path forks |
+
+### 17.10 Schedule by phase (copy into LOG.md next to §11.5)
+
+One **main** book per phase in the weekend slot; the hardware book rides the
+hardware session. *Dip-in* books are listed in their sections above.
+
+```
+Phase 0  [ ] Pro Git 1–3                                   hw: [ ] Code (Petzold)
+Phase 1  [ ] The Pragmatic Programmer                       hw: [ ] Make: Electronics (W1)
+Phase 2  [ ] A Philosophy of Software Design                hw: [ ] Practical Electronics for Inventors (W2)
+Phase 3  [ ] Game Programming Patterns                      hw: [ ] Harris & Harris 1–5 (W3)
+Phase 4  [ ] Refactoring                                    hw: [ ] Learning the Art of Electronics (W3–W4)
+Phase 5  [ ] Making Embedded Systems                        hw: [ ] Zaks / Leventhal 6502 (W5)
+Phase 6  [ ] Understanding Distributed Systems              hw: [ ] Understanding the Apple II (W6–W7)
+Phase 7  [ ] Release It!  [ ] Fundamentals of SW Arch.      hw: [ ] Feedback Systems or ARRL (§12.6 project)
+         [ ] weekly design practice started (§17.2)
+Phase 8  [ ] SW Architecture: The Hard Parts  [ ] Learning DDD   hw: [ ] High-Speed Digital Design (W10)
+Phase 9  [ ] The Software Architect Elevator                hw: [ ] Getting Started with FPGAs + H&H 6–7 (W11)
+```
+
+### 17.11 Self-checks: can you answer these without notes?
+
+- **Design (Phase 4+):** Name three patterns in your clox and why each one is there. Which of your modules is the deepest, and which is the shallowest?
+- **Data (Phase 7+):** Explain cache-aside vs write-through, and describe one invalidation bug each can cause. Which anomaly does snapshot isolation still allow?
+- **Distribution (Phase 7+):** How do you make a payment API safe to retry? What does the outbox pattern solve that "write to the database, then publish" doesn't?
+- **Estimation (Phase 7+):** Estimate the storage and peak QPS for a URL shortener with 100 M new links a month, in five minutes.
+- **Architecture (Phase 8+):** When would you choose a modular monolith over microservices, and what would change your mind? Draw the C4 context and container diagrams for your Redis-lite.
+- **Reliability (Phase 8+):** What does p99 tell you that the mean hides? Which SLO would you set for NATS-lite, and how would you measure it?
+- **Security (Phase 8+):** Do a STRIDE pass on your Raft KV in ten minutes. Why is `memcmp` wrong for comparing MACs?
+- **Hardware (W5+):** What are setup and hold time, and what happens when you violate them? Why does every chip on your 6502 board need a decoupling capacitor? Walk through your SBC's address decoding from the schematic.
+
+---
+
+## Changelog
+
+- **v2.9:** added §17, the rest of the engineer: code-level design and design patterns (mapped onto this roadmap's projects), system design and architecture (concept checklist, weekly practice method, books), reliability and delivery, security, testing beyond unit tests, craft books, more maths, the Woz track's hardware shelf, and leadership; one main book per phase in a new weekend reading slot (§11.2), with a phase schedule and self-checks.
+- **v2.8:** chapter references fixed after the books were renumbered to 34 chapters (standards are chapter 33 in all three books). §3 headings now match the C → Zig → C++ → Rust order. The stage-vs-phase swap for the Zig port is stated in §4 and §12, and the one-line sequence follows §11. The challenge count matches §13 (110). The version history moved here.
+- **v2.7:** added computer-science foundations (§15: study method, a book and free course per area, a phase schedule, self-checks) and reading great code (§16: method, code-reading reports, a reading ladder, the path to contributing), both wired into every phase of §11.
+- **v2.6:** added the step-by-step path (§11: ten phases with study/build/hardware/exit checks, weekly rhythm, progress tracker) and project playbooks (§14: a universal build procedure, templates, and milestone-by-milestone guides for #1–#19, the Woz Path and the big hardware/signal projects).
+- **v2.5:** added the Woz Path (§12.4), the electronics bench (§12.5), hardware+software builds (§12.6), signal software projects (§12.7), the hire-worthiness checklist (§12.8), a C++ track in §3, and Beej-style tutorial books for C++, Rust and Zig in `guides/`.
+- **v2.4:** added the Weird Shelf (§12.3): deliberately one-of-a-kind builds for portfolio distinctiveness, and points the resource list (§10) at the local study bundles in `guides/`.
+- **v2.3:** added the master project list (§12), the gap drawer (§12.2), and the complete codingchallenges.fyi catalog (§13).
+- **v2.2:** integrated the merged C/Zig playground as the daily practice environment.
+- **Before v2.2:** the original roadmap, refined with advice on sequencing, Zig/Rust strategy, architect-level knowledge, and complementary skills.

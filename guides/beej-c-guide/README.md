@@ -1,9 +1,9 @@
 # Beej's Guide to C — local copy with Exercises & Projects
 
-Part of the learning bundles in `~/​_dev/playground/guides/` — hub:
+Part of the learning bundles in `~/_dev/playground/guides/` — hub:
 [`../index.html`](../index.html). Sibling: [the Zig bundle](../zig-guide/).
-Master document: [`../Programming & Systems Roadmap v2.md`](../Programming%20%26%20Systems%20Roadmap%20v2.md)
-(same folder as the guides).
+Master document: [`../../Programming & Systems Roadmap v2.md`](../../Programming%20%26%20Systems%20Roadmap%20v2.md)
+(at the repository root).
 
 Offline copy of [Beej's Guide to C Programming](https://beej.us/guide/bgc/)
 (HTML split edition, downloaded 2026-11-27 as `bgc.zip`) with a locally written

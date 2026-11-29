@@ -3,10 +3,9 @@
 Offline copy of the official [Zig Language Reference](https://ziglang.org/documentation/0.17.1/)
 for Zig **0.17.1** (the version installed here via mise) with locally written
 **"Exercises & Projects" blocks** appended to 48 sections. Part of the learning
-bundles in `~/​_dev/playground/guides/` — hub: [`../index.html`](../index.html).
+bundles in `~/_dev/playground/guides/` — hub: [`../index.html`](../index.html).
 Sibling: [the C bundle](../beej-c-guide/). Master document:
-[`../Programming & Systems Roadmap v2.md`](../Programming%20%26%20Systems%20Roadmap%20v2.md).
-Cross-referenced throughout, in the same style as the
+[`../../Programming & Systems Roadmap v2.md`](../../Programming%20%26%20Systems%20Roadmap%20v2.md).
 
 ## Layout
 
