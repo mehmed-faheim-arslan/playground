@@ -1,0 +1,257 @@
+/* guides/assets/guide.css: one stylesheet for every guide page (C, C++, Rust, Zig).
+ *
+ * Fonts (SIL Open Font License, files in ./fonts):
+ *   Literata       body text: designed for long-form reading on screens
+ *   Inter          headings, navigation, tables, labels
+ *   JetBrains Mono code
+ *
+ * Pages we generate use <body class="g-page"> for the reading layout.
+ * Third-party pages (Beej's guide, the Zig reference) get this file linked after
+ * their own CSS by apply_theme.py; typography and colours apply, their layout stays.
+ * Each page may set --accent (C blue, C++ blue, Rust rust, Zig amber).
+ */
+
+@font-face { font-family:"Literata"; font-style:normal; font-weight:200 900; font-display:swap;
+             src:url("fonts/Literata.woff2") format("woff2"); }
+@font-face { font-family:"Literata"; font-style:italic; font-weight:200 900; font-display:swap;
+             src:url("fonts/Literata-Italic.woff2") format("woff2"); }
+@font-face { font-family:"Inter"; font-style:normal; font-weight:100 900; font-display:swap;
+             src:url("fonts/Inter.woff2") format("woff2"); }
+@font-face { font-family:"JetBrains Mono"; font-style:normal; font-weight:100 800; font-display:swap;
+             src:url("fonts/JetBrainsMono.woff2") format("woff2"); }
+@font-face { font-family:"JetBrains Mono"; font-style:italic; font-weight:100 800; font-display:swap;
+             src:url("fonts/JetBrainsMono-Italic.woff2") format("woff2"); }
+
+:root {
+  --serif: "Literata", "Iowan Old Style", Charter, Georgia, serif;
+  --sans: "Inter", -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  --bg:#fcfbf8; --fg:#1d2026; --soft:#3b4048; --muted:#6b7079; --line:#e6e3dc;
+  --code-bg:#f4f2ec; --code-line:#e6e3dc; --accent:#2f6fb3; --warn:#b42318;
+  --sel:#dbe8f7;
+
+  --syn-kw:#7c3aed; --syn-type:#0f766e; --syn-str:#2f7d32; --syn-num:#b45309;
+  --syn-com:#7b8088; --syn-fn:#1d4ed8; --syn-bi:#be185d; --syn-pp:#9a3412;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:#121418; --fg:#e7e9ee; --soft:#c9ccd3; --muted:#8e949e; --line:#2a2e36;
+    --code-bg:#1a1d23; --code-line:#2a2e36; --warn:#ff7b72; --sel:#264f78;
+    --syn-kw:#c4a7ff; --syn-type:#5eead4; --syn-str:#9be3a2; --syn-num:#fdba74;
+    --syn-com:#8b919b; --syn-fn:#93c5fd; --syn-bi:#f9a8d4; --syn-pp:#fdba8c;
+  }
+}
+
+/* ---------- base typography (all pages) ---------- */
+html { background:var(--bg); color:var(--fg); -webkit-text-size-adjust:100%; }
+body { background:var(--bg); color:var(--fg);
+       font-family:var(--serif); font-size:18px; line-height:1.72;
+       font-optical-sizing:auto; font-kerning:normal; text-rendering:optimizeLegibility;
+       -webkit-font-smoothing:antialiased; hanging-punctuation:first; }
+::selection { background:var(--sel); }
+p, ul, ol, dl, blockquote, table, figure { margin-top:0; margin-bottom:1.1rem; }
+li { margin:.25rem 0; }
+li > p { margin-bottom:.4rem; }
+strong, b { font-weight:650; }
+em, i { font-style:italic; }
+sup, sub { line-height:0; font-size:.72em; }
+sup a, a sup { text-decoration:none; }
+
+h1, h2, h3, h4, h5, h6 { font-family:var(--sans); color:var(--fg); font-weight:650;
+                         line-height:1.25; letter-spacing:-0.015em; }
+h1 { font-size:2.15rem; margin:.3rem 0 1.4rem; letter-spacing:-0.025em; }
+h2 { font-size:1.45rem; margin:2.8rem 0 .9rem; }
+h3 { font-size:1.15rem; margin:2rem 0 .6rem; }
+h4 { font-size:1rem; margin:1.6rem 0 .5rem; }
+h5, h6 { font-size:.95rem; margin:1.4rem 0 .4rem; }
+
+a { color:var(--accent); text-decoration:underline; text-decoration-thickness:1px;
+    text-underline-offset:.18em; text-decoration-color:color-mix(in srgb, var(--accent) 35%, transparent); }
+a:hover { text-decoration-color:currentColor; }
+a:visited { color:var(--accent); }
+
+hr { border:0; border-top:1px solid var(--line); margin:2.5rem 0; }
+blockquote { margin-left:0; padding-left:1.1rem; border-left:3px solid var(--line); color:var(--soft); }
+
+/* ---------- code ---------- */
+code, kbd, samp, tt { font-family:var(--mono); font-size:.84em; font-variant-ligatures:none;
+                      font-feature-settings:"liga" 0, "calt" 0; }
+:not(pre) > code { background:var(--code-bg); padding:.12em .36em; border-radius:4px; color:var(--fg);
+                   overflow-wrap:break-word; }
+pre { background:var(--code-bg); border:1px solid var(--code-line); border-radius:8px;
+      padding:1rem 1.15rem; overflow-x:auto; font-size:.8rem; line-height:1.6; margin:0 0 1.3rem;
+      color:var(--fg); }
+pre code { background:none; padding:0; font-size:inherit; line-height:inherit; color:inherit; }
+kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:.05em .35em; }
+
+/* syntax colours: Pygments (books), Pandoc (Beej) and the Zig reference (tok-*) share one palette.
+   :is(pre, code) span:is(...) matches Pandoc's own 'code span.kw' specificity, and loads later. */
+:is(pre, code) span:is(.k, .kd, .kr, .kn, .kp, .kw, .cf, .tok-kw) { color:var(--syn-kw); font-weight:inherit; }
+:is(pre, code) span:is(.kt, .nc, .dt, .tok-type) { color:var(--syn-type); font-weight:inherit; }
+:is(pre, code) span:is(.s, .s1, .s2, .sb, .sc, .sd, .se, .sh, .si, .sx, .sr, .ss, .st, .vs, .tok-str) { color:var(--syn-str); font-weight:inherit; }
+:is(pre, code) span:is(.m, .mi, .mf, .mh, .mo, .mb, .il, .dv, .bn, .fl, .tok-number) { color:var(--syn-num); font-weight:inherit; }
+:is(pre, code) span:is(.c, .c1, .cm, .cs, .ch, .co, .do, .an, .cv, .in, .wa, .al, .tok-comment) { color:var(--syn-com); font-style:italic; font-weight:inherit; }
+:is(pre, code) span:is(.cp, .cpf, .pp, .im) { color:var(--syn-pp); font-style:normal; font-weight:inherit; }
+:is(pre, code) span:is(.nf, .fm, .fu, .tok-fn) { color:var(--syn-fn); font-weight:inherit; }
+:is(pre, code) span:is(.nb, .bp, .kc, .cn, .bu, .tok-builtin, .tok-null) { color:var(--syn-bi); font-weight:inherit; }
+:is(pre, code) span:is(.o, .ow, .p, .op, .va, .ot, .n, .nv, .nn, .nx, .tok-symbol, .err) { color:inherit; border:0; background:none; font-weight:inherit; }
+
+/* ---------- tables ---------- */
+table { border-collapse:collapse; width:100%; font-family:var(--sans); font-size:.86rem; line-height:1.5; }
+th, td { text-align:left; vertical-align:top; padding:.55rem .8rem .55rem 0; border:0;
+         border-bottom:1px solid var(--line); }
+th { font-weight:600; border-bottom:2px solid var(--line); background:none; }
+td code, th code { font-size:.82rem; }
+
+/* ---------- reading layout for our own pages ---------- */
+body.g-page { max-width:41rem; margin:0 auto; padding:3.5rem 1.6rem 6rem; }
+@media (max-width:640px) { body.g-page { font-size:17px; padding:2rem 1.1rem 4rem; } }
+
+.nav { display:flex; justify-content:space-between; gap:1rem; font-family:var(--sans); font-size:.82rem;
+       color:var(--muted); padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.nav a { color:var(--muted); text-decoration:none; }
+.nav a:hover { color:var(--fg); }
+.nav.bottom { margin-top:4.5rem; padding:1.1rem 0 0; border-bottom:0; border-top:1px solid var(--line); }
+.crumb { font-family:var(--sans); color:var(--muted); font-size:.75rem; letter-spacing:.07em;
+         text-transform:uppercase; margin:2.4rem 0 .2rem; }
+.meta, .lead, .tag, .tier, .counts { font-family:var(--sans); color:var(--muted); font-size:.9rem; line-height:1.6; }
+.lead { font-family:var(--serif); font-size:1.08rem; color:var(--soft); margin-bottom:2.6rem; }
+
+/* callouts */
+.why, .watch, .tip, .drill { margin:1.6rem 0; padding:.15rem 0 .15rem 1.1rem; border-left:3px solid var(--line); }
+.why { border-left-color:var(--accent); }
+.watch { border-left-color:var(--warn); }
+.why::before, .watch::before, .tip::before { display:block; margin:.15rem 0 .35rem; font-family:var(--sans);
+      font-size:.7rem; font-weight:650; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.why::before { content:"Why it matters"; color:var(--accent); }
+.watch::before { content:"Caution"; color:var(--warn); }
+.tip::before { content:"Tip"; }
+.std { margin:1.6rem 0; padding:.15rem 0 .15rem 1.1rem; border-left:3px solid var(--syn-type); }
+.std::before { content:"Industry standard"; display:block; margin:.15rem 0 .35rem; font-family:var(--sans);
+      font-size:.7rem; font-weight:650; letter-spacing:.08em; text-transform:uppercase; color:var(--syn-type); }
+.std > :last-child { margin-bottom:0; }
+.why > :last-child, .watch > :last-child, .tip > :last-child, .drill > :last-child { margin-bottom:0; }
+
+pre.err { border-left:3px solid var(--warn); }
+pre.err::before { content:"Does not compile (intentional)"; display:block; margin-bottom:.55rem;
+      font:650 .68rem/1 var(--sans); letter-spacing:.08em; text-transform:uppercase; color:var(--warn); }
+
+/* end-of-chapter exercises (books) */
+.ex { margin-top:4rem; padding-top:.4rem; border-top:2px solid var(--fg); }
+.ex h2 { margin-top:1.1rem; }
+.ex h3 { font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-top:2rem; }
+.ex h3.project { font-size:1.15rem; letter-spacing:-0.015em; text-transform:none; color:var(--fg);
+                 padding-top:1.4rem; border-top:1px solid var(--line); }
+
+/* table of contents */
+.toc { padding-left:1.7rem; }
+.toc li { margin:.6rem 0; }
+.toc a { text-decoration:none; font-weight:500; }
+.toc .proj { display:block; font-family:var(--sans); color:var(--muted); font-size:.82rem; }
+
+/* hub page */
+.g-page section { padding:1.8rem 0; border-top:1px solid var(--line); }
+.g-page section h2 { margin:0 0 .3rem; font-size:1.25rem; }
+.links { font-family:var(--sans); font-size:.92rem; margin:.4rem 0 .8rem; }
+.links a { text-decoration:none; }
+.links a + a::before { content:"·"; color:var(--muted); margin:0 .55rem; }
+.foot { font-family:var(--sans); color:var(--muted); font-size:.85rem; border-top:1px solid var(--line);
+        padding-top:1.4rem; }
+
+/* Zig project catalog */
+.proj { margin:2.4rem 0; padding-top:1.6rem; border-top:1px solid var(--line); }
+.proj h3 { margin-top:0; }
+.why-dist { margin:1rem 0; padding-left:1.1rem; border-left:3px solid var(--accent); }
+.phases h4, .drill h4 { font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.phases ol { padding-left:1.5rem; }
+.done { color:inherit; }
+
+/* exercise maps */
+.box { margin:1.4rem 0; padding-left:1.1rem; border-left:3px solid var(--line); }
+.opt, .opt-tag { font-family:var(--sans); font-size:.72rem; color:var(--muted); font-weight:500;
+                 vertical-align:middle; }
+.time { white-space:nowrap; }
+.num { color:var(--muted); }
+
+/* ---------- exercise blocks injected into Beej's guide and the Zig reference ---------- */
+section.local-exercises, div.zig-exercises { margin:3.5rem 0 1.5rem; padding-top:.5rem;
+      border-top:2px solid var(--fg); background:none; border-left:0; border-right:0; border-bottom:0;
+      border-radius:0; }
+section.local-exercises h2, div.zig-exercises h3:first-child { border:0; margin-top:1rem; }
+section.local-exercises h3, div.zig-exercises h4 { font-size:.75rem; letter-spacing:.08em;
+      text-transform:uppercase; color:var(--muted); margin-top:1.8rem; }
+section.local-exercises h3 small, div.zig-exercises h4 small { text-transform:none; letter-spacing:0;
+      font-weight:400; }
+section.local-exercises h3#project { font-size:1.15rem; letter-spacing:-0.015em; text-transform:none;
+      color:var(--fg); padding-top:1.3rem; border-top:1px solid var(--line); }
+section.local-exercises dl, div.zig-exercises dl { font-family:var(--sans); font-size:.9rem; }
+section.local-exercises dt, div.zig-exercises dt { font-weight:600; float:left; clear:left; width:8.5em; }
+section.local-exercises dd, div.zig-exercises dd { margin:0 0 .35em 9em; }
+.challenge { margin:1.1rem 0; padding:.1rem 0 .1rem 1.1rem; border-left:3px solid var(--line); background:none; }
+.challenge h4, .challenge h5 { margin:.3rem 0 .15rem; }
+.challenge .cmeta { font-family:var(--sans); font-size:.85rem; color:var(--muted); margin:0 0 .5rem; }
+
+/* ---------- Pandoc-style listings, headings and contents (Beej's pages; the books emit the same markup) ---------- */
+div.sourceCode { background:none; margin:0 0 1.3rem; overflow:visible; }
+pre.sourceCode { background:var(--code-bg); border:1px solid var(--code-line); overflow-x:auto; margin:0; }
+pre > code.sourceCode { white-space:pre; position:relative; }
+pre > code.sourceCode > span { display:inline-block; line-height:1.6; }
+pre > code.sourceCode > span:empty { height:1.2em; }
+code.sourceCode > span[id] { color:inherit; text-decoration:inherit; }   /* line wrappers only */
+pre.numberSource { margin-left:0; padding-left:.6rem; border-left:1px solid var(--code-line); }
+pre.numberSource code { counter-reset:source-line 0; }
+pre.numberSource code > span { position:relative; left:0; counter-increment:source-line; }
+pre.numberSource code > span > a:first-child,
+pre > code.sourceCode > span > a:first-child { text-decoration:none; }
+pre.numberSource code > span > a:first-child::before { content:counter(source-line); position:static;
+      display:inline-block; width:2.4em; margin-right:1.1em; padding:0; text-align:right; border:0;
+      color:var(--muted); opacity:.75; user-select:none; -webkit-user-select:none; text-decoration:none; }
+.header-section-number { margin-right:.35em; color:var(--muted); font-weight:600; }
+h1 .header-section-number { color:inherit; }
+#TOC { font-family:var(--sans); }
+#TOC ul { list-style:none; padding-left:0; }
+#TOC > ul > li { margin:1rem 0 .3rem; }
+#TOC > ul > li > a { font-weight:600; font-size:1.02rem; }
+#TOC ul ul { padding-left:2.1rem; margin:.25rem 0 0; }
+#TOC ul ul li { margin:.15rem 0; font-size:.9rem; }
+#TOC a { text-decoration:none; }
+#TOC a:not(:hover) { color:var(--fg); }
+#TOC .toc-section-number { display:inline-block; min-width:2.1rem; color:var(--muted); }
+#TOC .toc-project a { color:var(--muted); font-style:italic; }
+body.g-page > div[style*="text-align:center"] { font-family:var(--sans); font-size:.9rem; color:var(--muted); }
+body.g-page > div[style*="text-align:center"] a { text-decoration:none; }
+body.g-page > hr { margin:1rem 0 2rem; }
+body.g-page > hr:last-of-type { margin:4rem 0 1rem; }
+header { font-family:var(--sans); }
+.footnotes { font-size:.9rem; }
+
+/* ---------- Zig language reference: keep its sidebar layout ---------- */
+body.g-ref { margin:0; }
+body.g-ref #contents { max-width:46rem; }
+body.g-ref #navigation { font-family:var(--sans); font-size:.85rem; line-height:1.5; background:var(--bg); }
+body.g-ref #navigation a { text-decoration:none; }
+body.g-ref figure { margin:0 0 1.3rem; }
+body.g-ref figure pre { margin:0; border-top-left-radius:0; border-top-right-radius:0; }
+body.g-ref figcaption { font-family:var(--sans); font-size:.75rem; background:var(--code-bg); color:var(--muted);
+      border:1px solid var(--code-line); border-bottom:0; border-radius:8px 8px 0 0; padding:.35rem 1rem; }
+body.g-ref a.hdr { color:var(--muted); text-decoration:none; }
+body.g-ref table, body.g-ref th, body.g-ref td { border:0; border-bottom:1px solid var(--line); }
+body.g-ref pre samp, body.g-ref pre kbd, body.g-ref pre code { background:none; border:0; padding:0; box-shadow:none; }
+h1 code, h2 code, h3 code, h4 code { background:none; padding:0; font-size:.9em; font-weight:600; }
+hr { border:0; border-top:1px solid var(--line); height:0; background:none; }
+
+/* good-practice idioms and step-by-step project builds (all four guides) */
+.practice { margin:1.2rem 0 1.6rem; padding-left:1.1rem; border-left:3px solid var(--syn-type); }
+.practice-rule { font-weight:600; margin-bottom:.5rem; }
+.practice-avoid, .practice-prefer { margin:.4rem 0; }
+.practice-label { display:block; font-family:var(--sans); font-size:.68rem; font-weight:650; letter-spacing:.08em;
+                  text-transform:uppercase; margin-bottom:.2rem; }
+.practice-avoid .practice-label { color:var(--warn); }
+.practice-prefer .practice-label { color:var(--syn-str); }
+.practice-avoid pre { border-left:3px solid var(--warn); }
+.practice-prefer pre { border-left:3px solid var(--syn-str); }
+.practice pre { margin:0; }
+.practice-why { color:var(--soft); font-size:.95rem; margin-top:.5rem; }
+ol.steps > li { margin:.7rem 0; }
+.verify { font-family:var(--sans); font-size:.85rem; color:var(--muted); }

@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>6. Floats, Booleans and Conversions | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="05-integers.html" rel="prev" title="5. Integers and Overflow">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="07-control-flow.html" rel="next" title="7. Control Flow: if, while and for">Next</a></span></div><hr/>
+<h1 data-number="6" id="floats-booleans-and-conversions"><span class="header-section-number">6</span> Floats, Booleans and Conversions</h1>
+<h2 data-number="6.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">6.1</span> What to expect from this chapter</h2>
+<p>This chapter finishes the primitive types. Floating-point numbers work as
+they do in C, because they're the same IEEE 754 hardware underneath, so most
+of what's here is about what <em>doesn't</em> carry over: Zig won't mix floats and
+integers without being told, and its booleans are a real type, not integers in
+disguise. Along the way we'll go through the floating-point facts every
+programmer is eventually bitten by, so that you're bitten here, in a
+chapter, rather than in a bank statement.</p>
+<h2 data-number="6.2" id="the-float-types"><span class="header-section-number">6.2</span> The float types</h2>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Bits</th>
+<th>Decimal digits (about)</th>
+<th>C equivalent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>f16</code></td>
+<td>16</td>
+<td>3</td>
+<td><code>_Float16</code></td>
+</tr>
+<tr>
+<td><code>f32</code></td>
+<td>32</td>
+<td>7</td>
+<td><code>float</code></td>
+</tr>
+<tr>
+<td><code>f64</code></td>
+<td>64</td>
+<td>15–16</td>
+<td><code>double</code></td>
+</tr>
+<tr>
+<td><code>f80</code></td>
+<td>80</td>
+<td>19</td>
+<td><code>long double</code> on x86</td>
+</tr>
+<tr>
+<td><code>f128</code></td>
+<td>128</td>
+<td>34</td>
+<td><code>__float128</code></td>
+</tr>
+<tr>
+<td><code>c_longdouble</code></td>
+<td>varies</td>
+<td></td>
+<td><code>long double</code> (chapter 29)</td>
+</tr>
+</tbody>
+</table>
+<p>Use <code>f64</code> unless you have a reason not to. <code>f32</code> halves the memory, which
+matters for large arrays, graphics and SIMD (chapter 31), but it runs out of
+precision surprisingly early: an <code>f32</code> can't hold 16777217, so
+<code>16777216.0 + 1</code> is still 16777216. <code>f16</code>, <code>f80</code> and <code>f128</code> exist mainly for
+interop and special cases; on most CPUs they're emulated in software and
+slow.</p>
+<h3 data-number="6.2.1" id="float-literals"><span class="header-section-number">6.2.1</span> Float literals</h3>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="mf">1e3</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="n">_000</span><span class="p">.</span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mf">0x1p4</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>1000 1000.5 16</span></code></pre></div>
+<p><code>1e3</code> is scientific notation, underscores work as with integers, and <code>0x1p4</code>
+is a hexadecimal float (1 × 2⁴), handy when you need to write an exact binary
+value. Like integer literals, float literals have their own compile-time type,
+<code>comptime_float</code>, until they meet a real one.</p>
+<h2 data-number="6.3" id="floats-are-approximations"><span class="header-section-number">6.3</span> Floats are approximations</h2>
+<p>This is the fact everything else follows from:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.1</span><span class="p">;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.2</span><span class="p">;</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">a</span><span class="p">;</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">});</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mf">0.3</span><span class="p">});</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>0.30000000000000004</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>false</span></code></pre></div>
+<p>A float stores a number in binary, and most decimal fractions (0.1, 0.2, 0.3)
+have no exact binary form, just as 1/3 has no exact decimal form. Each one is
+stored as the nearest representable value, the errors add up, and <code>0.1 + 0.2</code>
+lands one representable step away from the stored 0.3.</p>
+<p>That isn't Zig's fault or a bug; every language using IEEE floats prints the
+same thing. It has three practical consequences.</p>
+<p><strong>Don't compare floats with <code>==</code></strong> after arithmetic. Compare with a tolerance:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">approxEqAbs</span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mf">0.3</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-9</span><span class="p">)</span><span class="w">                         </span><span class="c1">// |x - 0.3| &lt;= 1e-9</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">approxEqRel</span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mf">0.3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">floatEps</span><span class="p">(</span><span class="kt">f64</span><span class="p">))</span><span class="w">   </span><span class="c1">// relative to their size</span></span></code></pre></div>
+<p>Use the absolute form when you know the scale of the numbers (coordinates in
+metres, say); use the relative form when values can be any size. Chapter 4
+showed the testing versions.</p>
+<p><strong>Errors accumulate.</strong> Adding 0.1 ten times in an <code>f32</code> gives <code>1.0000001</code>.
+Sums of many values (averages over big datasets, physics simulations that run
+for hours) drift. Summing in <code>f64</code>, or summing sorted values from smallest to
+largest, reduces it.</p>
+<p><strong>Money isn't a float.</strong> Never store currency in a float. Store integer cents
+(or the smallest unit), and convert only for display. This chapter's project
+shows why with real numbers.</p>
+<div class="practice">
+<p class="practice-rule">Compare floats with a tolerance, never with <code>==</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">balance</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mf">0.0</span><span class="p">)</span><span class="w"> </span><span class="n">close</span><span class="p">(</span><span class="n">account</span><span class="p">);</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">t</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="n">t</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mf">0.1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// may never stop</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">@abs</span><span class="p">(</span><span class="n">balance</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-9</span><span class="p">)</span><span class="w"> </span><span class="n">close</span><span class="p">(</span><span class="n">account</span><span class="p">);</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="mi">0</span><span class="p">..</span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">i</span><span class="o">|</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@as</span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="nb">@floatFromInt</span><span class="p">(</span><span class="n">i</span><span class="p">))</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">0.1</span><span class="p">;</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>After arithmetic, a float is almost never exactly the value you expected.
+Loop over an integer counter and compute the float from it, so the number of
+iterations is exact even if the values aren't.</p>
+</div>
+<h3 data-number="6.3.1" id="special-values"><span class="header-section-number">6.3.1</span> Special values</h3>
+<p>IEEE floats have infinities and "not a number" (NaN):</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">zero</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">zero</span><span class="p">;</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">inf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">zero</span><span class="p">;</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">nan</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">zero</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">zero</span><span class="p">;</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">inf</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="n">inf</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{} {}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">nan</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">nan</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">isNan</span><span class="p">(</span><span class="n">nan</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>inf -inf</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>false true</span></code></pre></div>
+<p>Note what <em>didn't</em> happen: no panic. Integer division by zero is a bug that
+safe builds catch (chapter 5), but float division by zero is defined by IEEE
+754 to produce an infinity, and Zig follows the standard. NaN is the result of
+meaningless operations (0/0, <code>@sqrt(-1)</code>), and it spreads: any arithmetic with
+a NaN gives NaN, and every comparison with NaN is false, even <code>nan == nan</code>.
+That's why <code>std.math.isNan</code> exists.</p>
+<p><code>std.math.inf(f64)</code> and <code>std.math.nan(f64)</code> give you the special values
+directly, and <code>std.math.isInf</code>, <code>isFinite</code> and <code>isNan</code> test for them.</p>
+<div class="watch">
+<p>A NaN in your data silently poisons every result computed from it, and
+because comparisons with NaN are false, <code>if (x &gt; limit)</code> quietly takes the
+<code>else</code> branch. When a float result looks impossible, check for NaN first,
+and validate floats that come from outside the program with
+<code>std.math.isFinite</code>.</p>
+</div>
+<h3 data-number="6.3.2" id="useful-float-operations"><span class="header-section-number">6.3.2</span> Useful float operations</h3>
+<p>The common operations are builtins, compiled to hardware instructions where
+the CPU has them:</p>
+<table>
+<thead>
+<tr>
+<th>Builtin</th>
+<th>Example</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@sqrt(x)</code></td>
+<td><code>@sqrt(2.0)</code></td>
+<td>1.4142135623730951</td>
+</tr>
+<tr>
+<td><code>@round(x)</code></td>
+<td><code>@round(2.5)</code></td>
+<td>3 (halfway rounds away from zero)</td>
+</tr>
+<tr>
+<td><code>@floor(x)</code></td>
+<td><code>@floor(-2.5)</code></td>
+<td>-3</td>
+</tr>
+<tr>
+<td><code>@ceil(x)</code></td>
+<td><code>@ceil(2.1)</code></td>
+<td>3</td>
+</tr>
+<tr>
+<td><code>@trunc(x)</code></td>
+<td><code>@trunc(-2.7)</code></td>
+<td>-2</td>
+</tr>
+<tr>
+<td><code>@abs(x)</code></td>
+<td><code>@abs(-1.5)</code></td>
+<td>1.5</td>
+</tr>
+<tr>
+<td><code>@mod(x, y)</code>, <code>@rem(x, y)</code></td>
+<td><code>@rem(-5.0, 3.0)</code></td>
+<td>-2</td>
+</tr>
+<tr>
+<td><code>@sin</code>, <code>@cos</code>, <code>@tan</code>, <code>@exp</code>, <code>@log</code>, <code>@log2</code>, <code>@log10</code></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><code>std.math</code> has the rest: <code>pow</code>, <code>atan2</code>, <code>hypot</code>, <code>pi</code>, <code>e</code>, and constants
+like <code>std.math.floatEps(f64)</code> (the gap between 1.0 and the next float) and
+<code>std.math.floatMax(f32)</code>.</p>
+<h2 data-number="6.4" id="converting-between-floats-and-integers"><span class="header-section-number">6.4</span> Converting between floats and integers</h2>
+<p>Here's where Zig differs from C. C converts between integers and floats
+whenever they meet, truncating or rounding without a word. Zig applies the
+same rule it applies to integers: <strong>automatic only if no information can be
+lost.</strong></p>
+<p>An integer converts to a float automatically only when <em>every</em> value of the
+integer type is exactly representable. An <code>f64</code> has 53 bits of precision, so:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">7</span><span class="p">;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="n">u53</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">7</span><span class="p">;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">c</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">7</span><span class="p">;</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w"> </span><span class="c1">// fine: every u32 fits exactly</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="c1">// fine: every u53 fits exactly</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">z</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">;</span><span class="w"> </span><span class="c1">// error: expected type 'f64', found 'u64'</span></span></code></pre></div>
+<p>A <code>u64</code> can hold values like 2⁵³ + 1 that an <code>f64</code> would round, so that
+conversion must be written out. All of these need explicit builtins:</p>
+<table>
+<thead>
+<tr>
+<th>Builtin</th>
+<th>Converts</th>
+<th>If it doesn't fit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@floatFromInt(i)</code></td>
+<td>integer to float</td>
+<td>rounds to the nearest float</td>
+</tr>
+<tr>
+<td><code>@intFromFloat(f)</code></td>
+<td>float to integer, <strong>truncating</strong> toward zero</td>
+<td>panics in safe builds</td>
+</tr>
+<tr>
+<td><code>@floatCast(f)</code></td>
+<td>a larger float type to a smaller one</td>
+<td>rounds; very large values become infinity</td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb12"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">count</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">7</span><span class="p">;</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">count</span><span class="p">;</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">f</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@floatFromInt</span><span class="p">(</span><span class="n">count</span><span class="p">);</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">f</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="p">});</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">rounded_down</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@intFromFloat</span><span class="p">(</span><span class="nb">@as</span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">3.99</span><span class="p">));</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">third</span><span class="o">:</span><span class="w"> </span><span class="kt">f32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@floatCast</span><span class="p">(</span><span class="nb">@as</span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="mf">1.0</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">3.0</span><span class="p">);</span></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">rounded_down</span><span class="p">,</span><span class="w"> </span><span class="n">third</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>3.5</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>-3 0.33333334</span></code></pre></div>
+<p>As with the integer casts, the destination type comes from the result
+location, so these builtins take no type argument.</p>
+<p><code>@intFromFloat</code> truncates. If you want rounding, round first:
+<code>@intFromFloat(@round(x))</code>. And it's checked: converting <code>1e20</code> to an <code>i32</code>
+panics with <code>integer part of floating point value out of bounds</code> in safe
+builds. In C, that conversion is undefined behavior. NaN and infinity are
+also out of bounds.</p>
+<p>Widening a float (<code>f32</code> to <code>f64</code>) is automatic, because it's exact.
+Narrowing (<code>f64</code> to <code>f32</code>) needs <code>@floatCast</code>.</p>
+<div class="practice">
+<p class="practice-rule">Convert once, at a clear boundary.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">avg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@as</span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="nb">@floatFromInt</span><span class="p">(</span><span class="n">total</span><span class="p">))</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nb">@as</span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="nb">@floatFromInt</span><span class="p">(</span><span class="n">count</span><span class="p">));</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// ... and the same pair of casts three more times below</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">total_f</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@floatFromInt</span><span class="p">(</span><span class="n">total</span><span class="p">);</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">count_f</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@floatFromInt</span><span class="p">(</span><span class="n">count</span><span class="p">);</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">avg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">total_f</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">count_f</span><span class="p">;</span></span></code></pre></div></div>
+<p>Casts in Zig are deliberately visible. If the same expression needs several,
+pull the conversions out into named constants. The arithmetic becomes
+readable, and the names say which values are now approximate.</p>
+</div>
+<h2 data-number="6.5" id="formatting-floats"><span class="header-section-number">6.5</span> Formatting floats</h2>
+<div class="sourceCode" id="cb13"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">x</span><span class="p">});</span><span class="w">      </span><span class="c1">// shortest form that reads back exactly</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d:.2}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">x</span><span class="p">});</span><span class="w">   </span><span class="c1">// two decimal places</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{e}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">x</span><span class="p">});</span><span class="w">      </span><span class="c1">// scientific: 1.2345e3</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d:&gt;10.3}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">x</span><span class="p">});</span><span class="w">  </span><span class="c1">// width 10, right-aligned, 3 places</span></span></code></pre></div>
+<p>The plain <code>{d}</code> prints the <em>shortest</em> decimal that converts back to the same
+float, which is why <code>0.1 + 0.2</code> shows its trailing <code>...04</code> while <code>0.1</code> shows
+as <code>0.1</code>. With a precision (<code>{d:.2}</code>), the value is rounded for display.</p>
+<p>Parsing goes through <code>std.fmt.parseFloat(f64, text)</code>, which accepts the same
+forms as literals plus <code>inf</code> and <code>nan</code>, and returns <code>error.InvalidCharacter</code>
+for anything else.</p>
+<h2 data-number="6.6" id="booleans"><span class="header-section-number">6.6</span> Booleans</h2>
+<p><code>bool</code> has two values, <code>true</code> and <code>false</code>. That's not new. What's new is
+that it's <strong>not an integer</strong>, and nothing converts to it automatically:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>error: expected type 'bool', found 'u32'</span></code></pre></div>
+<p>Every condition must be a <code>bool</code>. You write <code>if (x != 0)</code>, <code>if (ptr != null)</code>,
+<code>if (len &gt; 0)</code>, and the code says what you're testing. C's <code>if (x)</code>, which
+means "not zero" for an int, "not NULL" for a pointer, and is a bug for a
+<code>float</code>, has no equivalent.</p>
+<p>The operators are words:</p>
+<table>
+<thead>
+<tr>
+<th>Operator</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>and</code></td>
+<td>logical AND (short-circuits)</td>
+</tr>
+<tr>
+<td><code>or</code></td>
+<td>logical OR (short-circuits)</td>
+</tr>
+<tr>
+<td><code>!</code></td>
+<td>NOT</td>
+</tr>
+</tbody>
+</table>
+<p><code>and</code> and <code>or</code> are keywords because they're control flow: <code>a and b</code> doesn't
+evaluate <code>b</code> if <code>a</code> is false. Zig keeps symbols for operations that always
+evaluate both sides. Try C's spelling and the compiler explains:</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>error: ambiguous use of '&amp;&amp;'; use 'and' for logical AND, or change whitespace to ' &amp; &amp;' for bitwise AND</span></code></pre></div>
+<p>Going the other way, <code>@intFromBool(b)</code> gives 1 or 0, for the rare times you
+need to count trues or index with a bool. A <code>bool</code> takes one byte of memory
+(<code>@sizeOf(bool)</code> is 1); in a packed struct (chapter 20) it takes one bit.</p>
+<div class="practice">
+<p class="practice-rule">Write the comparison out; give booleans names that read as questions.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb5"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">flag</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">done</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">has_header</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">done</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>A bool that reads as a yes/no question (<code>is_empty</code>, <code>has_header</code>,
+<code>should_retry</code>) makes conditions read as sentences. Don't compare a bool with
+<code>true</code> or <code>false</code>, and don't stack negations.</p>
+</div>
+<h2 data-number="6.7" id="conversion-summary"><span class="header-section-number">6.7</span> Conversion summary</h2>
+<p>You now know every numeric conversion Zig has. They follow one rule: if it's
+lossless it happens automatically; if not, you name what happens.</p>
+<table>
+<thead>
+<tr>
+<th>From → To</th>
+<th>Automatic when</th>
+<th>Otherwise</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>int → wider int</td>
+<td>always</td>
+<td>—</td>
+</tr>
+<tr>
+<td>int → narrower int</td>
+<td>the compile-time value fits</td>
+<td><code>@intCast</code> (checked), <code>@truncate</code>, <code>std.math.cast</code></td>
+</tr>
+<tr>
+<td>signed ↔ unsigned, same width</td>
+<td>never</td>
+<td><code>@bitCast</code> (same bits), <code>@intCast</code> (same value)</td>
+</tr>
+<tr>
+<td>int → float</td>
+<td>every value is exact</td>
+<td><code>@floatFromInt</code></td>
+</tr>
+<tr>
+<td>float → int</td>
+<td>never</td>
+<td><code>@intFromFloat</code> (truncates, checked)</td>
+</tr>
+<tr>
+<td>float → wider float</td>
+<td>always</td>
+<td>—</td>
+</tr>
+<tr>
+<td>float → narrower float</td>
+<td>never</td>
+<td><code>@floatCast</code></td>
+</tr>
+<tr>
+<td>bool → int</td>
+<td>never</td>
+<td><code>@intFromBool</code></td>
+</tr>
+<tr>
+<td>int → bool</td>
+<td>never</td>
+<td>write a comparison</td>
+</tr>
+</tbody>
+</table>
+<div class="std">
+<p>Reviewers flag three float habits: <code>==</code> on computed floats, money in floats,
+and <code>@intFromFloat</code> on values that haven't been range-checked (input data can
+hold NaN or 1e300). In numeric code, the convention is to state the tolerance
+of every approximate comparison with a named constant, so a reader knows
+whether <code>1e-9</code> was chosen or guessed.</p>
+</div>
+<h2 data-number="6.8" id="summary"><span class="header-section-number">6.8</span> Summary</h2>
+<ul>
+<li><code>f32</code> and <code>f64</code> are C's <code>float</code> and <code>double</code>; prefer <code>f64</code>.</li>
+<li>Floats approximate. Compare with <code>std.math.approxEqAbs</code> or <code>approxEqRel</code>,
+  never <code>==</code>, and never store money in them.</li>
+<li>Float division by zero gives infinity, 0/0 gives NaN, and NaN compares
+  unequal to everything, including itself.</li>
+<li>Integers convert to floats automatically only when the float can hold every
+  value exactly; otherwise use <code>@floatFromInt</code>. <code>@intFromFloat</code> truncates and
+  is checked. <code>@floatCast</code> narrows.</li>
+<li><code>bool</code> isn't an integer. Conditions must be <code>bool</code>; the logical operators
+  are <code>and</code>, <code>or</code> and <code>!</code>.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Print <code>0.1 + 0.2</code> with <code>{d}</code>, <code>{d:.2}</code> and <code>{e}</code>, using <code>f64</code> variables.</li>
+<li>Add <code>0.1</code> to an <code>f32</code> ten times in a loop and print the result. Do the same with <code>f64</code>.</li>
+<li>Print <code>16777216.0 + 1</code> as <code>f32</code> and as <code>f64</code>.</li>
+<li>Assign a <code>u64</code> variable to an <code>f64</code> and read the error. Try a <code>u32</code>.</li>
+<li>Convert <code>-2.7</code> to an <code>i32</code> with <code>@intFromFloat</code>, then with <code>@intFromFloat(@round(...))</code>.</li>
+<li>Write <code>if (1) {}</code> and <code>if (a &amp;&amp; b) {}</code> and read both errors.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first, with <code>expectApproxEqAbs</code> where floats are involved.</p>
+<ol>
+<li><code>celsiusToFahrenheit</code> and back. Test the freezing and boiling points and −40 (where the scales meet), and print a table from −40 to 100 in steps of 10 with <code>{d:&gt;8.1}</code>. Loop over an integer.</li>
+<li><code>quadratic(a, b, c: f64)</code>, returning the two real roots as a tuple (destructure it in the test). Decide what to return when there are no real roots; you'll do it properly with optionals in chapter 14, so for now return NaNs and test with <code>std.math.isNan</code>.</li>
+<li>Compute <code>1/1 + 1/2 + ... + 1/n</code> for <code>n = 1 000 000</code> in <code>f32</code>, summing forwards and then backwards. Print both and explain why they differ.</li>
+<li>Print the bits of <code>1.0</code>, <code>-1.0</code>, <code>0.5</code> and <code>0.1</code> as an <code>f32</code> with <code>@bitCast</code> to <code>u32</code> and <code>{b:0&gt;32}</code>. Label the sign, exponent and fraction fields.</li>
+<li><code>roundToCents(x: f64) i64</code>, returning the nearest whole number of cents. Test <code>0.005</code>, <code>1.005</code> and <code>2.675</code> and explain the surprising results.</li>
+</ol>
+<h3 class="project">Project: amort, a loan calculator</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> Zig ladder step 1; the "money is not a float" lesson, measured instead of asserted.</li>
+<li><strong>Teaches:</strong> <code>f64</code> arithmetic and formatting, <code>@floatFromInt</code> and <code>@intFromFloat</code> at a boundary, rounding, integer cents, comparing two implementations.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>amort 250000 4.5 30</code> prints the monthly payment for a loan of 250 000 at 4.5% a year over 30 years, and a yearly summary table: year, interest paid, principal paid, remaining balance.</li>
+<li>Two implementations of the schedule: one in <code>f64</code> throughout, one in <code>i64</code> cents that rounds each month's interest to the nearest cent.</li>
+<li>Prints how far apart the two final balances are, and which one a bank would accept.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=amort KIND=zig</code> and a README with the spec and your time estimate. <br/><span class="verify">Check: <code>make run PROJECT=amort</code> runs the template.</span></li>
+<li>Write <code>monthlyPayment(principal: f64, annual_rate: f64, years: u32) f64</code> with the standard formula <code>P·r / (1 − (1 + r)^−n)</code>, where <code>r</code> is the monthly rate and <code>n</code> the number of months (<code>std.math.pow(f64, ...)</code>). <br/><span class="verify">Check: a test that 250 000 at 4.5% over 30 years gives 1266.71 to within 0.005.</span></li>
+<li>Write the <code>f64</code> schedule: loop over the months as an integer, compute interest, principal and new balance each month, and print one line per year with <code>{d:&gt;12.2}</code>. <br/><span class="verify">Check: the final balance is within a few cents of zero.</span></li>
+<li>Write the cents version, with the balance as <code>i64</code> cents and each month's interest computed in <code>f64</code>, then rounded to whole cents with <code>@intFromFloat(@round(...))</code>. <br/><span class="verify">Check: a test that the first month's interest is exactly 93750 cents.</span></li>
+<li>The final month must pay off the balance exactly; make the last payment the remaining balance plus interest. <br/><span class="verify">Check: the cents version ends at exactly 0.</span></li>
+<li>Print both final balances and their difference. <br/><span class="verify">Check: you can explain in the README where the <code>f64</code> version's leftover fraction of a cent came from.</span></li>
+<li>Read the three numbers from the arguments with <code>std.fmt.parseFloat</code> and <code>std.fmt.parseInt</code>, and reject a zero term, negative values, NaN and infinity with a message. <br/><span class="verify">Check: <code>amort 1000 nan 5</code> prints an error, and <code>echo $?</code> is non-zero.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Handle a 0% rate without dividing by zero (the formula breaks; find out how first).</li>
+<li>Add an extra-payment option and print how many months it saves.</li>
+<li>Run 30-year schedules for every rate from 1% to 10% in steps of 0.01%, and find the largest difference between the two versions.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> both versions agree to the cent on the monthly payment, the cents version ends at exactly zero, bad input gives messages instead of panics, and the README explains the difference you measured.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="05-integers.html" rel="prev" title="5. Integers and Overflow">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="07-control-flow.html" rel="next" title="7. Control Flow: if, while and for">Next</a></span></div>
+</body></html>

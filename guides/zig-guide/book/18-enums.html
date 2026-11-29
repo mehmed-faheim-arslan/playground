@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>18. Enums | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="17-defer.html" rel="prev" title="17. defer and errdefer">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="19-unions.html" rel="next" title="19. Unions">Next</a></span></div><hr/>
+<h1 data-number="18" id="enums"><span class="header-section-number">18</span> Enums</h1>
+<h2 data-number="18.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">18.1</span> What to expect from this chapter</h2>
+<p>An enum is a type with a fixed list of named values. C has them, but a C enum
+is a thin coat of paint over <code>int</code>: any integer converts to it, it converts to
+any integer, its names leak into the surrounding scope, and nothing checks that
+a <code>switch</code> covers them all. Zig's enums are real types. They convert to and
+from integers only when you ask, they can have methods, their names live
+inside the type, and every <code>switch</code> over one must handle every value.</p>
+<p>You met enums briefly in chapter 8. This chapter covers them fully, along with
+the standard library's enum-indexed arrays and sets, and enums whose integer
+values are fixed by a file format or protocol.</p>
+<h2 data-number="18.2" id="declaring-and-using-enums"><span class="header-section-number">18.2</span> Declaring and using enums</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Suit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">clubs</span><span class="p">,</span><span class="w"> </span><span class="n">diamonds</span><span class="p">,</span><span class="w"> </span><span class="n">hearts</span><span class="p">,</span><span class="w"> </span><span class="n">spades</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Suit</span><span class="p">.</span><span class="n">hearts</span><span class="p">;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="n">Suit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">spades</span><span class="p">;</span><span class="w"> </span><span class="c1">// enum literal; the type comes from the annotation</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{t} and {t}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">a</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="p">.</span><span class="n">hearts</span><span class="p">});</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>hearts and spades</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>true</span></code></pre></div>
+<ul>
+<li><code>enum { ... }</code> lists the values, called <strong>fields</strong> or <strong>tags</strong>. Like struct
+  types, the enum type is a value stored in a <code>const</code>.</li>
+<li><code>Suit.hearts</code> names a value through its type. In C, <code>HEARTS</code> would be a
+  global name; in Zig, the names belong to <code>Suit</code>, so two enums can both have a
+  <code>.red</code> without clashing.</li>
+<li><code>.spades</code> is an <strong>enum literal</strong>: a bare name whose enum type comes from the
+  result location. That's the same rule as <code>.{ ... }</code> struct literals and decl
+  literals (chapter 13), and it's how you'll write enum values almost
+  everywhere: <code>if (suit == .hearts)</code>, <code>setSuit(.clubs)</code>, <code>switch</code> prongs.</li>
+<li><code>{t}</code> prints the tag's name. <code>@tagName(x)</code> gives the name as a string.</li>
+<li>Enums compare with <code>==</code> and <code>!=</code>. (Unlike structs, an enum value is a single
+  integer underneath, so equality is one operation.)</li>
+</ul>
+<p>Misspell a name and you get a compile error naming the enum:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>error: enum 'Suit' has no member named 'heart'</span></code></pre></div>
+<h2 data-number="18.3" id="exhaustive-switches-again"><span class="header-section-number">18.3</span> Exhaustive switches, again</h2>
+<p>The most important property of enums is the one from chapter 8: a <code>switch</code>
+over an enum must handle every tag.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">color</span><span class="p">(</span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="n">Suit</span><span class="p">)</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">diamonds</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">hearts</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="s">"red"</span><span class="p">,</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">clubs</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">spades</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="s">"black"</span><span class="p">,</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">};</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Add a fifth suit and <code>color</code> stops compiling. That's what makes enums the right
+type for any value with a fixed set of possibilities: states of a state
+machine, token kinds, commands, modes, directions. Without an <code>else</code> prong,
+the compiler tracks every place that needs updating when the set changes.</p>
+<h2 data-number="18.4" id="methods-and-declarations"><span class="header-section-number">18.4</span> Methods and declarations</h2>
+<p>Enums can contain functions and constants, just like structs:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Direction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">north</span><span class="p">,</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">east</span><span class="p">,</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">south</span><span class="p">,</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">west</span><span class="p">,</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">turnRight</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="n">Direction</span><span class="p">)</span><span class="w"> </span><span class="n">Direction</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">north</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">.</span><span class="n">east</span><span class="p">,</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">east</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">.</span><span class="n">south</span><span class="p">,</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">south</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">.</span><span class="n">west</span><span class="p">,</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">west</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">.</span><span class="n">north</span><span class="p">,</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">};</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">opposite</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="n">Direction</span><span class="p">)</span><span class="w"> </span><span class="n">Direction</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">turnRight</span><span class="p">().</span><span class="n">turnRight</span><span class="p">();</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">pub</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">all</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="n">Direction</span><span class="p">{</span><span class="w"> </span><span class="p">.</span><span class="n">north</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">east</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">south</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">west</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">facing</span><span class="o">:</span><span class="w"> </span><span class="n">Direction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">north</span><span class="p">;</span></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">facing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">facing</span><span class="p">.</span><span class="n">turnRight</span><span class="p">();</span></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{t}, opposite {t}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">facing</span><span class="p">,</span><span class="w"> </span><span class="n">facing</span><span class="p">.</span><span class="n">opposite</span><span class="p">()</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">Direction</span><span class="p">.</span><span class="n">all</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">d</span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{t} "</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">d</span><span class="p">});</span></span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>east, opposite west</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>north east south west</span></code></pre></div>
+<p>Putting behavior on the enum keeps everything about directions in one place,
+and callers write <code>facing.turnRight()</code>, which reads well.</p>
+<div class="practice">
+<p class="practice-rule">Use an enum, not a <code>bool</code> or an integer, for a choice with names.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">draw</span><span class="p">(</span><span class="n">shape</span><span class="o">:</span><span class="w"> </span><span class="n">Shape</span><span class="p">,</span><span class="w"> </span><span class="n">filled</span><span class="o">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="n">dashed</span><span class="o">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="n">draw</span><span class="p">(</span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span><span class="w">            </span><span class="c1">// which is which?</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">MODE_READ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">MODE_WRITE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Fill</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">outline</span><span class="p">,</span><span class="w"> </span><span class="n">solid</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">solid</span><span class="p">,</span><span class="w"> </span><span class="n">dashed</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">draw</span><span class="p">(</span><span class="n">shape</span><span class="o">:</span><span class="w"> </span><span class="n">Shape</span><span class="p">,</span><span class="w"> </span><span class="n">fill</span><span class="o">:</span><span class="w"> </span><span class="n">Fill</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="o">:</span><span class="w"> </span><span class="n">Line</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="n">draw</span><span class="p">(</span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">solid</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">solid</span><span class="p">);</span></span></code></pre></div></div>
+<p>Enum literals make call sites self-describing, the compiler rejects values that
+don't exist, and adding a third option later (<code>.dotted</code>) is a compile-checked
+change instead of a silent <code>bool</code> that can't hold it.</p>
+</div>
+<h2 data-number="18.5" id="enums-and-integers"><span class="header-section-number">18.5</span> Enums and integers</h2>
+<p>Every enum is stored as an integer, its <strong>tag type</strong>. By default the compiler
+picks the smallest unsigned integer that fits (<code>Suit</code> is a <code>u2</code>) and numbers
+the tags 0, 1, 2, ... in order. Conversion is explicit both ways:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@intFromEnum</span><span class="p">(</span><span class="n">Suit</span><span class="p">.</span><span class="n">hearts</span><span class="p">);</span><span class="w">      </span><span class="c1">// 2</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="n">Suit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@enumFromInt</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span><span class="w">          </span><span class="c1">// .hearts</span></span></code></pre></div>
+<p>There's no automatic conversion (<code>expected type 'u8', found 'Suit'</code>), so an
+enum can't be mixed up with a plain number by accident.</p>
+<p><code>@enumFromInt</code> is checked. In safe builds, an integer that isn't one of the
+tags panics:</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>panic: invalid enum value</span></code></pre></div>
+<p>For integers that come from input, use <code>std.enums.fromInt</code>, which returns
+<code>null</code> instead:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">op</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">enums</span><span class="p">.</span><span class="n">fromInt</span><span class="p">(</span><span class="n">Opcode</span><span class="p">,</span><span class="w"> </span><span class="n">byte</span><span class="p">)</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">UnknownOpcode</span><span class="p">;</span></span></code></pre></div>
+<h3 data-number="18.5.1" id="choosing-the-tag-type-and-values"><span class="header-section-number">18.5.1</span> Choosing the tag type and values</h3>
+<p>When the numbers matter, because they're defined by a file format, a protocol
+or a CPU's instruction set, give the enum an explicit tag type and values:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Opcode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">enum</span><span class="p">(</span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">nop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">load</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x10</span><span class="p">,</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x11</span><span class="p">,</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">jump</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x20</span><span class="p">,</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">halt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0xff</span><span class="p">,</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">op</span><span class="o">:</span><span class="w"> </span><span class="n">Opcode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@enumFromInt</span><span class="p">(</span><span class="mh">0x11</span><span class="p">);</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{t} = 0x{x:0&gt;2}, {d} byte</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">op</span><span class="p">,</span><span class="w"> </span><span class="nb">@intFromEnum</span><span class="p">(</span><span class="n">op</span><span class="p">),</span><span class="w"> </span><span class="nb">@sizeOf</span><span class="p">(</span><span class="n">Opcode</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>store = 0x11, 1 byte</span></code></pre></div>
+<p><code>enum(u8)</code> stores the enum as a <code>u8</code>, and each tag gets the number you give it.
+Tags without a number continue from the previous one, as in C. Now
+<code>@intFromEnum</code> and <code>@enumFromInt</code> translate between the format's numbers and
+names, and the rest of the program works with names.</p>
+<h3 data-number="18.5.2" id="non-exhaustive-enums"><span class="header-section-number">18.5.2</span> Non-exhaustive enums</h3>
+<p>Sometimes you know <em>some</em> of the values but must accept others: a network
+protocol's status codes, where a newer server might send codes your program
+doesn't know yet. End the list with <code>_</code>:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">enum</span><span class="p">(</span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">not_found</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">server_error</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="p">,</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">codes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">u8</span><span class="p">{</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">codes</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">code</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">const</span><span class="w"> </span><span class="n">status</span><span class="o">:</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@enumFromInt</span><span class="p">(</span><span class="n">code</span><span class="p">);</span><span class="w"> </span><span class="c1">// any u8 is valid now</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">ok</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"ok</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{}),</span></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">not_found</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"not found</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{}),</span></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">server_error</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"server error</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{}),</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"unknown status {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="nb">@intFromEnum</span><span class="p">(</span><span class="n">status</span><span class="p">)}),</span></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>ok</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>not found</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>unknown status 9</span></code></pre></div>
+<p>A non-exhaustive enum accepts every value of its tag type, so <code>@enumFromInt</code>
+can't fail. A switch over it must still list every <em>named</em> tag, and then
+handles the unnamed ones with <code>_ =&gt;</code> (or <code>else</code>, which would also cover named
+tags you didn't list, and so loses the exhaustiveness check).</p>
+<h2 data-number="18.6" id="enum-indexed-collections"><span class="header-section-number">18.6</span> Enum-indexed collections</h2>
+<p>When you have a value for each tag (a count per suit, a key binding per
+command, a colour per state), use an array indexed by the enum, from
+<code>std.enums</code>:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Suit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">clubs</span><span class="p">,</span><span class="w"> </span><span class="n">diamonds</span><span class="p">,</span><span class="w"> </span><span class="n">hearts</span><span class="p">,</span><span class="w"> </span><span class="n">spades</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">counts</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">EnumArray</span><span class="p">(</span><span class="n">Suit</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">initFill</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">hand</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="n">Suit</span><span class="p">{</span><span class="w"> </span><span class="p">.</span><span class="n">hearts</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">spades</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">hearts</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">clubs</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">hearts</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">hand</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">s</span><span class="o">|</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">getPtr</span><span class="p">(</span><span class="n">s</span><span class="p">).</span><span class="o">*</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="p">.</span><span class="n">enums</span><span class="p">.</span><span class="n">values</span><span class="p">(</span><span class="n">Suit</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">s</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{t}: {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">seen</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">EnumSet</span><span class="p">(</span><span class="n">Suit</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">empty</span><span class="p">;</span></span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">hand</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">s</span><span class="o">|</span><span class="w"> </span><span class="n">seen</span><span class="p">.</span><span class="n">insert</span><span class="p">(</span><span class="n">s</span><span class="p">);</span></span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} suits seen, diamonds? {}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">seen</span><span class="p">.</span><span class="n">count</span><span class="p">(),</span><span class="w"> </span><span class="n">seen</span><span class="p">.</span><span class="n">contains</span><span class="p">(.</span><span class="n">diamonds</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>clubs: 1</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>diamonds: 0</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>hearts: 3</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>spades: 1</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>3 suits seen, diamonds? false</span></code></pre></div>
+<p>The types:</p>
+<ul>
+<li><code>std.EnumArray(Suit, u32)</code> holds one <code>u32</code> per suit, stored as a plain
+  <code>[4]u32</code> with no hashing. <code>get</code>, <code>set</code> and <code>getPtr</code> take a tag.</li>
+<li><code>std.EnumSet(Suit)</code> is a set of suits, stored as 4 bits. <code>insert</code>,
+  <code>remove</code>, <code>contains</code>, <code>count</code>, and set operations like <code>unionWith</code>.</li>
+<li><code>std.EnumMap(Suit, V)</code> is like <code>EnumArray</code> but each entry may be absent.</li>
+<li><code>std.enums.values(Suit)</code> is an array of every tag, in declaration order, for
+  looping.</li>
+</ul>
+<p>They're as fast as hand-written arrays and can't be indexed by the wrong
+number. Use them instead of <code>[4]u32</code> plus <code>@intFromEnum</code> everywhere.</p>
+<div class="practice">
+<p class="practice-rule">Index by the enum, not by its integer.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">counts</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4</span><span class="p">]</span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@splat</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="n">counts</span><span class="p">[</span><span class="nb">@intFromEnum</span><span class="p">(</span><span class="n">suit</span><span class="p">)]</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">counts</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">EnumArray</span><span class="p">(</span><span class="n">Suit</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">initFill</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="n">counts</span><span class="p">.</span><span class="n">getPtr</span><span class="p">(</span><span class="n">suit</span><span class="p">).</span><span class="o">*</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span></code></pre></div></div>
+<p>The array's size follows the enum automatically when tags are added, and
+nothing else can index it. <code>@intFromEnum</code> belongs at boundaries, where the
+numbers mean something outside the program.</p>
+</div>
+<h2 data-number="18.7" id="turning-strings-into-enums"><span class="header-section-number">18.7</span> Turning strings into enums</h2>
+<p>Chapter 8 showed <code>std.meta.stringToEnum</code>, which turns a string into a tag (or
+<code>null</code>). It's the standard way to parse command words, option values and
+configuration keys:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">meta</span><span class="p">.</span><span class="n">stringToEnum</span><span class="p">(</span><span class="n">Mode</span><span class="p">,</span><span class="w"> </span><span class="n">arg</span><span class="p">)</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">UnknownMode</span><span class="p">;</span></span></code></pre></div>
+<p>Combined with <code>@tagName</code> for printing, it means an enum's tag names can double
+as its text format. That's convenient, but it ties your file format to your
+source code's identifiers. For anything users will see or store, consider
+whether renaming a tag in the code should change the format. If not, map
+strings to tags with an explicit table (<code>std.StaticStringMap</code>, chapter 8).</p>
+<div class="std">
+<p>Enum tags are <code>snake_case</code> (they're values). Enums with meaningful integers
+(file formats, protocols, hardware) get an explicit tag type, values for every
+tag, and usually <code>_</code> if the other side may send values you don't know.
+Everything else uses the default numbering and never mentions integers.
+Collections keyed by an enum use <code>EnumArray</code>, <code>EnumSet</code> or <code>EnumMap</code>.</p>
+</div>
+<h2 data-number="18.8" id="summary"><span class="header-section-number">18.8</span> Summary</h2>
+<ul>
+<li><code>const E = enum { a, b, c };</code>; values are <code>E.a</code> or <code>.a</code> with a known type.</li>
+<li>Enums compare with <code>==</code>, print with <code>{t}</code> or <code>@tagName</code>, and switches over them
+  must be exhaustive.</li>
+<li>Enums can have methods and declarations.</li>
+<li>Conversion to and from integers is explicit: <code>@intFromEnum</code>,
+  <code>@enumFromInt</code> (checked; panics on an unknown value), <code>std.enums.fromInt</code>
+  (returns <code>null</code>).</li>
+<li><code>enum(u8) { x = 0x10, ... }</code> fixes the tag type and values; <code>_</code> makes an enum
+  non-exhaustive.</li>
+<li><code>std.EnumArray</code>, <code>std.EnumSet</code> and <code>std.EnumMap</code> are collections indexed by an
+  enum; <code>std.enums.values</code> lists the tags.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Misspell an enum literal and read the error.</li>
+<li>Assign an enum value to a <code>u8</code> without a builtin and read the error.</li>
+<li>Call <code>@enumFromInt</code> with an invalid runtime value and read the panic; then use <code>std.enums.fromInt</code>.</li>
+<li>Print <code>@sizeOf</code> of an enum with 2, 3, 200 and 300 tags.</li>
+<li>Add a tag to an enum used in an exhaustive switch and read the error listing the unhandled tag.</li>
+<li>Write a non-exhaustive <code>enum(u8)</code> and switch over it with <code>_ =&gt;</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>Weekday</code> with methods <code>next</code>, <code>isWeekend</code> and <code>fromIndex(i: u3) ?Weekday</code>. Test that <code>.sunday.next()</code> is <code>.monday</code>.</li>
+<li>A traffic-light state machine: <code>Light</code> with <code>next(self) Light</code> and <code>duration(self) u32</code> (seconds). Simulate 2 minutes and count how long each light was on, with an <code>EnumArray</code>.</li>
+<li><code>parseLogLevel(s: []const u8) !Level</code> accepting any case (<code>"WARN"</code>, <code>"warn"</code>). Lower-case into a buffer first, then use <code>stringToEnum</code>.</li>
+<li>A rock–paper–scissors judge: <code>Move</code> with <code>beats(self, other) bool</code>, and <code>Outcome</code> with <code>.win</code>, <code>.lose</code>, <code>.draw</code>. Test all nine combinations with a table.</li>
+<li>Rewrite chapter 16's <code>Token.Tag</code> handling so that <code>@tagName</code> produces messages like <code>expected r_paren, found plus</code>.</li>
+</ol>
+<h3 class="project">Project: poker, a hand evaluator</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> Zig ladder step 6 (Enums and unions → games); the core of a card game, and a good exercise in modelling with types.</li>
+<li><strong>Teaches:</strong> enums for suits, ranks and hand categories, methods on enums, <code>EnumArray</code> and <code>EnumSet</code>, exhaustive switches, ordering by tag value.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>Suit</code> and <code>Rank</code> enums (<code>Rank</code> from <code>.two</code> to <code>.ace</code>, in order so <code>@intFromEnum</code> gives the strength), and <code>Card = struct { rank: Rank, suit: Suit }</code> with a <code>format</code> method printing <code>A♠</code>.</li>
+<li><code>parseCard("Ah") !Card</code> and <code>parseHand("Ah Kh Qh Jh Th") ![5]Card</code>.</li>
+<li><code>Category</code> enum from <code>.high_card</code> to <code>.straight_flush</code>, and <code>evaluate(hand) Category</code>.</li>
+<li><code>compare(a, b) std.math.Order</code> that also breaks ties within a category (two pairs of kings: compare the other pair, then the kicker).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=poker KIND=zig</code> and a README with the spec, the categories in order, and your time estimate. <br/><span class="verify">Check: the README lists all nine categories.</span></li>
+<li>Write <code>Suit</code>, <code>Rank</code> and <code>Card</code>, and <code>parseCard</code> using a <code>switch</code> on each character. <br/><span class="verify">Check: tests for <code>"Ah"</code>, <code>"Td"</code>, <code>"2c"</code>, and errors for <code>"1h"</code> and <code>"Ax"</code>.</span></li>
+<li>Count ranks with <code>std.EnumArray(Rank, u8)</code> and suits with <code>std.EnumArray(Suit, u8)</code>. <br/><span class="verify">Check: a test that <code>"Ah Ad Kc Kd 2s"</code> counts two aces and two kings.</span></li>
+<li>Write <code>isFlush</code> and <code>isStraight</code>, remembering that <code>A 2 3 4 5</code> is a straight (the "wheel"). <br/><span class="verify">Check: tests for a normal straight, the wheel, and <code>Q K A 2 3</code> (not a straight).</span></li>
+<li>Write <code>evaluate</code>, using the rank counts to find pairs, trips and quads. <br/><span class="verify">Check: one test per category, nine in total.</span></li>
+<li>Write <code>compare</code>, first by category (<code>@intFromEnum</code>), then by the ranks that matter, in order. <br/><span class="verify">Check: tests that a pair of aces beats a pair of kings, that two pairs compare the high pair first, and that identical hands in different suits are <code>.eq</code>.</span></li>
+<li>Write a <code>main</code> that deals random hands from a shuffled 52-card deck (<code>std.Random</code> <code>shuffle</code>) and prints each hand and its category. <br/><span class="verify">Check: dealing 100 000 hands gives frequencies close to the published ones (a pair about 42%, a flush about 0.2%).</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Best five-card hand from seven cards (Texas hold'em), by trying all 21 combinations.</li>
+<li>A two-player game against a simple strategy, with betting.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every category has a test, tie-breaking is tested within each category, the frequency check is in the README, and there's no <code>else</code> prong in any switch over <code>Suit</code>, <code>Rank</code> or <code>Category</code>.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="17-defer.html" rel="prev" title="17. defer and errdefer">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="19-unions.html" rel="next" title="19. Unions">Next</a></span></div>
+</body></html>

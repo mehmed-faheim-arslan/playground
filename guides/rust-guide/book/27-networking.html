@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>27. Networking | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="26-cli-tools.html" rel="prev" title="26. Command-Line Tools">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="28-macros.html" rel="next" title="28. Macros">Next</a></span></div><hr/>
+<h1 data-number="27" id="networking"><span class="header-section-number">27</span> Networking</h1>
+<h2 data-number="27.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">27.1</span> What to expect from this chapter</h2>
+<p><code>std::net</code> gives Rust programs TCP and UDP sockets with the same <code>Read</code>/<code>Write</code>
+traits as files (chapter 25), so everything you know about buffered I/O applies to
+connections. This chapter writes a TCP server and client, handles several clients
+with threads, covers the details that make network code robust (framing,
+timeouts, partial reads, errors), and points to the ecosystem for HTTP and async.
+The project is a key-value server, the core of roadmap #16 (Redis-lite).</p>
+<h2 data-number="27.2" id="a-server-and-a-client"><span class="header-section-number">27.2</span> A server and a client</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">io</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">BufRead</span><span class="p">,</span><span class="w"> </span><span class="n">BufReader</span><span class="p">,</span><span class="w"> </span><span class="n">Write</span><span class="p">};</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">net</span><span class="p">::{</span><span class="n">TcpListener</span><span class="p">,</span><span class="w"> </span><span class="n">TcpStream</span><span class="p">};</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">thread</span><span class="p">;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span><span class="n">stream</span><span class="p">:</span><span class="w"> </span><span class="nc">TcpStream</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">peer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stream</span><span class="p">.</span><span class="n">peer_addr</span><span class="p">()</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">writer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stream</span><span class="p">.</span><span class="n">try_clone</span><span class="p">()</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">BufReader</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">stream</span><span class="p">).</span><span class="n">lines</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">line</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">writeln!</span><span class="p">(</span><span class="n">writer</span><span class="p">,</span><span class="w"> </span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">.</span><span class="n">to_uppercase</span><span class="p">())</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"server: {} disconnected"</span><span class="p">,</span><span class="w"> </span><span class="n">peer</span><span class="p">.</span><span class="n">ip</span><span class="p">());</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">listener</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TcpListener</span><span class="p">::</span><span class="n">bind</span><span class="p">(</span><span class="s">"127.0.0.1:0"</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">addr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">listener</span><span class="p">.</span><span class="n">local_addr</span><span class="p">()</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">thread</span><span class="p">::</span><span class="n">spawn</span><span class="p">(</span><span class="k">move</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="n">stream</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">listener</span><span class="p">.</span><span class="n">incoming</span><span class="p">().</span><span class="n">take</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stream</span><span class="p">.</span><span class="n">and_then</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">eprintln!</span><span class="p">(</span><span class="s">"server: {e}"</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">});</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">client</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TcpStream</span><span class="p">::</span><span class="n">connect</span><span class="p">(</span><span class="n">addr</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">reader</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">BufReader</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">client</span><span class="p">.</span><span class="n">try_clone</span><span class="p">()</span><span class="o">?</span><span class="p">);</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">msg</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="p">[</span><span class="s">"hello"</span><span class="p">,</span><span class="w"> </span><span class="s">"rust"</span><span class="p">]</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">writeln!</span><span class="p">(</span><span class="n">client</span><span class="p">,</span><span class="w"> </span><span class="s">"{msg}"</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">reply</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">reader</span><span class="p">.</span><span class="n">read_line</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">reply</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">print!</span><span class="p">(</span><span class="s">"client got: {reply}"</span><span class="p">);</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">drop</span><span class="p">(</span><span class="n">client</span><span class="p">);</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">drop</span><span class="p">(</span><span class="n">reader</span><span class="p">);</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">server</span><span class="p">.</span><span class="n">join</span><span class="p">().</span><span class="n">unwrap</span><span class="p">();</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">TcpStream</span><span class="p">::</span><span class="n">connect</span><span class="p">(</span><span class="s">"127.0.0.1:1"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"connect: {:?} {e}"</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">kind</span><span class="p">()),</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(</span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"unexpected"</span><span class="p">),</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>client got: HELLO</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>client got: RUST</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>server: 127.0.0.1 disconnected</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>connect: ConnectionRefused Connection refused (os error 111)</span></code></pre></div>
+<ul>
+<li><strong><code>TcpListener::bind("127.0.0.1:0")</code></strong> listens on a port; <code>:0</code> asks the OS for a
+  free one, which <code>local_addr()</code> reports (useful in tests). Bind to <code>0.0.0.0</code> to
+  accept connections from other machines.</li>
+<li><strong><code>listener.incoming()</code></strong> is an iterator of <code>io::Result&lt;TcpStream&gt;</code>, one per
+  accepted connection. <code>.take(1)</code> stops after one, so the example ends.</li>
+<li><strong><code>TcpStream::connect(addr)</code></strong> connects. A <code>TcpStream</code> implements <code>Read</code> and
+  <code>Write</code>, so <code>BufReader::new(stream).lines()</code> reads lines and <code>writeln!</code> writes
+  them.</li>
+<li><strong><code>try_clone()</code></strong> gives a second handle to the same socket, so one can be wrapped
+  in a <code>BufReader</code> for reading while the other writes.</li>
+<li>The connection closes when the last handle is <strong>dropped</strong>: the server's <code>lines()</code>
+  loop ends when the client drops both its handles, at the end of the stream.</li>
+</ul>
+<p>Errors are <code>io::Error</code>s with kinds, like files: <code>ConnectionRefused</code> (nothing
+listening), <code>ConnectionReset</code> and <code>BrokenPipe</code> (the peer went away), <code>TimedOut</code>,
+<code>WouldBlock</code>, <code>AddrInUse</code>.</p>
+<h2 data-number="27.3" id="several-clients-a-thread-per-connection"><span class="header-section-number">27.3</span> Several clients: a thread per connection</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="n">stream</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">listener</span><span class="p">.</span><span class="n">incoming</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">stream</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(</span><span class="n">stream</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">thread</span><span class="p">::</span><span class="n">spawn</span><span class="p">(</span><span class="k">move</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">handle</span><span class="p">(</span><span class="n">stream</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">eprintln!</span><span class="p">(</span><span class="s">"{e}"</span><span class="p">);</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">eprintln!</span><span class="p">(</span><span class="s">"accept: {e}"</span><span class="p">),</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Each connection gets a thread that owns its stream (<code>move</code>, chapter 20). Shared
+state (the project's key-value map) goes in an <code>Arc&lt;Mutex&lt;...&gt;&gt;</code> or
+<code>Arc&lt;RwLock&lt;...&gt;&gt;</code> cloned into each thread (chapter 24). A thread per connection
+works well up to a few thousand connections; beyond that, or with many idle
+connections, use a thread pool (chapter 24's project) or async (chapter 32).</p>
+<h2 data-number="27.4" id="framing-tcp-is-a-byte-stream"><span class="header-section-number">27.4</span> Framing: TCP is a byte stream</h2>
+<p>TCP delivers bytes in order, but <strong>not in the chunks you sent</strong>: one <code>write</code> of
+100 bytes may arrive as two <code>read</code>s of 60 and 40, and two small writes may arrive
+together. A protocol needs <strong>framing</strong>, a way to find message boundaries:</p>
+<ul>
+<li><strong>Lines</strong>: one message per <code>\n</code>, read with <code>BufRead::read_line</code>. Simple and
+  debuggable with <code>nc</code>; used by SMTP, Redis's inline protocol and the project.</li>
+<li><strong>Length prefixes</strong>: a fixed-size header (say a <code>u32</code> in big-endian, chapter 31)
+  followed by that many bytes, read with <code>read_exact</code>. Used by most binary
+  protocols.</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Read whole frames with <code>read_line</code> or <code>read_exact</code>, never assume one <code>read</code> is one message.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">1024</span><span class="p">];</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stream</span><span class="p">.</span><span class="n">read</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">request</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="kt">str</span><span class="p">::</span><span class="n">from_utf8</span><span class="p">(</span><span class="o">&amp;</span><span class="n">buf</span><span class="p">[</span><span class="o">..</span><span class="n">n</span><span class="p">])</span><span class="o">?</span><span class="p">;</span><span class="w">   </span><span class="c1">// may be half a message, or two</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">reader</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">BufReader</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">stream</span><span class="p">);</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="n">reader</span><span class="p">.</span><span class="n">read_line</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">line</span><span class="p">)</span><span class="o">?</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(());</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// 0 bytes: the peer closed</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">request</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">line</span><span class="p">.</span><span class="n">trim_end</span><span class="p">();</span></span></code></pre></div></div>
+<p><code>read</code> returns whatever has arrived. Framing helpers loop until a whole message is
+there, and <code>0</code> from a read means the connection is closed, not "no data yet".</p>
+</div>
+<h2 data-number="27.5" id="timeouts-and-limits"><span class="header-section-number">27.5</span> Timeouts and limits</h2>
+<p>A server that waits forever for a slow or malicious client leaks a thread per
+stuck connection. Set <code>stream.set_read_timeout(Some(Duration::from_secs(30)))?</code>
+(reads then fail with <code>WouldBlock</code> or <code>TimedOut</code>), and limit message sizes: a
+<code>read_line</code> on a client that never sends <code>\n</code> grows its <code>String</code> without bound, so
+use <code>reader.by_ref().take(MAX).read_line(...)</code> or check the length. Never trust
+lengths in length-prefixed protocols without a maximum.</p>
+<h2 data-number="27.6" id="udp-and-the-higher-levels"><span class="header-section-number">27.6</span> UDP, and the higher levels</h2>
+<p><code>UdpSocket::bind(addr)</code> with <code>send_to</code> and <code>recv_from</code> sends independent
+datagrams: no connection, no ordering, no retransmission, but each datagram
+arrives whole or not at all. DNS, games and metrics use it.</p>
+<p>For HTTP, use crates: <code>reqwest</code> (client) and <code>axum</code> or <code>hyper</code> (servers), built on
+<code>tokio</code> (chapter 32). <code>std::net</code> is the right level for learning, for simple
+protocols, and for understanding what those crates do.</p>
+<div class="std">
+<p>Production Rust network services are usually async (<code>tokio</code> with <code>axum</code>,
+<code>tonic</code> for gRPC), with timeouts on every operation, size limits on every input,
+structured logging (<code>tracing</code>), and graceful shutdown. Blocking <code>std::net</code> with a
+thread per connection is fine for tools and small services. Protocols are
+specified with explicit framing and byte order, and parsers are fuzzed (chapter 33).</p>
+</div>
+<h2 data-number="27.7" id="summary"><span class="header-section-number">27.7</span> Summary</h2>
+<ul>
+<li><code>TcpListener::bind</code>, <code>incoming()</code>, <code>TcpStream::connect</code>; streams are <code>Read</code> +
+  <code>Write</code>; <code>try_clone()</code> splits reading and writing; dropping closes.</li>
+<li><code>:0</code> binds a free port; <code>local_addr()</code> reports it.</li>
+<li>A thread per connection with <code>move</code>, shared state in <code>Arc&lt;Mutex&lt;_&gt;&gt;</code>.</li>
+<li>TCP is a byte stream: frame messages by lines or length prefixes; a read of 0
+  means closed.</li>
+<li>Set read timeouts and limit message sizes.</li>
+<li><code>UdpSocket</code> for datagrams; <code>reqwest</code>, <code>axum</code>, <code>tokio</code> for HTTP and async.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Run the example, then connect to its port with <code>nc 127.0.0.1 PORT</code> (print the port and loop forever).</li>
+<li>Connect to a port with nothing listening and print the error kind.</li>
+<li>Bind the same port twice and read the error.</li>
+<li>Send two lines in one <code>write_all</code> and read them with one <code>read</code> on the other side.</li>
+<li>Set a 1-second read timeout and connect with <code>nc</code> without typing.</li>
+<li>Send and receive a UDP datagram between two sockets on loopback.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>A <code>daytime</code> server that sends the current time and closes, and a client for it.</li>
+<li>A chat server: every line from any client is broadcast to all others (<code>Arc&lt;Mutex&lt;Vec&lt;TcpStream&gt;&gt;&gt;</code> of write halves).</li>
+<li>A length-prefixed protocol: <code>fn write_frame(w: &amp;mut impl Write, payload: &amp;[u8])</code> and <code>fn read_frame(r: &amp;mut impl Read, max: u32) -&gt; io::Result&lt;Vec&lt;u8&gt;&gt;</code>, tested over <code>Cursor</code>.</li>
+<li>A port scanner over a range on localhost with <code>connect_timeout</code>, using scoped threads.</li>
+<li>A minimal HTTP/1.0 server serving one directory's files, with correct <code>Content-Length</code> and 404s.</li>
+</ol>
+<h3 class="project">Project: kvserver-rs, a key-value server</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> #16, Redis-lite's in-memory key-value server with a simpler line protocol (RESP is an extension); tokio's <code>mini-redis</code> is the code to read afterwards (roadmap §16).</li>
+<li><strong>Teaches:</strong> a line protocol, a thread per connection, shared state in <code>Arc&lt;RwLock&lt;HashMap&gt;&gt;</code>, timeouts and limits, integration tests over real sockets, persistence with an append-only log.</li>
+<li><strong>MVP:</strong><ul>
+<li>Commands <code>SET key value</code>, <code>GET key</code>, <code>DEL key</code>, <code>KEYS</code>, <code>QUIT</code>, one per line; replies <code>OK</code>, <code>VALUE ...</code>, <code>NOT_FOUND</code>, <code>ERR message</code>.</li>
+<li>Many clients at once; a 30-second idle timeout; lines over 64 KiB rejected.</li>
+<li>An append-only log file replayed at startup so data survives restarts.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new kvserver</code> with a library. <br/><span class="verify">Check: builds.</span></li>
+<li>Write <code>enum Command</code> and <code>fn parse(line: &amp;str) -&gt; Result&lt;Command, String&gt;</code>. <br/><span class="verify">Check: unit tests for every command and malformed input.</span></li>
+<li>Write <code>struct Store</code> with <code>execute(&amp;self, cmd) -&gt; Reply</code> over an <code>RwLock&lt;HashMap&lt;String, String&gt;&gt;</code>. <br/><span class="verify">Check: unit tests without sockets.</span></li>
+<li>Serve it: bind, a thread per connection, <code>read_line</code> with a size limit, replies with <code>writeln!</code>. <br/><span class="verify">Check: <code>nc localhost 7878</code> works interactively.</span></li>
+<li>Write integration tests in <code>tests/</code> that start the server on port 0 in a thread and connect several clients. <br/><span class="verify">Check: concurrent <code>SET</code>s from 8 clients are all visible.</span></li>
+<li>Add the timeout and the line limit. <br/><span class="verify">Check: an idle client is disconnected; a huge line gets <code>ERR</code> and doesn't grow memory.</span></li>
+<li>Add the append-only log (write before replying; <code>flush</code>; replay at startup). <br/><span class="verify">Check: kill and restart the server; the data is still there.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li><code>EXPIRE key seconds</code> (Redis-lite's TTL).</li>
+<li>Speak RESP, so <code>redis-cli</code> can talk to it.</li>
+<li>Port it to tokio in chapter 32.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the protocol and store are unit-tested, integration tests use real sockets, limits and timeouts are tested, and data survives a restart.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="26-cli-tools.html" rel="prev" title="26. Command-Line Tools">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="28-macros.html" rel="next" title="28. Macros">Next</a></span></div>
+</body></html>

@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>5. Integers and Overflow | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="04-testing.html" rel="prev" title="4. Testing">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="06-floats-bools.html" rel="next" title="6. Floats, Booleans and Conversions">Next</a></span></div><hr/>
+<h1 data-number="5" id="integers-and-overflow"><span class="header-section-number">5</span> Integers and Overflow</h1>
+<h2 data-number="5.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">5.1</span> What to expect from this chapter</h2>
+<p>In C, integers are full of small traps. <code>int</code> is "at least 16 bits", <code>char</code>
+may or may not be signed, <code>-7 / 2</code> was implementation-defined until C99,
+signed overflow is undefined behavior that optimizers exploit, and comparing
+a signed with an unsigned value silently converts the negative one into a huge
+positive number. Most C programmers have been bitten by at least three of
+those.</p>
+<p>Zig keeps integers as fast as C's but takes every one of those traps away.
+You'll learn the integer types, what happens on overflow and how to choose
+something else when you need to, how division and shifts work, how to convert
+between sizes, and the handful of bit-level builtins you'll use in every
+binary-format project from here to the CHIP-8 emulator.</p>
+<h2 data-number="5.2" id="the-integer-types"><span class="header-section-number">5.2</span> The integer types</h2>
+<p>A Zig integer type is a letter and a width: <code>u</code> for unsigned, <code>i</code> for signed
+(two's complement), and a bit count.</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Range</th>
+<th>C equivalent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>u8</code></td>
+<td>0 to 255</td>
+<td><code>uint8_t</code> / <code>unsigned char</code></td>
+</tr>
+<tr>
+<td><code>i8</code></td>
+<td>−128 to 127</td>
+<td><code>int8_t</code> / <code>signed char</code></td>
+</tr>
+<tr>
+<td><code>u16</code>, <code>i16</code></td>
+<td>16 bits</td>
+<td><code>uint16_t</code>, <code>int16_t</code></td>
+</tr>
+<tr>
+<td><code>u32</code>, <code>i32</code></td>
+<td>32 bits</td>
+<td><code>uint32_t</code>, <code>int32_t</code></td>
+</tr>
+<tr>
+<td><code>u64</code>, <code>i64</code></td>
+<td>64 bits</td>
+<td><code>uint64_t</code>, <code>int64_t</code></td>
+</tr>
+<tr>
+<td><code>u128</code>, <code>i128</code></td>
+<td>128 bits</td>
+<td>(compiler extension)</td>
+</tr>
+<tr>
+<td><code>usize</code>, <code>isize</code></td>
+<td>pointer-sized</td>
+<td><code>size_t</code>, <code>ptrdiff_t</code></td>
+</tr>
+<tr>
+<td><code>c_int</code>, <code>c_long</code>, ...</td>
+<td>whatever C uses</td>
+<td><code>int</code>, <code>long</code>, ... (chapter 29)</td>
+</tr>
+</tbody>
+</table>
+<p>So far that's <code>&lt;stdint.h&gt;</code> with shorter names. Here's the part C doesn't
+have: the width can be <strong>any number from 0 to 65535</strong>.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">register</span><span class="o">:</span><span class="w"> </span><span class="n">u4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">15</span><span class="p">;</span><span class="w"> </span><span class="c1">// a 4-bit value: 0 to 15</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">flags</span><span class="o">:</span><span class="w"> </span><span class="n">u3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mb">0b101</span><span class="p">;</span><span class="w"> </span><span class="c1">// 3 bits</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">huge</span><span class="o">:</span><span class="w"> </span><span class="n">u200</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">199</span><span class="p">;</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">register</span><span class="p">,</span><span class="w"> </span><span class="n">flags</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">huge</span><span class="p">});</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="nb">@bitSizeOf</span><span class="p">(</span><span class="n">u4</span><span class="p">),</span><span class="w"> </span><span class="nb">@sizeOf</span><span class="p">(</span><span class="n">u4</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb25"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>15 5</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>803469022129495137770981046170581301261101496891396417650688</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>4 1</span></code></pre></div>
+<p>Odd widths aren't a curiosity. When a file format or a CPU says "this field is
+4 bits", you can give it a 4-bit type, and the compiler will stop you putting
+16 in it. The CHIP-8 emulator in chapter 34 has 16 registers, numbered by a
+<code>u4</code>; there's no way to index a 17th. Packed structs (chapter 20) build on
+this to lay out bit fields exactly.</p>
+<p>Note the last line: a <code>u4</code> has 4 bits of <em>value</em> (<code>@bitSizeOf</code>) but occupies a
+whole byte in memory (<code>@sizeOf</code>), because memory is addressed in bytes.</p>
+<h3 data-number="5.2.1" id="which-type-should-i-use"><span class="header-section-number">5.2.1</span> Which type should I use?</h3>
+<ul>
+<li><strong><code>usize</code></strong> for lengths, sizes, indexes and counts of things in memory. That's
+  what <code>.len</code> returns and what indexing takes, so using anything else means
+  converting constantly.</li>
+<li><strong>The exact width the data has</strong> for data with a defined size: <code>u8</code> for bytes,
+  <code>u16</code> for a port number, <code>u32</code> for a field a file format says is 32 bits.</li>
+<li><strong><code>i32</code> or <code>i64</code></strong> for general arithmetic that might go negative, picking by
+  the range you need.</li>
+<li><strong>Unsigned</strong> when negative values are meaningless <em>and</em> you want the compiler
+  to enforce it. Unlike in C, unsigned in Zig is safe to use for "can't be
+  negative": an accidental <code>0 - 1</code> is caught instead of becoming 4 billion.</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Use <code>usize</code> for anything that indexes or measures memory.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">i</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">items</span><span class="p">.</span><span class="n">len</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="n">items</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// u32 vs usize</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">items</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">..)</span><span class="w"> </span><span class="o">|</span><span class="n">item</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="o">|</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// i is a usize</span></span></code></pre></div></div>
+<p><code>.len</code> is a <code>usize</code>, and indexes are <code>usize</code>. Choosing <code>u32</code> or <code>i32</code> for a
+loop counter, as many C programmers do out of habit, forces casts at every
+use and breaks on arrays longer than 4 GiB. Chapter 7 covers the <code>for</code> form.</p>
+</div>
+<h3 data-number="5.2.2" id="integer-literals"><span class="header-section-number">5.2.2</span> Integer literals</h3>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="mh">0xff</span><span class="p">,</span><span class="w"> </span><span class="mo">0o17</span><span class="p">,</span><span class="w"> </span><span class="mb">0b1010</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="mi">1</span><span class="n">_000_000</span><span class="p">});</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {c}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="s">'A'</span><span class="p">,</span><span class="w"> </span><span class="mi">65</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb26"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>255 15 10</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>1000000</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>65 A</span></code></pre></div>
+<p>Hex is <code>0x</code>, octal is <code>0o</code> (C's leading-zero octal, which turns <code>010</code> into 8,
+doesn't exist), binary is <code>0b</code>. Underscores separate digits anywhere. A
+character literal like <code>'A'</code> is just an integer, 65, of type <code>comptime_int</code>.
+Zig has no <code>char</code> type: a byte is a <code>u8</code>.</p>
+<h3 data-number="5.2.3" id="the-limits"><span class="header-section-number">5.2.3</span> The limits</h3>
+<p><code>std.math.maxInt(T)</code> and <code>std.math.minInt(T)</code> give a type's range, at compile
+time:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">maxInt</span><span class="p">(</span><span class="kt">u64</span><span class="p">)</span><span class="w"> </span><span class="c1">// 18446744073709551615</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">minInt</span><span class="p">(</span><span class="kt">i8</span><span class="p">)</span><span class="w">  </span><span class="c1">// -128</span></span></code></pre></div>
+<p>They replace C's <code>INT_MAX</code>, <code>UINT8_MAX</code> and friends, and they work for any
+width, including <code>u4</code>.</p>
+<h2 data-number="5.3" id="overflow-is-caught"><span class="header-section-number">5.3</span> Overflow is caught</h2>
+<p>Here's the first big difference from C:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">250</span><span class="p">;</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">x</span><span class="p">});</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>(The <code>_ = &amp;x;</code> stops the compiler from seeing that <code>x</code> is a constant and
+working the answer out at compile time. You'll need that trick in small
+examples that are meant to show runtime behavior.)</p>
+<p>Run it in Debug or ReleaseSafe:</p>
+<div class="sourceCode" id="cb27"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>thread 2108365 panic: integer overflow</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>/home/you/overflow.zig:6:7: 0x11ea5d5 in main (overflow.zig)</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    x += 10;</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>      ^</span></code></pre></div>
+<p>The program stops at the exact line with a <strong>panic</strong>: an unrecoverable error
+that prints a message and a stack trace, then aborts. In C, unsigned overflow
+silently wraps to 4 and signed overflow is undefined behavior. Zig treats both
+as bugs and catches them.</p>
+<p>If the overflow can be seen at compile time, you don't even get that far:
+<code>const y: u8 = 250 + 10;</code> is a compile error.</p>
+<p>In ReleaseFast and ReleaseSmall the check is gone and overflow is undefined
+behavior, as in C. When I ran the program above with <code>-O ReleaseFast</code>, it
+printed 4, but that's not a promise; the optimizer is allowed to assume
+overflow never happens and generate code that does anything.</p>
+<h3 data-number="5.3.1" id="choosing-what-overflow-means"><span class="header-section-number">5.3.1</span> Choosing what overflow means</h3>
+<p>Sometimes you <em>want</em> overflow: hash functions, checksums, random number
+generators and emulated CPUs all wrap on purpose. Zig gives you operators that
+say so:</p>
+<table>
+<thead>
+<tr>
+<th>Operator</th>
+<th>Meaning</th>
+<th><code>@as(u8, 250)</code> op <code>10</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>+</code> <code>-</code> <code>*</code></td>
+<td>overflow is a bug (panics in safe builds)</td>
+<td>panic</td>
+</tr>
+<tr>
+<td><code>+%</code> <code>-%</code> <code>*%</code></td>
+<td>wrap around (modular arithmetic)</td>
+<td>4</td>
+</tr>
+<tr>
+<td><code>+\|</code> <code>-\|</code> <code>*\|</code></td>
+<td>saturate at the type's limits</td>
+<td>255</td>
+</tr>
+</tbody>
+</table>
+<p>Each has an assignment form: <code>x +%= 1</code>, <code>x -|= 5</code>.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">250</span><span class="p">;</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+%</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+|</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">-%</span><span class="w"> </span><span class="nb">@as</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb28"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>4 255 255</span></code></pre></div>
+<p>And when overflow is an ordinary possibility you want to <em>handle</em>, there are
+two more tools. The builtins <code>@addWithOverflow</code>, <code>@subWithOverflow</code>,
+<code>@mulWithOverflow</code> and <code>@shlWithOverflow</code> return a tuple of the wrapped
+result and an overflow bit:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">250</span><span class="p">;</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">result</span><span class="p">,</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">overflowed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@addWithOverflow</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">);</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"result {d}, overflowed {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">result</span><span class="p">,</span><span class="w"> </span><span class="n">overflowed</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb29"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>result 4, overflowed 1</span></code></pre></div>
+<p>And <code>std.math.add</code>, <code>std.math.sub</code> and <code>std.math.mul</code> return an <strong>error</strong> on
+overflow, which fits naturally with <code>try</code> (chapter 15):</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">add</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">);</span><span class="w"> </span><span class="c1">// error.Overflow instead of a panic</span></span></code></pre></div>
+<div class="practice">
+<p class="practice-rule">Say what overflow should do, every time it can happen.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="n">hash</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hash</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">31</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">byte</span><span class="p">;</span><span class="w">            </span><span class="c1">// panics on real data</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w">                </span><span class="c1">// a and b come from a file</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="n">hash</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hash</span><span class="w"> </span><span class="o">*%</span><span class="w"> </span><span class="mi">31</span><span class="w"> </span><span class="o">+%</span><span class="w"> </span><span class="n">byte</span><span class="p">;</span><span class="w">          </span><span class="c1">// wrapping is the algorithm</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">add</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">);</span><span class="w">   </span><span class="c1">// bad input is an error, not a crash</span></span></code></pre></div></div>
+<p>Plain <code>+</code> means "this cannot overflow; if it does, that's a bug." That's the
+right default for most arithmetic, but for values from outside the program
+(file contents, network data, user input) overflow is an expected input, and
+it should be an error you handle. For algorithms defined with modular
+arithmetic, use the wrapping operators so the intent is in the code.</p>
+</div>
+<h2 data-number="5.4" id="mixing-types"><span class="header-section-number">5.4</span> Mixing types</h2>
+<p>C converts integers behind your back with the "usual arithmetic conversions",
+a set of rules few people can recite. Zig's rule is much shorter: <strong>a
+conversion happens automatically only if it can't lose information.</strong></p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">small</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">200</span><span class="p">;</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">big</span><span class="o">:</span><span class="w"> </span><span class="kt">u16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1000</span><span class="p">;</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">small</span><span class="p">;</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">big</span><span class="p">;</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">small</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">big</span><span class="p">;</span><span class="w"> </span><span class="c1">// u8 widens to u16</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">wide</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">small</span><span class="p">;</span><span class="w"> </span><span class="c1">// u8 always fits in u64</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{} {d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="nb">@TypeOf</span><span class="p">(</span><span class="n">sum</span><span class="p">),</span><span class="w"> </span><span class="n">sum</span><span class="p">,</span><span class="w"> </span><span class="n">wide</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb30"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>u16 1200 200</span></code></pre></div>
+<p>A <code>u8</code> fits in a <code>u16</code>, so when they meet, the <code>u8</code> widens. An unsigned <code>u8</code>
+also fits in an <code>i16</code> (every value 0 to 255 is in range). But a <code>u32</code> and an
+<code>i32</code> have no common type that holds both ranges, so Zig refuses:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">a</span><span class="p">;</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">;</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb31"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>error: incompatible types: 'u32' and 'i32'</span></code></pre></div>
+<p>In C, <code>a + b</code> here quietly converts <code>-1</code> to 4294967295.</p>
+<p>Comparisons are the exception, because a comparison doesn't produce an
+integer, only <code>true</code> or <code>false</code>. Zig compares mixed signs <em>by their
+mathematical values</em>, so <code>@as(u32, 5) &lt; @as(i32, -1)</code> is correctly <code>false</code>.
+In C, <code>5u &lt; -1</code> is <code>true</code>, and that's a classic security bug.</p>
+<div class="watch">
+<p>The type you're assigning to doesn't widen the arithmetic:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">200</span><span class="p">;</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span><span class="p">;</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="kt">u16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="p">;</span><span class="w"> </span><span class="c1">// panic: integer overflow</span></span></code></pre></div>
+<p><code>x + y</code> is computed as a <code>u8</code> (both operands are <code>u8</code>), overflows, and only
+<em>then</em> would the result be widened to <code>u16</code>. To get a 16-bit sum, widen an
+operand first: <code>@as(u16, x) + y</code>.</p>
+</div>
+<h3 data-number="5.4.1" id="explicit-conversions"><span class="header-section-number">5.4.1</span> Explicit conversions</h3>
+<p>When information might be lost, you convert explicitly, with a builtin whose
+name says what happens:</p>
+<table>
+<thead>
+<tr>
+<th>Builtin</th>
+<th>Does</th>
+<th>If it doesn't fit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@intCast(x)</code></td>
+<td>convert to the result type</td>
+<td>panics in safe builds</td>
+</tr>
+<tr>
+<td><code>@truncate(x)</code></td>
+<td>keep the low bits</td>
+<td>(can't fail: that's the point)</td>
+</tr>
+<tr>
+<td><code>@bitCast(x)</code></td>
+<td>reinterpret the same bits as another type of the same size</td>
+<td>(can't fail)</td>
+</tr>
+<tr>
+<td><code>@as(T, x)</code></td>
+<td>give <code>x</code> the type <code>T</code>, only for conversions that are always safe</td>
+<td>compile error</td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb17"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">wide</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x1234</span><span class="p">;</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">wide</span><span class="p">;</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">low</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@truncate</span><span class="p">(</span><span class="n">wide</span><span class="p">);</span><span class="w"> </span><span class="c1">// 0x34: chop off the high bits</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">neg</span><span class="o">:</span><span class="w"> </span><span class="kt">i8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">bits</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@bitCast</span><span class="p">(</span><span class="n">neg</span><span class="p">);</span><span class="w"> </span><span class="c1">// 0xff: the same 8 bits, read as unsigned</span></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="kt">u16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@intCast</span><span class="p">(</span><span class="n">wide</span><span class="p">);</span><span class="w"> </span><span class="c1">// 0x1234 fits in u16, so this is fine</span></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{x} {x} {x}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">low</span><span class="p">,</span><span class="w"> </span><span class="n">bits</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb32"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>34 ff 1234</span></code></pre></div>
+<p>None of these takes a type argument. They take the target type from where the
+result goes, the <strong>result location</strong>: <code>const low: u8 = @truncate(wide)</code>
+truncates to <code>u8</code> because <code>low</code> is a <code>u8</code>. When there's no annotated
+destination (in the middle of an expression, say), wrap the call in <code>@as</code>:
+<code>@as(u8, @truncate(wide)) + 1</code>.</p>
+<p><code>@intCast</code> is checked in safe builds:</p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">w</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">300</span><span class="p">;</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@intCast</span><span class="p">(</span><span class="n">w</span><span class="p">);</span><span class="w"> </span><span class="c1">// panic: integer does not fit in destination type</span></span></code></pre></div>
+<div class="practice">
+<p class="practice-rule">Choose the conversion that says what you mean.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb5"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">low</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@intCast</span><span class="p">(</span><span class="n">word</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xff</span><span class="p">);</span><span class="w">   </span><span class="c1">// "checked", but it can never fail</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">len</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@truncate</span><span class="p">(</span><span class="n">input</span><span class="p">.</span><span class="n">len</span><span class="p">);</span><span class="w">    </span><span class="c1">// silently wrong for input over 255</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">low</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@truncate</span><span class="p">(</span><span class="n">word</span><span class="p">);</span><span class="w">          </span><span class="c1">// keeping the low byte is the intent</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">cast</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">input</span><span class="p">.</span><span class="n">len</span><span class="p">)</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">TooLong</span><span class="p">;</span></span></code></pre></div></div>
+<p><code>@truncate</code> says "the high bits are deliberately discarded." <code>@intCast</code> says
+"this always fits; check me in debug builds." For values that might not fit at
+runtime, <code>std.math.cast</code> returns <code>null</code> instead of panicking (<code>orelse</code>,
+chapter 14), so you can turn the bad case into an error.</p>
+</div>
+<h2 data-number="5.5" id="division-and-remainder"><span class="header-section-number">5.5</span> Division and remainder</h2>
+<p>For unsigned integers, <code>/</code> and <code>%</code> work as in C. For <strong>signed</strong> integers,
+there's an awkward question: should <code>-7 / 2</code> be <code>-3</code> (round toward zero, as C
+does) or <code>-4</code> (round down, as Python does)? Both answers are useful, and
+programmers routinely assume the wrong one. So Zig doesn't let you write <code>/</code>
+on signed values the compiler can't prove positive:</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mi">7</span><span class="p">;</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb33"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>error: division with 'i32' and 'comptime_int': signed integers must use @divTrunc, @divFloor, @divCeil, or @divExact</span></code></pre></div>
+<p>You choose:</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mi">7</span><span class="p">;</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="nb">@divTrunc</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">),</span><span class="w"> </span><span class="nb">@divFloor</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="nb">@rem</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">),</span><span class="w"> </span><span class="nb">@mod</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb34"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>-3 -4</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>-1 1</span></code></pre></div>
+<ul>
+<li><code>@divTrunc</code> rounds toward zero (C's behavior); <code>@rem</code> is its remainder, with
+  the sign of the dividend.</li>
+<li><code>@divFloor</code> rounds toward negative infinity; <code>@mod</code> is its remainder, always
+  non-negative for a positive divisor. <code>@mod</code> is the one you want for "wrap
+  this index around a circular buffer", even when it might go negative.</li>
+<li><code>@divExact</code> asserts there's no remainder (and panics if there is, in safe
+  builds).</li>
+</ul>
+<p>Division by zero panics in safe builds (<code>panic: division by zero</code>) and is
+undefined behavior in fast builds, as in C. So is <code>minInt(i32) / -1</code>, whose
+answer doesn't fit, and so is negating <code>-128</code> in an <code>i8</code>.</p>
+<h2 data-number="5.6" id="shifts"><span class="header-section-number">5.6</span> Shifts</h2>
+<p>Shifting a 32-bit value by 32 or more is undefined behavior in C. Zig makes it
+impossible by giving the shift amount a type that can't be that large. For a
+<code>u32</code>, the shift amount must fit in a <code>u5</code> (0 to 31); for a <code>u64</code>, a <code>u6</code>:</p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">s</span><span class="p">;</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">s</span><span class="p">;</span></span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb35"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>error: expected type 'u5', found 'u32'</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>note: unsigned 5-bit int cannot represent all possible unsigned 32-bit values</span></code></pre></div>
+<p>That's why odd-width integers matter even if you never design a file format:
+the language uses them itself. The type is available by name as
+<code>std.math.Log2Int(u32)</code>, so a generic shift can be written without hard-coding
+<code>u5</code>. When the amount comes from a larger type, convert it with <code>@intCast</code>
+(checked) after making sure it's in range.</p>
+<p><code>&lt;&lt;</code> discards bits shifted off the top (unlike <code>+</code>, that isn't overflow), and
+<code>&gt;&gt;</code> on a signed integer is an arithmetic shift that keeps the sign. There's
+also <code>&lt;&lt;|</code>, a saturating shift-left, and <code>@shlExact</code>, which panics if any
+1-bits fall off.</p>
+<h2 data-number="5.7" id="bit-manipulation"><span class="header-section-number">5.7</span> Bit manipulation</h2>
+<p>The bitwise operators are C's: <code>&amp;</code>, <code>|</code>, <code>^</code>, <code>~</code>, plus <code>&lt;&lt;</code> and <code>&gt;&gt;</code>. Because
+types have exact widths, <code>~</code> is never surprising: <code>~@as(u8, 0)</code> is 255, not a
+32-bit <code>int</code>.</p>
+<p>The compiler also provides the operations that C programmers write by hand or
+reach for compiler intrinsics to get:</p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mb">0b1100</span><span class="n">_1010</span><span class="p">;</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"popCount {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="nb">@popCount</span><span class="p">(</span><span class="n">x</span><span class="p">)});</span><span class="w"> </span><span class="c1">// number of 1 bits: 4</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"clz {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="nb">@clz</span><span class="p">(</span><span class="n">x</span><span class="p">)});</span><span class="w"> </span><span class="c1">// leading zero bits: 0</span></span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"ctz {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="nb">@ctz</span><span class="p">(</span><span class="n">x</span><span class="p">)});</span><span class="w"> </span><span class="c1">// trailing zero bits: 1</span></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"not {b:0&gt;8}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="o">~</span><span class="n">x</span><span class="p">});</span><span class="w"> </span><span class="c1">// 00110101</span></span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"swap {x}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="nb">@byteSwap</span><span class="p">(</span><span class="nb">@as</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="mh">0x11223344</span><span class="p">))});</span></span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>@byteSwap</code> reverses byte order, for converting between big- and little-endian
+data (chapter 20 does this properly with <code>std.mem.readInt</code>). <code>@bitReverse</code>
+reverses the bits. These compile to single instructions on CPUs that have them.</p>
+<p>A few <code>std.math</code> helpers come up often:</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Gives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@min(a, b)</code>, <code>@max(a, b)</code></td>
+<td>the smaller or larger (any number of arguments)</td>
+</tr>
+<tr>
+<td><code>@abs(x)</code></td>
+<td>absolute value, as an <em>unsigned</em> type: <code>@abs(@as(i8, -128))</code> is <code>128</code> as a <code>u8</code></td>
+</tr>
+<tr>
+<td><code>std.math.pow(T, base, exp)</code></td>
+<td>integer power</td>
+</tr>
+<tr>
+<td><code>std.math.log2_int(T, x)</code></td>
+<td>floor of log₂</td>
+</tr>
+<tr>
+<td><code>std.math.isPowerOfTwo(x)</code></td>
+<td>whether <code>x</code> is a power of two</td>
+</tr>
+<tr>
+<td><code>std.math.divCeil(T, a, b)</code></td>
+<td>division rounding up (returns an error union)</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="5.8" id="formatting-and-parsing-integers"><span class="header-section-number">5.8</span> Formatting and parsing integers</h2>
+<p><code>std.debug.print</code> formats integers in several bases:</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {b} {o} {x} {X}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="mi">255</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">255</span><span class="p">,</span><span class="w"> </span><span class="mi">255</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// 255 1010 10 ff FF</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"[{b:0&gt;8}] [{x:0&gt;4}] [{d:&gt;6}]</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">255</span><span class="p">,</span><span class="w"> </span><span class="mi">42</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="c1">// [00000101] [00ff] [    42]</span></span></code></pre></div>
+<p>The part after the colon is <code>fill</code>, <code>alignment</code> (<code>&lt;</code>, <code>^</code>, <code>&gt;</code>) and <code>width</code>,
+so <code>{b:0&gt;8}</code> is "binary, right-aligned, padded with <code>0</code> to 8 columns."</p>
+<p>Going the other way, <code>std.fmt.parseInt(T, text, base)</code> turns text into an
+integer:</p>
+<div class="sourceCode" id="cb24"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">parseInt</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="s">"ff"</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="p">);</span><span class="w">   </span><span class="c1">// 255</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">parseInt</span><span class="p">(</span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="s">"-42"</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">);</span><span class="w">  </span><span class="c1">// -42</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">parseInt</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="s">"0x1f"</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">   </span><span class="c1">// base 0: detect 0x / 0o / 0b</span></span></code></pre></div>
+<p>It returns an error if the text isn't a number (<code>error.InvalidCharacter</code>) or
+the number doesn't fit in <code>T</code> (<code>error.Overflow</code>). The type you choose <em>is</em>
+the validation: parsing a port number into a <code>u16</code> rejects 70000 for free.</p>
+<div class="std">
+<p>Professional Zig code is precise about integer types at boundaries (file
+formats, network protocols, public functions) and lets inference work inside
+functions. Reviewers look for three things: the operator chosen for each
+arithmetic operation that can overflow, every <code>@intCast</code> having a reason
+(usually a comment or a range check just above it), and <code>@truncate</code> only where
+dropping bits is the intent.</p>
+</div>
+<h2 data-number="5.9" id="summary"><span class="header-section-number">5.9</span> Summary</h2>
+<ul>
+<li><code>uN</code> and <code>iN</code> for any <code>N</code> up to 65535; <code>usize</code> for lengths and indexes.</li>
+<li>Overflow panics in safe builds and is undefined behavior in fast builds.
+  Choose <code>+%</code> (wrap), <code>+|</code> (saturate), <code>@addWithOverflow</code> (check) or
+  <code>std.math.add</code> (error) when overflow is expected.</li>
+<li>Automatic conversions only widen. Narrowing needs <code>@intCast</code> (checked),
+  <code>@truncate</code> (drops bits) or <code>@bitCast</code> (same bits); <code>std.math.cast</code> returns
+  <code>null</code> when a value doesn't fit.</li>
+<li>Arithmetic happens in the operands' type, not the destination's.</li>
+<li>Mixed-sign arithmetic is an error; mixed-sign comparison is mathematically
+  correct.</li>
+<li>Signed division must choose: <code>@divTrunc</code>, <code>@divFloor</code>, <code>@divExact</code>; <code>@mod</code>
+  for always-positive wraparound.</li>
+<li>Shift amounts have a type small enough to make oversized shifts impossible.</li>
+<li><code>@popCount</code>, <code>@clz</code>, <code>@ctz</code>, <code>@byteSwap</code> and friends are built in.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Add 1 to <code>std.math.maxInt(u8)</code> stored in a <code>var</code>. Run it in Debug, then ReleaseFast. Then use <code>+%</code> and <code>+|</code>.</li>
+<li>Compute <code>@as(u8, 200) + @as(u8, 100)</code> into a <code>u16</code>. Read the panic, then fix it by widening an operand.</li>
+<li>Write <code>x / 2</code> for a signed <code>x</code> and read the error. Print <code>@divTrunc</code>, <code>@divFloor</code>, <code>@rem</code> and <code>@mod</code> for <code>-7</code> and <code>7</code> by <code>2</code> and <code>-2</code>, and predict each first.</li>
+<li>Shift a <code>u32</code> by a <code>u32</code> and read the error. Fix it with <code>std.math.Log2Int(u32)</code>.</li>
+<li>Print <code>@popCount</code>, <code>@clz</code> and <code>@ctz</code> of 1, 128 and 255 as <code>u8</code>.</li>
+<li>Parse <code>"300"</code> into a <code>u8</code> and print the error you get.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first, as always.</p>
+<ol>
+<li><code>isPowerOfTwo(x: u64) bool</code> using <code>x &amp; (x - 1)</code>. Be careful with zero; your tests should cover it.</li>
+<li><code>rotl(x: u32, n: u5) u32</code>, rotating left. Test rotating by 0 and by 31. Then compare with <code>std.math.rotl</code>.</li>
+<li>A 32-bit FNV-1a hash of a string, using wrapping multiplication. Check it against published test vectors (<code>""</code> is <code>0x811c9dc5</code>, <code>"a"</code> is <code>0xe40c292c</code>).</li>
+<li><code>checkedFactorial(n: u8) !u64</code> that uses <code>std.math.mul</code> and returns <code>error.Overflow</code> from 21 upward. Test 0, 20 and 21.</li>
+<li><code>wrapIndex(i: i64, len: usize) usize</code>, which maps any integer (including negatives) onto <code>0..len</code>. <code>wrapIndex(-1, 5)</code> is 4. Use <code>@mod</code>.</li>
+<li>Write a function that prints every integer type's minimum and maximum, from <code>u1</code> to <code>u64</code> and <code>i1</code> to <code>i64</code>, without writing out each type. (Hint: you'll need an <code>inline for</code> and the builtin <code>@Int(.unsigned, bits)</code>, which makes an integer type from a bit count; it's fine to come back after chapter 23.)</li>
+</ol>
+<h3 class="project">Project: baseconv, a number-base converter</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> port of the C base converter (C guide, chapter 5); it returns in chapter 15, where you replace its error handling with error sets.</li>
+<li><strong>Teaches:</strong> choosing integer types, digit arithmetic, overflow detection, <code>std.fmt.parseInt</code>, formatting in several bases.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>baseconv 255 10 2</code> converts 255 from base 10 to base 2 and prints <code>11111111</code>. Bases 2 to 36 are allowed, with digits <code>0–9a–z</code>, upper or lower case.</li>
+<li>You write the digit conversion yourself (<code>digitValue(c: u8) ?u8</code> and a loop that multiplies and adds), and test it against <code>std.fmt.parseInt</code>.</li>
+<li>Values up to <code>maxInt(u64)</code>; anything larger is rejected with a message, not a panic.</li>
+<li>Invalid digits for the base, and bases outside 2 to 36, produce messages and a non-zero exit status.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=baseconv KIND=zig</code> and a README with the spec and your time estimate. <br/><span class="verify">Check: <code>make run PROJECT=baseconv</code> runs the template.</span></li>
+<li>Write <code>digitValue(c: u8) ?u8</code>, returning 0–35 for <code>0–9</code>, <code>a–z</code> and <code>A–Z</code>, and <code>null</code> otherwise. Write its tests first: <code>'0'</code>, <code>'9'</code>, <code>'a'</code>, <code>'Z'</code>, <code>'!'</code>. <br/><span class="verify">Check: all pass.</span></li>
+<li>Write <code>parse(text: []const u8, base: u8) !u64</code>. Multiply and add with <code>std.math.mul</code> and <code>std.math.add</code>, so overflow becomes <code>error.Overflow</code>. Return <code>error.InvalidDigit</code> for a digit that's not below <code>base</code>. <br/><span class="verify">Check: tests for <code>"ff"</code> in base 16, <code>"777"</code> in base 8, <code>"19"</code> in base 8 (invalid) and <code>"18446744073709551616"</code> in base 10 (overflow) pass.</span></li>
+<li>Add a test that compares <code>parse</code> with <code>std.fmt.parseInt(u64, text, base)</code> for a dozen inputs in different bases. <br/><span class="verify">Check: they agree.</span></li>
+<li>Write <code>format(value: u64, base: u8, buf: []u8) []const u8</code>. Fill the buffer from the end with <code>value % base</code> digits, dividing until zero, and return the filled part. A 64-byte buffer is always enough (why?). <br/><span class="verify">Check: <code>format(0, 2, &amp;buf)</code> is <code>"0"</code> and <code>format(255, 16, &amp;buf)</code> is <code>"ff"</code>.</span></li>
+<li>Add a round-trip test: for several values and every base from 2 to 36, <code>parse(format(v, b), b) == v</code>. <br/><span class="verify">Check: passes, including <code>maxInt(u64)</code>.</span></li>
+<li>Wire up <code>main</code>: read three arguments, validate the bases, convert, print. Print errors to stderr and return the error from <code>main</code>. <br/><span class="verify">Check: <code>baseconv ff 16 10</code> prints <code>255</code>; <code>baseconv 12 99 10</code> prints a message and <code>echo $?</code> is non-zero.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Accept <code>0x</code>, <code>0o</code> and <code>0b</code> prefixes when the input base is given as <code>auto</code>.</li>
+<li>Support negative numbers (<code>i64</code>), and decide what <code>-0</code> means.</li>
+<li>Switch to <code>u128</code> and measure whether it's any slower, with <code>zig build-exe -O ReleaseFast</code> and <code>time</code>.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the round-trip test passes for every base, no input you can type makes it panic, and the README compares the C version's overflow handling with this one.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="04-testing.html" rel="prev" title="4. Testing">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="06-floats-bools.html" rel="next" title="6. Floats, Booleans and Conversions">Next</a></span></div>
+</body></html>

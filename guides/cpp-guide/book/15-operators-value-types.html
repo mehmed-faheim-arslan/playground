@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>15. Operators and Value Types | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="14-smart-pointers.html" rel="prev" title="14. Smart Pointers">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="16-enums-variant.html" rel="next" title="16. enum class and std::variant">Next</a></span></div><hr/>
+<h1 data-number="15" id="operators-and-value-types"><span class="header-section-number">15</span> Operators and Value Types</h1>
+<h2 data-number="15.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">15.1</span> What to expect from this chapter</h2>
+<p>In C, adding two vectors is <code>vec2_add(a, b)</code>, and comparing two structs is a
+function you write field by field. In C++ you can give your types the same
+operators the built-in types have: <code>a + b</code>, <code>a == b</code>, <code>a &lt; b</code>, and even make
+them printable with <code>std::println</code> and usable as keys in hash maps. A type that
+behaves like a number or a string, copied freely, compared by value, with
+operators where they're natural, is a <strong>value type</strong>, and good value types are
+what make C++ code read like mathematics instead of like a list of function
+calls.</p>
+<p>This chapter covers operator overloading, the <code>==</code> and <code>&lt;=&gt;</code> comparisons the
+compiler can write for you, making a type printable with <code>std::formatter</code>, and
+hashing it for <code>std::unordered_map</code>. Then it covers when not to do any of this.</p>
+<h2 data-number="15.2" id="a-complete-small-value-type"><span class="header-section-number">15.2</span> A complete small value type</h2>
+<p>Here's the whole thing in one program; the sections below take it apart:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;compare&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;format&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;set&gt;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unordered_set&gt;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Vec2</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">x</span><span class="p">{},</span><span class="w"> </span><span class="n">y</span><span class="p">{};</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Vec2</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">+=</span><span class="p">(</span><span class="n">Vec2</span><span class="w"> </span><span class="n">o</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">y</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">friend</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="k">operator</span><span class="o">+</span><span class="p">(</span><span class="n">Vec2</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">friend</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="k">operator</span><span class="o">*</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">k</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">y</span><span class="p">};</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">friend</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="k">operator</span><span class="o">==</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vec2</span><span class="o">&amp;</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Vec2</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Version</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">major</span><span class="p">{},</span><span class="w"> </span><span class="n">minor</span><span class="p">{},</span><span class="w"> </span><span class="n">patch</span><span class="p">{};</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="k">operator</span><span class="o">&lt;=&gt;</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Version</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;&gt;</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">std</span><span class="o">::</span><span class="n">formatter</span><span class="o">&lt;</span><span class="n">Vec2</span><span class="o">&gt;</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">formatter</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">format</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vec2</span><span class="o">&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">format_context</span><span class="o">&amp;</span><span class="w"> </span><span class="n">ctx</span><span class="p">)</span><span class="w"> </span><span class="k">const</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">format_to</span><span class="p">(</span><span class="n">ctx</span><span class="p">.</span><span class="n">out</span><span class="p">(),</span><span class="w"> </span><span class="s">"("</span><span class="p">);</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">formatter</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;::</span><span class="n">format</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">ctx</span><span class="p">);</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">format_to</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">", "</span><span class="p">);</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">formatter</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;::</span><span class="n">format</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">ctx</span><span class="p">);</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">format_to</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">")"</span><span class="p">);</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;&gt;</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">std</span><span class="o">::</span><span class="n">hash</span><span class="o">&lt;</span><span class="n">Version</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">operator</span><span class="p">()(</span><span class="k">const</span><span class="w"> </span><span class="n">Version</span><span class="o">&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">hash</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">{}(</span><span class="n">v</span><span class="p">.</span><span class="n">major</span><span class="p">)</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">hash</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">{}(</span><span class="n">v</span><span class="p">.</span><span class="n">minor</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">hash</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">{}(</span><span class="n">v</span><span class="p">.</span><span class="n">patch</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Vec2</span><span class="w"> </span><span class="n">a</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">},</span><span class="w"> </span><span class="n">b</span><span class="p">{</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">};</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">c</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mf">2.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">a</span><span class="p">;</span></span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {:.2f} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">Vec2</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">});</span></span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Version</span><span class="w"> </span><span class="n">v1</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">},</span><span class="w"> </span><span class="n">v2</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">};</span></span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">v1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v1</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">v1</span><span class="p">);</span></span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">set</span><span class="o">&lt;</span><span class="n">Version</span><span class="o">&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">{</span><span class="n">v2</span><span class="p">,</span><span class="w"> </span><span class="n">v1</span><span class="p">};</span></span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">begin</span><span class="p">()</span><span class="o">-&gt;</span><span class="n">minor</span><span class="p">);</span></span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">unordered_set</span><span class="o">&lt;</span><span class="n">Version</span><span class="o">&gt;</span><span class="w"> </span><span class="n">u</span><span class="p">{</span><span class="n">v1</span><span class="p">,</span><span class="w"> </span><span class="n">v1</span><span class="p">,</span><span class="w"> </span><span class="n">v2</span><span class="p">};</span></span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">u</span><span class="p">.</span><span class="n">size</span><span class="p">());</span></span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>(6, 10) (6.00, 10.00) true</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>true false true</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>2</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>2</span></code></pre></div>
+<h2 data-number="15.3" id="arithmetic-operators"><span class="header-section-number">15.3</span> Arithmetic operators</h2>
+<p>An operator is a function with a special name, <code>operator+</code>, <code>operator+=</code>, and
+so on. <code>a + b</code> calls <code>operator+(a, b)</code>.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="n">Vec2</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">+=</span><span class="p">(</span><span class="n">Vec2</span><span class="w"> </span><span class="n">o</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">y</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">friend</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="k">operator</span><span class="o">+</span><span class="p">(</span><span class="n">Vec2</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<p>The canonical pattern is to write the compound assignment <code>+=</code> as a member
+(it modifies the object and returns <code>*this</code> so assignments can chain), then
+write <code>+</code> in terms of it. <code>operator+</code> takes <code>a</code> by value, so it has its own copy
+to modify and return. Defining one from the other keeps them consistent.</p>
+<p><code>friend</code> makes <code>operator+</code> a non-member function defined inside the class.
+Non-member operators treat both operands symmetrically, which matters for
+mixed types: <code>2.0 * a</code> needs an <code>operator*(double, Vec2)</code>, which can't be a
+member of <code>Vec2</code> because the left operand is a <code>double</code>.</p>
+<h2 data-number="15.4" id="comparisons-and"><span class="header-section-number">15.4</span> Comparisons: <code>==</code> and <code>&lt;=&gt;</code></h2>
+<p>Writing <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code> by hand is six functions to get
+consistent. C++20 reduces it to at most two, and lets the compiler write them:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Vec2</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">...</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">friend</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="k">operator</span><span class="o">==</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vec2</span><span class="o">&amp;</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Vec2</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span><span class="w">   </span><span class="c1">// compares x, then y</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Version</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">major</span><span class="p">{},</span><span class="w"> </span><span class="n">minor</span><span class="p">{},</span><span class="w"> </span><span class="n">patch</span><span class="p">{};</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="k">operator</span><span class="o">&lt;=&gt;</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Version</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span><span class="w">  </span><span class="c1">// all six comparisons</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<ul>
+<li><code>= default</code> on <code>operator==</code> generates member-by-member equality, and the
+  compiler derives <code>!=</code> from it.</li>
+<li><code>operator&lt;=&gt;</code>, the <strong>three-way comparison</strong> ("spaceship") operator, returns
+  whether the left side is less, equal or greater. Defaulting it compares
+  members in declaration order, lexicographically, which is exactly what version
+  numbers need: <code>1.2.3 &lt; 1.10.0</code>. From it the compiler generates <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>
+  and <code>&gt;=</code>, and a defaulted <code>&lt;=&gt;</code> also implies a defaulted <code>==</code>.</li>
+</ul>
+<p>A type with <code>&lt;=&gt;</code> works in <code>std::set</code>, <code>std::map</code> and <code>std::ranges::sort</code> with
+no comparison function. If the default member order isn't the comparison you
+want, write <code>operator&lt;=&gt;</code> yourself and return
+<code>std::strong_ordering::less</code>/<code>equal</code>/<code>greater</code>.</p>
+<div class="practice">
+<p class="practice-rule">Default comparisons instead of writing them.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="k">operator</span><span class="o">==</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Version</span><span class="o">&amp;</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Version</span><span class="o">&amp;</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">major</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">major</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">minor</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">minor</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="k">operator</span><span class="o">&lt;</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Version</span><span class="o">&amp;</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Version</span><span class="o">&amp;</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// forgot patch; forgot the other four</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Version</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">major</span><span class="p">{},</span><span class="w"> </span><span class="n">minor</span><span class="p">{},</span><span class="w"> </span><span class="n">patch</span><span class="p">{};</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="k">operator</span><span class="o">&lt;=&gt;</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Version</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<p>Hand-written comparisons drift out of sync with the members (a field added
+later and forgotten) and with each other. The defaulted versions can't. Core
+Guidelines C.161 and the C++20 guidance on <code>&lt;=&gt;</code>.</p>
+</div>
+<h2 data-number="15.5" id="printing-your-types"><span class="header-section-number">15.5</span> Printing your types</h2>
+<p><code>std::println("{}", v)</code> works for a type if there's a specialization of
+<code>std::formatter</code> for it. The simplest useful one inherits from the formatter of
+a member type, so it supports that type's format specs too:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;&gt;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">std</span><span class="o">::</span><span class="n">formatter</span><span class="o">&lt;</span><span class="n">Vec2</span><span class="o">&gt;</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">formatter</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">format</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vec2</span><span class="o">&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">format_context</span><span class="o">&amp;</span><span class="w"> </span><span class="n">ctx</span><span class="p">)</span><span class="w"> </span><span class="k">const</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">format_to</span><span class="p">(</span><span class="n">ctx</span><span class="p">.</span><span class="n">out</span><span class="p">(),</span><span class="w"> </span><span class="s">"("</span><span class="p">);</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">formatter</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;::</span><span class="n">format</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">ctx</span><span class="p">);</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">format_to</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">", "</span><span class="p">);</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">formatter</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;::</span><span class="n">format</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">ctx</span><span class="p">);</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">format_to</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">")"</span><span class="p">);</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p><code>template &lt;&gt;</code> begins a <strong>template specialization</strong> (chapter 19): a version of
+the standard <code>std::formatter</code> template for <code>Vec2</code>. Inheriting from
+<code>std::formatter&lt;double&gt;</code> reuses its <code>parse</code>, so <code>{:.2f}</code> is accepted and
+applied to each coordinate, which is why the program printed <code>(6.00, 10.00)</code>.
+<code>format</code> writes the output through <code>ctx.out()</code>, an output iterator, with
+<code>std::format_to</code>.</p>
+<p>For a quick formatter without specs, inherit from <code>std::formatter&lt;std::string_view&gt;</code>
+and format the whole thing into a string first. Older code makes types printable
+with <code>operator&lt;&lt;</code> for <code>std::ostream</code> (chapter 26); with <code>std::println</code>, the
+formatter is the one to write.</p>
+<h2 data-number="15.6" id="hashing-your-types"><span class="header-section-number">15.6</span> Hashing your types</h2>
+<p><code>std::unordered_map</code> and <code>std::unordered_set</code> (chapter 22) need a hash for their
+key type. Provide one by specializing <code>std::hash</code>:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;&gt;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">std</span><span class="o">::</span><span class="n">hash</span><span class="o">&lt;</span><span class="n">Version</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">operator</span><span class="p">()(</span><span class="k">const</span><span class="w"> </span><span class="n">Version</span><span class="o">&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">hash</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">{}(</span><span class="n">v</span><span class="p">.</span><span class="n">major</span><span class="p">)</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">hash</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">{}(</span><span class="n">v</span><span class="p">.</span><span class="n">minor</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="w">             </span><span class="o">^</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">hash</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">{}(</span><span class="n">v</span><span class="p">.</span><span class="n">patch</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p>The hash must agree with <code>==</code>: equal values must have equal hashes. Combining
+member hashes with shifts and XOR is the common quick approach; it's adequate for
+small types, and libraries like Boost provide <code>hash_combine</code> for better mixing.</p>
+<h2 data-number="15.7" id="other-operators"><span class="header-section-number">15.7</span> Other operators</h2>
+<table>
+<thead>
+<tr>
+<th>Operator</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>operator[]</code></td>
+<td>indexing a container type (return <code>T&amp;</code> and <code>const T&amp;</code> overloads)</td>
+</tr>
+<tr>
+<td><code>operator()</code></td>
+<td>function objects (chapter 23)</td>
+</tr>
+<tr>
+<td><code>operator*</code>, <code>operator-&gt;</code></td>
+<td>smart pointers and iterators (chapter 24)</td>
+</tr>
+<tr>
+<td><code>explicit operator bool</code></td>
+<td>"is this valid?", usable in <code>if (x)</code> but not as a number</td>
+</tr>
+<tr>
+<td><code>operator&lt;&lt;</code></td>
+<td>stream output (chapter 26)</td>
+</tr>
+<tr>
+<td>unary <code>-</code>, <code>++</code>, <code>--</code></td>
+<td>numeric and iterator types</td>
+</tr>
+</tbody>
+</table>
+<p>Some can't be overloaded at all (<code>.</code>, <code>::</code>, <code>?:</code>, <code>sizeof</code>), and some shouldn't
+be: overloading <code>&amp;&amp;</code>, <code>||</code> or <code>,</code> loses their short-circuit and ordering rules.</p>
+<div class="practice">
+<p class="practice-rule">Overload an operator only when its meaning is obvious.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="n">Path</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dir</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"file.txt"</span><span class="p">;</span><span class="w">       </span><span class="c1">// concatenation with a separator? or without?</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="n">logger</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">level</span><span class="p">;</span><span class="w">                 </span><span class="c1">// sets the level? prints it?</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="n">Vec2</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w">                  </span><span class="c1">// vector addition: exactly what + means</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dir</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="s">"file.txt"</span><span class="p">;</span><span class="w">       </span><span class="c1">// std::filesystem's established convention</span></span></code></pre></div></div>
+<p>Operators are for types where they mean what a reader already expects: numbers,
+vectors, matrices, strings (<code>+</code> concatenates), iterators. Anything else deserves
+a named function. Core Guidelines C.160: "Define operators primarily to mimic
+conventional usage."</p>
+</div>
+<div class="std">
+<p>Professional C++ value types are regular: copyable, with defaulted <code>==</code> and
+<code>&lt;=&gt;</code> where member-wise comparison is right, compound assignment as members and
+binary operators as non-member friends built on them, a <code>std::formatter</code>
+specialization for printing, and a <code>std::hash</code> specialization when they're used
+as keys. Core Guidelines C.11 ("Make concrete types regular"), C.160–C.170.</p>
+</div>
+<h2 data-number="15.8" id="summary"><span class="header-section-number">15.8</span> Summary</h2>
+<ul>
+<li>Operators are functions named <code>operator+</code> and so on; write <code>+=</code> as a member
+  returning <code>*this</code>, and <code>+</code> as a non-member friend using it.</li>
+<li><code>= default</code> generates <code>==</code> member by member, and <code>&lt;=&gt;</code> generates all four
+  ordering comparisons lexicographically.</li>
+<li>Specialize <code>std::formatter&lt;T&gt;</code> (inheriting from a member type's formatter) to
+  make a type printable with <code>std::println</code> and its format specs.</li>
+<li>Specialize <code>std::hash&lt;T&gt;</code>, consistent with <code>==</code>, to use a type as an unordered
+  key.</li>
+<li>Overload operators only where their meaning is conventional.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Remove <code>= default</code> from <code>operator==</code> and compare two <code>Vec2</code>s.</li>
+<li>Put two <code>Version</code>s in a <code>std::set</code> with and without <code>&lt;=&gt;</code> and read the error without it.</li>
+<li>Print a <code>Vec2</code> with <code>{}</code>, <code>{:.1f}</code> and <code>{:&gt;8}</code> (which ones work, and why?).</li>
+<li>Use a <code>Version</code> as a key in <code>std::unordered_map</code> without a hash, and read the error.</li>
+<li>Write <code>2.0 * v</code> with <code>operator*</code> as a member, and read the error.</li>
+<li>Add <code>explicit operator bool</code> to a class and use it in an <code>if</code>, then try <code>int n = obj;</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li>A <code>Rational</code> class (num/den kept normalized, from chapter 11's <code>Fraction</code>) with <code>+ - * /</code>, <code>==</code> and <code>&lt;=&gt;</code> (written by hand: why can't it be defaulted?), and a formatter printing <code>3/4</code>.</li>
+<li>A <code>Money</code> type with <code>+</code>, <code>-</code>, multiplication by an integer, <code>&lt;=&gt;</code>, and a formatter printing <code>12.34</code>, rejecting <code>Money * Money</code> at compile time.</li>
+<li>A <code>Color</code> struct (r, g, b) with defaulted comparisons, a formatter printing <code>#rrggbb</code>, and a <code>std::hash</code>, used in an <code>std::unordered_set</code>.</li>
+<li>A <code>Polynomial</code> with <code>+</code>, <code>*</code>, evaluation with <code>operator()</code>, and a formatter printing <code>3x^2 + 2x + 1</code>.</li>
+<li>Give chapter 11's <code>Date</code> defaulted <code>&lt;=&gt;</code> (does member order give the right answer?) and a formatter.</li>
+</ol>
+<h3 class="project">Project: matrix, a value type for linear algebra</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the matrix and vector types behind the ray tracer (chapter 23's extension, roadmap #14b) and the particle simulation; made generic in chapter 19.</li>
+<li><strong>Teaches:</strong> a value type with natural operators, invariants on dimensions, <code>operator()</code> and <code>operator[]</code> for access, defaulted equality, a formatter, tests with floating-point tolerances.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>class Matrix</code> with <code>rows</code>, <code>cols</code> and a <code>std::vector&lt;double&gt;</code> of elements; constructors for zeros, from nested initializer lists (<code>Matrix{{1, 2}, {3, 4}}</code>), and <code>Matrix::identity(n)</code>.</li>
+<li><code>operator()(r, c)</code> for access (const and non-const), <code>+</code>, <code>-</code>, <code>*</code> (matrix product, scalar product), <code>+=</code> and friends, <code>transpose()</code>, and <code>==</code> (exact) plus <code>approx_equal(other, tolerance)</code>.</li>
+<li>Dimension mismatches throw <code>std::invalid_argument</code> with both shapes in the message.</li>
+<li>A <code>std::formatter&lt;Matrix&gt;</code> that aligns columns.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>matrix/</code> as in chapter 2 with tests. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write the storage, constructors and <code>operator()</code>, with <code>rows * cols</code> elements in row-major order. Construction from a list with ragged rows throws. <br/><span class="verify">Check: tests read back every element of a 2 × 3 matrix.</span></li>
+<li>Write <code>+=</code>, <code>-=</code>, then <code>+</code> and <code>-</code> from them, checking dimensions. <br/><span class="verify">Check: tests for correct sums and for the exception on mismatch.</span></li>
+<li>Write matrix multiplication and scalar multiplication (<code>2.0 * m</code> and <code>m * 2.0</code>). <br/><span class="verify">Check: <code>identity(n) * m == m</code>, and a 2 × 3 times 3 × 2 product matches a hand calculation.</span></li>
+<li>Write <code>transpose</code>, <code>==</code> and <code>approx_equal</code>. <br/><span class="verify">Check: <code>(a * b).transpose()</code> approximately equals <code>b.transpose() * a.transpose()</code> for random matrices.</span></li>
+<li>Write the formatter, aligning each column to its widest element. <br/><span class="verify">Check: <code>std::println("{}", m)</code> prints a neat grid.</span></li>
+<li>Add <code>determinant()</code> and <code>inverse()</code> with Gaussian elimination and partial pivoting, throwing on singular matrices. <br/><span class="verify">Check: <code>m * m.inverse()</code> approximately equals the identity for random invertible matrices.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>A fixed-size <code>Mat&lt;R, C&gt;</code> with dimensions checked at compile time (chapter 19).</li>
+<li>Time 500 × 500 multiplication and try loop orders (i-j-k versus i-k-j); explain the difference (chapter 31).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every operation is tested, dimension errors throw with useful messages, the algebraic identity tests pass for random matrices, and the type is used without any accessor calls in the tests' arithmetic.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="14-smart-pointers.html" rel="prev" title="14. Smart Pointers">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="16-enums-variant.html" rel="next" title="16. enum class and std::variant">Next</a></span></div>
+</body></html>

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>28. The Build System | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="27-cli-tools.html" rel="prev" title="27. Command-Line Tools">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="29-calling-c.html" rel="next" title="29. Calling C">Next</a></span></div><hr/>
+<h1 data-number="28" id="the-build-system"><span class="header-section-number">28</span> The Build System</h1>
+<h2 data-number="28.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">28.1</span> What to expect from this chapter</h2>
+<p>So far you've built single files with <code>zig run</code>, <code>zig test</code> and <code>zig
+build-exe</code>, inside the playground's Makefile. Real projects have several
+files, a library and an executable, tests, options, dependencies, and release
+builds for more than one platform. C projects handle that with Make, CMake,
+Meson or autotools, each a separate language with its own quirks.</p>
+<p>Zig's build system is Zig. A project's build is described by a <code>build.zig</code>
+file, which is an ordinary Zig program that the <code>zig build</code> command compiles
+and runs. It declares <em>steps</em> (compile this, run that, install those) and the
+dependencies between them, and Zig runs them in parallel, caching everything.
+Because the compiler bundles the C toolchain and libc for many platforms,
+cross-compiling is one option on the command line.</p>
+<p>In this chapter you'll read the build file <code>zig init</code> generates, add options,
+tests, a library and a dependency, and cross-compile. The project turns
+chapter 27's hexview into a reusable library with a CLI on top.</p>
+<h2 data-number="28.2" id="zig-init"><span class="header-section-number">28.2</span> <code>zig init</code></h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>mkdir<span class="w"> </span>hexview<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>hexview</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>init</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>info:<span class="w"> </span>created<span class="w"> </span>build.zig</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>info:<span class="w"> </span>created<span class="w"> </span>build.zig.zon</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>info:<span class="w"> </span>created<span class="w"> </span>src/main.zig</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>info:<span class="w"> </span>created<span class="w"> </span>src/root.zig</span></code></pre></div>
+<p>Four files:</p>
+<ul>
+<li><strong><code>build.zig</code></strong>: the build script.</li>
+<li><strong><code>build.zig.zon</code></strong>: the package manifest (name, version, dependencies), in
+  ZON, Zig Object Notation, which is Zig's struct-literal syntax used as a data
+  format.</li>
+<li><strong><code>src/root.zig</code></strong>: the root of the project's <strong>library module</strong>, the code
+  other programs can import.</li>
+<li><strong><code>src/main.zig</code></strong>: the executable, which imports the library.</li>
+</ul>
+<p>Try it:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>build<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>a<span class="w"> </span>b</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>info:<span class="w"> </span>arg:<span class="w"> </span>a</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>info:<span class="w"> </span>arg:<span class="w"> </span>b</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>build<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--summary<span class="w"> </span>all</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>+-<span class="w"> </span>run<span class="w"> </span><span class="nb">test</span><span class="w"> </span><span class="m">1</span><span class="w"> </span>pass<span class="w"> </span><span class="o">(</span><span class="m">1</span><span class="w"> </span>total<span class="o">)</span><span class="w"> </span>4ms</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>+-<span class="w"> </span>run<span class="w"> </span><span class="nb">test</span><span class="w"> </span><span class="m">2</span><span class="w"> </span>pass<span class="w"> </span><span class="o">(</span><span class="m">2</span><span class="w"> </span>total<span class="o">)</span><span class="w"> </span>6ms</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>build</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>ls<span class="w"> </span>zig-out/bin</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>hexview</span></code></pre></div>
+<p><code>zig build</code> with no step runs the default <code>install</code> step, which puts build
+results in <code>zig-out/</code>. Everything after <code>--</code> is passed to the program. Build
+results are cached in <code>.zig-cache/</code>, so an unchanged build is nearly
+instant. Both directories belong in <code>.gitignore</code>.</p>
+<h2 data-number="28.3" id="reading-build-zig"><span class="header-section-number">28.3</span> Reading <code>build.zig</code></h2>
+<p>Here's the generated <code>build.zig</code> with its comments removed:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">build</span><span class="p">(</span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">std</span><span class="p">.</span><span class="n">Build</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">standardTargetOptions</span><span class="p">(.{});</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">optimize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">standardOptimizeOption</span><span class="p">(.{});</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">mod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addModule</span><span class="p">(</span><span class="s">"hexview"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">root_source_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src/root.zig"</span><span class="p">),</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">target</span><span class="p">,</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">});</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">exe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addExecutable</span><span class="p">(.{</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hexview"</span><span class="p">,</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">root_module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">createModule</span><span class="p">(.{</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">root_source_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src/main.zig"</span><span class="p">),</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">target</span><span class="p">,</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">optimize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">optimize</span><span class="p">,</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">imports</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="p">.{</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hexview"</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mod</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">},</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}),</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">});</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">b</span><span class="p">.</span><span class="n">installArtifact</span><span class="p">(</span><span class="n">exe</span><span class="p">);</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">run_step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">step</span><span class="p">(</span><span class="s">"run"</span><span class="p">,</span><span class="w"> </span><span class="s">"Run the app"</span><span class="p">);</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">run_cmd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addRunArtifact</span><span class="p">(</span><span class="n">exe</span><span class="p">);</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">run_step</span><span class="p">.</span><span class="n">dependOn</span><span class="p">(</span><span class="o">&amp;</span><span class="n">run_cmd</span><span class="p">.</span><span class="n">step</span><span class="p">);</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">run_cmd</span><span class="p">.</span><span class="n">step</span><span class="p">.</span><span class="n">dependOn</span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="n">getInstallStep</span><span class="p">());</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">run_cmd</span><span class="p">.</span><span class="n">addPassthruArgs</span><span class="p">();</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">mod_tests</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addTest</span><span class="p">(.{</span><span class="w"> </span><span class="p">.</span><span class="n">root_module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mod</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">run_mod_tests</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addRunArtifact</span><span class="p">(</span><span class="n">mod_tests</span><span class="p">);</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">exe_tests</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addTest</span><span class="p">(.{</span><span class="w"> </span><span class="p">.</span><span class="n">root_module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">exe</span><span class="p">.</span><span class="n">root_module</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">run_exe_tests</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addRunArtifact</span><span class="p">(</span><span class="n">exe_tests</span><span class="p">);</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">test_step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">step</span><span class="p">(</span><span class="s">"test"</span><span class="p">,</span><span class="w"> </span><span class="s">"Run tests"</span><span class="p">);</span></span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">test_step</span><span class="p">.</span><span class="n">dependOn</span><span class="p">(</span><span class="o">&amp;</span><span class="n">run_mod_tests</span><span class="p">.</span><span class="n">step</span><span class="p">);</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">test_step</span><span class="p">.</span><span class="n">dependOn</span><span class="p">(</span><span class="o">&amp;</span><span class="n">run_exe_tests</span><span class="p">.</span><span class="n">step</span><span class="p">);</span></span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>It's a function, <code>build</code>, that receives a <code>*std.Build</code> and <em>describes</em> the
+build. Nothing is compiled while it runs; it creates a graph of steps, and
+<code>zig build</code> then runs the parts of the graph you asked for. Piece by piece:</p>
+<p><strong>Target and optimize.</strong> <code>standardTargetOptions</code> and <code>standardOptimizeOption</code>
+add the <code>-Dtarget=...</code> and <code>-Doptimize=...</code> command-line options and return
+what the user chose (the host machine and Debug by default).</p>
+<p><strong>Modules.</strong> A <strong>module</strong> is a root source file plus its settings and imports:
+the unit Zig compiles. <code>b.addModule("hexview", ...)</code> creates a <em>public</em> module
+named <code>hexview</code>, which other packages can import (below). <code>b.createModule</code>
+creates a private one.</p>
+<p><strong>The executable.</strong> <code>addExecutable</code> creates a compile step whose root module is
+<code>src/main.zig</code>. The <code>.imports</code> list is how one module sees another: inside
+<code>main.zig</code>, <code>@import("hexview")</code> now gives the library module. That's the
+difference from <code>@import("file.zig")</code>: a file import is a path within the same
+module; a name import is another module, wired up by the build.</p>
+<p><strong>Install.</strong> <code>installArtifact(exe)</code> makes the default step copy the
+executable to <code>zig-out/bin</code>.</p>
+<p><strong>Run.</strong> <code>b.step("run", "Run the app")</code> creates a named step, the thing you
+type after <code>zig build</code>. <code>addRunArtifact(exe)</code> is a step that runs the program,
+and <code>run_step.dependOn(...)</code> makes <code>zig build run</code> run it.
+<code>addPassthruArgs</code> forwards the arguments after <code>--</code>.</p>
+<p><strong>Tests.</strong> <code>addTest</code> compiles a module's tests (the same <code>test</code> blocks <code>zig
+test</code> runs, chapter 4), and <code>addRunArtifact</code> runs them. Both the library's and
+the executable's tests hang off the <code>test</code> step.</p>
+<p><code>zig build --help</code> lists every step and option, including the ones the build
+file added. It's the first thing to run in an unfamiliar Zig project.</p>
+<div class="practice">
+<p class="practice-rule">Put the logic in the library module, and keep <code>main.zig</code> thin.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// src/main.zig: 600 lines of parsing, formatting and I/O</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// src/root.zig: the template's example function</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// src/root.zig: pub fn dump(reader, writer, options) ... and its tests</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// src/main.zig: argument parsing, opening files, calling hexview.dump</span></span></code></pre></div></div>
+<p>Code in the library module can be imported by other programs, tested without
+running the CLI, and documented as an API (chapter 33). The executable is then
+the small part that's specific to the command line.</p>
+</div>
+<h2 data-number="28.4" id="options"><span class="header-section-number">28.4</span> Options</h2>
+<p><code>b.option</code> adds a <code>-D</code> option of your own:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">option</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="s">"width"</span><span class="p">,</span><span class="w"> </span><span class="s">"bytes per line (default 16)"</span><span class="p">)</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="mi">16</span><span class="p">;</span></span></code></pre></div>
+<p>It returns <code>?u8</code>: <code>null</code> if the user didn't pass <code>-Dwidth=...</code>. The option
+appears in <code>zig build --help</code> with its description. To make a value available
+to the <em>program</em>, put it in an options module:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addOptions</span><span class="p">();</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="n">options</span><span class="p">.</span><span class="n">addOption</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="s">"width"</span><span class="p">,</span><span class="w"> </span><span class="n">width</span><span class="p">);</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="c1">// ... and in the executable's imports:</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"config"</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">options</span><span class="p">.</span><span class="n">createModule</span><span class="p">()</span><span class="w"> </span><span class="p">},</span></span></code></pre></div>
+<p>Then in the program:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"config"</span><span class="p">);</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// config.width is a comptime-known u8</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>build<span class="w"> </span>run<span class="w"> </span>-Dwidth<span class="o">=</span><span class="m">8</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>width<span class="w"> </span><span class="m">8</span></span></code></pre></div>
+<p>That's how a build-time setting (a feature flag, a version string, a default)
+reaches the code, as a compile-time constant, without a preprocessor.</p>
+<h2 data-number="28.5" id="libraries"><span class="header-section-number">28.5</span> Libraries</h2>
+<p>There are two meanings of "library" in a Zig build. A <strong>module</strong>, like
+<code>hexview</code> above, is Zig source that other Zig code imports and compiles along
+with itself. That's the normal way to share Zig code. A <strong>compiled library</strong>
+is a <code>.a</code> or <code>.so</code> file, for linking into programs written in other languages:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">lib</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addLibrary</span><span class="p">(.{</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hexview"</span><span class="p">,</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">linkage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">static</span><span class="p">,</span><span class="w"> </span><span class="c1">// or .dynamic for a shared library</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">root_module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">createModule</span><span class="p">(.{</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">root_source_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src/root.zig"</span><span class="p">),</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">target</span><span class="p">,</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">optimize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">optimize</span><span class="p">,</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}),</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="p">});</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="n">b</span><span class="p">.</span><span class="n">installArtifact</span><span class="p">(</span><span class="n">lib</span><span class="p">);</span><span class="w"> </span><span class="c1">// zig-out/lib/libhexview.a</span></span></code></pre></div>
+<p>A compiled library needs functions exported with the C calling convention to
+be useful to C, which is chapter 29's subject.</p>
+<h2 data-number="28.6" id="cross-compiling"><span class="header-section-number">28.6</span> Cross-compiling</h2>
+<div class="sourceCode" id="cb11"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>build<span class="w"> </span>-Dtarget<span class="o">=</span>x86_64-windows<span class="w"> </span>-Doptimize<span class="o">=</span>ReleaseSmall</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>build<span class="w"> </span>-Dtarget<span class="o">=</span>aarch64-macos<span class="w"> </span>-Doptimize<span class="o">=</span>ReleaseSafe</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>build<span class="w"> </span>-Dtarget<span class="o">=</span>aarch64-linux-musl<span class="w"> </span>-Doptimize<span class="o">=</span>ReleaseSafe</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>file<span class="w"> </span>zig-out/bin/*</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>zig-out/bin/hexview:<span class="w">     </span>Mach-O<span class="w"> </span><span class="m">64</span>-bit<span class="w"> </span>arm64<span class="w"> </span>executable</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>zig-out/bin/hexview.exe:<span class="w"> </span>PE32+<span class="w"> </span>executable<span class="w"> </span><span class="k">for</span><span class="w"> </span>MS<span class="w"> </span>Windows<span class="w"> </span><span class="o">(</span>console<span class="o">)</span>,<span class="w"> </span>x86-64</span></code></pre></div>
+<p>(Each build overwrites the previous one in <code>zig-out</code>; use <code>--prefix</code> to keep
+them apart.) No cross-compiler to install, no SDK, no Docker image. Zig ships
+the code generator for every supported architecture, and the C library
+headers and sources it needs, so <code>-Dtarget</code> is all it takes. The target triple
+is <code>architecture-os-abi</code>; <code>zig targets</code> lists them all. For Linux, the <code>musl</code>
+ABI produces fully static binaries that run on any distribution.</p>
+<p>This is the feature that makes many C projects adopt <code>zig cc</code> (Zig's C
+compiler front end, chapter 1's exercise) even without writing any Zig: it
+cross-compiles C too.</p>
+<h2 data-number="28.7" id="packages-and-dependencies"><span class="header-section-number">28.7</span> Packages and dependencies</h2>
+<p><code>build.zig.zon</code> describes the package:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="p">.{</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">hexview</span><span class="p">,</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"0.1.0"</span><span class="p">,</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">fingerprint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x6b179c890465f7e1</span><span class="p">,</span><span class="w"> </span><span class="c1">// generated by zig init; don't change it</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">minimum_zig_version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"0.17.1"</span><span class="p">,</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">dependencies</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{},</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="s">"build.zig"</span><span class="p">,</span><span class="w"> </span><span class="s">"build.zig.zon"</span><span class="p">,</span><span class="w"> </span><span class="s">"src"</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>.paths</code> lists what belongs to the package when someone else depends on it.
+<code>.minimum_zig_version</code> documents the compiler you've tested with, which matters
+for a language that changes between versions.</p>
+<p>To depend on another package, add it to <code>.dependencies</code>. From a URL, the
+<code>zig fetch</code> command downloads it, computes its hash, and adds the entry for
+you:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>fetch<span class="w"> </span>--save<span class="w"> </span>https://example.com/somelib/archive/v1.2.0.tar.gz</span></code></pre></div>
+<p>For a package on your own disk (for example, your library next to an app that
+uses it), give a path:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="p">.</span><span class="n">dependencies</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">hexview</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"../hexview"</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="p">},</span></span></code></pre></div>
+<p>Then in the app's <code>build.zig</code>, get the dependency and import its public
+module:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">hexview_dep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">dependency</span><span class="p">(</span><span class="s">"hexview"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">target</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">optimize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">optimize</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// in the executable's imports:</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hexview"</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hexview_dep</span><span class="p">.</span><span class="n">module</span><span class="p">(</span><span class="s">"hexview"</span><span class="p">)</span><span class="w"> </span><span class="p">},</span></span></code></pre></div>
+<p><code>b.dependency</code> runs the dependency's own <code>build.zig</code>, passing it your target
+and optimize mode, and <code>.module("hexview")</code> is the module that build added with
+<code>b.addModule("hexview", ...)</code>. Downloaded packages are cached globally and
+checked against their hash, so a build is reproducible and works offline once
+everything has been fetched.</p>
+<div class="watch">
+<p>A dependency's hash pins its exact contents, which is what you want, but it
+also means updating is deliberate: run <code>zig fetch --save</code> again with the new
+URL. Never edit a hash by hand. And check <code>minimum_zig_version</code> of the packages
+you use; a package written for an older Zig often doesn't compile with a newer
+one.</p>
+</div>
+<h2 data-number="28.8" id="running-other-programs"><span class="header-section-number">28.8</span> Running other programs</h2>
+<p>A build step can run any program, not just ones it built:
+<code>b.addSystemCommand(&amp;.{ "python3", "gen.py" })</code> returns a run step, and its
+output can feed later steps (<code>addOutputFileArg</code> gives the command a path to
+write and returns that file for other steps to use). That's how a build
+generates code or data files before compiling. Keep it rare: every external
+tool is something your users must have installed, and Zig code in <code>build.zig</code>
+or at comptime can often do the same job.</p>
+<div class="std">
+<p>A Zig project has a <code>build.zig</code> with at least <code>install</code>, <code>run</code> and <code>test</code>
+steps, a <code>build.zig.zon</code> with <code>minimum_zig_version</code>, logic in a public
+library module, and a thin executable. CI runs <code>zig build test</code> and often
+cross-compiles for each supported target. Release binaries are built with
+<code>-Doptimize=ReleaseSafe</code> (or <code>ReleaseFast</code> where it's been measured to matter)
+and, for Linux, a <code>musl</code> target for static binaries.</p>
+</div>
+<h2 data-number="28.9" id="summary"><span class="header-section-number">28.9</span> Summary</h2>
+<ul>
+<li><code>zig init</code> creates <code>build.zig</code>, <code>build.zig.zon</code>, <code>src/root.zig</code> (library) and
+  <code>src/main.zig</code> (executable).</li>
+<li><code>build.zig</code> is Zig code that describes a graph of steps; <code>zig build STEP</code>
+  runs part of it; results go to <code>zig-out/</code>, cache to <code>.zig-cache/</code>.</li>
+<li>Modules are the unit of compilation; <code>.imports</code> wires <code>@import("name")</code> to a
+  module. <code>b.addModule</code> makes a public one.</li>
+<li><code>b.step</code>, <code>addRunArtifact</code>, <code>addTest</code> and <code>installArtifact</code> create the usual
+  steps; <code>zig build --help</code> lists them.</li>
+<li><code>b.option</code> adds <code>-D</code> options; <code>b.addOptions</code> passes values to the code.</li>
+<li><code>addLibrary</code> builds <code>.a</code>/<code>.so</code> files for other languages.</li>
+<li><code>-Dtarget=arch-os-abi</code> cross-compiles, C included.</li>
+<li>Dependencies go in <code>build.zig.zon</code> (<code>zig fetch --save URL</code>, or <code>.path</code>) and
+  are used with <code>b.dependency(...).module(...)</code>.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Run <code>zig init</code> in a new directory and run every step it lists in <code>zig build --help</code>.</li>
+<li>Break a test in <code>src/root.zig</code> and run <code>zig build test</code>.</li>
+<li>Add a <code>-Dgreeting=...</code> option and print it from <code>main</code> through an options module.</li>
+<li>Cross-compile for <code>x86_64-windows</code> and <code>aarch64-linux-musl</code>, and check each with <code>file</code>.</li>
+<li>Run <code>zig build --summary all</code> and read which steps were cached.</li>
+<li>Delete <code>.zig-cache</code> and time a build, then time it again.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Move your chapter 22 wordfreq project to <code>zig init</code> layout: the counting in <code>src/root.zig</code> with its tests, the CLI in <code>src/main.zig</code>.</li>
+<li>Add a <code>bench</code> step that builds a benchmark executable in ReleaseFast regardless of <code>-Doptimize</code>, and runs it.</li>
+<li>Add a <code>-Dversion=...</code> option with a default from <code>build.zig.zon</code>'s version, and make the program print it with <code>--version</code>.</li>
+<li>Make a second package, <code>textutil</code>, with one module, and use it from another project through a <code>.path</code> dependency.</li>
+<li>Add a build step that runs <code>zig fmt --check src</code> with <code>b.addFmt(.{ .paths = &amp;.{b.path("src")}, .check = true })</code>, and make <code>test</code> depend on it.</li>
+</ol>
+<h3 class="project">Project: hexview as a library</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> Roadmap #15 continued: the hex viewer packaged for reuse, built for three platforms (the "ship it" half of the roadmap's project rules).</li>
+<li><strong>Teaches:</strong> the <code>zig init</code> layout, a public library module with a documented API, a thin CLI, build options, cross-compiled release builds, using your library from a second package.</li>
+<li><strong>MVP:</strong><ul>
+<li>A <code>hexview</code> package whose library module exports <code>dump(reader, writer, options) !void</code> and <code>Options</code>, with all of chapter 27's formatting tests inside it.</li>
+<li>The CLI from chapter 27 rewritten as a thin <code>src/main.zig</code> on top of the library.</li>
+<li>A <code>-Dwidth</code> build option for the default bytes per line.</li>
+<li>A <code>release</code> step that builds ReleaseSafe binaries for Linux (x86-64, musl), macOS (arm64) and Windows (x86-64) into separate directories.</li>
+<li>A second small package, <code>hexgrep</code>, that depends on <code>hexview</code> by path and prints a hex dump of only the lines containing a byte pattern.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Run <code>zig init</code> in a new <code>hexview</code> directory and copy chapter 27's code in: formatting into <code>src/root.zig</code>, argument parsing and <code>main</code> into <code>src/main.zig</code>. <br/><span class="verify">Check: <code>zig build test</code> runs the formatting and parser tests, and <code>zig build run -- somefile</code> prints a dump.</span></li>
+<li>Make the library API explicit: <code>pub const Options</code> and <code>pub fn dump</code>, with <code>///</code> doc comments; everything else in <code>root.zig</code> private. <br/><span class="verify">Check: <code>main.zig</code> only uses <code>hexview.dump</code> and <code>hexview.Options</code>.</span></li>
+<li>Add <code>-Dwidth</code> through an options module, used as the default for <code>Options.width</code>. <br/><span class="verify">Check: <code>zig build run -Dwidth=8 -- file</code> prints 8 bytes per line.</span></li>
+<li>Add the <code>release</code> step: for each of the three targets, <code>b.resolveTargetQuery(...)</code>, an executable with <code>.optimize = .safe</code> (ReleaseSafe; the long name is a deprecated alias in code), and <code>b.addInstallArtifact(exe, .{ .dest_dir = .{ .override = .{ .custom = "release/&lt;target&gt;" } } })</code>. <br/><span class="verify">Check: <code>zig build release</code> leaves three binaries under <code>zig-out/release/</code>, and <code>file</code> shows each format.</span></li>
+<li>Make <code>hexgrep</code> with <code>zig init</code>, add <code>hexview</code> as a <code>.path</code> dependency, and import its module. <br/><span class="verify">Check: <code>hexgrep</code> builds and calls <code>hexview.dump</code> for each matching chunk.</span></li>
+<li>Fill in <code>build.zig.zon</code>: version <code>0.1.0</code>, <code>minimum_zig_version</code>, and <code>.paths</code> with your README and license. <br/><span class="verify">Check: <code>zig build</code> still works from a clean clone.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Generate the release archives (<code>.tar.gz</code> and <code>.zip</code>) with <code>addSystemCommand</code>.</li>
+<li>A GitHub Actions or Forgejo workflow that runs <code>zig build test</code> and <code>zig build release</code> on every push.</li>
+<li>Export a C API (<code>export fn hexview_dump(...)</code>) and build it as a static library (after chapter 29).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the library has documented public API and its own tests, the CLI is a thin wrapper, three platform binaries come out of one command, a second package uses the library, and the README explains the build steps.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="27-cli-tools.html" rel="prev" title="27. Command-Line Tools">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="29-calling-c.html" rel="next" title="29. Calling C">Next</a></span></div>
+</body></html>

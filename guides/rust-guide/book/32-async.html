@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>32. Async Rust | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="31-binary-performance.html" rel="prev" title="31. Binary Data and Performance">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="33-professional-rust.html" rel="next" title="33. Professional Rust">Next</a></span></div><hr/>
+<h1 data-number="32" id="async-rust"><span class="header-section-number">32</span> Async Rust</h1>
+<h2 data-number="32.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">32.1</span> What to expect from this chapter</h2>
+<p>Threads (chapter 24) cost memory and scheduling for each one, which is fine for
+dozens and painful for tens of thousands. Network servers spend most of their time
+<strong>waiting</strong>: for a client to send, for a database to answer, for a timer. Async
+Rust lets one thread run thousands of such waiting tasks: an <code>async fn</code> returns a
+<strong>future</strong>, a value describing work that can pause at each <code>.await</code> and resume
+later, and a <strong>runtime</strong> (almost always <strong>tokio</strong>) runs futures on a small pool of
+threads, switching between them whenever one waits. This chapter covers <code>async</code> and
+<code>.await</code>, why futures are lazy, tokio's tasks, timers, I/O and channels, the <code>Send</code>
+rules for spawned tasks, and the pitfalls, and says when async is worth its
+complexity.</p>
+<h2 data-number="32.2" id="futures-are-lazy"><span class="header-section-number">32.2</span> Futures are lazy</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">hello</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"hi"</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">hello</span><span class="p">();</span><span class="w">                   </span><span class="c1">// warning: unused implementer of `Future` that must be used</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"main done"</span><span class="p">);</span><span class="w">     </span><span class="c1">// prints only "main done"</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Calling an <code>async fn</code> doesn't run its body. It returns a future, and nothing happens
+until something <strong>polls</strong> it, which is what <code>.await</code> does inside another async
+function, and what a runtime does at the top. The standard library defines the
+<code>Future</code> trait and the <code>async</code>/<code>.await</code> syntax but no runtime; you choose one as a
+dependency.</p>
+<h2 data-number="32.3" id="the-tour-with-tokio"><span class="header-section-number">32.3</span> The tour, with tokio</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>add<span class="w"> </span>tokio<span class="w"> </span>--features<span class="w"> </span>full</span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::{</span><span class="n">Duration</span><span class="p">,</span><span class="w"> </span><span class="n">Instant</span><span class="p">};</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">io</span><span class="p">::{</span><span class="n">AsyncBufReadExt</span><span class="p">,</span><span class="w"> </span><span class="n">AsyncWriteExt</span><span class="p">,</span><span class="w"> </span><span class="n">BufReader</span><span class="p">};</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">net</span><span class="p">::{</span><span class="n">TcpListener</span><span class="p">,</span><span class="w"> </span><span class="n">TcpStream</span><span class="p">};</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">time</span><span class="p">::{</span><span class="n">sleep</span><span class="p">,</span><span class="w"> </span><span class="n">timeout</span><span class="p">};</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">fetch</span><span class="p">(</span><span class="n">id</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">ms</span><span class="p">:</span><span class="w"> </span><span class="kt">u64</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">sleep</span><span class="p">(</span><span class="n">Duration</span><span class="p">::</span><span class="n">from_millis</span><span class="p">(</span><span class="n">ms</span><span class="p">)).</span><span class="k">await</span><span class="p">;</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">format!</span><span class="p">(</span><span class="s">"job {id} after {ms} ms"</span><span class="p">)</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">serve</span><span class="p">(</span><span class="n">listener</span><span class="p">:</span><span class="w"> </span><span class="nc">TcpListener</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">std</span><span class="p">::</span><span class="n">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">loop</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">listener</span><span class="p">.</span><span class="n">accept</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">tokio</span><span class="p">::</span><span class="n">spawn</span><span class="p">(</span><span class="k">async</span><span class="w"> </span><span class="k">move</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">w</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stream</span><span class="p">.</span><span class="n">into_split</span><span class="p">();</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">BufReader</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">r</span><span class="p">).</span><span class="n">lines</span><span class="p">();</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="n">line</span><span class="p">))</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lines</span><span class="p">.</span><span class="n">next_line</span><span class="p">().</span><span class="k">await</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="n">reply</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">"{}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">.</span><span class="n">to_uppercase</span><span class="p">());</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">write_all</span><span class="p">(</span><span class="n">reply</span><span class="p">.</span><span class="n">as_bytes</span><span class="p">()).</span><span class="k">await</span><span class="p">.</span><span class="n">is_err</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="w">                    </span><span class="k">break</span><span class="p">;</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="p">}</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">}</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">});</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="cp">#[tokio::main]</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">std</span><span class="p">::</span><span class="n">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Instant</span><span class="p">::</span><span class="n">now</span><span class="p">();</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">join</span><span class="o">!</span><span class="p">(</span><span class="n">fetch</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">200</span><span class="p">),</span><span class="w"> </span><span class="n">fetch</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">300</span><span class="p">));</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{a}; {b}; elapsed {} ms"</span><span class="p">,</span><span class="w"> </span><span class="n">start</span><span class="p">.</span><span class="n">elapsed</span><span class="p">().</span><span class="n">as_millis</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">100</span><span class="p">);</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Instant</span><span class="p">::</span><span class="n">now</span><span class="p">();</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">handles</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="n">_</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">0</span><span class="o">..</span><span class="mi">10_000</span><span class="p">).</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">i</span><span class="o">|</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">spawn</span><span class="p">(</span><span class="n">fetch</span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="mi">100</span><span class="p">))).</span><span class="n">collect</span><span class="p">();</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">done</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">handles</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">h</span><span class="p">.</span><span class="k">await</span><span class="p">.</span><span class="n">unwrap</span><span class="p">();</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">done</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{done} tasks, elapsed {} ms"</span><span class="p">,</span><span class="w"> </span><span class="n">start</span><span class="p">.</span><span class="n">elapsed</span><span class="p">().</span><span class="n">as_millis</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">100</span><span class="p">);</span></span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">timeout</span><span class="p">(</span><span class="n">Duration</span><span class="p">::</span><span class="n">from_millis</span><span class="p">(</span><span class="mi">50</span><span class="p">),</span><span class="w"> </span><span class="n">fetch</span><span class="p">(</span><span class="mi">9</span><span class="p">,</span><span class="w"> </span><span class="mi">500</span><span class="p">)).</span><span class="k">await</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{s}"</span><span class="p">),</span></span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Err</span><span class="p">(</span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"timed out"</span><span class="p">),</span></span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">listener</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TcpListener</span><span class="p">::</span><span class="n">bind</span><span class="p">(</span><span class="s">"127.0.0.1:0"</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">addr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">listener</span><span class="p">.</span><span class="n">local_addr</span><span class="p">()</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">tokio</span><span class="p">::</span><span class="n">spawn</span><span class="p">(</span><span class="n">serve</span><span class="p">(</span><span class="n">listener</span><span class="p">));</span></span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">w</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TcpStream</span><span class="p">::</span><span class="n">connect</span><span class="p">(</span><span class="n">addr</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">.</span><span class="n">into_split</span><span class="p">();</span></span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">w</span><span class="p">.</span><span class="n">write_all</span><span class="p">(</span><span class="s">b"async</span><span class="se">\n</span><span class="s">"</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">reply</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">BufReader</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">r</span><span class="p">).</span><span class="n">read_line</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">reply</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">print!</span><span class="p">(</span><span class="s">"echo: {reply}"</span><span class="p">);</span></span>
+<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span></span>
+<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>$ cargo run --release</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>job 1 after 200 ms; job 2 after 300 ms; elapsed 300 ms</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>10000 tasks, elapsed 100 ms</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>timed out</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>echo: ASYNC</span></code></pre></div>
+<h3 data-number="32.3.1" id="tokio-main"><span class="header-section-number">32.3.1</span> <code>#[tokio::main]</code></h3>
+<p><code>#[tokio::main]</code> is an attribute macro (chapter 28) that turns <code>async fn main</code> into
+a normal <code>main</code> that starts tokio's multi-threaded runtime and runs the future to
+completion.</p>
+<h3 data-number="32.3.2" id="await-and-concurrency"><span class="header-section-number">32.3.2</span> <code>.await</code> and concurrency</h3>
+<p><code>fetch(1, 200).await</code> runs <code>fetch</code> until it completes, pausing at its own <code>.await</code>
+on <code>sleep</code> without blocking the thread: while one future sleeps, the runtime runs
+others. Awaiting two futures one after the other takes 500 ms. <strong><code>tokio::join!</code></strong>
+runs them concurrently within the current task, so both sleep at once: 300 ms total.
+(<code>tokio::select!</code> waits for the <em>first</em> of several futures and drops the others,
+which is how you race a result against a shutdown signal.)</p>
+<h3 data-number="32.3.3" id="tasks"><span class="header-section-number">32.3.3</span> Tasks</h3>
+<p><strong><code>tokio::spawn(future)</code></strong> starts an independent <strong>task</strong>, the async equivalent of a
+thread, and returns a <code>JoinHandle</code> to <code>.await</code> for its result. Ten thousand tasks
+each sleeping 100 ms finish in about 100 ms, on a handful of OS threads. Each task
+costs a small allocation for its future's state, not a thread stack, which is where
+async's scalability comes from.</p>
+<p>Spawned tasks may move between the runtime's threads at each <code>.await</code>, so their
+futures must be <strong><code>Send</code></strong> and <code>'static</code>, like <code>thread::spawn</code>'s closures (chapter
+24). Holding a non-<code>Send</code> value across an <code>.await</code> is an error:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>error: future cannot be sent between threads safely</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    | future created by async block is not `Send`</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>note: future is not `Send` as this value is used across an await</span></code></pre></div>
+<p>for an <code>Rc</code> kept alive across <code>yield_now().await</code>. Use <code>Arc</code>, or drop the value
+before the <code>.await</code>.</p>
+<h3 data-number="32.3.4" id="timers-and-i-o"><span class="header-section-number">32.3.4</span> Timers and I/O</h3>
+<p><code>tokio::time::sleep</code>, <code>timeout(duration, future)</code> (which returns <code>Err(Elapsed)</code> if
+the future doesn't finish in time, dropping it) and <code>interval</code> replace their
+blocking equivalents. <code>tokio::net::{TcpListener, TcpStream, UdpSocket}</code>,
+<code>tokio::fs</code> and <code>tokio::io::{AsyncReadExt, AsyncWriteExt, AsyncBufReadExt}</code> mirror
+<code>std</code>'s APIs with <code>async</code> methods: the echo server above is chapter 27's, with a
+task per connection instead of a thread, and <code>into_split()</code> replacing
+<code>try_clone()</code>.</p>
+<h3 data-number="32.3.5" id="channels-and-shared-state"><span class="header-section-number">32.3.5</span> Channels and shared state</h3>
+<p><code>tokio::sync</code> has async versions of chapter 24's tools: <code>mpsc</code> (bounded, with
+backpressure), <code>oneshot</code> (a single reply), <code>broadcast</code> (every receiver gets every
+message) and <code>watch</code> (the latest value), plus <code>Mutex</code> and <code>RwLock</code> whose <code>lock()</code>
+is awaited. For data that's locked briefly and never across an <code>.await</code>, the
+<code>std::sync::Mutex</code> is fine and faster.</p>
+<h2 data-number="32.4" id="the-pitfalls"><span class="header-section-number">32.4</span> The pitfalls</h2>
+<div class="watch">
+<p><strong>Never block in async code.</strong> <code>std::thread::sleep</code>, a blocking <code>std::fs</code> read, a
+long computation or a <code>std::sync::Mutex</code> held across <code>.await</code> stop the runtime
+thread, and every task scheduled on it stalls. Use the async equivalents, move
+CPU-heavy or blocking work to <code>tokio::task::spawn_blocking</code>, and keep critical
+sections free of <code>.await</code>.</p>
+</div>
+<ul>
+<li><strong>Cancellation is dropping.</strong> A future that's dropped before completing (by
+  <code>select!</code>, <code>timeout</code>, or an aborted task) simply stops at its last <code>.await</code>; its
+  locals are dropped (chapter 23). Code between two <code>.await</code>s therefore runs
+  completely or not at all, but a sequence of awaits can be cut off midway, so keep
+  state consistent at every await point.</li>
+<li><strong>Function colors.</strong> Async functions can call sync ones, but calling an async
+  function from sync code needs a runtime (<code>block_on</code>). Libraries often offer both
+  APIs, or only async.</li>
+<li><strong>Errors in tasks.</strong> A panic inside a spawned task is caught and returned as an
+  <code>Err</code> from its <code>JoinHandle</code>; if nobody awaits the handle, it's lost. Await your
+  handles, or use a <code>JoinSet</code>.</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Use async for many concurrent waits; use threads for CPU work and simple tools.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// a CLI that reads one file and computes a checksum, built on tokio</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#[tokio::main]</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">fs</span><span class="p">::</span><span class="n">read</span><span class="p">(</span><span class="n">path</span><span class="p">).</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="n">checksum</span><span class="p">(</span><span class="o">&amp;</span><span class="n">data</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fs</span><span class="p">::</span><span class="n">read</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="n">checksum</span><span class="p">(</span><span class="o">&amp;</span><span class="n">data</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w">        </span><span class="c1">// a tool: plain std</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// a server with thousands of mostly idle connections: tokio, tasks, timeouts</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="c1">// CPU-bound parallelism: threads or rayon (chapter 24)</span></span></code></pre></div></div>
+<p>Async adds a runtime dependency, longer compile times, <code>Send</code> puzzles and harder
+debugging. It pays off for network services and concurrent I/O at scale, not for
+sequential tools or computation.</p>
+</div>
+<div class="std">
+<p>Production async Rust is built on tokio, with <code>axum</code> (HTTP), <code>tonic</code> (gRPC),
+<code>reqwest</code> (HTTP client), <code>sqlx</code> (databases) and <code>tracing</code> (structured logging).
+Every external call has a timeout, shutdown is graceful (a <code>watch</code> or
+<code>CancellationToken</code> signal raced with <code>select!</code>), blocking work goes to
+<code>spawn_blocking</code>, channels are bounded, and tasks are tracked in <code>JoinSet</code>s. Async
+functions in traits are supported directly since Rust 1.75.</p>
+</div>
+<h2 data-number="32.5" id="summary"><span class="header-section-number">32.5</span> Summary</h2>
+<ul>
+<li>An <code>async fn</code> returns a future; nothing runs until it's <code>.await</code>ed or given to a
+  runtime.</li>
+<li>tokio provides the runtime (<code>#[tokio::main]</code>), tasks (<code>tokio::spawn</code>), timers,
+  async I/O and <code>tokio::sync</code> channels.</li>
+<li><code>join!</code> runs futures concurrently; <code>select!</code> races them; <code>timeout</code> bounds one.</li>
+<li>Spawned futures must be <code>Send + 'static</code>: no <code>Rc</code> or <code>RefCell</code> across <code>.await</code>.</li>
+<li>Never block a runtime thread; use async APIs or <code>spawn_blocking</code>.</li>
+<li>Dropping a future cancels it at its current <code>.await</code>.</li>
+<li>Use async for many concurrent I/O waits; threads or rayon for CPU work.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Call an <code>async fn</code> without <code>.await</code> and read the warning.</li>
+<li>Await two sleeps in sequence, then with <code>join!</code>, and time both.</li>
+<li>Spawn 100 000 tasks that each sleep 1 second, and time it; compare with 100 000 threads (try 10 000 first).</li>
+<li>Hold an <code>Rc</code> across an <code>.await</code> inside <code>tokio::spawn</code> and read the error.</li>
+<li>Call <code>std::thread::sleep</code> inside a task and observe other tasks stalling (use <code>#[tokio::main(flavor = "current_thread")]</code>).</li>
+<li>Wrap a slow future in <code>timeout</code> and handle <code>Err</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>An async port checker: connect to a list of host:port pairs concurrently with a 1-second timeout each, printing results in input order.</li>
+<li>A rate-limited fetcher: 100 jobs, at most 5 at a time, using a <code>tokio::sync::Semaphore</code>.</li>
+<li>A pipeline of three tasks connected by bounded <code>mpsc</code> channels, with backpressure demonstrated by a slow consumer.</li>
+<li>Graceful shutdown: a server loop that <code>select!</code>s between <code>accept()</code> and <code>tokio::signal::ctrl_c()</code>, then waits for open connections to finish.</li>
+<li>Port chapter 27's kvserver to tokio and compare the code size and the number of OS threads under 1 000 idle connections.</li>
+</ol>
+<h3 class="project">Project: chat-rs, an async chat server</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> the network-server rung of the roadmap; the async counterpart of chapter 27's kvserver.</li>
+<li><strong>Teaches:</strong> a task per connection, a <code>broadcast</code> channel for fan-out, <code>select!</code> between reading the socket and receiving broadcasts, nicknames in shared state, timeouts, graceful shutdown, integration tests with real sockets.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>chat-rs PORT</code>; clients connect with <code>nc</code>, pick a nickname, and every line is broadcast to everyone as <code>[nick] text</code>.</li>
+<li>Commands: <code>/nick NAME</code>, <code>/who</code>, <code>/quit</code>; join and leave messages.</li>
+<li>Idle clients disconnected after 5 minutes; lines over 4 KiB rejected; Ctrl-C shuts down cleanly, telling clients.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new chat-rs</code> with tokio; accept connections and echo lines back per task. <br/><span class="verify">Check: two <code>nc</code> sessions each get their own echoes.</span></li>
+<li>Add a <code>broadcast::channel::&lt;String&gt;(256)</code>; each connection task gets a <code>Sender</code> clone and a <code>subscribe()</code>d receiver, and uses <code>select!</code> between <code>lines.next_line()</code> and <code>rx.recv()</code>. <br/><span class="verify">Check: a line from one <code>nc</code> appears in the other.</span></li>
+<li>Add nicknames in an <code>Arc&lt;Mutex&lt;HashSet&lt;String&gt;&gt;&gt;</code> (std mutex, never held across <code>.await</code>), <code>/nick</code> and <code>/who</code>. <br/><span class="verify">Check: duplicate nicknames are refused.</span></li>
+<li>Handle <code>RecvError::Lagged</code> (a slow client missed messages) by telling the client and continuing. <br/><span class="verify">Check: a test client that doesn't read for a while gets a "missed N messages" notice.</span></li>
+<li>Add the idle timeout and line limit. <br/><span class="verify">Check: an idle client is disconnected with a message.</span></li>
+<li>Add graceful shutdown with <code>ctrl_c</code> and a <code>watch</code> channel. <br/><span class="verify">Check: Ctrl-C sends every client a goodbye and the process exits with 0.</span></li>
+<li>Integration tests in <code>tests/</code> starting the server on port 0 and connecting several <code>TcpStream</code> clients. <br/><span class="verify">Check: broadcast, nick rules and quit are tested.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Rooms (<code>/join ROOM</code>) with a broadcast channel per room.</li>
+<li>A WebSocket front end with <code>axum</code>.</li>
+<li>Load test with 10 000 simulated clients and record memory use.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> many clients chat concurrently, slow clients can't stall others, limits and shutdown are tested, and the README explains why each piece of shared state is safe.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="31-binary-performance.html" rel="prev" title="31. Binary Data and Performance">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="33-professional-rust.html" rel="next" title="33. Professional Rust">Next</a></span></div>
+</body></html>

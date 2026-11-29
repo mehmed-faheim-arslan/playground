@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>28. Macros | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="27-networking.html" rel="prev" title="27. Networking">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="29-unsafe.html" rel="next" title="29. Unsafe Rust">Next</a></span></div><hr/>
+<h1 data-number="28" id="macros"><span class="header-section-number">28</span> Macros</h1>
+<h2 data-number="28.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">28.1</span> What to expect from this chapter</h2>
+<p>You've used macros since chapter 2: <code>println!</code>, <code>vec!</code>, <code>assert_eq!</code>,
+<code>#[derive(Debug)]</code>. Rust macros generate code at compile time, like C's
+preprocessor, but they work on <strong>syntax trees</strong> instead of text, so they can't
+break operator precedence, can't capture your variables by accident, and report
+errors at the call site. There are two kinds: <strong>declarative macros</strong>
+(<code>macro_rules!</code>), which match patterns of syntax and are written in ordinary
+code, and <strong>procedural macros</strong>, which are Rust functions run by the compiler,
+behind <code>#[derive]</code> and attributes like <code>#[tokio::main]</code>. This chapter writes
+declarative macros and explains procedural ones, and when to use either: rarely.</p>
+<h2 data-number="28.2" id="macro-rules"><span class="header-section-number">28.2</span> <code>macro_rules!</code></h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">collections</span><span class="p">::</span><span class="n">HashMap</span><span class="p">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fm">macro_rules!</span><span class="w"> </span><span class="n">square</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">(</span><span class="cp">$x</span><span class="p">:</span><span class="nc">expr</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cp">$x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="cp">$x</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="fm">macro_rules!</span><span class="w"> </span><span class="n">hashmap</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">()</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">HashMap</span><span class="p">::</span><span class="n">new</span><span class="p">()</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">(</span><span class="cp">$($key</span><span class="p">:</span><span class="nc">expr</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="cp">$value</span><span class="p">:</span><span class="nc">expr</span><span class="p">),</span><span class="o">+</span><span class="w"> </span><span class="cp">$(,</span><span class="p">)</span><span class="o">?</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{{</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HashMap</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="cp">$(</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">insert</span><span class="p">(</span><span class="cp">$key</span><span class="p">,</span><span class="w"> </span><span class="cp">$value</span><span class="p">);</span><span class="w"> </span><span class="p">)</span><span class="o">+</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">m</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}};</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="fm">macro_rules!</span><span class="w"> </span><span class="n">max</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">(</span><span class="cp">$x</span><span class="p">:</span><span class="nc">expr</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cp">$x</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">(</span><span class="cp">$x</span><span class="p">:</span><span class="nc">expr</span><span class="p">,</span><span class="w"> </span><span class="cp">$($rest</span><span class="p">:</span><span class="nc">expr</span><span class="p">),</span><span class="o">+</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{{</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="cp">$x</span><span class="p">;</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">max</span><span class="o">!</span><span class="p">(</span><span class="cp">$($rest</span><span class="p">),</span><span class="o">+</span><span class="p">);</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}};</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="fm">macro_rules!</span><span class="w"> </span><span class="n">newtype</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">(</span><span class="cp">$name</span><span class="p">:</span><span class="nc">ident</span><span class="p">,</span><span class="w"> </span><span class="cp">$inner</span><span class="p">:</span><span class="nc">ty</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="cp">#[derive(Debug, Clone, Copy, PartialEq)]</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">struct</span><span class="w"> </span><span class="cp">$name</span><span class="p">(</span><span class="cp">$inner</span><span class="p">);</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">impl</span><span class="w"> </span><span class="nb">From</span><span class="o">&lt;</span><span class="cp">$inner</span><span class="o">&gt;</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="cp">$name</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">from</span><span class="p">(</span><span class="n">v</span><span class="p">:</span><span class="w"> </span><span class="cp">$inner</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Self</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cp">$name</span><span class="p">(</span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">};</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="n">newtype</span><span class="o">!</span><span class="p">(</span><span class="n">Meters</span><span class="p">,</span><span class="w"> </span><span class="kt">f64</span><span class="p">);</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="n">newtype</span><span class="o">!</span><span class="p">(</span><span class="n">UserId</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="p">);</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">square</span><span class="o">!</span><span class="p">(</span><span class="mi">2</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">3</span><span class="p">));</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">ages</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hashmap</span><span class="o">!</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s">"ada"</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="mi">36</span><span class="p">,</span><span class="w"> </span><span class="s">"alan"</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="mi">41</span><span class="p">,</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">empty</span><span class="p">:</span><span class="w"> </span><span class="nc">HashMap</span><span class="o">&lt;&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="kt">i32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hashmap</span><span class="o">!</span><span class="p">();</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"ada"</span><span class="p">),</span><span class="w"> </span><span class="n">empty</span><span class="p">.</span><span class="n">len</span><span class="p">());</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">max</span><span class="o">!</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">));</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">d</span><span class="p">:</span><span class="w"> </span><span class="nc">Meters</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">5.5.</span><span class="n">into</span><span class="p">();</span></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{d:?} {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">UserId</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="mi">7</span><span class="p">));</span></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>25</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>Some(36) 0</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>9</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>Meters(5.5) UserId(7)</span></code></pre></div>
+<p>A <code>macro_rules!</code> macro is a list of rules <code>(pattern) =&gt; { expansion }</code>, tried in
+order; the first that matches is expanded.</p>
+<h3 data-number="28.2.1" id="fragments"><span class="header-section-number">28.2.1</span> Fragments</h3>
+<p>In a pattern, <code>$name:kind</code> matches one piece of syntax of that kind:</p>
+<table>
+<thead>
+<tr>
+<th>Fragment</th>
+<th>Matches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>expr</code></td>
+<td>an expression: <code>2 + 3</code>, <code>f(x)</code>, <code>{ ... }</code></td>
+</tr>
+<tr>
+<td><code>ident</code></td>
+<td>an identifier: <code>Meters</code>, <code>x</code></td>
+</tr>
+<tr>
+<td><code>ty</code></td>
+<td>a type: <code>f64</code>, <code>Vec&lt;String&gt;</code></td>
+</tr>
+<tr>
+<td><code>pat</code></td>
+<td>a pattern</td>
+</tr>
+<tr>
+<td><code>literal</code></td>
+<td>a literal: <code>5</code>, <code>"x"</code></td>
+</tr>
+<tr>
+<td><code>tt</code></td>
+<td>a single token tree: any token, or a bracketed group</td>
+</tr>
+<tr>
+<td><code>block</code>, <code>stmt</code>, <code>item</code>, <code>path</code>, <code>lifetime</code>, <code>vis</code>, <code>meta</code></td>
+<td>those syntax kinds</td>
+</tr>
+</tbody>
+</table>
+<p>Because <code>$x:expr</code> is parsed <strong>as an expression</strong> before substitution,
+<code>square!(2 + 3)</code> expands to <code>(2 + 3) * (2 + 3)</code> in effect and gives 25, where C's
+<code>#define SQUARE(x) x * x</code> gives 11. (It still evaluates <code>$x</code> twice; <code>max!</code> binds
+each argument to a <code>let</code> first, which is how to avoid that.)</p>
+<h3 data-number="28.2.2" id="repetition"><span class="header-section-number">28.2.2</span> Repetition</h3>
+<p><code>$( ... ),+</code> matches one or more comma-separated repetitions, <code>*</code> zero or more,
+<code>?</code> zero or one. In the expansion, <code>$( m.insert($key, $value); )+</code> repeats once
+per match. <code>$(,)?</code> allows a trailing comma, a courtesy every list-like macro
+should offer. <code>max!</code> shows recursion: a rule for one argument, and a rule that
+peels off the first and calls <code>max!</code> on the rest.</p>
+<h3 data-number="28.2.3" id="generating-items"><span class="header-section-number">28.2.3</span> Generating items</h3>
+<p><code>newtype!(Meters, f64)</code> generates a struct and an <code>impl</code>: macros can produce any
+items, not just expressions. This is the main legitimate use of <code>macro_rules!</code> in
+application code: removing boilerplate that's identical except for names and
+types, when a generic or trait can't express it.</p>
+<h3 data-number="28.2.4" id="hygiene-and-errors"><span class="header-section-number">28.2.4</span> Hygiene and errors</h3>
+<p>Variables introduced inside a macro (<code>m</code>, <code>a</code>, <code>b</code> above) live in the macro's own
+scope: a caller's variable called <code>m</code> is neither shadowed nor captured. (Items and
+type names aren't hygienic in the same way; that's why <code>hashmap!</code> uses
+<code>HashMap::new()</code> and expects it to be imported, and why exported macros use full
+paths like <code>::std::collections::HashMap</code> and <code>$crate::</code>.)</p>
+<p>Calling a macro with input no rule matches is an error at the call site:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>error: unexpected end of macro invocation</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a> --&gt; src/main.rs:2:27</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>1 | macro_rules! two { ($a:expr, $b:expr) =&gt; { $a + $b }; }</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>  | ---------------- when calling this macro</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>2 | fn main() { let _ = two!(1); }</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>  |                           ^ missing tokens in macro arguments</span></code></pre></div>
+<p>Errors <em>inside</em> an expansion point into the macro, which can be harder to read;
+<code>cargo expand</code> (a cargo plugin) prints the expanded code.</p>
+<h3 data-number="28.2.5" id="scope-and-export"><span class="header-section-number">28.2.5</span> Scope and export</h3>
+<p>A <code>macro_rules!</code> macro is usable after its definition in the file and in child
+modules declared later. <code>#[macro_export]</code> makes it available to other crates at
+the crate root (<code>use mycrate::hashmap;</code>), where it should refer to its own crate's
+items as <code>$crate::path</code>.</p>
+<div class="practice">
+<p class="practice-rule">Write a function or a generic first; a macro only when they can't do it.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fm">macro_rules!</span><span class="w"> </span><span class="n">add</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">(</span><span class="cp">$a</span><span class="p">:</span><span class="nc">expr</span><span class="p">,</span><span class="w"> </span><span class="cp">$b</span><span class="p">:</span><span class="nc">expr</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cp">$a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="cp">$b</span><span class="w"> </span><span class="p">};</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// a function in disguise</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">add</span><span class="o">&lt;</span><span class="n">T</span><span class="p">:</span><span class="w"> </span><span class="nc">std</span><span class="p">::</span><span class="n">ops</span><span class="p">::</span><span class="n">Add</span><span class="o">&lt;</span><span class="n">Output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">T</span><span class="o">&gt;&gt;</span><span class="p">(</span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="nc">T</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="nc">T</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// macros for what functions can't do: variable arity (vec!, println!),</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="c1">// generating items (newtype!), compile-time checked syntax (format strings)</span></span></code></pre></div></div>
+<p>Functions are type-checked at definition, show up in documentation and
+rust-analyzer properly, and have readable errors. Macros earn their place by
+doing something a function can't.</p>
+</div>
+<h2 data-number="28.3" id="procedural-macros"><span class="header-section-number">28.3</span> Procedural macros</h2>
+<p>Procedural macros are Rust functions, compiled into a separate crate of type
+<code>proc-macro</code>, that receive the tokens of an item and return new tokens. There are
+three kinds:</p>
+<ul>
+<li><strong>derive macros</strong>: <code>#[derive(Serialize)]</code> generates an <code>impl</code> for the struct it's
+  attached to;</li>
+<li><strong>attribute macros</strong>: <code>#[tokio::main]</code>, <code>#[test]</code>-like attributes that transform
+  the item;</li>
+<li><strong>function-like macros</strong>: <code>sql!(SELECT ...)</code>, parsing arbitrary syntax.</li>
+</ul>
+<p>They're written with the <code>syn</code> crate (parsing Rust syntax) and <code>quote</code> (building
+output), and they're how <code>serde</code>, <code>clap</code>'s derive (chapter 26), <code>thiserror</code>
+(chapter 14) and most of the ecosystem's ergonomics work. Writing one is a
+project-sized task; using them is routine. When a derive fails, its error points
+at the attribute and usually says which field it couldn't handle.</p>
+<div class="std">
+<p>Idiomatic Rust uses macros sparingly: standard ones (<code>vec!</code>, <code>format!</code>,
+<code>assert!</code>, <code>matches!</code>, <code>write!</code>), derives from well-known crates, and small
+<code>macro_rules!</code> for repetitive item generation, with trailing-comma support,
+<code>$crate::</code> paths when exported, and documentation with examples. Procedural
+macros live in their own <code>-derive</code> or <code>-macros</code> crate. Logic stays in functions
+that the macros call.</p>
+</div>
+<h2 data-number="28.4" id="summary"><span class="header-section-number">28.4</span> Summary</h2>
+<ul>
+<li><code>macro_rules! name { (pattern) =&gt; { expansion }; ... }</code>: rules tried in order.</li>
+<li>Fragments (<code>$x:expr</code>, <code>$t:ty</code>, <code>$i:ident</code>, <code>$t:tt</code>, ...) are parsed as syntax, so
+  precedence is safe; arguments can still be evaluated twice, so bind them.</li>
+<li>Repetition with <code>$(...),*</code> / <code>+</code> / <code>?</code>; trailing commas with <code>$(,)?</code>; recursion
+  for variable arity.</li>
+<li>Macros can generate items; local variables are hygienic; exported macros use
+  <code>$crate::</code>.</li>
+<li>Procedural macros (derive, attribute, function-like) are compiler plugins built
+  with <code>syn</code> and <code>quote</code>.</li>
+<li>Prefer functions and generics; use macros for what they can't do.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Write <code>square!</code> with <code>$x:expr</code>, then with <code>$x:tt</code>, and call both with <code>2 + 3</code>.</li>
+<li>Call a macro with arguments no rule matches and read the error.</li>
+<li>Add trailing-comma support to a list macro.</li>
+<li>Call <code>square!</code> with a function that prints, and count the prints.</li>
+<li>Install <code>cargo-expand</code> (or use the playground's "expand macros") and expand <code>println!</code>.</li>
+<li>Define a local variable <code>m</code> and use <code>hashmap!</code> next to it.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>my_vec!</code> supporting <code>[]</code>, <code>[a, b, c]</code> and <code>[value; n]</code> forms, like <code>vec!</code>.</li>
+<li><code>max!</code> and <code>min!</code> for any number of arguments, evaluating each once, with tests.</li>
+<li><code>newtype!</code> with an optional list of derives: <code>newtype!(Meters, f64, derive(PartialOrd))</code>.</li>
+<li><code>test_cases!</code> generating one <code>#[test]</code> function per <code>name: input =&gt; expected</code> line.</li>
+<li><code>enum_str!</code> that defines an enum and a <code>fn as_str(&amp;self) -&gt; &amp;'static str</code> and <code>FromStr</code> for it from one list of variants.</li>
+</ol>
+<h3 class="project">Project: flagset, a bit-flags macro</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the macro layer of later projects (CPU flags in the CHIP-8 emulator, permission bits); the same idea as the <code>bitflags</code> crate.</li>
+<li><strong>Teaches:</strong> generating a struct, constants and trait impls from a macro, repetition, <code>$crate::</code> paths, operator traits, tests for generated code, documentation of a macro.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>flagset! { pub struct Perms: u8 { READ = 0b001, WRITE = 0b010, EXEC = 0b100 } }</code> generates a <code>Copy</code> newtype with associated constants.</li>
+<li>Methods <code>empty()</code>, <code>all()</code>, <code>contains(other)</code>, <code>insert</code>, <code>remove</code>, <code>bits()</code>, <code>from_bits(u8) -&gt; Option&lt;Self&gt;</code> (rejecting unknown bits).</li>
+<li>Operators <code>|</code>, <code>&amp;</code>, <code>!</code> (within <code>all()</code>), and <code>Debug</code> printing <code>Perms(READ | EXEC)</code>.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new --lib flagset</code>; write one hand-made <code>Perms</code> type with every method and test. <br/><span class="verify">Check: tests pass for the hand-written version.</span></li>
+<li>Turn the struct and constants into a <code>macro_rules!</code> with a repetition over <code>$flag:ident = $value:expr</code>. <br/><span class="verify">Check: the same tests pass on a macro-generated <code>Perms</code>.</span></li>
+<li>Generate the methods, using the repetition to compute <code>all()</code>. <br/><span class="verify">Check: <code>all().bits() == 0b111</code>.</span></li>
+<li>Generate <code>BitOr</code>, <code>BitAnd</code>, <code>Not</code> and <code>Debug</code>. <br/><span class="verify">Check: <code>format!("{:?}", Perms::READ | Perms::EXEC)</code> is <code>Perms(READ | EXEC)</code>.</span></li>
+<li>Make it <code>#[macro_export]</code> with <code>$crate::</code> and <code>::core::</code> paths, and use it from an integration test as an external crate would. <br/><span class="verify">Check: compiles with no imports beyond the macro.</span></li>
+<li>Write doc comments with an example, and run <code>cargo test --doc</code>. <br/><span class="verify">Check: the doc example runs.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Support <code>u16</code>, <code>u32</code> and <code>u64</code> via <code>$repr:ty</code>.</li>
+<li>Compare with the <code>bitflags</code> crate's generated API.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> a macro-generated type passes the hand-written version's tests, works from another crate, and the macro is documented with a tested example.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="27-networking.html" rel="prev" title="27. Networking">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="29-unsafe.html" rel="next" title="29. Unsafe Rust">Next</a></span></div>
+</body></html>

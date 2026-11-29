@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>19. Templates | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="18-exceptions.html" rel="prev" title="18. Exceptions and Exception Safety">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="20-concepts.html" rel="next" title="20. Concepts">Next</a></span></div><hr/>
+<h1 data-number="19" id="templates"><span class="header-section-number">19</span> Templates</h1>
+<h2 data-number="19.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">19.1</span> What to expect from this chapter</h2>
+<p>You've been using templates since chapter 2: <code>std::vector&lt;int&gt;</code>,
+<code>std::optional&lt;std::string&gt;</code>, <code>std::unique_ptr&lt;Node&gt;</code>. A template is code with
+holes for types (or values), which the compiler fills in to make a separate,
+fully typed, fully optimized version for each set of arguments you use. It's
+how C++ does generic code without C's <code>void *</code> (which loses type checking) or
+macros (which lose everything else), and it's what Zig does with <code>comptime T:
+type</code>.</p>
+<p>This chapter covers writing function templates and class templates, how the
+compiler deduces template arguments, non-type parameters, specialization, and
+variadic templates. Chapter 20 adds <strong>concepts</strong>, which turn template errors
+from pages of noise into one clear line.</p>
+<h2 data-number="19.2" id="function-templates"><span class="header-section-number">19.2</span> Function templates</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="n">T</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">b</span><span class="p">)</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">));</span><span class="w">                     </span><span class="c1">// T = int</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="mf">2.5</span><span class="p">,</span><span class="w"> </span><span class="mf">1.5</span><span class="p">));</span><span class="w">                 </span><span class="c1">// T = double</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">max_of</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"pear"</span><span class="p">,</span><span class="w"> </span><span class="s">"apple"</span><span class="p">));</span><span class="w"> </span><span class="c1">// T given explicitly</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>7</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>2.5</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>pear</span></code></pre></div>
+<p><code>template &lt;typename T&gt;</code> declares a template parameter <code>T</code> that stands for a
+type. When you call <code>max_of(3, 7)</code>, the compiler <strong>deduces</strong> <code>T = int</code> from the
+arguments and <strong>instantiates</strong> <code>max_of&lt;int&gt;</code>: a real function, compiled just as
+if you'd written it for <code>int</code>. <code>max_of(2.5, 1.5)</code> instantiates a second one for
+<code>double</code>. There's no runtime cost and no indirection; it's code generation with
+type checking.</p>
+<p>(<code>typename</code> and <code>class</code> mean the same thing in a template parameter list. This
+book uses <code>typename</code>.)</p>
+<h3 data-number="19.2.1" id="deduction-failures"><span class="header-section-number">19.2.1</span> Deduction failures</h3>
+<p>Every argument deducing <code>T</code> must agree:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource cpp numberLines err"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="n">T</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mf">2.0</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<p>GCC 16 lays the explanation out as a tree:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>error: no matching function for call to 'max_of(int, double)'</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>  • there is 1 candidate</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    • candidate 1: 'template&lt;class T&gt; T max_of(T, T)'</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>      • template argument deduction/substitution failed:</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>        •   deduced conflicting types for parameter 'T' ('int' and 'double')</span></code></pre></div>
+<p>Fix it by converting an argument, or by naming the type: <code>max_of&lt;double&gt;(1,
+2.0)</code>.</p>
+<h3 data-number="19.2.2" id="errors-inside-templates"><span class="header-section-number">19.2.2</span> Errors inside templates</h3>
+<p>The template body is checked when it's instantiated. Call <code>max_of</code> with a type
+that has no <code>&gt;</code>, and the error points <em>inside</em> the template:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>error: no match for 'operator&gt;' (operand types are 'S' and 'S')</span></code></pre></div>
+<p>For a three-line template that's fine. For a template from the standard
+library, the error can be dozens of lines deep in library internals, the
+infamous C++ template error. Chapter 20's concepts fix that by stating
+requirements on <code>T</code> up front.</p>
+<h2 data-number="19.3" id="class-templates"><span class="header-section-number">19.3</span> Class templates</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">N</span><span class="o">&gt;</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">RingBuffer</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="n">push</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="o">&amp;</span><span class="w"> </span><span class="n">x</span><span class="p">)</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">data_</span><span class="p">[</span><span class="n">head_</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">head_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">head_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">N</span><span class="p">;</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">size_</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">N</span><span class="p">)</span><span class="w"> </span><span class="o">++</span><span class="n">size_</span><span class="p">;</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">size_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="o">&amp;</span><span class="w"> </span><span class="n">oldest</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">data_</span><span class="p">[(</span><span class="n">head_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">N</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">size_</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">N</span><span class="p">];</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="o">&gt;</span><span class="w"> </span><span class="n">data_</span><span class="p">{};</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">head_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">size_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">RingBuffer</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="o">&gt;</span><span class="w"> </span><span class="n">rb</span><span class="p">;</span></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">rb</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">i</span><span class="p">);</span></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">rb</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="n">rb</span><span class="p">.</span><span class="n">oldest</span><span class="p">());</span><span class="w"> </span><span class="c1">// holds 3, 4, 5</span></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>3 3</code>. <code>RingBuffer&lt;int, 3&gt;</code> is a type; <code>RingBuffer</code> alone isn't,
+until you give it arguments.</p>
+<p><code>std::size_t N</code> is a <strong>non-type template parameter</strong>: a value known at compile
+time, here the capacity. It becomes part of the type (<code>RingBuffer&lt;int, 3&gt;</code> and
+<code>RingBuffer&lt;int, 4&gt;</code> are different types), and the storage is a fixed
+<code>std::array&lt;T, N&gt;</code> with no heap allocation. That's the same trade-off as Zig's
+comptime parameters: a fixed size is faster and checked at compile time, but
+each distinct <code>N</code> is separate code.</p>
+<h3 data-number="19.3.1" id="class-template-argument-deduction"><span class="header-section-number">19.3.1</span> Class template argument deduction</h3>
+<p>For class templates, the arguments can often be deduced from the constructor
+(CTAD, C++17):</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Pair</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">first</span><span class="p">;</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">second</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="n">Pair</span><span class="w"> </span><span class="n">p</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">};</span><span class="w">            </span><span class="c1">// Pair&lt;int&gt;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="w"> </span><span class="n">v</span><span class="p">{</span><span class="mf">1.5</span><span class="p">,</span><span class="w"> </span><span class="mf">2.5</span><span class="p">};</span><span class="w"> </span><span class="c1">// std::vector&lt;double&gt;</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="w"> </span><span class="n">q</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s">"one"</span><span class="p">};</span><span class="w">   </span><span class="c1">// std::pair&lt;int, const char*&gt;</span></span></code></pre></div>
+<h2 data-number="19.4" id="templates-live-in-headers"><span class="header-section-number">19.4</span> Templates live in headers</h2>
+<p>The compiler needs a template's full definition wherever it's instantiated, so
+templates are defined in headers, not split into a declaration and a separate
+<code>.cpp</code> file. That's why most of the standard library is headers, and why heavy
+template use makes compilation slower: every file that uses <code>std::vector&lt;int&gt;</code>
+compiles <code>std::vector&lt;int&gt;</code>. Modules (chapter 33) reduce the cost.</p>
+<h2 data-number="19.5" id="specialization"><span class="header-section-number">19.5</span> Specialization</h2>
+<p>A template can have a different implementation for particular arguments:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">type_name</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"something"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;&gt;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">type_name</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"int"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// a full specialization for int</span></span></code></pre></div>
+<p>You've already specialized two standard templates, <code>std::formatter</code> and
+<code>std::hash</code> (chapter 15): that's the main way you'll use specialization,
+plugging your types into generic library code. Class templates can also be
+partially specialized (for example, for all pointer types) when a family of
+arguments needs a different layout; <code>std::vector&lt;bool&gt;</code>'s bit-packing is the
+famous (and much regretted) example.</p>
+<h2 data-number="19.6" id="variadic-templates-and-fold-expressions"><span class="header-section-number">19.6</span> Variadic templates and fold expressions</h2>
+<p>A template can take any number of arguments:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="p">...</span><span class="w"> </span><span class="n">Ts</span><span class="o">&gt;</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="n">Ts</span><span class="p">...</span><span class="w"> </span><span class="n">xs</span><span class="p">)</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="n">xs</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w"> </span><span class="c1">// fold expression: x1 + (x2 + (... + 0))</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="p">...</span><span class="w"> </span><span class="n">Ts</span><span class="o">&gt;</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="n">print_all</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Ts</span><span class="o">&amp;</span><span class="p">...</span><span class="w"> </span><span class="n">xs</span><span class="p">)</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">((</span><span class="n">std</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="s">"{} "</span><span class="p">,</span><span class="w"> </span><span class="n">xs</span><span class="p">)),</span><span class="w"> </span><span class="p">...);</span><span class="w"> </span><span class="c1">// call print once per argument</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"({} args)"</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">...(</span><span class="n">xs</span><span class="p">));</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">),</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="mf">1.5</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">));</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">print_all</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s">"two"</span><span class="p">,</span><span class="w"> </span><span class="mf">3.0</span><span class="p">);</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>6 3.5</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>1 two 3 (3 args)</span></code></pre></div>
+<p><code>typename... Ts</code> is a <strong>parameter pack</strong>: zero or more types. <code>Ts... xs</code>
+declares a matching pack of function parameters. A <strong>fold expression</strong> like
+<code>(xs + ... + 0)</code> expands the pack with an operator; <code>(expr, ...)</code> repeats an
+expression for each element using the comma operator. <code>sizeof...(xs)</code> counts
+the arguments. This is how <code>std::println</code>, <code>std::make_unique</code> and
+<code>std::tuple</code> accept any number of arguments, type-safely, with no
+<code>va_list</code>. And it's the mechanism behind chapter 16's <code>overloaded</code> helper.</p>
+<h2 data-number="19.7" id="generic-code-with-auto-parameters"><span class="header-section-number">19.7</span> Generic code with <code>auto</code> parameters</h2>
+<p>C++20 allows <code>auto</code> in a function's parameter list, which makes it a template
+without the <code>template</code> line:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">add</span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// same as template &lt;typename A, typename B&gt;</span></span></code></pre></div>
+<p>It's convenient for short helpers and lambdas, with the same costs and error
+messages as any template. Chapter 20 shows how to constrain it.</p>
+<div class="practice">
+<p class="practice-rule">Write a template only when you have two real uses.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">ConfigLoader</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">};</span><span class="w">   </span><span class="c1">// instantiated for exactly one T, ever</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">ConfigLoader</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">};</span><span class="w">   </span><span class="c1">// ordinary code: faster to compile, clearer errors</span></span></code></pre></div></div>
+<p>Templates cost compile time, make errors longer and move code into headers.
+Generalize when a second, real use appears, not in anticipation. Core
+Guidelines T.1 ("Use templates to raise the level of abstraction of code") is
+about real abstraction; T.2 and T.3 cover algorithms and containers, the main uses.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Prefer a constrained template to <code>void*</code> or a macro.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">sort</span><span class="p">(</span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">cmp</span><span class="p">)(</span><span class="k">const</span><span class="w"> </span><span class="kt">void</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">void</span><span class="o">*</span><span class="p">));</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#define MAX(a, b) ((a) &gt; (b) ? (a) : (b))</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">b</span><span class="p">);</span><span class="w">   </span><span class="c1">// (with a concept, chapter 20)</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">sort</span><span class="p">(</span><span class="n">v</span><span class="p">);</span><span class="w">                       </span><span class="c1">// typed, inlined, often faster than qsort</span></span></code></pre></div></div>
+<p><code>void*</code> generics throw away type checking and prevent inlining; macros evaluate
+arguments twice and ignore scope. Templates keep both the types and the speed.
+Core Guidelines T.5, ES.31.</p>
+</div>
+<div class="std">
+<p>Professional C++ uses the standard library's templates constantly and writes
+its own mainly for containers, algorithms and small utilities, defined in
+headers, with concepts (chapter 20) on every template parameter in modern code.
+Specializations of <code>std::formatter</code> and <code>std::hash</code> integrate user types.
+Variadic templates are mostly library internals.</p>
+</div>
+<h2 data-number="19.8" id="summary"><span class="header-section-number">19.8</span> Summary</h2>
+<ul>
+<li><code>template &lt;typename T&gt;</code> makes a function or class generic; each set of
+  arguments is instantiated as separate, fully typed code.</li>
+<li>Function template arguments are deduced from call arguments and must agree;
+  class template arguments can be deduced from constructors (CTAD).</li>
+<li>Errors appear at instantiation, often deep inside the template.</li>
+<li>Non-type parameters (<code>std::size_t N</code>) put compile-time values in the type.</li>
+<li>Templates are defined in headers.</li>
+<li>Specializations customize a template for particular arguments
+  (<code>std::formatter</code>, <code>std::hash</code>).</li>
+<li>Variadic templates take any number of arguments; fold expressions expand them;
+  <code>auto</code> parameters make abbreviated function templates.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Call <code>max_of(1, 2.0)</code> and read the whole error tree. Fix it two ways.</li>
+<li>Call <code>max_of</code> with a struct that has no <code>&gt;</code>.</li>
+<li>Instantiate <code>RingBuffer</code> with two different <code>N</code> and print whether they're the same type (<code>std::is_same_v</code>).</li>
+<li>Use CTAD to create a <code>std::pair</code>, a <code>std::vector</code> and a <code>std::array</code>.</li>
+<li>Write a variadic <code>count_args(...)</code> that returns <code>sizeof...</code>.</li>
+<li>Specialize a function template for <code>std::string</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>template &lt;typename T&gt; void swap_values(T&amp; a, T&amp; b)</code>, tested with ints, strings and a move-only type (<code>std::unique_ptr&lt;int&gt;</code>), which forces you to use <code>std::move</code>.</li>
+<li><code>template &lt;typename T, std::size_t N&gt; class FixedStack</code> with <code>push</code> (throwing when full), <code>pop</code> and <code>top</code>.</li>
+<li><code>template &lt;typename Container&gt; auto sum_all(const Container&amp; c)</code> working for a vector, an array and a list of ints or doubles.</li>
+<li>A variadic <code>template &lt;typename... Ts&gt; std::string join(std::string_view sep, const Ts&amp;... xs)</code> that formats each argument with <code>std::format("{}", x)</code>.</li>
+<li>Make chapter 14's <code>TreeMap</code> a <code>template &lt;typename K, typename V&gt;</code>, with tests for <code>&lt;std::string, int&gt;</code> and <code>&lt;int, std::string&gt;</code>.</li>
+</ol>
+<h3 class="project">Project: mat, a compile-time-sized matrix</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> chapter 15's <code>Matrix</code>, made generic: the vector and matrix types for the ray tracer (#14b) and 3-D graphics, with dimensions checked at compile time.</li>
+<li><strong>Teaches:</strong> class templates with type and non-type parameters, operators on templates, deduction and CTAD, <code>static_assert</code> on template parameters, specialization.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>template &lt;typename T, std::size_t R, std::size_t C&gt; class Mat</code> storing a <code>std::array&lt;T, R * C&gt;</code>, with <code>operator()(r, c)</code>, <code>+</code>, <code>-</code>, scalar <code>*</code>, <code>transpose()</code> returning <code>Mat&lt;T, C, R&gt;</code>, and <code>==</code>.</li>
+<li>Matrix multiplication <code>Mat&lt;T, R, K&gt; * Mat&lt;T, K, C&gt; -&gt; Mat&lt;T, R, C&gt;</code> as a function template, so multiplying mismatched sizes is a <strong>compile</strong> error.</li>
+<li>Aliases <code>using Vec3 = Mat&lt;double, 3, 1&gt;;</code> and <code>using Mat4 = Mat&lt;double, 4, 4&gt;;</code>, with <code>dot</code> and <code>cross</code> for <code>Vec3</code>.</li>
+<li>A <code>std::formatter</code> specialization for every <code>Mat&lt;T, R, C&gt;</code> (a partial specialization: <code>template &lt;typename T, std::size_t R, std::size_t C&gt; struct std::formatter&lt;Mat&lt;T, R, C&gt;&gt;</code>).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>mat/</code> as in chapter 2 with tests; everything lives in <code>mat.hpp</code>. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write the class template with storage, <code>operator()</code>, and a constructor from <code>std::initializer_list&lt;T&gt;</code> that throws on the wrong count. <br/><span class="verify">Check: a <code>Mat&lt;int, 2, 3&gt;</code> reads back its six elements.</span></li>
+<li>Write <code>+</code>, <code>-</code>, scalar <code>*</code> and <code>==</code> as hidden friends. <br/><span class="verify">Check: tests on <code>int</code> and <code>double</code> matrices.</span></li>
+<li>Write multiplication as a free function template. <br/><span class="verify">Check: a 2×3 times 3×2 product is right, and a commented-out 2×3 times 2×3 line fails to compile (keep it as a <code>cpp-err</code>-style note in the README).</span></li>
+<li>Write <code>transpose</code>, <code>identity()</code> (as a static member, only for square matrices: <code>static_assert(R == C)</code> inside it), <code>dot</code> and <code>cross</code>. <br/><span class="verify">Check: <code>cross(x_axis, y_axis) == z_axis</code>; calling <code>identity()</code> on a non-square type fails to compile.</span></li>
+<li>Write the formatter. <br/><span class="verify">Check: <code>std::println("{}", Mat4::identity())</code> prints a 4×4 grid.</span></li>
+<li>Compare with chapter 15's runtime-sized <code>Matrix</code> on 4×4 multiplications in a loop, built with <code>-O2</code>. <br/><span class="verify">Check: the timings are in the README, with an explanation of the difference.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Rotation, scaling and translation matrices for 3-D graphics, and transforming a <code>Vec3</code>.</li>
+<li>A <code>Mat</code> specialization for <code>T = bool</code> that packs bits.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> dimension errors are compile errors, every operation is tested for at least two element types, the formatter works for any size, and the README compares the two matrix designs.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="18-exceptions.html" rel="prev" title="18. Exceptions and Exception Safety">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="20-concepts.html" rel="next" title="20. Concepts">Next</a></span></div>
+</body></html>

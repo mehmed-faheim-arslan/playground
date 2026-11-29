@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>13. Structs | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="12-slices-strings.html" rel="prev" title="12. Slices and Strings">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="14-optionals.html" rel="next" title="14. Optionals">Next</a></span></div><hr/>
+<h1 data-number="13" id="structs"><span class="header-section-number">13</span> Structs</h1>
+<h2 data-number="13.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">13.1</span> What to expect from this chapter</h2>
+<p>A struct groups named values into one type, as in C. Zig's structs add three
+things C's don't have: default field values, functions declared inside the
+struct (methods, called with dot syntax), and constants and types declared
+inside the struct, which makes every struct a namespace too. And then there's
+the surprise promised since chapter 3: <strong>every Zig source file is a struct</strong>.
+Once you see that, <code>@import</code>, <code>std.mem.eql</code> and <code>pub</code> all make sense as one
+idea.</p>
+<h2 data-number="13.2" id="declaring-and-initializing"><span class="header-section-number">13.2</span> Declaring and initializing</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Point</span><span class="p">{</span><span class="w"> </span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">q</span><span class="o">:</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d},{d} and {d},{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">q</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">q</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{any}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">p</span><span class="p">});</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>3,4 and -1,2</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>.{ .x = 3, .y = 4 }</span></code></pre></div>
+<ul>
+<li><code>struct { ... }</code> creates a struct type, and <code>const Point =</code> gives it a name.
+  A type is a value you can store in a constant, and that's how every named
+  type in Zig is declared. There's no <code>typedef</code> and no separate <code>struct Point</code>
+  namespace.</li>
+<li>Fields are <code>name: Type</code>, separated by commas. The trailing comma after the
+  last field is conventional (<code>zig fmt</code> keeps it), so adding a field changes
+  one line.</li>
+<li><code>Point{ .x = 3, .y = 4 }</code> creates a value. The <code>.name =</code> designators are
+  required, like C99's designated initializers made mandatory.</li>
+<li><code>.{ .x = -1, .y = 2 }</code> is an <strong>anonymous struct literal</strong>. With no type name
+  in front, it takes its type from the result location (here, the annotation
+  <code>Point</code>). You'll write this form most often: in function arguments, return
+  statements and assignments, where the type is already known.</li>
+</ul>
+<p>Every field must be given a value:</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>error: missing struct field: y</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>note: struct declared here</span></code></pre></div>
+<p>C would leave <code>y</code> uninitialized (or zero, depending on where the variable
+lives). If you really want "not set yet", say <code>.y = undefined</code>.</p>
+<h3 data-number="13.2.1" id="default-values"><span class="header-section-number">13.2.1</span> Default values</h3>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">port</span><span class="o">:</span><span class="w"> </span><span class="kt">u16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8080</span><span class="p">,</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">verbose</span><span class="o">:</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">name</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="n">Config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"dev"</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="n">Config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"prod"</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">443</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s}:{d} {s}:{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">port</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">port</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>dev:8080 prod:443</span></code></pre></div>
+<p>A field with a default can be left out, and a field without one can't. This is
+how Zig does optional parameters (chapter 9): a function takes an options
+struct, and the caller writes <code>.{}</code> for all defaults or names only the fields
+it changes. When every field has a default, <code>.{}</code> alone is a complete value.</p>
+<div class="practice">
+<p class="practice-rule">Give a default only when there's a value that's right for most callers.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Rect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">w</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w">       </span><span class="c1">// a zero-size rectangle is never what anyone means</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">h</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Rect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">w</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">h</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">fill</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">' '</span><span class="p">,</span><span class="w">   </span><span class="c1">// a sensible default that most callers want</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<p>A default that's really a placeholder hides the bug when a caller forgets the
+field. Without a default, forgetting it is a compile error. Defaults are for
+genuine "you probably want this" values.</p>
+</div>
+<h3 data-number="13.2.2" id="changing-fields"><span class="header-section-number">13.2.2</span> Changing fields</h3>
+<p>A <code>const</code> struct can't be changed, not even one field (<code>cannot assign to
+constant</code>). Declare it <code>var</code> and assign fields as you'd expect: <code>p.x += 1;</code>.</p>
+<h2 data-number="13.3" id="methods"><span class="header-section-number">13.3</span> Methods</h2>
+<p>Functions declared inside a struct belong to it:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">init</span><span class="p">(</span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">)</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">add</span><span class="p">(</span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="n">Vec2</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="n">Vec2</span><span class="p">)</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">length</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="n">Vec2</span><span class="p">)</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nb">@sqrt</span><span class="p">(</span><span class="n">self</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">y</span><span class="p">);</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">scale</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">Vec2</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">self</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="n">k</span><span class="p">;</span></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">self</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="n">k</span><span class="p">;</span></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Vec2</span><span class="p">.</span><span class="n">init</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span></span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"length {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">v</span><span class="p">.</span><span class="n">length</span><span class="p">()});</span></span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">v</span><span class="p">.</span><span class="n">scale</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span></span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">add</span><span class="p">(.{</span><span class="w"> </span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d},{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb21"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>length 5</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>7,9</span></code></pre></div>
+<p>There's no special syntax for methods. They're ordinary functions that happen
+to be declared inside the struct, and calling <code>v.length()</code> is shorthand for
+<code>Vec2.length(v)</code>: when the first parameter's type is the struct (or a pointer
+to it), you can call the function through a value with a dot, and the value is
+passed as the first argument. <code>Vec2.init(3, 4)</code> doesn't take a <code>Vec2</code> first,
+so it's called through the type name.</p>
+<p>The first parameter is named <code>self</code> by convention, but it's a normal
+parameter, and its type is your decision:</p>
+<table>
+<thead>
+<tr>
+<th>First parameter</th>
+<th>Meaning</th>
+<th>Called on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>self: Vec2</code></td>
+<td>reads the value (the compiler may pass a reference)</td>
+<td><code>const</code> or <code>var</code> values</td>
+</tr>
+<tr>
+<td><code>self: *Vec2</code></td>
+<td>may change the value</td>
+<td><code>var</code> values only</td>
+</tr>
+<tr>
+<td><code>self: *const Vec2</code></td>
+<td>reads through a pointer; useful when the method returns a pointer or slice into <code>self</code></td>
+<td>either</td>
+</tr>
+</tbody>
+</table>
+<p><code>v.scale(2)</code> passes <code>&amp;v</code> automatically, because <code>scale</code> takes a <code>*Vec2</code>. So
+the <code>&amp;</code> you'd see at a call site in chapter 11 is hidden for method calls. The
+method's signature is where you look to know whether it changes the value. Call
+<code>scale</code> on a <code>const</code> and you get the familiar error:</p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>error: expected type '*Vec2', found '*const Vec2'</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>note: cast discards const qualifier</span></code></pre></div>
+<div class="practice">
+<p class="practice-rule">Take <code>self</code> by value unless the method changes it.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">length</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">Vec2</span><span class="p">)</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">       </span><span class="c1">// can't call it on a const Vec2</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">length</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="n">Vec2</span><span class="p">)</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">normalize</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">Vec2</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p><code>self: *T</code> on a method that only reads makes it unusable on constants and
+misleads the reader about what it does. By-value <code>self</code> is cheap, even for
+large structs (chapter 9).</p>
+</div>
+<h2 data-number="13.4" id="declarations-inside-structs"><span class="header-section-number">13.4</span> Declarations inside structs</h2>
+<p>A struct can contain constants, variables, types and functions alongside its
+fields. Fields belong to each value; declarations belong to the type:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">r</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">g</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">pub</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">black</span><span class="o">:</span><span class="w"> </span><span class="n">Color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">pub</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">white</span><span class="o">:</span><span class="w"> </span><span class="n">Color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">255</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">255</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">255</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">gray</span><span class="p">(</span><span class="n">level</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="n">Color</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">level</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">level</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">level</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Color</span><span class="p">.</span><span class="n">white</span><span class="p">;</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="n">Color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">black</span><span class="p">;</span><span class="w"> </span><span class="c1">// a "decl literal"</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">c</span><span class="o">:</span><span class="w"> </span><span class="n">Color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">gray</span><span class="p">(</span><span class="mi">128</span><span class="p">);</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">b</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb23"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>255 0 128</span></code></pre></div>
+<p><code>Color.white</code> is a constant declared inside the struct. The other two lines
+show a shortcut: when the result type is known to be <code>Color</code>, <code>.black</code> means
+<code>Color.black</code>, and <code>.gray(128)</code> means <code>Color.gray(128)</code>. This is a <strong>decl
+literal</strong>, and it's why you'll see <code>.init</code>, <code>.empty</code> and <code>.{}</code> all over modern
+Zig code:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">list</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">ArrayList</span><span class="p">(</span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">empty</span><span class="p">;</span><span class="w">   </span><span class="c1">// ArrayList(u8).empty</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">safe</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">heap</span><span class="p">.</span><span class="n">SafeAllocator</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">init</span><span class="p">(</span><span class="n">std</span><span class="p">.</span><span class="n">heap</span><span class="p">.</span><span class="n">page_allocator</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span><span class="w">   </span><span class="c1">// a decl-literal call</span></span></code></pre></div>
+<p>The convention: a constant named <code>init</code> or <code>empty</code> for a ready-to-use starting
+value, and a function named <code>init</code> when creating a value needs arguments.</p>
+<h3 data-number="13.4.1" id="this"><span class="header-section-number">13.4.1</span> <code>@This()</code></h3>
+<p>Inside a struct, <code>@This()</code> is the struct's own type. It's handy when a struct
+doesn't have a name of its own (you'll see that in chapter 24, where functions
+return struct types) and in files, below:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Counter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">count</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">Self</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@This</span><span class="p">();</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="n">bump</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">Self</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">self</span><span class="p">.</span><span class="n">count</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<h2 data-number="13.5" id="files-are-structs"><span class="header-section-number">13.5</span> Files are structs</h2>
+<p>Here's what's been true since your first <code>@import("std")</code>. A file is a struct
+whose contents are the file's top-level declarations. <code>std.zig</code> is a struct
+containing <code>mem</code>, <code>fmt</code>, <code>debug</code> and so on, and <code>@import</code> returns it. <code>pub</code>
+makes a declaration visible outside its struct, which, for a file, means to
+other files.</p>
+<p>A file can also have <strong>fields</strong> at the top level, and then the file <em>is</em> a
+struct type with those fields. Here's <code>Point.zig</code>:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="c1">//! A point on the integer grid.</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@This</span><span class="p">();</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">manhattan</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="n">Point</span><span class="p">)</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">@abs</span><span class="p">(</span><span class="n">self</span><span class="p">.</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">@abs</span><span class="p">(</span><span class="n">self</span><span class="p">.</span><span class="n">y</span><span class="p">);</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>And <code>main.zig</code>:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"Point.zig"</span><span class="p">);</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">p</span><span class="o">:</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">p</span><span class="p">.</span><span class="n">manhattan</span><span class="p">()});</span><span class="w"> </span><span class="c1">// 7</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>That's why the naming convention from chapter 3 says a file that defines one
+type is named in <code>TitleCase</code> (<code>Point.zig</code>), and other files in <code>snake_case</code>.
+<code>const Point = @This();</code> at the top gives the file's own type a name inside
+the file.</p>
+<p>It's also why chapter 9's duplicate-function error said "duplicate struct
+member name": two functions with the same name in one file are two members of
+the same struct.</p>
+<h2 data-number="13.6" id="comparing-and-printing"><span class="header-section-number">13.6</span> Comparing and printing</h2>
+<p><code>==</code> doesn't work on structs (<code>operator == not allowed for type 'Point'</code>), for
+the same reason as arrays: equality of a struct isn't one operation, and you
+might want something other than field-by-field (should two <code>Config</code>s with
+equal names but different slices of the same text be equal?).
+<code>std.meta.eql(a, b)</code> compares field by field when that's what you want, and for
+anything else you write an <code>eql</code> method.</p>
+<p><code>{any}</code> prints a struct's fields, which is fine for debugging. For real
+output, give the struct a <code>format</code> method and print it with <code>{f}</code>:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">format</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="n">Point</span><span class="p">,</span><span class="w"> </span><span class="n">w</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Writer</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Writer</span><span class="p">.</span><span class="n">Error</span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"({d}, {d})"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="c1">// std.debug.print("{f}\n", .{p}) prints (-3, 4)</span></span></code></pre></div>
+<p><code>*std.Io.Writer</code> is the writer interface that chapter 25 explains. For now,
+<code>w.print</code> takes a format string and arguments, just like <code>std.debug.print</code>.</p>
+<h2 data-number="13.7" id="memory-layout"><span class="header-section-number">13.7</span> Memory layout</h2>
+<p>A plain <code>struct</code> has <strong>no guaranteed layout</strong>. The compiler may reorder fields
+to reduce padding:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Auto</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">C</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kr">extern</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"struct: {d} bytes, b at offset {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="nb">@sizeOf</span><span class="p">(</span><span class="n">Auto</span><span class="p">),</span><span class="w"> </span><span class="nb">@offsetOf</span><span class="p">(</span><span class="n">Auto</span><span class="p">,</span><span class="w"> </span><span class="s">"b"</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"extern: {d} bytes, b at offset {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="nb">@sizeOf</span><span class="p">(</span><span class="n">C</span><span class="p">),</span><span class="w"> </span><span class="nb">@offsetOf</span><span class="p">(</span><span class="n">C</span><span class="p">,</span><span class="w"> </span><span class="s">"b"</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb24"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>struct: 16 bytes, b at offset 0</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>extern: 24 bytes, b at offset 8</span></code></pre></div>
+<p>The plain struct put the <code>u64</code> first and the two bytes after it, saving 8
+bytes. An <code>extern struct</code> follows the C ABI's layout rules exactly (fields in
+order, C's padding), which is what you need to share a struct with C code
+(chapter 29) or to match a layout someone else defined. A <code>packed struct</code>
+(chapter 20) packs fields at the bit level, for hardware registers and binary
+formats.</p>
+<div class="watch">
+<p>Because a plain struct's layout isn't fixed, never write one to a file or
+send it over a network as raw bytes, and never <code>@ptrCast</code> a byte buffer to a
+plain struct. Use <code>extern struct</code> or <code>packed struct</code> when the bytes matter, or
+better, read and write fields one at a time with <code>std.mem.readInt</code> (chapter
+20).</p>
+</div>
+<h2 data-number="13.8" id="tuples"><span class="header-section-number">13.8</span> Tuples</h2>
+<p>A struct literal without field names is a <strong>tuple</strong>:</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s">"two"</span><span class="p">,</span><span class="w"> </span><span class="mf">3.0</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {s} {d} (len {d})</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span><span class="w"> </span><span class="n">t</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb25"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>1 two 3 (len 3)</span></code></pre></div>
+<p>A tuple's elements can have different types, and are accessed by index
+(which must be known at compile time). You've been using tuples since chapter
+2: the <code>.{ a, b }</code> that holds <code>std.debug.print</code>'s arguments is one. They're
+also what destructuring (chapter 3) takes apart.</p>
+<h2 data-number="13.9" id="designing-structs"><span class="header-section-number">13.9</span> Designing structs</h2>
+<div class="practice">
+<p class="practice-rule">Keep invariants inside the struct's methods.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb5"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">stack</span><span class="o">:</span><span class="w"> </span><span class="n">Stack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{};</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="n">stack</span><span class="p">.</span><span class="n">items</span><span class="p">[</span><span class="n">stack</span><span class="p">.</span><span class="n">len</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span><span class="w">   </span><span class="c1">// every caller must remember the bounds check</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="n">stack</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">push</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">Stack</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="k">error</span><span class="p">{</span><span class="n">Full</span><span class="p">}</span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">self</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">items</span><span class="p">.</span><span class="n">len</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">Full</span><span class="p">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">self</span><span class="p">.</span><span class="n">items</span><span class="p">[</span><span class="n">self</span><span class="p">.</span><span class="n">len</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">self</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<p>Zig has no private fields: any code can read and write any field. The
+convention is that fields are part of a struct's public interface only when
+the documentation says so, and that operations that must keep several fields
+consistent go through methods. Write the method, and use it everywhere.</p>
+</div>
+<div class="std">
+<p>Types are <code>TitleCase</code>, fields and methods follow the naming rules from
+chapter 3. A struct that holds resources has an <code>init</code> that returns it and a
+<code>deinit(self: *T)</code> that releases them (chapter 21), and code that creates one
+writes <code>defer x.deinit();</code> on the next line. Constant starting values are
+declared as <code>pub const empty</code> or <code>pub const init</code> and used as decl literals.</p>
+</div>
+<h2 data-number="13.10" id="summary"><span class="header-section-number">13.10</span> Summary</h2>
+<ul>
+<li><code>const T = struct { field: Type, ... };</code>; values are <code>T{ .field = v }</code> or
+  <code>.{ .field = v }</code> with a known result type.</li>
+<li>Every field must be initialized; fields can have default values.</li>
+<li>Methods are functions in the struct; <code>v.m()</code> calls <code>T.m(v)</code>, passing <code>&amp;v</code>
+  automatically when <code>m</code> takes <code>*T</code>.</li>
+<li>Declarations in a struct (constants, functions, types) belong to the type;
+  decl literals like <code>.init</code> and <code>.empty</code> refer to them.</li>
+<li>A file is a struct; top-level fields make the file a struct type.</li>
+<li>No <code>==</code>: use <code>std.meta.eql</code> or an <code>eql</code> method. <code>format</code> plus <code>{f}</code> prints.</li>
+<li>Plain structs have no fixed layout; <code>extern struct</code> has C's.</li>
+<li>Tuples are structs with numbered fields.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Leave out a field without a default and read the error. Add a default and try again.</li>
+<li>Call a <code>*Self</code> method on a <code>const</code> value and read the error.</li>
+<li>Print <code>@sizeOf</code> of <code>struct { a: u8, b: u64, c: u8 }</code> and of the same as <code>extern struct</code>, and the offsets of each field.</li>
+<li>Create a value with a decl literal (<code>.zero</code>) and with a decl-literal function call (<code>.init(1, 2)</code>).</li>
+<li>Make a file <code>Temperature.zig</code> with top-level fields and a method, import it and use it.</li>
+<li>Compare two structs with <code>==</code>, then with <code>std.meta.eql</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>Rect</code> with <code>x</code>, <code>y</code>, <code>w</code>, <code>h</code>, and methods <code>area</code>, <code>contains(p: Point)</code>, <code>intersects(other: Rect)</code> and <code>intersection(other: Rect) ?Rect</code>. Test touching edges carefully.</li>
+<li><code>Fraction</code> with <code>num: i64</code> and <code>den: i64</code>, always kept in lowest terms with a positive denominator. Methods <code>init</code> (which normalizes), <code>add</code>, <code>mul</code>, <code>eql</code> and <code>format</code>. Test that <code>1/2 + 1/3</code> prints <code>5/6</code>, and that <code>2/-4</code> normalizes to <code>-1/2</code>.</li>
+<li><code>Stack</code> with a fixed <code>[16]i32</code> array and <code>len</code>, and methods <code>push</code> (returning an error when full), <code>pop</code> (returning <code>?i32</code>) and <code>peek</code>. Test that 16 pushes succeed and the 17th fails.</li>
+<li><code>Date</code> with <code>year</code>, <code>month</code> and <code>day</code>, and methods <code>isValid</code>, <code>dayOfYear</code> and <code>addDays(n)</code>. Reuse the leap-year code from chapter 7's <code>cal</code>.</li>
+<li>Rewrite chapter 9's <code>minMaxMean</code> to return a named struct type declared at top level, with a <code>format</code> method.</li>
+</ol>
+<h3 class="project">Project: particles, a 2D physics toy</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> Zig ladder step 4 (Structs → simulations); a small entity simulation, the shape of every game loop.</li>
+<li><strong>Teaches:</strong> struct design with methods, a <code>Vec2.zig</code> file that is a struct, decl literals, default fields, <code>self</code> by value versus by pointer, a <code>format</code> method.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>Vec2.zig</code> with <code>x</code> and <code>y</code> fields and <code>add</code>, <code>sub</code>, <code>scale</code>, <code>length</code> and <code>format</code>; constants <code>zero</code> and <code>init</code> function.</li>
+<li><code>Particle</code> with position, velocity and a display character, and <code>World</code> with a fixed array of up to 64 particles, a gravity vector and the box size.</li>
+<li><code>World.step(dt)</code> moves every particle, applies gravity, and bounces particles off the walls with some energy loss.</li>
+<li>Renders to the terminal at 30 frames a second, reusing the clear-and-draw approach from chapter 10's Game of Life.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=particles KIND=zig</code> and a README with the spec and your time estimate. <br/><span class="verify">Check: <code>make run PROJECT=particles</code> runs the template.</span></li>
+<li>Write <code>Vec2.zig</code> as a file struct (top-level fields, <code>const Vec2 = @This();</code>) with its methods and tests at the bottom of the file. <br/><span class="verify">Check: <code>zig test Vec2.zig</code> passes tests for <code>add</code>, <code>scale</code> and <code>length</code>, and <code>{f}</code> prints <code>(1.00, 2.00)</code>.</span></li>
+<li>Define <code>Particle</code> with <code>pos: Vec2</code>, <code>vel: Vec2</code> and <code>glyph: u8 = 'o'</code>, and a method <code>update(self: *Particle, gravity: Vec2, dt: f64)</code>. <br/><span class="verify">Check: a test that a particle with no velocity falls by <code>0.5·g·dt²</code> (roughly) after one step; decide on your integration method and write it in a comment.</span></li>
+<li>Define <code>World</code> with <code>particles: [64]Particle</code>, <code>count: usize = 0</code>, <code>gravity: Vec2</code> and <code>width</code> and <code>height</code>. Add <code>spawn(self: *World, p: Particle) error{Full}!void</code>. <br/><span class="verify">Check: 64 spawns succeed and the 65th returns <code>error.Full</code>.</span></li>
+<li>Write <code>step(self: *World, dt: f64)</code>, which updates every particle and then bounces it: if a particle leaves the box, put it back inside and reverse (and shrink) that velocity component. <br/><span class="verify">Check: a test that a particle dropped from the top never leaves the box over 10 000 steps.</span></li>
+<li>Write <code>render(self: World)</code>, drawing into a <code>[height][width]u8</code> grid of spaces and printing it. <code>render</code> takes <code>self</code> by value; explain why that's right. <br/><span class="verify">Check: a few particles bounce around the screen.</span></li>
+<li>Run at a fixed time step with <code>init.io.sleep</code>, and read the number of particles and the gravity from the arguments. <br/><span class="verify">Check: <code>particles 20 9.8</code> and <code>particles 20 0</code> both look right, and with gravity 0 the total kinetic energy stays constant apart from the wall losses (print it).</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Particles collide with each other (circle–circle collision, swap velocity components along the line between centres).</li>
+<li>Add a "wind" force that changes over time, and particles with different masses.</li>
+<li>Count frames per second and print them in the corner.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> <code>Vec2.zig</code> has its own tests, no particle ever escapes the box, the animation is smooth, and the README explains which methods take <code>self</code> by pointer and why.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="12-slices-strings.html" rel="prev" title="12. Slices and Strings">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="14-optionals.html" rel="next" title="14. Optionals">Next</a></span></div>
+</body></html>

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>29. Interfacing with C | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="28-cmake-testing.html" rel="prev" title="28. CMake and Testing Frameworks">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="30-concurrency.html" rel="next" title="30. Concurrency">Next</a></span></div><hr/>
+<h1 data-number="29" id="interfacing-with-c"><span class="header-section-number">29</span> Interfacing with C</h1>
+<h2 data-number="29.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">29.1</span> What to expect from this chapter</h2>
+<p>C++ grew out of C and still speaks it: it can include C headers, call C
+functions directly, and expose functions that C (and every other language with
+a C foreign-function interface: Python, Rust, Zig, Go) can call. That makes
+C the lingua franca between C++ and the rest of the world, in both directions.</p>
+<p>This chapter covers name mangling and <code>extern "C"</code>, calling C libraries and
+managing what they allocate, wrapping C APIs in RAII, writing a C API for a C++
+library (opaque handles, error codes, and never letting an exception escape),
+callbacks, and which C++ types can cross the boundary.</p>
+<h2 data-number="29.2" id="name-mangling-and-extern-c"><span class="header-section-number">29.2</span> Name mangling and <code>extern "C"</code></h2>
+<p>C++ allows overloading, so the linker needs different names for <code>add(int, int)</code>
+and <code>add(double, double)</code>. The compiler <strong>mangles</strong> them:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>nm<span class="w"> </span>add.o</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="m">0000000000000000</span><span class="w"> </span>T<span class="w"> </span>_Z3addii</span></code></pre></div>
+<p><code>_Z3addii</code> encodes "a function named <code>add</code> taking two <code>int</code>s". C has no
+overloading and no mangling: <code>add</code> is just <code>add</code>. So a C++ program that declares
+a C function the ordinary way looks for <code>_Z3addii</code> and fails to link against the
+C library's <code>add</code>. <strong><code>extern "C"</code></strong> tells the C++ compiler to use C's naming
+(and calling convention) for a declaration:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">add</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">b</span><span class="p">);</span><span class="w">   </span><span class="c1">// link against the C symbol "add"</span></span></code></pre></div>
+<p>C headers meant to be usable from C++ wrap their declarations, using the
+<code>__cplusplus</code> macro that only C++ compilers define:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#ifndef COUNTER_H</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#define COUNTER_H</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stddef.h&gt;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#ifdef __cplusplus</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="cp">#endif</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">counter</span><span class="w"> </span><span class="n">counter</span><span class="p">;</span><span class="w">            </span><span class="cm">/* opaque handle */</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="n">counter</span><span class="o">*</span><span class="w"> </span><span class="nf">counter_new</span><span class="p">(</span><span class="kt">void</span><span class="p">);</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">counter_free</span><span class="p">(</span><span class="n">counter</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="p">);</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">counter_add</span><span class="p">(</span><span class="n">counter</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">word</span><span class="p">);</span><span class="w">   </span><span class="cm">/* 0 on success, -1 on error */</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="kt">size_t</span><span class="w"> </span><span class="nf">counter_get</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">counter</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">word</span><span class="p">);</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="cp">#ifdef __cplusplus</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="cp">#endif</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="cp">#endif</span></span></code></pre></div>
+<p>Every serious C library's headers do this, which is why <code>#include &lt;zlib.h&gt;</code> just
+works in C++.</p>
+<h2 data-number="29.3" id="calling-c-libraries"><span class="header-section-number">29.3</span> Calling C libraries</h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;zlib.h&gt;</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdlib&gt;</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstring&gt;</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">compress</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">input</span><span class="p">)</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">uLongf</span><span class="w"> </span><span class="n">out_len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">compressBound</span><span class="p">(</span><span class="n">input</span><span class="p">.</span><span class="n">size</span><span class="p">());</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">out</span><span class="p">(</span><span class="n">out_len</span><span class="p">);</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">::</span><span class="n">compress</span><span class="p">(</span><span class="n">out</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">out_len</span><span class="p">,</span><span class="w"> </span><span class="n">input</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">input</span><span class="p">.</span><span class="n">size</span><span class="p">())</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">Z_OK</span><span class="p">)</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="p">{</span><span class="s">"compress failed"</span><span class="p">};</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">out</span><span class="p">.</span><span class="n">resize</span><span class="p">(</span><span class="n">out_len</span><span class="p">);</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">out</span><span class="p">;</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Free</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">operator</span><span class="p">()(</span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">free</span><span class="p">(</span><span class="n">p</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hello hello hello hello hello hello"</span><span class="p">;</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">packed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">compress</span><span class="p">({</span><span class="k">reinterpret_cast</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="o">*&gt;</span><span class="p">(</span><span class="n">text</span><span class="p">.</span><span class="n">data</span><span class="p">()),</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">size</span><span class="p">()});</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} -&gt; {} bytes, zlib {}"</span><span class="p">,</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="n">packed</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="n">zlibVersion</span><span class="p">());</span></span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="kt">char</span><span class="p">,</span><span class="w"> </span><span class="n">Free</span><span class="o">&gt;</span><span class="w"> </span><span class="n">dup</span><span class="p">{</span><span class="n">strdup</span><span class="p">(</span><span class="s">"owned by malloc"</span><span class="p">)};</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">dup</span><span class="p">.</span><span class="n">get</span><span class="p">());</span></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">{</span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">};</span></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">qsort</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">),</span><span class="w"> </span><span class="p">[](</span><span class="k">const</span><span class="w"> </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">*&gt;</span><span class="p">(</span><span class="n">a</span><span class="p">),</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">*&gt;</span><span class="p">(</span><span class="n">b</span><span class="p">);</span></span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">y</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">y</span><span class="p">);</span></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">});</span></span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">);</span></span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-Wall<span class="w"> </span>-Wextra<span class="w"> </span>-o<span class="w"> </span>z<span class="w"> </span>z.cpp<span class="w"> </span>-lz<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./z</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="m">35</span><span class="w"> </span>-&gt;<span class="w"> </span><span class="m">17</span><span class="w"> </span>bytes,<span class="w"> </span>zlib<span class="w"> </span><span class="m">1</span>.3.2</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>owned<span class="w"> </span>by<span class="w"> </span>malloc</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="o">[</span><span class="m">2</span>,<span class="w"> </span><span class="m">5</span>,<span class="w"> </span><span class="m">9</span><span class="o">]</span></span></code></pre></div>
+<p>Three patterns in that program:</p>
+<p><strong>Wrap the C function in a C++ function</strong> with C++ types at its interface:
+<code>compress</code> takes a <code>std::span</code> and returns a <code>std::vector</code>, turns the return
+code into an exception, and hides <code>uLongf</code> and raw pointers. (<code>::compress</code> with
+the leading <code>::</code> calls the global C function rather than the C++ wrapper of the
+same name.) Write wrappers once, in one module, and the rest of the program
+never touches the C API.</p>
+<p><strong>Own C-allocated memory with <code>std::unique_ptr</code> and the right deleter.</strong> <code>strdup</code>
+allocates with <code>malloc</code>, so it must be released with <code>free</code>, never <code>delete</code>.
+A <code>unique_ptr&lt;char, Free&gt;</code> (chapter 14) does that automatically. The rule from
+the Zig book applies: memory is freed by the allocator that allocated it.</p>
+<p><strong>Pass callbacks as captureless lambdas.</strong> C function pointers can't carry
+state, but a lambda with <strong>no captures</strong> converts to an ordinary function
+pointer, so it can be passed to <code>qsort</code> directly. For C APIs that take a
+<code>void* user_data</code> with the callback, pass a pointer to your C++ object and cast
+it back inside a captureless lambda.</p>
+<h3 data-number="29.3.1" id="linking"><span class="header-section-number">29.3.1</span> Linking</h3>
+<p>Link C libraries as usual: <code>-lz</code> on the command line, or
+<code>target_link_libraries(app PRIVATE ZLIB::ZLIB)</code> after <code>find_package(ZLIB
+REQUIRED)</code> in CMake (chapter 28). C source files can be part of a CMake project
+too: list them in <code>add_library</code> and add <code>C</code> to <code>project(... LANGUAGES C CXX)</code>.</p>
+<h2 data-number="29.4" id="exposing-a-c-library-to-c"><span class="header-section-number">29.4</span> Exposing a C++ library to C</h2>
+<p>Going the other way, a C++ library can offer a C API. Here's a word counter
+implemented with <code>std::unordered_map</code>, usable from C:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">"counter.h"</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;new&gt;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unordered_map&gt;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">counter</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unordered_map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">counts</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="n">counter</span><span class="o">*</span><span class="w"> </span><span class="n">counter_new</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">nothrow</span><span class="p">)</span><span class="w"> </span><span class="n">counter</span><span class="p">{};</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">counter_free</span><span class="p">(</span><span class="n">counter</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">delete</span><span class="w"> </span><span class="n">c</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">counter_add</span><span class="p">(</span><span class="n">counter</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">word</span><span class="p">)</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">c</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="n">word</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">++</span><span class="n">c</span><span class="o">-&gt;</span><span class="n">counts</span><span class="p">[</span><span class="n">word</span><span class="p">];</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(...)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">counter_get</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">counter</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">word</span><span class="p">)</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">c</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="n">word</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">counts</span><span class="p">.</span><span class="n">find</span><span class="p">(</span><span class="n">word</span><span class="p">);</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">counts</span><span class="p">.</span><span class="n">end</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">it</span><span class="o">-&gt;</span><span class="n">second</span><span class="p">;</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>And a C program using it:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode numberSource c numberLines"><code class="sourceCode c"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">"counter.h"</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdio.h&gt;</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">counter</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">counter_new</span><span class="p">();</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">counter_add</span><span class="p">(</span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="s">"the"</span><span class="p">);</span><span class="w"> </span><span class="n">counter_add</span><span class="p">(</span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="s">"cat"</span><span class="p">);</span><span class="w"> </span><span class="n">counter_add</span><span class="p">(</span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="s">"the"</span><span class="p">);</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"the=%zu cat=%zu dog=%zu</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">counter_get</span><span class="p">(</span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="s">"the"</span><span class="p">),</span><span class="w"> </span><span class="n">counter_get</span><span class="p">(</span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="s">"cat"</span><span class="p">),</span><span class="w"> </span><span class="n">counter_get</span><span class="p">(</span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="s">"dog"</span><span class="p">));</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">counter_free</span><span class="p">(</span><span class="n">c</span><span class="p">);</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-Wall<span class="w"> </span>-Wextra<span class="w"> </span>-c<span class="w"> </span>counter.cpp</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>gcc<span class="w"> </span>-std<span class="o">=</span>c17<span class="w"> </span>-Wall<span class="w"> </span>-c<span class="w"> </span>main.c</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-o<span class="w"> </span>demo<span class="w"> </span>main.o<span class="w"> </span>counter.o<span class="w">      </span><span class="c1"># link with g++: it adds the C++ runtime library</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>./demo</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="nv">the</span><span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="nv">cat</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">dog</span><span class="o">=</span><span class="m">0</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>nm<span class="w"> </span>counter.o<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s2">" T "</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>00000000000000b3<span class="w"> </span>T<span class="w"> </span>counter_add</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>...</span></code></pre></div>
+<p>The rules that make a C API from C++ safe:</p>
+<ul>
+<li><strong>Opaque handles.</strong> The header declares <code>typedef struct counter counter;</code>
+  without defining it. C code can hold and pass <code>counter*</code> but never see inside,
+  so the C++ implementation (a struct holding a <code>std::unordered_map</code>) can change
+  freely.</li>
+<li><strong>Constructor and destructor functions.</strong> <code>counter_new</code> and <code>counter_free</code>
+  replace C++'s automatic lifetime. <code>new (std::nothrow)</code> returns <code>nullptr</code>
+  instead of throwing if allocation fails.</li>
+<li><strong>No exceptions across the boundary.</strong> C code can't catch an exception, and
+  unwinding through C frames is undefined behavior. Every <code>extern "C"</code> function
+  catches everything (<code>catch (...)</code>) and converts it to an error code. Mark them
+  <code>noexcept</code> too, so a missed exception terminates instead of corrupting.</li>
+<li><strong>C types only in the interface</strong>: pointers, integers, <code>size_t</code>, C strings,
+  C-compatible structs. No <code>std::string</code>, references, templates or overloads.</li>
+<li><strong>Link with the C++ driver</strong> (<code>g++</code>, or CMake's <code>CXX</code> linker language) so the
+  C++ standard library is linked.</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Never let an exception or a C++ type cross a C boundary.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">stoi</span><span class="p">(</span><span class="n">s</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// throws into C code</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">();</span><span class="w">                                  </span><span class="c1">// C can't use this type</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">stoi</span><span class="p">(</span><span class="n">s</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">catch</span><span class="w"> </span><span class="p">(...)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<p>C has no idea what an exception or a <code>std::string</code> is. Translate at the
+boundary, in both directions: C types and error codes outside, C++ types and
+exceptions (or <code>std::expected</code>) inside.</p>
+</div>
+<h2 data-number="29.5" id="which-types-can-cross"><span class="header-section-number">29.5</span> Which types can cross?</h2>
+<p>A struct is shareable with C if it's <strong>standard-layout</strong> (no virtual functions,
+all data members with the same access, no base classes with data) and
+<strong>trivially copyable</strong>. Check it at compile time:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Point</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">is_standard_layout_v</span><span class="o">&lt;</span><span class="n">Point</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">is_trivially_copyable_v</span><span class="o">&lt;</span><span class="n">Point</span><span class="o">&gt;</span><span class="p">);</span></span></code></pre></div>
+<p>Then C and C++ agree on its layout, and you can pass it by value or pointer.
+<code>std::span</code> and <code>std::string_view</code> can't cross, but their parts can: pass
+<code>data()</code> and <code>size()</code>. Strings going to C need a terminator (<code>std::string::c_str()</code>;
+a <code>string_view</code> may not be terminated, chapter 9).</p>
+<div class="std">
+<p>Professional C++ wraps each C library in a small module with RAII handles
+(<code>unique_ptr</code> with custom deleters), C++ types and C++ error handling at its
+interface. C APIs exported from C++ use opaque handles, <code>extern "C"</code> and
+<code>noexcept</code> functions that catch everything, C types only, and headers guarded
+with <code>#ifdef __cplusplus</code>. Layout assumptions are checked with
+<code>static_assert(std::is_standard_layout_v&lt;T&gt;)</code>.</p>
+</div>
+<h2 data-number="29.6" id="summary"><span class="header-section-number">29.6</span> Summary</h2>
+<ul>
+<li>C++ mangles names; <code>extern "C"</code> declarations use C's names and calling
+  convention; C headers wrap themselves in <code>#ifdef __cplusplus extern "C" {</code>.</li>
+<li>Wrap C APIs in C++ functions with spans, vectors and exceptions or
+  <code>std::expected</code>; own C allocations with <code>unique_ptr</code> and the matching deleter.</li>
+<li>Captureless lambdas convert to C function pointers; use <code>void* user_data</code> for
+  state.</li>
+<li>A C API from C++: opaque handles, create/destroy functions, C types only,
+  <code>noexcept</code> and <code>catch (...)</code> in every entry point, link with <code>g++</code>.</li>
+<li>Standard-layout, trivially copyable structs can be shared with C.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Compile a C++ function with and without <code>extern "C"</code> and compare <code>nm</code> output.</li>
+<li>Declare a C library function without <code>extern "C"</code> in a C++ file and read the link error.</li>
+<li>Free <code>strdup</code>'s result with <code>delete</code> under ASan and read the report.</li>
+<li>Pass a capturing lambda to <code>qsort</code> and read the error.</li>
+<li>Let an exception escape an <code>extern "C"</code> function called from a C <code>main</code>, and see what happens.</li>
+<li><code>static_assert</code> standard layout on a struct, then add a virtual function.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Wrap <code>opendir</code>/<code>readdir</code>/<code>closedir</code> in a C++ class with a range interface (a generator from chapter 24) yielding file names.</li>
+<li>Wrap <code>getaddrinfo</code>/<code>freeaddrinfo</code> with <code>unique_ptr</code> and print the addresses of a host name.</li>
+<li>Use SQLite's C API (<code>sqlite3_open</code>, <code>sqlite3_exec</code> with a callback taking <code>void*</code>) if it's installed, wrapped in RAII, passing a C++ object as the callback's user data.</li>
+<li>Give chapter 22's word counter a C API, and call it from a C program and from Python with <code>ctypes</code>.</li>
+<li>Call a C++ function from your Zig code (chapter 29 of the Zig book) through an <code>extern "C"</code> wrapper.</li>
+</ol>
+<h3 class="project">Project: zstream++, a C++ wrapper for zlib</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> using C libraries well; compression underlies the roadmap's archive and PNG projects. Compare with the Zig book's zlib wrapper.</li>
+<li><strong>Teaches:</strong> wrapping a real C API, RAII around <code>z_stream</code> (with <code>deflateEnd</code>/<code>inflateEnd</code>), error codes to exceptions or <code>std::expected</code>, spans at the boundary, streaming through <code>std::istream</code>/<code>std::ostream</code>.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>std::vector&lt;std::byte&gt; compress(std::span&lt;const std::byte&gt;)</code> and <code>decompress(std::span&lt;const std::byte&gt;, std::size_t max_size)</code>.</li>
+<li>A <code>Deflater</code> class owning a <code>z_stream</code> (constructor calls <code>deflateInit</code>, destructor <code>deflateEnd</code>, move-only) with <code>write(std::span&lt;const std::byte&gt;, std::ostream&amp;)</code> and <code>finish(std::ostream&amp;)</code>.</li>
+<li>Errors as an exception type <code>ZlibError</code> carrying zlib's code and message.</li>
+<li>A CLI, <code>zz c FILE</code> / <code>zz d FILE</code>, compatible with Python's <code>zlib</code> module.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with CMake (chapter 28), <code>find_package(ZLIB REQUIRED)</code> and <code>ZLIB::ZLIB</code>. <br/><span class="verify">Check: a test prints <code>zlibVersion()</code>.</span></li>
+<li>Write <code>compress</code> and <code>decompress</code> with <code>compressBound</code>, <code>compress2</code> and <code>uncompress</code>. <br/><span class="verify">Check: round trips for empty, small, random and 10 MB inputs.</span></li>
+<li>Write <code>ZlibError</code> and map every return code. <br/><span class="verify">Check: decompressing corrupted data throws <code>ZlibError</code> with <code>Z_DATA_ERROR</code>.</span></li>
+<li>Write <code>Deflater</code>: RAII and move-only, with a loop calling <code>deflate</code> until the output buffer isn't full. <br/><span class="verify">Check: streaming a file in 4 KiB chunks produces data that one-shot <code>decompress</code> restores.</span></li>
+<li>Write <code>Inflater</code> the same way. <br/><span class="verify">Check: stream round trips on random data of many sizes; ASan reports no leaks even when an exception is thrown mid-stream.</span></li>
+<li>Write the CLI. <br/><span class="verify">Check: Python's <code>zlib.decompress</code> restores files compressed by <code>zz</code>, and <code>zz d</code> restores Python's output.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>gzip format via <code>deflateInit2</code> with <code>windowBits</code> 31, compatible with <code>gzip -d</code>.</li>
+<li>A C API for your wrapper, and use it from your Zig code.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> only one source file includes <code>&lt;zlib.h&gt;</code>, every zlib resource is released on every path (ASan clean with injected failures), and the output is interoperable with Python's <code>zlib</code>.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="28-cmake-testing.html" rel="prev" title="28. CMake and Testing Frameworks">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="30-concurrency.html" rel="next" title="30. Concurrency">Next</a></span></div>
+</body></html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>24. Concurrency | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="23-drop.html" rel="prev" title="23. Drop and Resource Management">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="25-files-io.html" rel="next" title="25. Files and I/O">Next</a></span></div><hr/>
+<h1 data-number="24" id="concurrency"><span class="header-section-number">24</span> Concurrency</h1>
+<h2 data-number="24.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">24.1</span> What to expect from this chapter</h2>
+<p>The Zig and C++ books opened their concurrency chapters with a data race that
+compiled, ran, and gave a different wrong answer each time. Here's the same
+program in Rust:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">thread</span><span class="p">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">thread</span><span class="p">::</span><span class="n">scope</span><span class="p">(</span><span class="o">|</span><span class="n">s</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">s</span><span class="p">.</span><span class="n">spawn</span><span class="p">(</span><span class="o">||</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">s</span><span class="p">.</span><span class="n">spawn</span><span class="p">(</span><span class="o">||</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">});</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>error[E0499]: cannot borrow `total` as mutable more than once at a time</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a> --&gt; src/main.rs:7:17</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>6 |         s.spawn(|| total += 1);</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  |         ----------------------</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  |         |       |  |</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  |         |       |  first borrow occurs due to use of `total` in closure</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>  |         |       first mutable borrow occurs here</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>  ...</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>7 |         s.spawn(|| total += 1);</span></code></pre></div>
+<p>Two threads mutating <code>total</code> would need two <code>&amp;mut</code> borrows at once, which chapter
+9's rule 1 forbids. Rust's ownership and borrowing rules, plus two marker traits
+(<code>Send</code> and <code>Sync</code>), make data races <strong>compile errors</strong>. That's what Rust means by
+"fearless concurrency": deadlocks and logic races are still possible, but the
+undefined behavior that makes threaded C and C++ so hard is gone. This chapter
+covers threads, scoped threads, <code>Arc</code> and <code>Mutex</code>, <code>RwLock</code>, atomics, channels,
+and <code>Send</code> and <code>Sync</code>.</p>
+<h2 data-number="24.2" id="the-tour"><span class="header-section-number">24.2</span> The tour</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">sync</span><span class="p">::</span><span class="n">atomic</span><span class="p">::{</span><span class="n">AtomicU64</span><span class="p">,</span><span class="w"> </span><span class="n">Ordering</span><span class="p">};</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">sync</span><span class="p">::{</span><span class="n">mpsc</span><span class="p">,</span><span class="w"> </span><span class="n">Arc</span><span class="p">,</span><span class="w"> </span><span class="n">Mutex</span><span class="p">,</span><span class="w"> </span><span class="n">RwLock</span><span class="p">};</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">thread</span><span class="p">;</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">1</span><span class="k">u64</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">];</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">left</span><span class="p">,</span><span class="w"> </span><span class="n">right</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">data</span><span class="p">.</span><span class="n">split_at</span><span class="p">(</span><span class="mi">4</span><span class="p">);</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">thread</span><span class="p">::</span><span class="n">scope</span><span class="p">(</span><span class="o">|</span><span class="n">s</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">h1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">spawn</span><span class="p">(</span><span class="o">||</span><span class="w"> </span><span class="n">left</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">sum</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">u64</span><span class="o">&gt;</span><span class="p">());</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">h2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">spawn</span><span class="p">(</span><span class="o">||</span><span class="w"> </span><span class="n">right</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">sum</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">u64</span><span class="o">&gt;</span><span class="p">());</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">(</span><span class="n">h1</span><span class="p">.</span><span class="n">join</span><span class="p">().</span><span class="n">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="n">h2</span><span class="p">.</span><span class="n">join</span><span class="p">().</span><span class="n">unwrap</span><span class="p">())</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">});</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"scoped: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">);</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">counter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Arc</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">Mutex</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="mi">0</span><span class="k">u64</span><span class="p">));</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">handles</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="n">_</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">0</span><span class="o">..</span><span class="mi">4</span><span class="p">).</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">_</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Arc</span><span class="p">::</span><span class="n">clone</span><span class="p">(</span><span class="o">&amp;</span><span class="n">counter</span><span class="p">);</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">thread</span><span class="p">::</span><span class="n">spawn</span><span class="p">(</span><span class="k">move</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">100_000</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">*</span><span class="n">c</span><span class="p">.</span><span class="n">lock</span><span class="p">().</span><span class="n">unwrap</span><span class="p">()</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">})</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}).</span><span class="n">collect</span><span class="p">();</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">handles</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">h</span><span class="p">.</span><span class="n">join</span><span class="p">().</span><span class="n">unwrap</span><span class="p">();</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"mutex: {}"</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">counter</span><span class="p">.</span><span class="n">lock</span><span class="p">().</span><span class="n">unwrap</span><span class="p">());</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">hits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AtomicU64</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">thread</span><span class="p">::</span><span class="n">scope</span><span class="p">(</span><span class="o">|</span><span class="n">s</span><span class="o">|</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">4</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">spawn</span><span class="p">(</span><span class="o">||</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">100_000</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">hits</span><span class="p">.</span><span class="n">fetch_add</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">Ordering</span><span class="p">::</span><span class="n">Relaxed</span><span class="p">);</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"atomic: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">hits</span><span class="p">.</span><span class="n">load</span><span class="p">(</span><span class="n">Ordering</span><span class="p">::</span><span class="n">Relaxed</span><span class="p">));</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">tx</span><span class="p">,</span><span class="w"> </span><span class="n">rx</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mpsc</span><span class="p">::</span><span class="n">channel</span><span class="p">();</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">3</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="n">tx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tx</span><span class="p">.</span><span class="n">clone</span><span class="p">();</span><span class="w"> </span><span class="n">thread</span><span class="p">::</span><span class="n">spawn</span><span class="p">(</span><span class="k">move</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">tx</span><span class="p">.</span><span class="n">send</span><span class="p">(</span><span class="n">id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">10</span><span class="p">).</span><span class="n">unwrap</span><span class="p">());</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">drop</span><span class="p">(</span><span class="n">tx</span><span class="p">);</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">got</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rx</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">collect</span><span class="p">();</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">got</span><span class="p">.</span><span class="n">sort</span><span class="p">();</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"channel: {got:?}"</span><span class="p">);</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Arc</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">RwLock</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"v1"</span><span class="p">)));</span></span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">config</span><span class="p">.</span><span class="n">read</span><span class="p">().</span><span class="n">unwrap</span><span class="p">();</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"read {r}"</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">config</span><span class="p">.</span><span class="n">write</span><span class="p">().</span><span class="n">unwrap</span><span class="p">().</span><span class="n">push_str</span><span class="p">(</span><span class="s">"-updated"</span><span class="p">);</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">config</span><span class="p">.</span><span class="n">read</span><span class="p">().</span><span class="n">unwrap</span><span class="p">());</span></span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">thread</span><span class="p">::</span><span class="n">available_parallelism</span><span class="p">().</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">n</span><span class="o">|</span><span class="w"> </span><span class="n">n</span><span class="p">.</span><span class="n">get</span><span class="p">()).</span><span class="n">unwrap_or</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>scoped: 36</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>mutex: 400000</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>atomic: 400000</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>channel: [0, 10, 20]</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>read v1</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>v1-updated</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>true</span></code></pre></div>
+<h2 data-number="24.3" id="scoped-threads"><span class="header-section-number">24.3</span> Scoped threads</h2>
+<p><code>thread::scope(|s| { ... })</code> creates a scope in which <code>s.spawn</code> starts threads
+that may <strong>borrow</strong> local data, because the scope guarantees they all finish
+before it returns. That's what lets the two threads above sum the two halves of
+<code>data</code> through plain slices, with no copying and no reference counting. The scope
+returns the closure's value, here the pair of sums. For "split the work, borrow
+the input, combine the results", scoped threads are the simplest tool, and the
+answer to the Zig and C++ books' advice to give each thread its own data: here the
+compiler checks that you did.</p>
+<h2 data-number="24.4" id="thread-spawn-arc-and-mutex"><span class="header-section-number">24.4</span> <code>thread::spawn</code>, <code>Arc</code> and <code>Mutex</code></h2>
+<p><code>thread::spawn(move || ...)</code> starts a thread that may outlive the current
+function, so its closure must own everything it uses (<code>move</code>, chapter 20) and
+contain no borrowed data (<code>'static</code>). To share data between such threads:</p>
+<ul>
+<li><strong><code>Arc&lt;T&gt;</code></strong> ("atomically reference counted") is <code>Rc</code> (chapter 22) with an
+  atomic count, so it can be shared across threads. Each thread gets its own
+  <code>Arc::clone</code>.</li>
+<li><strong><code>Mutex&lt;T&gt;</code></strong> wraps the data it protects. The only way to reach the data is
+  <code>lock()</code>, which returns a <strong>guard</strong> (<code>MutexGuard&lt;T&gt;</code>) that dereferences to <code>&amp;mut
+  T</code> and unlocks when dropped (chapter 23).</li>
+</ul>
+<p><code>Arc&lt;Mutex&lt;T&gt;&gt;</code> is the standard "shared, mutable" combination. Compare with C++,
+where the mutex sits beside the data by convention (chapter 30 of the C++ book):
+in Rust the data is <em>inside</em> the mutex, so accessing it without the lock is
+impossible, not just discouraged.</p>
+<p><code>lock()</code> returns a <code>Result</code> because a mutex is <strong>poisoned</strong> if a thread panicked
+while holding it (the data may be half-updated). <code>.unwrap()</code> there propagates the
+panic, which is the usual choice.</p>
+<div class="practice">
+<p class="practice-rule">Lock briefly, and never hold a guard across slow work.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">log</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shared_log</span><span class="p">.</span><span class="n">lock</span><span class="p">().</span><span class="n">unwrap</span><span class="p">();</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">report</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">build_report</span><span class="p">(</span><span class="o">&amp;</span><span class="n">data</span><span class="p">);</span><span class="w">   </span><span class="c1">// slow, holding the lock</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="n">log</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">report</span><span class="p">);</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">report</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">build_report</span><span class="p">(</span><span class="o">&amp;</span><span class="n">data</span><span class="p">);</span><span class="w">   </span><span class="c1">// no lock</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="n">shared_log</span><span class="p">.</span><span class="n">lock</span><span class="p">().</span><span class="n">unwrap</span><span class="p">().</span><span class="n">push</span><span class="p">(</span><span class="n">report</span><span class="p">);</span><span class="w">   </span><span class="c1">// the guard is a temporary: unlocked at the semicolon</span></span></code></pre></div></div>
+<p>A guard lives until the end of its scope, or the end of the statement if it's a
+temporary. Keep it short, and <code>drop(guard)</code> explicitly when you need to release it
+mid-scope. As in every language, take several locks in a consistent order to avoid
+deadlock.</p>
+</div>
+<h2 data-number="24.5" id="rwlock-and-atomics"><span class="header-section-number">24.5</span> <code>RwLock</code> and atomics</h2>
+<p><strong><code>RwLock&lt;T&gt;</code></strong> allows many readers or one writer: <code>read()</code> and <code>write()</code> return
+guards. Use it for read-mostly data like configuration.</p>
+<p><strong>Atomics</strong> (<code>AtomicU64</code>, <code>AtomicBool</code>, <code>AtomicUsize</code>, ...) update a single value
+without a lock: <code>fetch_add</code>, <code>load</code>, <code>store</code>, <code>compare_exchange</code>, each with a memory
+<code>Ordering</code> (<code>Relaxed</code>, <code>Acquire</code>, <code>Release</code>, <code>AcqRel</code>, <code>SeqCst</code>), the same model as
+C++ and Zig (chapter 30 of the C++ book has the table). They're <code>Sync</code>, so scoped
+threads can share a plain <code>&amp;AtomicU64</code>.</p>
+<h2 data-number="24.6" id="channels"><span class="header-section-number">24.6</span> Channels</h2>
+<p>A <strong>channel</strong> sends values from producers to a consumer, transferring ownership:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">tx</span><span class="p">,</span><span class="w"> </span><span class="n">rx</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mpsc</span><span class="p">::</span><span class="n">channel</span><span class="p">();</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">3</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">tx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">tx</span><span class="p">.</span><span class="n">clone</span><span class="p">();</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">thread</span><span class="p">::</span><span class="n">spawn</span><span class="p">(</span><span class="k">move</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">tx</span><span class="p">.</span><span class="n">send</span><span class="p">(</span><span class="n">id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">10</span><span class="p">).</span><span class="n">unwrap</span><span class="p">());</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="nb">drop</span><span class="p">(</span><span class="n">tx</span><span class="p">);</span><span class="w">                                  </span><span class="c1">// close our copy</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">got</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rx</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">collect</span><span class="p">();</span><span class="w">   </span><span class="c1">// ends when every sender is gone</span></span></code></pre></div>
+<p><code>mpsc</code> is "multiple producer, single consumer". <code>send</code> moves the value into the
+channel, so the sender can't touch it afterwards: no sharing, no locks. The
+receiver's iterator ends when all senders have been dropped, which is why the
+original <code>tx</code> is dropped after cloning it into the threads. <code>mpsc::sync_channel(n)</code>
+is bounded: <code>send</code> blocks when <code>n</code> values are waiting, giving backpressure. "Share
+memory by communicating" is often the simplest design, and channels make it easy.</p>
+<h2 data-number="24.7" id="send-and-sync"><span class="header-section-number">24.7</span> <code>Send</code> and <code>Sync</code></h2>
+<p>Two marker traits, implemented automatically by the compiler, decide what may cross
+threads:</p>
+<ul>
+<li><strong><code>Send</code></strong>: a value of this type can be moved to another thread. Almost
+  everything is <code>Send</code>; <code>Rc&lt;T&gt;</code> isn't (its count isn't atomic), nor are raw
+  pointers.</li>
+<li><strong><code>Sync</code></strong>: a shared reference <code>&amp;T</code> can be used from several threads. <code>Mutex&lt;T&gt;</code>,
+  atomics and immutable data are <code>Sync</code>; <code>Cell</code> and <code>RefCell</code> aren't.</li>
+</ul>
+<p><code>thread::spawn</code> requires its closure to be <code>Send</code>, which is how chapter 22's
+<code>error[E0277]: `Rc&lt;i32&gt;` cannot be sent between threads safely</code> comes about. You
+rarely write these traits; you read them in error messages, and they tell you
+which type to change (<code>Rc</code> → <code>Arc</code>, <code>RefCell</code> → <code>Mutex</code>).</p>
+<h2 data-number="24.8" id="higher-level"><span class="header-section-number">24.8</span> Higher level</h2>
+<p>For data parallelism, the <strong>rayon</strong> crate turns <code>iter()</code> into <code>par_iter()</code> and
+spreads the work over a thread pool, with the same borrow checking; for I/O-bound
+concurrency (thousands of connections), async Rust (chapter 32). Plain threads and
+channels remain right for a handful of long-running tasks.</p>
+<div class="std">
+<p>Idiomatic concurrent Rust uses scoped threads for fork-join work over borrowed data,
+channels for pipelines, <code>Arc&lt;Mutex&lt;T&gt;&gt;</code> or <code>Arc&lt;RwLock&lt;T&gt;&gt;</code> for shared state with
+short critical sections, atomics for counters and flags, and rayon for data
+parallelism. <code>Send</code>/<code>Sync</code> errors are fixed by changing types, never by <code>unsafe impl
+Send</code>. Deadlocks are prevented by lock ordering and by not holding guards across
+calls that might lock.</p>
+</div>
+<h2 data-number="24.9" id="summary"><span class="header-section-number">24.9</span> Summary</h2>
+<ul>
+<li>Data races are compile errors: two <code>&amp;mut</code> across threads is <code>E0499</code>; non-<code>Send</code>
+  types can't cross (<code>E0277</code>).</li>
+<li><code>thread::scope</code> lets threads borrow local data and joins them all; <code>thread::spawn</code>
+  needs <code>move</code> and owned (<code>'static</code>) data.</li>
+<li><code>Arc&lt;T&gt;</code> shares ownership across threads; <code>Mutex&lt;T&gt;</code> holds the data it protects,
+  reached through a guard that unlocks on drop; <code>RwLock</code> for read-mostly data.</li>
+<li>Atomics for single values with explicit <code>Ordering</code>.</li>
+<li>Channels (<code>mpsc::channel</code>, <code>sync_channel</code>) move values between threads; the
+  receiver ends when all senders are dropped.</li>
+<li><code>Send</code> (movable to another thread) and <code>Sync</code> (shareable by reference) are
+  inferred and checked.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Compile the data race at the top of this chapter; fix it with an <code>AtomicU32</code> and with a <code>Mutex</code>.</li>
+<li>Spawn a thread that borrows a local without <code>move</code>, then with <code>thread::scope</code>.</li>
+<li>Send an <code>Rc</code> to a thread and read the error; switch to <code>Arc</code>.</li>
+<li>Forget to drop the original <code>tx</code> and see the receiver loop hang (interrupt it).</li>
+<li>Hold a <code>MutexGuard</code> and lock the same mutex again on the same thread (a deadlock; interrupt it).</li>
+<li>Use a <code>sync_channel(1)</code> and observe the sender blocking.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Parallel sum of a large vector with <code>thread::scope</code> and one chunk per available core; measure the speedup.</li>
+<li>A pipeline of three threads connected by channels: read lines, upper-case them, print them.</li>
+<li>A shared <code>Stats</code> (count, sum, min, max) behind <code>Arc&lt;Mutex&lt;...&gt;&gt;</code>, updated by four threads; then a per-thread version merged at the end, and a timing comparison.</li>
+<li>Count primes below 10⁷ with scoped threads over interleaved ranges.</li>
+<li>Use the <code>rayon</code> crate to parallelize exercise 1 with <code>par_iter().sum()</code> and compare.</li>
+</ol>
+<h3 class="project">Project: pgrep-rs, a thread pool and parallel grep</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> the parallel grep from the roadmap's gap drawer; compare with the C++ book's <code>pgrep++</code>.</li>
+<li><strong>Teaches:</strong> a thread pool from <code>thread::spawn</code>, a shared job channel (<code>Arc&lt;Mutex&lt;Receiver&gt;&gt;</code>), boxed <code>FnOnce + Send</code> jobs, results through a channel, clean shutdown by dropping the sender.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>ThreadPool::new(n)</code> with <code>execute(f)</code> where <code>f: FnOnce() + Send + 'static</code>, and a <code>Drop</code> that closes the job channel and joins every worker.</li>
+<li><code>pgrep PATTERN DIR</code> walks the directory (<code>std::fs::read_dir</code> recursively, chapter 25), searches each file in a job, and sends <code>(path, Vec&lt;(line_no, line)&gt;)</code> results back through a channel.</li>
+<li>Output grouped per file, files in sorted order.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new pgrep</code> with a library. <br/><span class="verify">Check: builds.</span></li>
+<li>Write <code>ThreadPool</code> with <code>type Job = Box&lt;dyn FnOnce() + Send + 'static&gt;;</code>, an <code>mpsc</code> channel, and workers looping on <code>rx.lock().unwrap().recv()</code>. <br/><span class="verify">Check: 10 000 jobs incrementing an <code>AtomicUsize</code> all run, and the pool shuts down on drop.</span></li>
+<li>Write <code>search_file(path, pattern) -&gt; io::Result&lt;Vec&lt;(usize, String)&gt;&gt;</code>. <br/><span class="verify">Check: tests on files in a temporary directory (chapter 23's <code>TempDir</code>).</span></li>
+<li>Walk the tree and submit one job per file, each sending its result on a results channel. <br/><span class="verify">Check: the same matches as <code>grep -rn</code> (sorted).</span></li>
+<li>Benchmark 1, 2, 4 ... N workers on a large tree in release mode. <br/><span class="verify">Check: a timing table in the README.</span></li>
+<li>Replace the hand-made pool with rayon's <code>par_iter</code> over the file list and compare. <br/><span class="verify">Check: same output; timing recorded.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Regex patterns with the <code>regex</code> crate.</li>
+<li><code>-q</code>: stop at the first match, signalling workers with an <code>AtomicBool</code>.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> results match <code>grep -rn</code>, the pool shuts down cleanly with queued work, no <code>unsafe</code> appears, and the README compares your pool with rayon.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="23-drop.html" rel="prev" title="23. Drop and Resource Management">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="25-files-io.html" rel="next" title="25. Files and I/O">Next</a></span></div>
+</body></html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>2. Hello, Cargo | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="01-foreword.html" rel="prev" title="1. Foreword">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="03-variables.html" rel="next" title="3. Variables and Types">Next</a></span></div><hr/>
+<h1 data-number="2" id="hello-cargo"><span class="header-section-number">2</span> Hello, Cargo</h1>
+<h2 data-number="2.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">2.1</span> What to expect from this chapter</h2>
+<p>You'll create, build and run a Rust program with <strong>Cargo</strong>, Rust's build tool
+and package manager, then take the program apart. Then you'll print values with
+Rust's formatting macros, see what a compile error and a runtime panic look
+like, and set up the project layout every later chapter uses.</p>
+<h2 data-number="2.2" id="a-new-project"><span class="header-section-number">2.2</span> A new project</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>new<span class="w"> </span>hello</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span>Creating<span class="w"> </span>binary<span class="w"> </span><span class="o">(</span>application<span class="o">)</span><span class="w"> </span><span class="sb">`</span>hello<span class="sb">`</span><span class="w"> </span>package</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>hello</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>run</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="w">     </span>Running<span class="w"> </span><span class="sb">`</span>target/debug/hello<span class="sb">`</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>Hello,<span class="w"> </span>world!</span></code></pre></div>
+<p><code>cargo new</code> creates a directory with two files and a git repository:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="c1"># Cargo.toml</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">[package]</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"hello"</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"0.1.0"</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="n">edition</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"2024"</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="k">[dependencies]</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// src/main.rs</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"Hello, world!"</span><span class="p">);</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>Cargo.toml</code> is the <strong>manifest</strong>: the package's name, version, Rust edition
+and dependencies. <code>src/main.rs</code> is the program. <code>cargo run</code> compiles it (into
+<code>target/debug/</code>) and runs it; <code>cargo build</code> only compiles; <code>cargo check</code>
+type-checks without generating code, which is the fastest way to see errors and
+what rust-analyzer does as you type.</p>
+<p>You'll almost never call the compiler, <code>rustc</code>, directly; Cargo does it, with
+the right flags, for every file and dependency.</p>
+<h2 data-number="2.3" id="the-details"><span class="header-section-number">2.3</span> The details</h2>
+<p><strong><code>fn main()</code></strong> declares a function named <code>main</code> with no parameters and no
+return value. It's where the program starts. Function bodies are in braces, as
+in C.</p>
+<p><strong><code>println!("Hello, world!");</code></strong> prints a line. The <code>!</code> means <code>println!</code> is a
+<strong>macro</strong>, not a function: it's expanded at compile time, which is how it can
+take a variable number of arguments and check the format string. You'll write
+your own macros in chapter 28.</p>
+<p>Statements end with <code>;</code>. Indentation is four spaces by convention, and
+<code>cargo fmt</code> (rustfmt) formats your code to the standard style; run it often.</p>
+<h2 data-number="2.4" id="printing-values"><span class="header-section-number">2.4</span> Printing values</h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Ferris"</span><span class="p">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span><span class="p">;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{name} has {items} items"</span><span class="p">);</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} has {} items"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">items</span><span class="p">);</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"hex: {:x}, padded: [{:&gt;5}], {:.2}, {:?}"</span><span class="p">,</span><span class="w"> </span><span class="mi">255</span><span class="p">,</span><span class="w"> </span><span class="n">items</span><span class="p">,</span><span class="w"> </span><span class="mf">3.14159</span><span class="p">,</span><span class="w"> </span><span class="s">"quoted"</span><span class="p">);</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">eprintln!</span><span class="p">(</span><span class="s">"this goes to stderr"</span><span class="p">);</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">];</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{v:?}"</span><span class="p">);</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>Ferris has 42 items</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>Ferris has 42 items</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>hex: ff, padded: [   42], 3.14, "quoted"</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>this goes to stderr</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>[1, 2, 3]</span></code></pre></div>
+<ul>
+<li><code>{name}</code> prints the variable <code>name</code> directly ("inline format arguments");
+  <code>{}</code> takes the next argument.</li>
+<li>After a colon come format options: <code>{:x}</code> hex, <code>{:&gt;5}</code> right-aligned in 5
+  columns, <code>{:.2}</code> two decimal places, <code>{:08.3}</code> zero-padded.</li>
+<li><code>{}</code> uses a type's <strong><code>Display</code></strong> formatting (for people), and <code>{:?}</code> its
+  <strong><code>Debug</code></strong> formatting (for programmers): strings quoted, vectors with
+  brackets. <code>{:#?}</code> pretty-prints <code>Debug</code> across lines. Chapter 17 shows how
+  your own types get both.</li>
+<li><code>eprintln!</code> writes to stderr; <code>print!</code> and <code>eprint!</code> omit the newline;
+  <code>format!</code> returns a <code>String</code> instead of printing.</li>
+</ul>
+<p>The format string is checked at compile time:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>error: 2 positional arguments in format string, but there is 1 argument</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a> --&gt; src/main.rs:2:14</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>2 |     println!("{} {}", 1);</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  |              ^^^^^^^  -</span></code></pre></div>
+<p>Rust's error messages point at the exact characters, explain the problem, and
+often suggest a fix. Read them fully; they're written to be read.</p>
+<div class="practice">
+<p class="practice-rule">Use inline format arguments, <code>{}</code> for output and <code>{:?}</code> for debugging.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fm">println!</span><span class="p">(</span><span class="s">"{} has {} items"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">items</span><span class="p">);</span><span class="w">    </span><span class="c1">// fine, but positional</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="p">);</span><span class="w">                      </span><span class="c1">// Debug output shown to users</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fm">println!</span><span class="p">(</span><span class="s">"{name} has {items} items"</span><span class="p">);</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fm">println!</span><span class="p">(</span><span class="s">"total: {total}"</span><span class="p">);</span><span class="w">                   </span><span class="c1">// Display for users</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fm">eprintln!</span><span class="p">(</span><span class="s">"debug: state = {state:?}"</span><span class="p">);</span><span class="w">        </span><span class="c1">// Debug for you, on stderr</span></span></code></pre></div></div>
+<p>Inline arguments read like the output. <code>Display</code> is for users and <code>Debug</code> for
+diagnostics, and keeping them apart keeps output stable when internals change.
+Clippy's <code>uninlined_format_args</code> lint suggests the inline form.</p>
+</div>
+<h2 data-number="2.5" id="when-the-program-fails-at-runtime"><span class="header-section-number">2.5</span> When the program fails at runtime</h2>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">10</span><span class="p">];</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">len</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>thread 'main' (2569020) panicked at src/main.rs:4:21:</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>index out of bounds: the len is 1 but the index is 3</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</span></code></pre></div>
+<p>Indexing past the end of a vector <strong>panics</strong>: the program stops with a message
+and the location, and exits with status 101. A panic is Rust's response to a
+bug (chapter 14 explains when to panic and when to return an error). The
+important part is what <em>didn't</em> happen: no read of whatever memory came after
+the vector. In safe Rust, out-of-bounds access is always caught.</p>
+<p><code>RUST_BACKTRACE=1 cargo run</code> adds a stack trace.</p>
+<h2 data-number="2.6" id="debug-and-release"><span class="header-section-number">2.6</span> Debug and release</h2>
+<div class="sourceCode" id="cb9"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>build<span class="w">             </span><span class="c1"># target/debug/hello: unoptimized, debug info, overflow checks</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>build<span class="w"> </span>--release<span class="w">   </span><span class="c1"># target/release/hello: optimized</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>ls<span class="w"> </span>-l<span class="w"> </span>target/debug/hello<span class="w"> </span>target/release/hello</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="m">4500816</span><span class="w"> </span>target/debug/hello</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="m">444888</span><span class="w"> </span>target/release/hello</span></code></pre></div>
+<p>Debug builds compile fast and check integer overflow (chapter 5); release
+builds are optimized and much faster, sometimes by 10–100×. Benchmark only
+release builds. Both check bounds; neither has undefined behavior in safe code.</p>
+<h2 data-number="2.7" id="the-playground-layout"><span class="header-section-number">2.7</span> The playground layout</h2>
+<p>From now on, each project is its own Cargo package in your playground:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>new<span class="w"> </span>wordcount</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>wordcount</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>some<span class="w"> </span>arguments<span class="w">     </span><span class="c1"># arguments after -- go to your program</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span><span class="nb">test</span><span class="w">                      </span><span class="c1"># chapter 4</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>fmt<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>cargo<span class="w"> </span>clippy<span class="w">       </span><span class="c1"># format; lint</span></span></code></pre></div>
+<p>Clippy is Rust's linter, with hundreds of checks for bugs, style and
+performance. Run it on every project; its suggestions are an education in
+idiomatic Rust.</p>
+<div class="std">
+<p>Every Rust project is a Cargo package with a committed <code>Cargo.lock</code> for
+applications, formatted by <code>cargo fmt</code> (no style debates), linted by
+<code>cargo clippy</code> with warnings denied in CI (<code>cargo clippy -- -D warnings</code>), and
+built with <code>--release</code> for anything performance matters. The Rust API
+Guidelines and Clippy's lints are the shared style guide.</p>
+</div>
+<h2 data-number="2.8" id="summary"><span class="header-section-number">2.8</span> Summary</h2>
+<ul>
+<li><code>cargo new</code>, <code>cargo run</code>, <code>cargo build</code>, <code>cargo check</code>, <code>cargo build --release</code>;
+  <code>Cargo.toml</code> is the manifest, <code>src/main.rs</code> the program.</li>
+<li><code>println!</code> is a macro; <code>{x}</code> inline, <code>{}</code> <code>Display</code>, <code>{:?}</code> <code>Debug</code>, options
+  after a colon; format strings are checked at compile time.</li>
+<li>Out-of-bounds indexing panics with a message and status 101; never undefined
+  behavior in safe Rust.</li>
+<li>Debug builds check overflow and compile fast; release builds are optimized.</li>
+<li><code>cargo fmt</code> and <code>cargo clippy</code> on every project.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Create a project with <code>cargo new</code> and run it with <code>cargo run</code> and <code>cargo run --release</code>.</li>
+<li>Print 255 with <code>{}</code>, <code>{:x}</code>, <code>{:#x}</code>, <code>{:b}</code>, <code>{:&gt;8}</code> and <code>{:08}</code>.</li>
+<li>Pass the wrong number of arguments to <code>println!</code> and read the whole error.</li>
+<li>Index past the end of a vector, then run with <code>RUST_BACKTRACE=1</code>.</li>
+<li>Print a vector with <code>{:?}</code> and <code>{:#?}</code>.</li>
+<li>Run <code>cargo clippy</code> on a program that uses <code>println!("{}", x)</code> and read its suggestion.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Print a multiplication table for 1 to 9 with aligned columns.</li>
+<li>Print <code>std::mem::size_of::&lt;T&gt;()</code> for <code>u8</code>, <code>i32</code>, <code>u64</code>, <code>usize</code>, <code>f64</code>, <code>char</code> and <code>bool</code>.</li>
+<li>Print your name inside a box of <code>*</code> sized to fit (<code>name.len()</code>).</li>
+<li>Print to stdout and stderr and redirect each with <code>2&gt;/dev/null</code> and <code>&gt;/dev/null</code>.</li>
+<li>Compare the size and speed of a loop summing a billion numbers in debug and release builds.</li>
+</ol>
+<h3 class="project">Project: fortune-rs</h3>
+<ul>
+<li><strong>Time:</strong> 1 session.</li>
+<li><strong>Roadmap:</strong> warm-up; your Rust build-and-run loop and the README habit.</li>
+<li><strong>Teaches:</strong> Cargo, formatted printing, arrays of strings (chapters 10 and 15 explain them), command-line arguments, exit statuses.</li>
+<li><strong>MVP:</strong><ul>
+<li>At least 20 quotes; one at random by default.</li>
+<li><code>fortune N</code> prints quote N; a bad or out-of-range N prints a message to stderr and exits with status 1.</li>
+<li>Quotes are word-wrapped at 60 columns.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new fortune</code> in your playground, and a README with the spec and estimate. <br/><span class="verify">Check: <code>cargo run</code> prints the template's output.</span></li>
+<li>Store the quotes in <code>const QUOTES: [&amp;str; 20] = ["...", ...];</code> and print <code>QUOTES[0]</code>. <br/><span class="verify">Check: the first quote prints.</span></li>
+<li>Pick a quote "at random" without a crate: take the current time's nanoseconds (<code>std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)</code>, <code>.subsec_nanos()</code>) modulo the length. <br/><span class="verify">Check: different runs usually print different quotes.</span></li>
+<li>Read the argument with <code>std::env::args().nth(1)</code> and parse it with <code>.parse::&lt;usize&gt;()</code>, handling both cases with <code>match</code> (copy the shape; chapter 12 explains it). <br/><span class="verify">Check: <code>cargo run -- 3</code> prints quote 3.</span></li>
+<li>Reject bad numbers with <code>eprintln!</code> and <code>std::process::exit(1)</code>. <br/><span class="verify">Check: <code>cargo run -- 999; echo $?</code> prints the message and 1.</span></li>
+<li>Word-wrap with <code>split_whitespace()</code>, tracking the column. <br/><span class="verify">Check: no line longer than 60 (<code>awk '{ print length }'</code>).</span></li>
+<li>Run <code>cargo fmt</code> and <code>cargo clippy</code>, and finish the README. <br/><span class="verify">Check: clippy reports nothing; the README has no placeholders.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li><code>--all</code> prints every quote, numbered.</li>
+<li>Use the <code>rand</code> crate (<code>cargo add rand</code>) instead of the clock, and see what a dependency adds to the build.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> clippy is clean, every bad input gives a message instead of a panic, and the README is complete.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="01-foreword.html" rel="prev" title="1. Foreword">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="03-variables.html" rel="next" title="3. Variables and Types">Next</a></span></div>
+</body></html>

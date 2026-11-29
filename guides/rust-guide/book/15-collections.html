@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>15. Collections | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="14-error-handling.html" rel="prev" title="14. Error Handling in Practice">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="16-modules-crates.html" rel="next" title="16. Modules, Crates and Workspaces">Next</a></span></div><hr/>
+<h1 data-number="15" id="collections"><span class="header-section-number">15</span> Collections</h1>
+<h2 data-number="15.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">15.1</span> What to expect from this chapter</h2>
+<p>The standard library's <code>std::collections</code> has the data structures most programs
+need, all generic, all owning their elements and freeing them on drop, all
+checked by the borrow checker so that you can't hold a reference into one while
+it grows. This chapter covers <code>Vec</code> in depth, <code>HashMap</code> and its <strong>entry API</strong>,
+<code>HashSet</code>, the ordered <code>BTreeMap</code> and <code>BTreeSet</code>, <code>VecDeque</code> and <code>BinaryHeap</code>,
+sorting, and how to choose.</p>
+<h2 data-number="15.2" id="a-tour"><span class="header-section-number">15.2</span> A tour</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">cmp</span><span class="p">::</span><span class="n">Reverse</span><span class="p">;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">collections</span><span class="p">::{</span><span class="n">BTreeMap</span><span class="p">,</span><span class="w"> </span><span class="n">BinaryHeap</span><span class="p">,</span><span class="w"> </span><span class="n">HashMap</span><span class="p">,</span><span class="w"> </span><span class="n">HashSet</span><span class="p">,</span><span class="w"> </span><span class="n">VecDeque</span><span class="p">};</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">];</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">v</span><span class="p">.</span><span class="n">sort</span><span class="p">();</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">v</span><span class="p">.</span><span class="n">dedup</span><span class="p">();</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">v</span><span class="p">.</span><span class="n">retain</span><span class="p">(</span><span class="o">|&amp;</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{v:?} {} {:?} {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">len</span><span class="p">(),</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">binary_search</span><span class="p">(</span><span class="o">&amp;</span><span class="mi">5</span><span class="p">),</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">max</span><span class="p">());</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Vec</span><span class="p">::</span><span class="n">with_capacity</span><span class="p">(</span><span class="mi">10</span><span class="p">);</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">w</span><span class="p">.</span><span class="n">extend_from_slice</span><span class="p">(</span><span class="o">&amp;</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">]);</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">w</span><span class="p">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">last</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">pop</span><span class="p">();</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{w:?} {} {last:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">capacity</span><span class="p">());</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"the cat saw the other cat"</span><span class="p">;</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">counts</span><span class="p">:</span><span class="w"> </span><span class="nc">HashMap</span><span class="o">&lt;&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HashMap</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">word</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">split_whitespace</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">*</span><span class="n">counts</span><span class="p">.</span><span class="n">entry</span><span class="p">(</span><span class="n">word</span><span class="p">).</span><span class="n">or_insert</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">pairs</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="n">_</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">collect</span><span class="p">();</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">pairs</span><span class="p">.</span><span class="n">sort_by</span><span class="p">(</span><span class="o">|</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">|</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="mf">1.</span><span class="n">cmp</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="mi">1</span><span class="p">).</span><span class="n">then</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="mf">0.</span><span class="n">cmp</span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="mi">0</span><span class="p">)));</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{pairs:?} {:?} {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"cat"</span><span class="p">),</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"dog"</span><span class="p">));</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">ages</span><span class="p">:</span><span class="w"> </span><span class="nc">HashMap</span><span class="o">&lt;</span><span class="nb">String</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HashMap</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">ages</span><span class="p">.</span><span class="n">insert</span><span class="p">(</span><span class="s">"ada"</span><span class="p">.</span><span class="n">to_string</span><span class="p">(),</span><span class="w"> </span><span class="mi">36</span><span class="p">);</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"ada"</span><span class="p">),</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">contains_key</span><span class="p">(</span><span class="s">"bob"</span><span class="p">));</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">sorted</span><span class="p">:</span><span class="w"> </span><span class="nc">BTreeMap</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="p">(</span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="o">|</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">v</span><span class="p">)).</span><span class="n">collect</span><span class="p">();</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{sorted:?}"</span><span class="p">);</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="nc">HashSet</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">].</span><span class="n">into_iter</span><span class="p">().</span><span class="n">collect</span><span class="p">();</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="nc">HashSet</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">].</span><span class="n">into_iter</span><span class="p">().</span><span class="n">collect</span><span class="p">();</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">both</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="n">_</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">intersection</span><span class="p">(</span><span class="o">&amp;</span><span class="n">b</span><span class="p">).</span><span class="n">copied</span><span class="p">().</span><span class="n">collect</span><span class="p">();</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">both</span><span class="p">.</span><span class="n">sort</span><span class="p">();</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{both:?}"</span><span class="p">);</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">q</span><span class="p">:</span><span class="w"> </span><span class="nc">VecDeque</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">VecDeque</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">q</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span><span class="w"> </span><span class="n">q</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span><span class="w"> </span><span class="n">q</span><span class="p">.</span><span class="n">push_front</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{q:?} {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">q</span><span class="p">.</span><span class="n">pop_front</span><span class="p">());</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">heap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">BinaryHeap</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="fm">vec!</span><span class="p">[</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">]);</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">minheap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">BinaryHeap</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="p">[</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">minheap</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">Reverse</span><span class="p">(</span><span class="n">x</span><span class="p">));</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?} {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">heap</span><span class="p">.</span><span class="n">pop</span><span class="p">(),</span><span class="w"> </span><span class="n">minheap</span><span class="p">.</span><span class="n">pop</span><span class="p">().</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">Reverse</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">|</span><span class="w"> </span><span class="n">x</span><span class="p">));</span></span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">people</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[(</span><span class="s">"ada"</span><span class="p">,</span><span class="w"> </span><span class="mi">36</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="s">"grace"</span><span class="p">,</span><span class="w"> </span><span class="mi">85</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="s">"alan"</span><span class="p">,</span><span class="w"> </span><span class="mi">41</span><span class="p">)];</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">people</span><span class="p">.</span><span class="n">sort_by_key</span><span class="p">(</span><span class="o">|&amp;</span><span class="p">(</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">age</span><span class="p">)</span><span class="o">|</span><span class="w"> </span><span class="n">age</span><span class="p">);</span></span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{people:?}"</span><span class="p">);</span></span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>[1, 2, 3, 5, 6, 9] 6 Ok(3) Some(9)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>[0, 1] 10 Some(2)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>[("cat", 2), ("the", 2), ("other", 1), ("saw", 1)] Some(2) None</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>Some(36) false</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>{"cat": 2, "other": 1, "saw": 1, "the": 2}</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>[2, 3]</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>[1, 2] Some(0)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>Some(9) Some(1)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>[("ada", 36), ("alan", 41), ("grace", 85)]</span></code></pre></div>
+<h2 data-number="15.3" id="vec-t"><span class="header-section-number">15.3</span> <code>Vec&lt;T&gt;</code></h2>
+<p><code>Vec</code> is the growable array: contiguous, amortized O(1) <code>push</code>, indexable, and the
+default choice for a sequence. The methods you'll use most:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>push</code>, <code>pop</code>, <code>insert(i, x)</code>, <code>remove(i)</code>, <code>swap_remove(i)</code></td>
+<td>add and remove (<code>remove</code> shifts: O(n); <code>swap_remove</code> doesn't preserve order: O(1))</td>
+</tr>
+<tr>
+<td><code>extend</code>, <code>extend_from_slice</code>, <code>append</code>, <code>truncate</code>, <code>clear</code></td>
+<td>bulk changes</td>
+</tr>
+<tr>
+<td><code>sort</code>, <code>sort_unstable</code>, <code>sort_by</code>, <code>sort_by_key</code>, <code>dedup</code>, <code>retain</code></td>
+<td>reorder and filter in place</td>
+</tr>
+<tr>
+<td><code>binary_search</code>, <code>contains</code>, <code>iter().position(...)</code></td>
+<td>search</td>
+</tr>
+<tr>
+<td><code>with_capacity</code>, <code>reserve</code>, <code>capacity</code>, <code>shrink_to_fit</code></td>
+<td>memory</td>
+</tr>
+<tr>
+<td><code>first</code>, <code>last</code>, <code>get(i)</code>, <code>split_at</code>, <code>chunks(n)</code>, <code>windows(n)</code></td>
+<td>access and views (as slices)</td>
+</tr>
+</tbody>
+</table>
+<p>Most of those are actually slice methods (chapter 10): a <code>Vec</code> dereferences to a
+slice, so everything on <code>&amp;[T]</code> works on a <code>Vec</code>.</p>
+<p>The borrow checker enforces the invalidation rule from the C++ and Zig books: you
+can't keep a reference into a <code>Vec</code> across a <code>push</code> (chapter 9's <code>E0502</code>). Where
+C++ would let you write the bug and ASan might catch it, Rust doesn't compile it.</p>
+<h2 data-number="15.4" id="hashmap-k-v"><span class="header-section-number">15.4</span> <code>HashMap&lt;K, V&gt;</code></h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">counts</span><span class="p">:</span><span class="w"> </span><span class="nc">HashMap</span><span class="o">&lt;&amp;</span><span class="kt">str</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HashMap</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="n">word</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">split_whitespace</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">*</span><span class="n">counts</span><span class="p">.</span><span class="n">entry</span><span class="p">(</span><span class="n">word</span><span class="p">).</span><span class="n">or_insert</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>The <strong>entry API</strong> is the idiom for "update, inserting a default if absent", with
+one hash lookup: <code>entry(key)</code> finds the slot, <code>or_insert(0)</code> fills it if empty and
+returns <code>&amp;mut V</code>, and <code>*... += 1</code> increments. Variants: <code>or_default()</code>,
+<code>or_insert_with(|| ...)</code>, <code>and_modify(|v| ...).or_insert(...)</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>insert(k, v)</code></td>
+<td>insert or replace; returns the old value as an <code>Option</code></td>
+</tr>
+<tr>
+<td><code>get(&amp;k)</code>, <code>get_mut(&amp;k)</code></td>
+<td><code>Option&lt;&amp;V&gt;</code> / <code>Option&lt;&amp;mut V&gt;</code>; never inserts</td>
+</tr>
+<tr>
+<td><code>contains_key(&amp;k)</code>, <code>remove(&amp;k)</code></td>
+<td>test, remove (returning the value)</td>
+</tr>
+<tr>
+<td><code>entry(k)</code></td>
+<td>the entry API</td>
+</tr>
+<tr>
+<td><code>iter()</code>, <code>keys()</code>, <code>values()</code>, <code>values_mut()</code></td>
+<td>iteration, in unspecified order</td>
+</tr>
+</tbody>
+</table>
+<p>Unlike C++'s <code>operator[]</code> (chapter 22 of the C++ book), <code>get</code> never inserts; and
+indexing <code>map[&amp;key]</code> panics if the key is missing, so it's only for keys you know
+are present.</p>
+<p>Lookups accept a borrowed form of the key: a <code>HashMap&lt;String, u32&gt;</code> can be
+queried with a <code>&amp;str</code> (<code>ages.get("ada")</code>), with no temporary <code>String</code>, through the
+<code>Borrow</code> trait. That's C++'s transparent comparators, by default.</p>
+<p><code>HashMap</code> uses SipHash with random keys, which resists hash-flooding attacks from
+untrusted input and is slower than simpler hashes; for trusted, performance-critical
+maps, crates such as <code>rustc-hash</code> or <code>ahash</code> provide faster hashers.</p>
+<div class="practice">
+<p class="practice-rule">Use the entry API instead of a lookup followed by an insert.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">contains_key</span><span class="p">(</span><span class="n">word</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">*</span><span class="n">counts</span><span class="p">.</span><span class="n">get_mut</span><span class="p">(</span><span class="n">word</span><span class="p">).</span><span class="n">unwrap</span><span class="p">()</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">counts</span><span class="p">.</span><span class="n">insert</span><span class="p">(</span><span class="n">word</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="o">*</span><span class="n">counts</span><span class="p">.</span><span class="n">entry</span><span class="p">(</span><span class="n">word</span><span class="p">).</span><span class="n">or_insert</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span></code></pre></div></div>
+<p>One lookup instead of two or three, no <code>unwrap</code>, and no window where the code's
+assumption about presence can be wrong. Clippy's <code>map_entry</code> lint suggests it.</p>
+</div>
+<h2 data-number="15.5" id="ordered-maps-and-sets"><span class="header-section-number">15.5</span> Ordered maps and sets</h2>
+<p><code>BTreeMap&lt;K, V&gt;</code> and <code>BTreeSet&lt;T&gt;</code> keep keys sorted (keys need <code>Ord</code>), iterate
+in order, and support range queries (<code>map.range(a..b)</code>, <code>first_key_value</code>,
+<code>last_key_value</code>). Use them when order matters or for deterministic output;
+<code>HashMap</code> is usually faster for pure lookup.</p>
+<p><code>HashSet&lt;T&gt;</code> and <code>BTreeSet&lt;T&gt;</code> store unique values, with set operations
+(<code>union</code>, <code>intersection</code>, <code>difference</code>, <code>is_subset</code>) returning iterators.</p>
+<h2 data-number="15.6" id="queues-and-heaps"><span class="header-section-number">15.6</span> Queues and heaps</h2>
+<ul>
+<li><strong><code>VecDeque&lt;T&gt;</code></strong>: a ring buffer, O(1) push and pop at both ends; the queue for
+  breadth-first search and sliding windows.</li>
+<li><strong><code>BinaryHeap&lt;T&gt;</code></strong>: a max-heap; <code>pop</code> returns the largest. Wrap elements in
+  <code>std::cmp::Reverse</code> for a min-heap.</li>
+<li><strong><code>LinkedList&lt;T&gt;</code></strong> exists and, as in C++, is almost never the right choice.</li>
+</ul>
+<h2 data-number="15.7" id="sorting"><span class="header-section-number">15.7</span> Sorting</h2>
+<p><code>sort</code> is stable, <code>sort_unstable</code> is faster and doesn't preserve the order of
+equal elements. Both need <code>Ord</code>; for anything else, give a comparison or a key:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="n">people</span><span class="p">.</span><span class="n">sort_by_key</span><span class="p">(</span><span class="o">|&amp;</span><span class="p">(</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">age</span><span class="p">)</span><span class="o">|</span><span class="w"> </span><span class="n">age</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="n">pairs</span><span class="p">.</span><span class="n">sort_by</span><span class="p">(</span><span class="o">|</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">|</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="mf">1.</span><span class="n">cmp</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="mi">1</span><span class="p">).</span><span class="n">then</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="mf">0.</span><span class="n">cmp</span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="mi">0</span><span class="p">)));</span><span class="w">   </span><span class="c1">// count descending, then name</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="n">floats</span><span class="p">.</span><span class="n">sort_by</span><span class="p">(</span><span class="kt">f64</span><span class="p">::</span><span class="n">total_cmp</span><span class="p">);</span><span class="w">                          </span><span class="c1">// floats are only PartialOrd</span></span></code></pre></div>
+<p><code>Ordering::then</code> chains tie-breakers, <code>.reverse()</code> reverses an <code>Ordering</code>, and
+<code>std::cmp::Reverse(key)</code> reverses a key.</p>
+<h2 data-number="15.8" id="choosing"><span class="header-section-number">15.8</span> Choosing</h2>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a sequence</td>
+<td><code>Vec&lt;T&gt;</code></td>
+</tr>
+<tr>
+<td>key → value, fast lookup</td>
+<td><code>HashMap&lt;K, V&gt;</code></td>
+</tr>
+<tr>
+<td>key → value, sorted or range queries</td>
+<td><code>BTreeMap&lt;K, V&gt;</code></td>
+</tr>
+<tr>
+<td>unique values</td>
+<td><code>HashSet&lt;T&gt;</code> / <code>BTreeSet&lt;T&gt;</code></td>
+</tr>
+<tr>
+<td>FIFO queue, both ends</td>
+<td><code>VecDeque&lt;T&gt;</code></td>
+</tr>
+<tr>
+<td>largest (or smallest) first</td>
+<td><code>BinaryHeap&lt;T&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<div class="practice">
+<p class="practice-rule">Start with <code>Vec</code> and <code>HashMap</code>; switch with a reason.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LinkedList</span><span class="p">::</span><span class="n">new</span><span class="p">();</span><span class="w">     </span><span class="c1">// "insertion is O(1)"</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">by_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">BTreeMap</span><span class="p">::</span><span class="n">new</span><span class="p">();</span><span class="w">       </span><span class="c1">// order never used</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Vec</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">by_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HashMap</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span></code></pre></div></div>
+<p>Contiguous storage and hashing are fastest for most workloads; use ordered or
+linked structures when you need what they provide, and measure (chapter 31).</p>
+</div>
+<div class="std">
+<p>Idiomatic Rust uses <code>Vec</code> and <code>HashMap</code> by default, the entry API for updates,
+<code>get</code> (never indexing) for keys that may be absent, borrowed lookups, <code>BTreeMap</code>
+for ordered or deterministic output, <code>with_capacity</code> when sizes are known, and
+<code>sort_unstable</code> where stability doesn't matter. Clippy has many collection lints
+(<code>map_entry</code>, <code>manual_retain</code>, <code>unnecessary_sort_by</code>).</p>
+</div>
+<h2 data-number="15.9" id="summary"><span class="header-section-number">15.9</span> Summary</h2>
+<ul>
+<li><code>Vec&lt;T&gt;</code>: push/pop/insert/remove/retain/dedup/sort; dereferences to a slice;
+  growth can't invalidate references because the borrow checker forbids holding them.</li>
+<li><code>HashMap&lt;K, V&gt;</code>: <code>insert</code>, <code>get</code> (never inserts), entry API
+  (<code>entry(k).or_insert(v)</code>), borrowed lookups, unspecified order, DoS-resistant hashing.</li>
+<li><code>BTreeMap</code>/<code>BTreeSet</code>: sorted, range queries. <code>HashSet</code>: unique values, set operations.</li>
+<li><code>VecDeque</code> for queues, <code>BinaryHeap</code> for priority (with <code>Reverse</code> for min-heaps).</li>
+<li><code>sort</code> (stable) and <code>sort_unstable</code>; <code>sort_by_key</code>, <code>sort_by</code> with <code>then</code>.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Hold a reference to a <code>Vec</code> element across a <code>push</code> and read the error.</li>
+<li>Count characters in a string with the entry API.</li>
+<li>Look up a <code>HashMap&lt;String, _&gt;</code> with a <code>&amp;str</code>.</li>
+<li>Index a <code>HashMap</code> with a missing key and read the panic.</li>
+<li>Make a min-heap with <code>Reverse</code> and pop everything.</li>
+<li>Sort a vector of structs by two keys with <code>sort_by</code> and <code>then</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>fn unique_in_order(xs: &amp;[i32]) -&gt; Vec&lt;i32&gt;</code> with a <code>HashSet</code>.</li>
+<li>Group anagrams into a <code>BTreeMap&lt;String, Vec&lt;String&gt;&gt;</code> keyed by sorted letters.</li>
+<li>An LRU cache of capacity N with a <code>HashMap</code> and a <code>VecDeque</code> of keys.</li>
+<li>Dijkstra's shortest paths with a <code>BinaryHeap&lt;Reverse&lt;(u64, usize)&gt;&gt;</code> on an adjacency list.</li>
+<li><code>fn top_k(xs: &amp;[i64], k: usize) -&gt; Vec&lt;i64&gt;</code> with a heap of size <code>k</code>, compared with sorting.</li>
+</ol>
+<h3 class="project">Project: wordfreq-rs</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the word-frequency challenge, ported from C; compare speed and code with your C, Zig and C++ versions.</li>
+<li><strong>Teaches:</strong> <code>HashMap</code> with the entry API, keys borrowed from the input text, sorting by several keys, reading a file, release-mode measurements.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>wordfreq FILE</code> prints the 20 most frequent words, ties alphabetical; words are runs of letters and apostrophes, case-insensitive.</li>
+<li><code>-n N</code> and <code>--min-length L</code> options.</li>
+<li>The whole file is read into a <code>String</code> (<code>std::fs::read_to_string</code>), and counting uses <code>HashMap&lt;String, u32&gt;</code> (lower-casing needs owned keys; try <code>&amp;str</code> keys for already-lower-case input and compare).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new wordfreq</code> with a library and binary, and a downloaded book. <br/><span class="verify">Check: builds.</span></li>
+<li>Test-first <code>fn words(text: &amp;str) -&gt; impl Iterator&lt;Item = &amp;str&gt;</code> (copy the signature; chapter 21 explains <code>impl Iterator</code>), or return a <code>Vec&lt;&amp;str&gt;</code>. <br/><span class="verify">Check: punctuation, apostrophes, empty text.</span></li>
+<li>Count with the entry API on lower-cased words. <br/><span class="verify">Check: a small text with known counts.</span></li>
+<li>Sort the counts into a <code>Vec&lt;(&amp;String, &amp;u32)&gt;</code> by count descending then word. <br/><span class="verify">Check: ties alphabetical.</span></li>
+<li>Add the options and output. <br/><span class="verify">Check: matches the shell pipeline <code>tr -cs "A-Za-z'" '\n' &lt; book.txt | tr A-Z a-z | sort | uniq -c | sort -rn | head -20</code>, or differences explained.</span></li>
+<li>Time with <code>cargo run --release</code> and try <code>HashMap::with_capacity</code> and a faster hasher crate. <br/><span class="verify">Check: a timing table in the README.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Bigrams.</li>
+<li>Compare with <code>BTreeMap</code>.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> counts match the shell pipeline, timings are recorded, and the README compares all your language versions.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="14-error-handling.html" rel="prev" title="14. Error Handling in Practice">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="16-modules-crates.html" rel="next" title="16. Modules, Crates and Workspaces">Next</a></span></div>
+</body></html>

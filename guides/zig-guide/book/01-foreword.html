@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>1. Foreword | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><a href="index.html">Contents</a><span> | <a href="02-hello-world.html" rel="next" title="2. Hello, World!">Next</a></span></div><hr/>
+<h1 data-number="1" id="foreword"><span class="header-section-number">1</span> Foreword</h1>
+<p>This is a book about Zig for people who already know C. It follows the same
+approach as Beej's Guide to C: one idea at a time, a working example for
+each, an honest account of where things go wrong, and a pile of exercises at
+the end of every chapter. If you finished the C guide (or any decent C
+course) and wrote a few programs of your own, you have everything you need.</p>
+<p>The goal is not to make you a Zig language lawyer. It's to make you able to
+sit down with an empty <code>main.zig</code> and an idea, and build the thing: a tool, an
+emulator, a parser, a small server. Every chapter ends with a project for
+exactly that reason.</p>
+<h2 data-number="1.1" id="audience"><span class="header-section-number">1.1</span> Audience</h2>
+<p>You should be comfortable with:</p>
+<ul>
+<li>C's basic types, operators, control flow and functions;</li>
+<li>pointers and arrays, including pointer arithmetic and why <code>char *</code> strings
+  have a terminating zero;</li>
+<li><code>malloc</code> and <code>free</code>, and the bugs you get when you misuse them;</li>
+<li>compiling from the command line and reading compiler errors.</li>
+</ul>
+<p>You do <strong>not</strong> need to know any other modern language. Where Zig borrows an
+idea from C++ or Rust, the book explains it from scratch, starting from the C
+problem it solves.</p>
+<h2 data-number="1.2" id="how-to-read-this-book"><span class="header-section-number">1.2</span> How to read this book</h2>
+<p>Read the chapters in order. Each one builds on the previous ones, and the
+projects deliberately reuse earlier work: the base converter from chapter 5
+comes back with error handling in chapter 15, the hex viewer you build in
+chapter 27 is packaged as a library in chapter 28, and the instruction
+decoder from chapter 20 becomes the core of the CHIP-8 emulator in chapter 34.</p>
+<p>Type the examples in. Don't copy and paste them. Typing is slower, and that's
+the point: you'll make small mistakes, and reading the compiler's response to
+them is half of learning a language.</p>
+<p>Every chapter ends with an <strong>Exercises &amp; Projects</strong> section:</p>
+<ul>
+<li><strong>Good practice</strong> blocks appear inside the chapters, next to the feature they
+  are about. Each shows a common way to write something, a better way, and why
+  the better way is better. This is the "how professionals write it" layer.</li>
+<li><strong>Drills</strong> take a few minutes each. Do all of them; many ask you to break
+  something on purpose and read the error.</li>
+<li><strong>Exercises</strong> take one sitting each. Do most of them.</li>
+<li><strong>Projects</strong> take days. Each has a short spec (the MVP), a <strong>step-by-step
+  build</strong> where every step ends with a check you must pass before moving on,
+  extensions for when the MVP works, and a <em>done when</em> list.</li>
+</ul>
+<p>There are no solutions. That's deliberate (it's rule 6 of the roadmap this
+book belongs to): when you're stuck, ask for a hint or a code review, not for
+the answer. Working through the stuck part is where the learning happens.</p>
+<h2 data-number="1.3" id="platform-and-compiler"><span class="header-section-number">1.3</span> Platform and compiler</h2>
+<p>This book targets <strong>Zig 0.17.1</strong> exactly. Zig hasn't reached 1.0, and its
+standard library changes between releases, sometimes a lot. Code written for
+0.13 or 0.14 often doesn't compile on 0.17, and code in this book won't
+compile on older versions either. That isn't a reason to avoid Zig, but it is
+a reason to be precise about versions.</p>
+<p>Everything in this book was written against 0.17.1, and every complete
+example (any listing with a <code>main</code> function or a <code>test</code> block) is compiled,
+and its tests run, by the script <code>verify_books.py</code> that ships with the
+guides. If you upgrade Zig, run that script first; whatever it reports is what
+changed.</p>
+<p>To check your version:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>zig<span class="w"> </span>version<span class="w">        </span><span class="c1"># 0.17.1</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>zig<span class="w"> </span>env<span class="w">            </span><span class="c1"># shows where the standard library lives (lib_dir)</span></span></code></pre></div>
+<p>In the playground this book belongs to, Zig is installed with <code>mise</code>, which
+pins the version per directory.</p>
+<p>The examples were written on Linux. Zig itself is excellent at
+cross-platform work (chapter 28 cross-compiles to Windows and macOS from
+Linux), but where an example uses a Unix-specific idea, the text says so.</p>
+<h2 data-number="1.4" id="setting-up-your-editor"><span class="header-section-number">1.4</span> Setting up your editor</h2>
+<p>Install <strong>ZLS</strong>, the Zig Language Server, and enable it in your editor. It
+shows compile errors as you type, jumps to definitions (including into the
+standard library), and formats your file with <code>zig fmt</code> on save. You can
+learn Zig without it, but you'll learn faster with it, because Zig's compiler
+rejects things C would accept, and seeing the rejection immediately helps.</p>
+<h2 data-number="1.5" id="where-to-get-help"><span class="header-section-number">1.5</span> Where to get help</h2>
+<p>In rough order of usefulness:</p>
+<ol>
+<li><strong>The compiler's error message.</strong> Zig's errors are usually precise. Read
+   the whole message, including the notes underneath it.</li>
+<li><strong>The standard library source.</strong> It's plain Zig, it's on your disk (<code>zig
+   env</code> tells you where), and it's the most accurate documentation that
+   exists. When this book says "read <code>lib/std/mem.zig</code>", it means it. Reading
+   std is a skill this book trains on purpose.</li>
+<li><strong>The Language Reference</strong> for your version (a local copy with exercises is
+   in <code>../index.html</code>).</li>
+<li>The Ziggit forum and the Zig community chat, for questions the first three
+   don't answer.</li>
+</ol>
+<h2 data-number="1.6" id="what-zig-is-in-one-page"><span class="header-section-number">1.6</span> What Zig is, in one page</h2>
+<p>Zig was started by Andrew Kelley in 2015 and is developed by the non-profit
+Zig Software Foundation. Its design goal is easy to state: <strong>a language as
+low-level and explicit as C, without C's accumulated traps.</strong></p>
+<p>That gives Zig a particular personality, and it's worth knowing up front:</p>
+<ul>
+<li><strong>No hidden control flow.</strong> No exceptions, no operator overloading, no
+  destructors running behind your back. If code doesn't look like a function
+  call, it isn't one.</li>
+<li><strong>No hidden allocations.</strong> Code that needs heap memory takes an allocator
+  as a parameter, so you can see from a function's signature whether it
+  allocates.</li>
+<li><strong>No preprocessor.</strong> Its jobs (constants, conditional compilation, generic
+  code) are done by <code>comptime</code>: ordinary Zig code that runs during
+  compilation.</li>
+<li><strong>Safety checks you choose per build.</strong> Integer overflow, out-of-bounds
+  indexing and null unwrapping are caught at runtime in safe builds and
+  become undefined behavior (like C) in the fastest builds.</li>
+<li><strong>C interop as a first-class feature.</strong> Zig can call C directly, compile C
+  source files, and cross-compile both languages for dozens of targets.</li>
+</ul>
+<p>Here's how the main C habits translate. Every row is a chapter or two of this
+book:</p>
+<table>
+<thead>
+<tr>
+<th>C</th>
+<th>Zig</th>
+<th>Chapter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>#include</code> and header files</td>
+<td><code>@import</code>; no headers</td>
+<td>2, 28</td>
+</tr>
+<tr>
+<td><code>int</code> of unknown size</td>
+<td><code>i32</code>, <code>u8</code>, even <code>u7</code>: exact widths</td>
+<td>5</td>
+</tr>
+<tr>
+<td>signed overflow is undefined</td>
+<td>overflow is a checked error; <code>+%</code> wraps on purpose</td>
+<td>5</td>
+</tr>
+<tr>
+<td><code>NULL</code> anywhere</td>
+<td>optional types <code>?T</code>; must be checked</td>
+<td>14</td>
+</tr>
+<tr>
+<td>return codes and <code>errno</code></td>
+<td>error unions <code>!T</code> with <code>try</code></td>
+<td>15, 16</td>
+</tr>
+<tr>
+<td><code>goto cleanup</code></td>
+<td><code>defer</code> and <code>errdefer</code></td>
+<td>17</td>
+</tr>
+<tr>
+<td><code>char *p</code> plus a length</td>
+<td>slices <code>[]u8</code></td>
+<td>11, 12</td>
+</tr>
+<tr>
+<td>one global <code>malloc</code></td>
+<td>allocators passed as parameters</td>
+<td>21, 22</td>
+</tr>
+<tr>
+<td>macros and <code>_Generic</code></td>
+<td><code>comptime</code></td>
+<td>23, 24</td>
+</tr>
+<tr>
+<td>Makefiles</td>
+<td><code>build.zig</code></td>
+<td>28</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="1.7" id="build-modes"><span class="header-section-number">1.7</span> Build modes</h2>
+<p>Zig compiles in one of four modes, and you'll meet them in every chapter:</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Safety checks</th>
+<th>Optimized</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Debug</code> (default)</td>
+<td>yes</td>
+<td>no</td>
+<td>writing and debugging code</td>
+</tr>
+<tr>
+<td><code>ReleaseSafe</code></td>
+<td>yes</td>
+<td>yes</td>
+<td>most software you ship</td>
+</tr>
+<tr>
+<td><code>ReleaseFast</code></td>
+<td>no</td>
+<td>yes</td>
+<td>measured hot paths</td>
+</tr>
+<tr>
+<td><code>ReleaseSmall</code></td>
+<td>no</td>
+<td>for size</td>
+<td>embedded, tiny binaries</td>
+</tr>
+</tbody>
+</table>
+<p>"Safety checks" means things like integer overflow, out-of-bounds slice
+access and using a <code>null</code> optional panic with a message and a stack trace,
+instead of silently corrupting memory. In <code>ReleaseFast</code> and <code>ReleaseSmall</code>
+those situations are undefined behavior, as in C, because you asked for
+maximum speed or size.</p>
+<p>The usual rule is to develop in Debug and ship in ReleaseSafe.</p>
+<p>Zig 0.17 renamed the modes to short names, <code>debug</code>, <code>safe</code>, <code>fast</code> and
+<code>small</code>, and that's what its help text lists. The long names still work on the
+command line (<code>-O ReleaseSafe</code> means <code>-O safe</code>) and as deprecated aliases in
+code, to be removed after Zig 0.18. This book uses the long names in prose,
+because they're what you'll find in existing documentation, and the short
+names in code (<code>.safe</code>, <code>builtin.mode == .debug</code>).</p>
+<h2 data-number="1.8" id="a-note-on-the-projects-and-the-roadmap"><span class="header-section-number">1.8</span> A note on the projects and the roadmap</h2>
+<p>This book is one of four study guides attached to a roadmap (<em>Programming &amp;
+Systems Roadmap</em>, in the folder above this one). Projects that correspond to
+roadmap projects say so, for example "Roadmap #15". You don't need the
+roadmap to use the book, but if you're following it, Zig comes after C and is
+learned mainly by porting C projects you've already finished, so you can
+concentrate on the language instead of the problem.</p>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Run <code>zig version</code> and <code>zig env</code>. Find <code>lib_dir</code> in the output and open <code>std/std.zig</code> in your editor.</li>
+<li>Open <code>lib/std/mem.zig</code> and skim it for five minutes. Write down five functions you've written by hand in C at some point.</li>
+<li>Install ZLS and confirm your editor shows an error when you write <code>const x: u8 = 300;</code> in a <code>.zig</code> file.</li>
+<li>Open the Language Reference (<code>../index.html</code>) and read only its table of contents.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Take a C program you've written (your base converter or hex viewer is ideal). List every place it checks an error, frees memory, or computes a length. You'll compare this list against the Zig version later.</li>
+<li>Compile a C file with Zig's bundled C compiler: <code>zig cc -o hello hello.c</code>. Then cross-compile it for 64-bit ARM Linux: <code>zig cc -target aarch64-linux-musl -o hello-arm hello.c</code>, and run <code>file hello-arm</code> to see what you produced.</li>
+<li>Read the Zig homepage's "Overview" section and write down three claims you're skeptical of. Check them as you read this book.</li>
+</ol>
+<h3 class="project">Project: The Port Journal</h3>
+<ul>
+<li><strong>Time:</strong> 20 minutes now, a minute per chapter afterwards.</li>
+<li><strong>Roadmap:</strong> supports rule #3 (finished work records its lessons); feeds the "C vs Zig" section of hexview-zig in chapter 27.</li>
+<li><strong>Teaches:</strong> deliberate comparison, which is how a second language makes the first one clearer.</li>
+<li><strong>MVP:</strong><ul>
+<li>A <code>zig-journal.md</code> in your playground with your list from exercise 1.</li>
+<li>After each chapter, one line: "This C habit became: ...".</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the file with two headings: <em>C habits</em> and <em>Zig equivalents</em>. <br/><span class="verify">Check: the file exists in your playground repository and is committed.</span></li>
+<li>Fill in <em>C habits</em> from exercise 1, one line each. <br/><span class="verify">Check: at least ten lines.</span></li>
+<li>After every chapter of this book, add one line under <em>Zig equivalents</em>. <br/><span class="verify">Check: the number of lines matches the number of chapters you've finished.</span></li>
+</ol>
+</li>
+<li><strong>Done when:</strong> at the end of the book you can explain each row of the "C habit / Zig" table above using an example from your own code.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><a href="index.html">Contents</a><span> | <a href="02-hello-world.html" rel="next" title="2. Hello, World!">Next</a></span></div>
+</body></html>

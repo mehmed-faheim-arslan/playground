@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>14. Smart Pointers | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="13-copy-move.html" rel="prev" title="13. Copy and Move">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="15-operators-value-types.html" rel="next" title="15. Operators and Value Types">Next</a></span></div><hr/>
+<h1 data-number="14" id="smart-pointers"><span class="header-section-number">14</span> Smart Pointers</h1>
+<h2 data-number="14.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">14.1</span> What to expect from this chapter</h2>
+<p>Containers own their elements, and most objects can live on the stack or as
+members. But some things genuinely need a heap allocation with its own
+lifetime: a tree whose nodes point to children, an object whose type is chosen
+at runtime (chapter 25), something shared between several owners. In C that's
+<code>malloc</code> and a <code>free</code> you must remember. C++'s <code>new</code> and <code>delete</code> are the same
+deal with constructors attached, and the same bugs.</p>
+<p><strong>Smart pointers</strong> are RAII for heap objects: a small object that holds a
+pointer and deletes the target in its destructor. <code>std::unique_ptr</code> is a sole
+owner, with zero overhead over a raw pointer. <code>std::shared_ptr</code> is shared
+ownership with a reference count. <code>std::weak_ptr</code> observes a shared object
+without owning it. With them, <code>new</code> and <code>delete</code> disappear from application
+code.</p>
+<h2 data-number="14.2" id="std-unique-ptr"><span class="header-section-number">14.2</span> <code>std::unique_ptr</code></h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">make_greeting</span><span class="p">()</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"hello"</span><span class="p">);</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">make_greeting</span><span class="p">();</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} ({} chars)"</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">size</span><span class="p">());</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">p</span><span class="p">);</span><span class="w"> </span><span class="c1">// ownership moves to q</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"p is empty: {}, q holds {}"</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">q</span><span class="p">);</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w"> </span><span class="c1">// q's destructor deletes the string</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>hello (5 chars)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>p is empty: true, q holds hello</span></code></pre></div>
+<ul>
+<li><code>std::make_unique&lt;T&gt;(args...)</code> allocates a <code>T</code>, constructs it with the
+  arguments, and returns a <code>std::unique_ptr&lt;T&gt;</code> owning it. It replaces <code>new</code>.</li>
+<li><code>*p</code> and <code>p-&gt;member</code> work as with a raw pointer. <code>p.get()</code> gives the raw
+  pointer, for passing to code that only observes.</li>
+<li>When the <code>unique_ptr</code> is destroyed, it deletes its object. Exactly once, on
+  every path.</li>
+<li>It's <strong>move-only</strong>. Copying would mean two owners, so it doesn't compile:</li>
+</ul>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>error: use of deleted function 'std::unique_ptr&lt;_Tp, _Dp&gt;::unique_ptr(const std::unique_ptr&lt;_Tp, _Dp&gt;&amp;)'</span></code></pre></div>
+<p>Moving transfers ownership and leaves the source null, which is chapter 13's
+  movable handle, written once, generically.</p>
+<p>And it's free: <code>sizeof(std::unique_ptr&lt;int&gt;)</code> is 8, a raw pointer, and with
+optimization the generated code is identical to hand-written <code>new</code>/<code>delete</code>.</p>
+<p><code>unique_ptr</code> goes in containers (<code>std::vector&lt;std::unique_ptr&lt;Shape&gt;&gt;</code> is the
+standard way to hold objects of different derived types, chapter 25) and as
+class members, and the class becomes move-only automatically.</p>
+<div class="practice">
+<p class="practice-rule">Never write <code>new</code> or <code>delete</code> in application code.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="n">Widget</span><span class="o">*</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Widget</span><span class="p">{</span><span class="n">args</span><span class="p">};</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="n">use</span><span class="p">(</span><span class="n">w</span><span class="p">);</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="k">delete</span><span class="w"> </span><span class="n">w</span><span class="p">;</span><span class="w">                              </span><span class="c1">// skipped by an early return or an exception</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">Widget</span><span class="o">&gt;</span><span class="p">(</span><span class="n">args</span><span class="p">);</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="n">use</span><span class="p">(</span><span class="o">*</span><span class="n">w</span><span class="p">);</span><span class="w">                               </span><span class="c1">// deleted automatically, on every path</span></span></code></pre></div></div>
+<p>A <code>new</code> without a matching <code>delete</code> on every path is a leak; a <code>delete</code> on the
+wrong path is a double free. <code>make_unique</code> makes both impossible. Core
+Guidelines R.11 ("Avoid calling <code>new</code> and <code>delete</code> explicitly") and R.23 ("Use
+<code>make_unique()</code> to make <code>unique_ptr</code>s").</p>
+</div>
+<h3 data-number="14.2.1" id="custom-deleters"><span class="header-section-number">14.2.1</span> Custom deleters</h3>
+<p>A <code>unique_ptr</code> can own anything that needs releasing, not just <code>new</code>ed memory,
+by giving it a deleter:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">FileCloser</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="nf">operator</span><span class="p">()(</span><span class="n">std</span><span class="o">::</span><span class="kt">FILE</span><span class="o">*</span><span class="w"> </span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fclose</span><span class="p">(</span><span class="n">f</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="k">using</span><span class="w"> </span><span class="n">FilePtr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">FILE</span><span class="p">,</span><span class="w"> </span><span class="n">FileCloser</span><span class="o">&gt;</span><span class="p">;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="n">FilePtr</span><span class="w"> </span><span class="n">f</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">fopen</span><span class="p">(</span><span class="s">"out.txt"</span><span class="p">,</span><span class="w"> </span><span class="s">"w"</span><span class="p">)};</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="p">{</span><span class="s">"cannot open"</span><span class="p">};</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">fputs</span><span class="p">(</span><span class="s">"hi</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">get</span><span class="p">());</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="c1">// fclose runs when f is destroyed</span></span></code></pre></div>
+<p><code>FileCloser</code> is a struct with an <code>operator()</code>, a <strong>function object</strong> (chapter
+23), and because it's empty, <code>FilePtr</code> is still 8 bytes. This is the quickest
+way to wrap a C library's "create/destroy" pair (chapter 29): one line per
+resource type, and the movable-handle behavior comes for free.</p>
+<h2 data-number="14.3" id="std-shared-ptr"><span class="header-section-number">14.3</span> <code>std::shared_ptr</code></h2>
+<p>When an object really has several owners, and it should live until the last
+one is done with it, use <code>std::shared_ptr</code>:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_shared</span><span class="o">&lt;</span><span class="n">Config</span><span class="o">&gt;</span><span class="p">(</span><span class="n">load_config</span><span class="p">());</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="n">Server</span><span class="w"> </span><span class="n">server</span><span class="p">{</span><span class="n">config</span><span class="p">};</span><span class="w">     </span><span class="c1">// the server keeps a shared_ptr</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="n">Logger</span><span class="w"> </span><span class="n">logger</span><span class="p">{</span><span class="n">config</span><span class="p">};</span><span class="w">     </span><span class="c1">// so does the logger</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="c1">// the Config is deleted when the last of them is destroyed</span></span></code></pre></div>
+<p>A <code>shared_ptr</code> points to the object and to a <strong>control block</strong> holding a
+reference count. Copying a <code>shared_ptr</code> increments the count (atomically, so
+it's thread-safe), destroying one decrements it, and the object is deleted when
+it reaches zero. <code>use_count()</code> shows the count.</p>
+<p>That flexibility costs: a <code>shared_ptr</code> is 16 bytes (two pointers), copies do
+atomic increments, and <code>make_shared</code> allocates the object and control block
+together. More importantly, shared ownership makes lifetimes hard to reason
+about: when <em>is</em> the object destroyed? Use it when ownership is genuinely
+shared, and <code>unique_ptr</code> everywhere else.</p>
+<div class="practice">
+<p class="practice-rule">Prefer <code>unique_ptr</code>; use <code>shared_ptr</code> only for genuinely shared ownership.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="w"> </span><span class="n">left</span><span class="p">,</span><span class="w"> </span><span class="n">right</span><span class="p">;</span><span class="w">   </span><span class="c1">// a tree: each node has exactly one parent</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="w"> </span><span class="n">left</span><span class="p">,</span><span class="w"> </span><span class="n">right</span><span class="p">;</span><span class="w">   </span><span class="c1">// single owner, zero overhead, clear lifetime</span></span></code></pre></div></div>
+<p>Most ownership is single: a parent owns its children, a container owns its
+elements. <code>shared_ptr</code> "just in case" adds cost and hides who owns what. Core
+Guidelines R.20 and R.21: "Use <code>unique_ptr</code> or <code>shared_ptr</code> to represent
+ownership", "Prefer <code>unique_ptr</code> over <code>shared_ptr</code> unless you need to share
+ownership."</p>
+</div>
+<h2 data-number="14.4" id="cycles-and-std-weak-ptr"><span class="header-section-number">14.4</span> Cycles and <code>std::weak_ptr</code></h2>
+<p>Reference counting has one failure mode: a cycle. If <code>a</code> holds a <code>shared_ptr</code>
+to <code>b</code> and <code>b</code> holds one to <code>a</code>, neither count ever reaches zero:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Node</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="w"> </span><span class="n">other</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_shared</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="p">();</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_shared</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="p">();</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="n">a</span><span class="o">-&gt;</span><span class="n">other</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="n">b</span><span class="o">-&gt;</span><span class="n">other</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="c1">// end of scope: both still referenced by each other: leaked</span></span></code></pre></div>
+<p>LeakSanitizer (part of ASan on Linux) reports it at exit:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>==2402671==ERROR: LeakSanitizer: detected memory leaks</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>SUMMARY: AddressSanitizer: 64 byte(s) leaked in 2 allocation(s).</span></code></pre></div>
+<p>The fix is to make one direction a <code>std::weak_ptr</code>: a non-owning reference to
+an object managed by <code>shared_ptr</code>s, which doesn't affect the count. To use it,
+<code>lock()</code> it, which returns a <code>shared_ptr</code> (null if the object is gone):</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Node</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="w"> </span><span class="n">next</span><span class="p">;</span><span class="w">   </span><span class="c1">// owns forwards</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">weak_ptr</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="w"> </span><span class="n">prev</span><span class="p">;</span><span class="w">     </span><span class="c1">// observes backwards</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">node</span><span class="o">-&gt;</span><span class="n">prev</span><span class="p">.</span><span class="n">lock</span><span class="p">())</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"previous is {}"</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">name</span><span class="p">);</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Parent pointers, back links and caches are the usual places for <code>weak_ptr</code>.</p>
+<h2 data-number="14.5" id="raw-pointers-and-references-as-observers"><span class="header-section-number">14.5</span> Raw pointers and references as observers</h2>
+<p>Smart pointers express <strong>ownership</strong>. A function that just uses an object
+doesn't care how it's owned, and shouldn't force its callers into a particular
+smart pointer:</p>
+<div class="practice">
+<p class="practice-rule">Pass <code>T&amp;</code> or <code>T*</code> to functions that only use an object.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">draw</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Shape</span><span class="o">&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">);</span><span class="w">        </span><span class="c1">// copies a shared_ptr: atomic increment</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">draw</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">Shape</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">s</span><span class="p">);</span><span class="w"> </span><span class="c1">// only works for unique_ptr-owned shapes</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">draw</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Shape</span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="p">);</span><span class="w">                  </span><span class="c1">// works for any Shape, however owned</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">attach</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">Shape</span><span class="o">&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">);</span><span class="w">      </span><span class="c1">// takes ownership: say so in the type</span></span></code></pre></div></div>
+<p>Take a smart pointer parameter only when the function participates in
+ownership: by value to take it over (<code>unique_ptr</code>) or share it (<code>shared_ptr</code>).
+Otherwise take a reference (or a raw pointer, if null is allowed). Call with
+<code>draw(*p)</code> or <code>p.get()</code>. Core Guidelines R.30: "Take smart pointers as
+parameters only to explicitly express lifetime semantics."</p>
+</div>
+<p>So raw pointers aren't banned in modern C++; they mean "non-owning, may be
+null". <code>T*</code> never owns. Everything that owns is a container, a smart pointer
+or a RAII class.</p>
+<div class="std">
+<p>Professional C++ has no <code>new</code>/<code>delete</code> outside low-level containers and
+allocators: <code>std::make_unique</code> and <code>std::make_shared</code> instead, <code>unique_ptr</code> by
+default, <code>shared_ptr</code> for real shared ownership, <code>weak_ptr</code> to break cycles, and
+references or raw pointers for non-owning access. C resources are wrapped with
+<code>unique_ptr</code> and a custom deleter. Core Guidelines R.3, R.11, R.20–R.24, R.30.</p>
+</div>
+<h2 data-number="14.6" id="summary"><span class="header-section-number">14.6</span> Summary</h2>
+<ul>
+<li><code>std::unique_ptr&lt;T&gt;</code> owns a heap object alone, deletes it automatically, is
+  move-only, and costs nothing over a raw pointer. Create with
+  <code>std::make_unique</code>.</li>
+<li>Custom deleters let <code>unique_ptr</code> own C resources (<code>FILE*</code>, handles).</li>
+<li><code>std::shared_ptr&lt;T&gt;</code> shares ownership with an atomic reference count; 16 bytes;
+  create with <code>std::make_shared</code>.</li>
+<li>Reference cycles leak; break them with <code>std::weak_ptr</code> and <code>lock()</code>.</li>
+<li>Functions that only use an object take <code>T&amp;</code> or <code>T*</code>; smart pointer parameters
+  mean ownership transfer or sharing.</li>
+<li>No <code>new</code> or <code>delete</code> in application code.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Copy a <code>unique_ptr</code> and read the error; then move it and check the source is null.</li>
+<li>Print <code>sizeof</code> of <code>unique_ptr&lt;int&gt;</code>, <code>shared_ptr&lt;int&gt;</code> and a <code>unique_ptr</code> with a function-pointer deleter (compare with an empty struct deleter).</li>
+<li>Print <code>use_count()</code> as you copy a <code>shared_ptr</code> into a vector and remove it again.</li>
+<li>Build a two-node <code>shared_ptr</code> cycle and read LeakSanitizer's report; fix it with <code>weak_ptr</code>.</li>
+<li>Wrap <code>fopen</code>/<code>fclose</code> in a <code>unique_ptr</code> with a custom deleter.</li>
+<li>Call <code>lock()</code> on a <code>weak_ptr</code> after the object is gone.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>A singly linked list with <code>std::unique_ptr&lt;Node&gt; next</code> and <code>push_front</code>, <code>pop_front</code> and <code>size</code>. Then destroy a list of 1 000 000 nodes and see what happens (recursive destruction overflows the stack); write an iterative destructor.</li>
+<li>A <code>std::vector&lt;std::unique_ptr&lt;Shape&gt;&gt;</code> where <code>Shape</code> is a struct with a <code>name</code>; sort it by name with <code>std::ranges::sort</code> and a lambda comparing <code>a-&gt;name &lt; b-&gt;name</code>.</li>
+<li>A cache: <code>std::unordered_map&lt;std::string, std::weak_ptr&lt;Image&gt;&gt;</code> that returns an existing <code>shared_ptr&lt;Image&gt;</code> if one is alive and loads a new one otherwise. Test that an image is reloaded after every user releases it.</li>
+<li>Wrap <code>opendir</code>/<code>closedir</code> from <code>&lt;dirent.h&gt;</code> with <code>unique_ptr</code> and list a directory.</li>
+<li>Find a C program of yours with <code>malloc</code>ed structs and rewrite its ownership with <code>unique_ptr</code>.</li>
+</ol>
+<h3 class="project">Project: treemap, a binary search tree map</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> #5, the data-structures lab (the BST part), with ownership expressed in types.</li>
+<li><strong>Teaches:</strong> <code>unique_ptr</code> for owned children, raw pointers for non-owning traversal, recursion with ownership, move-only classes, leak testing.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>class TreeMap</code> mapping <code>std::string</code> keys to <code>int</code> values, with nodes <code>struct Node { std::string key; int value; std::unique_ptr&lt;Node&gt; left, right; }</code>.</li>
+<li><code>insert_or_assign</code>, <code>find</code> (returning <code>const int*</code>, null if absent), <code>contains</code>, <code>erase</code>, <code>size</code>, <code>height</code>, and an in-order <code>for_each(callback)</code>.</li>
+<li><code>TreeMap</code> is move-only (copying would need a deep copy; add it as an extension).</li>
+<li>Tests compare it with <code>std::map</code> on random operations; ASan reports no leaks.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>treemap/</code> as in chapter 2 with tests. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write <code>insert_or_assign</code> iteratively, walking with a <code>std::unique_ptr&lt;Node&gt;*</code> (a pointer to the owning slot) so the new node can be stored in it. <br/><span class="verify">Check: inserting 1 000 keys gives <code>size() == 1000</code> and <code>find</code> returns each value.</span></li>
+<li>Write <code>find</code>, <code>contains</code> and <code>height</code>. <br/><span class="verify">Check: height of a tree built from sorted keys is the key count (degenerate); from random keys it's much smaller.</span></li>
+<li>Write in-order <code>for_each</code>. <br/><span class="verify">Check: it visits keys in sorted order.</span></li>
+<li>Write <code>erase</code>, covering no children, one child and two children (move the in-order successor's key and value up, then erase the successor). <br/><span class="verify">Check: random erase/insert sequences match <code>std::map</code> after every step.</span></li>
+<li>Make the destructor iterative, or at least test the recursion depth (a degenerate tree of 100 000 nodes). <br/><span class="verify">Check: destroying a degenerate tree of 100 000 nodes doesn't crash.</span></li>
+<li>Run the random test for 100 000 operations under ASan and UBSan. <br/><span class="verify">Check: clean, no leaks.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Make it a template over key and value types (after chapter 19).</li>
+<li>Balance it as a treap or AVL tree, and compare heights.</li>
+<li>A deep-copy constructor and <code>operator=</code>, tested for independence.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> random tests match <code>std::map</code>, there are no leaks or crashes on degenerate trees, ownership is entirely in <code>unique_ptr</code>s, and the README explains why <code>shared_ptr</code> would be wrong here.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="13-copy-move.html" rel="prev" title="13. Copy and Move">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="15-operators-value-types.html" rel="next" title="15. Operators and Value Types">Next</a></span></div>
+</body></html>

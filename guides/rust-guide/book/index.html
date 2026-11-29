@@ -2,124 +2,419 @@
 <html lang="en"><head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Contents — Beej-Style Guide to Rust</title>
-<style>
-html { color:#1a1a1a; background:#fdfdfd; }
-body { margin:0 auto; max-width:46em; padding:40px 50px 80px; line-height:1.55;
-       font-family: Georgia, 'Times New Roman', serif; font-size:17px; }
-h1 { border-bottom:3px solid #b7410e; padding-bottom:.2em; line-height:1.2; }
-h2 { margin-top:2em; border-bottom:1px solid #ddd; padding-bottom:.15em; }
-h3 { margin-top:1.6em; }
-code { background:#f2efe8; padding:0 .3em; border-radius:3px;
-       font-family: ui-monospace, 'JetBrains Mono', monospace; font-size:.88em; }
-pre { background:#272822; color:#ece9df; padding:.9em 1em; overflow-x:auto;
-      border-radius:6px; font-size:.86em; line-height:1.42; }
-pre code { background:none; color:inherit; padding:0; font-size:1em; }
-pre.err { border-left:6px solid #c0392b; }
-pre.err::before { content:"✗ does not compile — on purpose"; display:block;
-      color:#ff9b8f; font-size:.85em; margin-bottom:.4em; font-family:sans-serif; }
-table { border-collapse:collapse; margin:1em 0; font-size:.93em; }
-th, td { border:1px solid #ccc; padding:.3em .6em; vertical-align:top; }
-th { background:#f0f0f0; }
-a { color:#a0522d; }
-blockquote { border-left:4px solid #ccc; margin:1em 0; padding:.1em 1em; color:#444; }
-.why, .watch, .tip, .beej { padding:.5em 1em; margin:1.1em 0; border-radius:0 6px 6px 0; }
-.why { background:#f8ece6; border-left:4px solid #b7410e; }
-.watch { background:#fdeaea; border-left:4px solid #c0392b; }
-.tip { background:#eef7ee; border-left:4px solid #2e8b57; }
-.beej { background:#f3f0fa; border-left:4px solid #7a5cc0; font-style:italic; }
-.why::before { content:"Why it matters — "; font-weight:bold; font-style:normal; }
-.watch::before { content:"Watch out — "; font-weight:bold; color:#a02c1f; }
-.tip::before { content:"Tip — "; font-weight:bold; color:#22693f; }
-.why > p:first-child, .watch > p:first-child, .tip > p:first-child, .beej > p:first-child { display:inline; }
-.nav { display:flex; justify-content:space-between; font-size:.9em; font-family:sans-serif;
-       border-bottom:1px solid #eee; padding-bottom:.5em; margin-bottom:1em; }
-.nav.bottom { border-top:1px solid #eee; border-bottom:none; padding-top:.6em; margin-top:3em; }
-.nav a { text-decoration:none; }
-.crumb { color:#777; font-family:sans-serif; font-size:.85em; }
-.ex { border:2px solid #b7410e; border-radius:8px; padding:.2em 1.3em 1em; margin-top:3em;
-      background:linear-gradient(#f8ece6, #fff 6em); }
-.ex h2 { border-bottom:2px solid #b7410e; margin-top:.8em; }
-.ex h3 { margin-bottom:.3em; }
-.ex h3.project { background:#b7410e; color:#fff; padding:.25em .6em; border-radius:4px; }
-.ex li { margin:.25em 0; }
-.toc li { margin:.35em 0; }
-.toc .proj { color:#555; font-size:.9em; font-family:sans-serif; }
-.meta { color:#666; font-size:.9em; }
-</style></head><body>
-<div class="nav"><span></span><a href="index.html">Contents</a><a href="01-why-rust.html">1. Why Rust (and Why After C) →</a></div>
-<h1>Beej-Style Guide to Rust</h1>
-<p class='meta'>Rust for people who learned C first. Verified with rustc 1.100 (edition 2024). Part of <a href='../../index.html'>the guides hub</a> · <a href='../../../Programming%20%26%20Systems%20Roadmap%20v2.md'>the roadmap</a>.</p>
-<p>Welcome! This is a Rust book for people who already know C, written in the
-spirit of Beej's guides: friendly, a little silly, and relentlessly practical.
-Each concept comes with the C pain it fixes, the confusion you're about to
-have, and something to go build.</p>
+<title>Contents | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><a href="index.html">Contents</a><span> | <a href="01-foreword.html" rel="next" title="1. Foreword">Next</a></span></div><hr/>
+<h1>Rust for C Programmers</h1>
+<p class='meta'>Rust for people who learned C first. Verified with rustc 1.100 (edition 2024). <a href='../../index.html'>All guides</a> · <a href='../../../Programming%20%26%20Systems%20Roadmap%20v2.md'>Roadmap</a></p>
+<p>This book teaches Rust to programmers who already know C: pointers, <code>malloc</code>,
+header files, and the debugging that comes with them. It builds Rust on that base
+one idea at a time, in the order Beej's guide uses for C: why a feature exists,
+the C bug it prevents, how it works, where it confuses people, and then practice.</p>
 <p>The roadmap's language plan says: <em>C teaches you the machine, Zig makes the
 machine pleasant, Rust makes the machine safe.</em> This book is the "safe" part.
-The famous Rust learning curve is real, but it's steepest for people who
-have never managed memory by hand. You have, so most of Rust's rules will
-look like things you already do in C, except that the compiler now checks
-them.</p>
+Rust's learning curve is real, but it's steepest for people who have never
+managed memory by hand. You have, so most of Rust's rules will look like things
+you already do in C, except that the compiler now checks them.</p>
 <h2>How this book works</h2>
 <p>Every chapter ends with a boxed <strong>Exercises &amp; Projects</strong> section:</p>
 <ul>
-<li><strong>Drills</strong>: minutes each. Do all of them, <em>especially</em> the ones that ask
+<li><strong>Drills:</strong> a few minutes each. Do all of them, <em>especially</em> the ones that ask
   you to make the compiler reject something. Learning to read borrow-checker
   errors <strong>is</strong> learning Rust.</li>
-<li><strong>Exercises</strong>: one sitting each.</li>
-<li><strong>⭐ Project</strong>: days. MVP, extensions, <em>done when</em>, time estimate, and the
-  roadmap project number where one applies.</li>
+<li><strong>Exercises:</strong> one sitting each, test-first from chapter 4 on.</li>
+<li><strong>Project:</strong> several days. Has an MVP, extensions, a <em>done when</em> list, a
+  time estimate, and (where it applies) a link to your
+  <a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">roadmap</a> project number.</li>
 </ul>
-<p>The ladder:</p>
-<p><code>fortune → conv → Game of Life → hexview → wc → particles → brainfuck →
-csvq → markov → coreutils workspace → plotter → A* pathfinder →
-zero-copy JSON → L-systems → in-memory FS shell → parallel grep →
-Huffman → Redis-lite → arena + C FFI → Bitcask</code></p>
-<p>Several of these are roadmap projects you may already have done in C. That's
-on purpose: the roadmap's entry route into Rust is "port hexview again, a
-classic ownership workout". When you port, you fight only the language, not
-the problem.</p>
-<h2>The rules</h2>
+<p>The projects form a deliberate spiral: things you build early come back later
+with new powers. The Rust ladder in one line:</p>
+<p><code>port journal → fortune-rs → units-rs → kata-rs → baseconv-rs → cal-rs →
+solver-rs → stack-rs → inplace-rs → csvsplit-rs → datekit-rs → stackvm-rs →
+iniparse → calc-rs → wordfreq-rs → hexkit workspace → vecmath → ring-rs →
+lexer-rs → eventbus-rs → logscope → treemap-rs → guardkit → pgrep-rs →
+dupfind-rs → hexview-rs → kvserver-rs → flagset → minivec → Rust inside C →
+wavtool → chat-rs → publish-ready crate → CHIP-8 emulator</code></p>
+<p>Every chapter also has <strong>Good practice</strong> boxes (an <em>Avoid</em> and a <em>Prefer</em>
+example with the reason) and <strong>Industry standard</strong> boxes citing the Rust API
+Guidelines and Clippy, and every project is built step by step, each step ending
+with a check that must pass before the next.</p>
+<p>Several projects are roadmap projects you may already have done in C. That's on
+purpose: the roadmap's entry route into Rust is "port hexview again, a classic
+ownership workout". When you port, you fight only the language, not the problem.</p>
+<h2>The rules (same as the roadmap)</h2>
 <ol>
 <li><strong>No pasted solutions.</strong> There are none in this book. Ask for hints and
-   reviews (roadmap rule #6).</li>
-<li><strong>Finished = works + handles errors + README + tests.</strong> In Rust, tests are
-   built in (<code>cargo test</code>), so you have no excuse.</li>
-<li><strong>Estimate every project</strong>, then compare.</li>
+   reviews, not answers (roadmap rule #6).</li>
+<li><strong>"Compiles" ≠ finished.</strong> Finished means: works, handles bad input, has a
+   README, has tests. In Rust, tests are built in (<code>cargo test</code>), so you have no
+   excuse.</li>
+<li><strong>Estimate every project</strong>, write the estimate in the README, compare after.</li>
 <li><strong><code>cargo clippy</code> clean.</strong> Clippy is the linter. Treat its warnings like
    <code>-Wall -Wextra</code> in C.</li>
 </ol>
 <h2>Setup</h2>
-<pre><code class="language-sh"># via mise, the way the playground manages toolchains
-mise use rust@latest          # or: curl https://sh.rustup.rs | sh  (rustup)
-rustc --version &amp;&amp; cargo --version
-</code></pre>
-<p>Every complete code sample in this book was checked with rustc 1.100
-(edition 2024); <code>python3 ../verify_books.py rust</code> re-checks them.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="c1"># via mise, the way the playground manages toolchains</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>mise<span class="w"> </span>use<span class="w"> </span>rust@latest<span class="w">          </span><span class="c1"># or: curl https://sh.rustup.rs | sh  (rustup)</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>rustc<span class="w"> </span>--version<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>cargo<span class="w"> </span>--version</span></code></pre></div>
+<p>Every complete code sample in this book was compiled with rustc 1.100.1
+(edition 2024), and every output shown was produced by running it;
+<code>python3 ../verify_books.py rust</code> re-checks them all.</p>
 <h2>Contents</h2>
-<ol class="toc" start="1">
-<li><a href="01-why-rust.html">Why Rust (and Why After C)</a> <span class="proj">— ⭐ The Bug Ledger</span></li>
-<li><a href="02-cargo-hello.html">Hello, Cargo</a> <span class="proj">— ⭐ fortune-rs</span></li>
-<li><a href="03-variables-types.html">Variables, Mutability, and Types</a> <span class="proj">— ⭐ conv-rs (roadmap #1)</span></li>
-<li><a href="04-functions-control-flow.html">Functions, Expressions, and Control Flow</a> <span class="proj">— ⭐ Game of Life (roadmap #4)</span></li>
-<li><a href="05-ownership.html">Ownership</a> <span class="proj">— ⭐ hexview-rs (roadmap&#x27;s Rust entry route)</span></li>
-<li><a href="06-borrowing-slices.html">Borrowing, References, and Slices</a> <span class="proj">— ⭐ wc-rs (roadmap #3)</span></li>
-<li><a href="07-structs-methods.html">Structs and Methods</a> <span class="proj">— ⭐ particles — a terminal particle system</span></li>
-<li><a href="08-enums-match.html">Enums, Pattern Matching, and <code>Option</code></a> <span class="proj">— ⭐ Brainfuck interpreter (roadmap #9)</span></li>
-<li><a href="09-errors.html">Error Handling: <code>Result</code> and <code>?</code></a> <span class="proj">— ⭐ csvq — query CSV files from the shell</span></li>
-<li><a href="10-collections.html">Collections: <code>Vec</code>, <code>String</code>, <code>HashMap</code>, and Friends</a> <span class="proj">— ⭐ markov — a text generator</span></li>
-<li><a href="11-modules-crates-testing.html">Modules, Crates, Workspaces, and Testing</a> <span class="proj">— ⭐ coreutils-rs workspace — cut, sort, uniq, tr (roadmap #6)</span></li>
-<li><a href="12-traits.html">Traits: Shared Behaviour</a> <span class="proj">— ⭐ plotter — a pluggable terminal and SVG plotting library</span></li>
-<li><a href="13-generics.html">Generics and Trait Bounds</a> <span class="proj">— ⭐ pathfind — generic graph search with A*</span></li>
-<li><a href="14-lifetimes.html">Lifetimes</a> <span class="proj">— ⭐ zero-copy JSON parser (roadmap #10)</span></li>
-<li><a href="15-closures-iterators.html">Closures and Iterators</a> <span class="proj">— ⭐ lsys — L-system fractals to SVG</span></li>
-<li><a href="16-smart-pointers.html">Smart Pointers: <code>Box</code>, <code>Rc</code>, <code>RefCell</code>, and Friends</a> <span class="proj">— ⭐ vfs — an in-memory filesystem shell</span></li>
-<li><a href="17-concurrency.html">Fearless Concurrency: Threads, Channels, <code>Arc</code>, and <code>Mutex</code></a> <span class="proj">— ⭐ pgrep-rs — parallel grep (roadmap gap drawer)</span></li>
-<li><a href="18-files-io-cli.html">Files, I/O, and Command-Line Tools</a> <span class="proj">— ⭐ huff — Huffman compressor (roadmap #7)</span></li>
-<li><a href="19-networking.html">Networking: TCP Servers and Protocols</a> <span class="proj">— ⭐ redis-lite (roadmap #16)</span></li>
-<li><a href="20-unsafe-ffi.html"><code>unsafe</code> and Talking to C</a> <span class="proj">— ⭐ arena + FFI bridge</span></li>
-<li><a href="21-capstone-ecosystem.html">Performance, the Ecosystem, and the Capstone</a> <span class="proj">— ⭐ Bitcask storage engine (roadmap #17), the Rust capstone</span></li>
-</ol>
-<p><strong>After the last chapter:</strong> <a href="projects.html">the project catalog</a> · <a href="map.html">one-page exercise map</a></p>
-<div class="nav bottom"><span></span><a href="index.html">Contents</a><a href="01-why-rust.html">1. Why Rust (and Why After C) →</a></div>
+<nav id="TOC"><ul>
+<li><a href="01-foreword.html"><span class="toc-section-number">1</span> Foreword</a><ul>
+<li><a href="01-foreword.html#what-to-expect-from-this-book"><span class="toc-section-number">1.1</span> What to expect from this book</a></li>
+<li><a href="01-foreword.html#how-to-read-this-book"><span class="toc-section-number">1.2</span> How to read this book</a></li>
+<li><a href="01-foreword.html#what-you-need"><span class="toc-section-number">1.3</span> What you need</a></li>
+<li><a href="01-foreword.html#what-rust-is-in-one-page"><span class="toc-section-number">1.4</span> What Rust is, in one page</a></li>
+<li><a href="01-foreword.html#unsafe"><span class="toc-section-number">1.5</span> <code>unsafe</code></a></li>
+<li><a href="01-foreword.html#a-note-on-the-projects-and-the-roadmap"><span class="toc-section-number">1.6</span> A note on the projects and the roadmap</a></li>
+<li class="toc-project"><a href="01-foreword.html#exercises-projects">Project: The Port Journal, Rust edition</a></li>
+</ul></li>
+<li><a href="02-hello-cargo.html"><span class="toc-section-number">2</span> Hello, Cargo</a><ul>
+<li><a href="02-hello-cargo.html#what-to-expect-from-this-chapter"><span class="toc-section-number">2.1</span> What to expect from this chapter</a></li>
+<li><a href="02-hello-cargo.html#a-new-project"><span class="toc-section-number">2.2</span> A new project</a></li>
+<li><a href="02-hello-cargo.html#the-details"><span class="toc-section-number">2.3</span> The details</a></li>
+<li><a href="02-hello-cargo.html#printing-values"><span class="toc-section-number">2.4</span> Printing values</a></li>
+<li><a href="02-hello-cargo.html#when-the-program-fails-at-runtime"><span class="toc-section-number">2.5</span> When the program fails at runtime</a></li>
+<li><a href="02-hello-cargo.html#debug-and-release"><span class="toc-section-number">2.6</span> Debug and release</a></li>
+<li><a href="02-hello-cargo.html#the-playground-layout"><span class="toc-section-number">2.7</span> The playground layout</a></li>
+<li><a href="02-hello-cargo.html#summary"><span class="toc-section-number">2.8</span> Summary</a></li>
+<li class="toc-project"><a href="02-hello-cargo.html#exercises-projects">Project: fortune-rs</a></li>
+</ul></li>
+<li><a href="03-variables.html"><span class="toc-section-number">3</span> Variables and Types</a><ul>
+<li><a href="03-variables.html#what-to-expect-from-this-chapter"><span class="toc-section-number">3.1</span> What to expect from this chapter</a></li>
+<li><a href="03-variables.html#let-and-mut"><span class="toc-section-number">3.2</span> <code>let</code> and <code>mut</code></a></li>
+<li><a href="03-variables.html#initialization"><span class="toc-section-number">3.3</span> Initialization</a></li>
+<li><a href="03-variables.html#type-inference-and-annotations"><span class="toc-section-number">3.4</span> Type inference and annotations</a></li>
+<li><a href="03-variables.html#shadowing"><span class="toc-section-number">3.5</span> Shadowing</a></li>
+<li><a href="03-variables.html#scalar-types"><span class="toc-section-number">3.6</span> Scalar types</a></li>
+<li><a href="03-variables.html#compound-types"><span class="toc-section-number">3.7</span> Compound types</a></li>
+<li><a href="03-variables.html#constants-and-statics"><span class="toc-section-number">3.8</span> Constants and statics</a></li>
+<li><a href="03-variables.html#blocks-are-expressions"><span class="toc-section-number">3.9</span> Blocks are expressions</a></li>
+<li><a href="03-variables.html#naming"><span class="toc-section-number">3.10</span> Naming</a></li>
+<li><a href="03-variables.html#summary"><span class="toc-section-number">3.11</span> Summary</a></li>
+<li class="toc-project"><a href="03-variables.html#exercises-projects">Project: units-rs, a unit converter</a></li>
+</ul></li>
+<li><a href="04-testing.html"><span class="toc-section-number">4</span> Testing</a><ul>
+<li><a href="04-testing.html#what-to-expect-from-this-chapter"><span class="toc-section-number">4.1</span> What to expect from this chapter</a></li>
+<li><a href="04-testing.html#a-library-with-tests"><span class="toc-section-number">4.2</span> A library with tests</a></li>
+<li><a href="04-testing.html#reading-a-failure"><span class="toc-section-number">4.3</span> Reading a failure</a></li>
+<li><a href="04-testing.html#testing-errors-and-panics"><span class="toc-section-number">4.4</span> Testing errors and panics</a></li>
+<li><a href="04-testing.html#doc-tests"><span class="toc-section-number">4.5</span> Doc tests</a></li>
+<li><a href="04-testing.html#where-tests-go"><span class="toc-section-number">4.6</span> Where tests go</a></li>
+<li><a href="04-testing.html#summary"><span class="toc-section-number">4.7</span> Summary</a></li>
+<li class="toc-project"><a href="04-testing.html#exercises-projects">Project: kata-rs, a test-first number toolkit</a></li>
+</ul></li>
+<li><a href="05-numbers.html"><span class="toc-section-number">5</span> Numbers and Overflow</a><ul>
+<li><a href="05-numbers.html#what-to-expect-from-this-chapter"><span class="toc-section-number">5.1</span> What to expect from this chapter</a></li>
+<li><a href="05-numbers.html#the-types"><span class="toc-section-number">5.2</span> The types</a></li>
+<li><a href="05-numbers.html#overflow"><span class="toc-section-number">5.3</span> Overflow</a></li>
+<li><a href="05-numbers.html#no-implicit-conversions"><span class="toc-section-number">5.4</span> No implicit conversions</a></li>
+<li><a href="05-numbers.html#division-and-remainder"><span class="toc-section-number">5.5</span> Division and remainder</a></li>
+<li><a href="05-numbers.html#bits"><span class="toc-section-number">5.6</span> Bits</a></li>
+<li><a href="05-numbers.html#floats"><span class="toc-section-number">5.7</span> Floats</a></li>
+<li><a href="05-numbers.html#summary"><span class="toc-section-number">5.8</span> Summary</a></li>
+<li class="toc-project"><a href="05-numbers.html#exercises-projects">Project: baseconv-rs</a></li>
+</ul></li>
+<li><a href="06-control-flow.html"><span class="toc-section-number">6</span> Control Flow and Expressions</a><ul>
+<li><a href="06-control-flow.html#what-to-expect-from-this-chapter"><span class="toc-section-number">6.1</span> What to expect from this chapter</a></li>
+<li><a href="06-control-flow.html#if-is-an-expression"><span class="toc-section-number">6.2</span> <code>if</code> is an expression</a></li>
+<li><a href="06-control-flow.html#loops"><span class="toc-section-number">6.3</span> Loops</a></li>
+<li><a href="06-control-flow.html#labeled-break-and-continue"><span class="toc-section-number">6.4</span> Labeled <code>break</code> and <code>continue</code></a></li>
+<li><a href="06-control-flow.html#while-let"><span class="toc-section-number">6.5</span> <code>while let</code></a></li>
+<li><a href="06-control-flow.html#summary"><span class="toc-section-number">6.6</span> Summary</a></li>
+<li class="toc-project"><a href="06-control-flow.html#exercises-projects">Project: cal-rs, a calendar printer</a></li>
+</ul></li>
+<li><a href="07-functions.html"><span class="toc-section-number">7</span> Functions</a><ul>
+<li><a href="07-functions.html#what-to-expect-from-this-chapter"><span class="toc-section-number">7.1</span> What to expect from this chapter</a></li>
+<li><a href="07-functions.html#defining-functions"><span class="toc-section-number">7.2</span> Defining functions</a></li>
+<li><a href="07-functions.html#returning-several-values"><span class="toc-section-number">7.3</span> Returning several values</a></li>
+<li><a href="07-functions.html#no-overloading-no-default-arguments"><span class="toc-section-number">7.4</span> No overloading, no default arguments</a></li>
+<li><a href="07-functions.html#results-must-be-used"><span class="toc-section-number">7.5</span> Results must be used</a></li>
+<li><a href="07-functions.html#functions-that-never-return"><span class="toc-section-number">7.6</span> Functions that never return</a></li>
+<li><a href="07-functions.html#function-pointers"><span class="toc-section-number">7.7</span> Function pointers</a></li>
+<li><a href="07-functions.html#const-fn"><span class="toc-section-number">7.8</span> <code>const fn</code></a></li>
+<li><a href="07-functions.html#recursion"><span class="toc-section-number">7.9</span> Recursion</a></li>
+<li><a href="07-functions.html#summary"><span class="toc-section-number">7.10</span> Summary</a></li>
+<li class="toc-project"><a href="07-functions.html#exercises-projects">Project: solver-rs, roots and integrals</a></li>
+</ul></li>
+<li><a href="08-ownership.html"><span class="toc-section-number">8</span> Ownership</a><ul>
+<li><a href="08-ownership.html#what-to-expect-from-this-chapter"><span class="toc-section-number">8.1</span> What to expect from this chapter</a></li>
+<li><a href="08-ownership.html#the-rules"><span class="toc-section-number">8.2</span> The rules</a></li>
+<li><a href="08-ownership.html#moves"><span class="toc-section-number">8.3</span> Moves</a></li>
+<li><a href="08-ownership.html#copy-types"><span class="toc-section-number">8.4</span> <code>Copy</code> types</a></li>
+<li><a href="08-ownership.html#clone"><span class="toc-section-number">8.5</span> <code>clone</code></a></li>
+<li><a href="08-ownership.html#you-can-t-move-out-of-a-borrowed-collection"><span class="toc-section-number">8.6</span> You can't move out of a borrowed collection</a></li>
+<li><a href="08-ownership.html#drop-order"><span class="toc-section-number">8.7</span> Drop order</a></li>
+<li><a href="08-ownership.html#ownership-is-a-design-tool"><span class="toc-section-number">8.8</span> Ownership is a design tool</a></li>
+<li><a href="08-ownership.html#summary"><span class="toc-section-number">8.9</span> Summary</a></li>
+<li class="toc-project"><a href="08-ownership.html#exercises-projects">Project: stack-rs, an owned linked stack</a></li>
+</ul></li>
+<li><a href="09-borrowing.html"><span class="toc-section-number">9</span> Borrowing and References</a><ul>
+<li><a href="09-borrowing.html#what-to-expect-from-this-chapter"><span class="toc-section-number">9.1</span> What to expect from this chapter</a></li>
+<li><a href="09-borrowing.html#shared-and-mutable-references"><span class="toc-section-number">9.2</span> Shared and mutable references</a></li>
+<li><a href="09-borrowing.html#the-two-rules"><span class="toc-section-number">9.3</span> The two rules</a></li>
+<li><a href="09-borrowing.html#fixing-borrow-errors"><span class="toc-section-number">9.4</span> Fixing borrow errors</a></li>
+<li><a href="09-borrowing.html#references-in-practice"><span class="toc-section-number">9.5</span> References in practice</a></li>
+<li><a href="09-borrowing.html#summary"><span class="toc-section-number">9.6</span> Summary</a></li>
+<li class="toc-project"><a href="09-borrowing.html#exercises-projects">Project: inplace-rs</a></li>
+</ul></li>
+<li><a href="10-slices-strings.html"><span class="toc-section-number">10</span> Slices and Strings</a><ul>
+<li><a href="10-slices-strings.html#what-to-expect-from-this-chapter"><span class="toc-section-number">10.1</span> What to expect from this chapter</a></li>
+<li><a href="10-slices-strings.html#slices"><span class="toc-section-number">10.2</span> Slices</a></li>
+<li><a href="10-slices-strings.html#string-and-str"><span class="toc-section-number">10.3</span> <code>String</code> and <code>&amp;str</code></a></li>
+<li><a href="10-slices-strings.html#strings-are-utf-8"><span class="toc-section-number">10.4</span> Strings are UTF-8</a></li>
+<li><a href="10-slices-strings.html#working-with-text"><span class="toc-section-number">10.5</span> Working with text</a></li>
+<li><a href="10-slices-strings.html#other-string-types"><span class="toc-section-number">10.6</span> Other string types</a></li>
+<li><a href="10-slices-strings.html#summary"><span class="toc-section-number">10.7</span> Summary</a></li>
+<li class="toc-project"><a href="10-slices-strings.html#exercises-projects">Project: csvsplit-rs, a zero-copy CSV parser</a></li>
+</ul></li>
+<li><a href="11-structs.html"><span class="toc-section-number">11</span> Structs and Methods</a><ul>
+<li><a href="11-structs.html#what-to-expect-from-this-chapter"><span class="toc-section-number">11.1</span> What to expect from this chapter</a></li>
+<li><a href="11-structs.html#a-struct-with-methods"><span class="toc-section-number">11.2</span> A struct with methods</a></li>
+<li><a href="11-structs.html#derives"><span class="toc-section-number">11.3</span> Derives</a></li>
+<li><a href="11-structs.html#tuple-structs-and-unit-structs"><span class="toc-section-number">11.4</span> Tuple structs and unit structs</a></li>
+<li><a href="11-structs.html#privacy-and-invariants"><span class="toc-section-number">11.5</span> Privacy and invariants</a></li>
+<li><a href="11-structs.html#layout"><span class="toc-section-number">11.6</span> Layout</a></li>
+<li><a href="11-structs.html#summary"><span class="toc-section-number">11.7</span> Summary</a></li>
+<li class="toc-project"><a href="11-structs.html#exercises-projects">Project: datekit-rs, a `Date` type</a></li>
+</ul></li>
+<li><a href="12-enums-patterns.html"><span class="toc-section-number">12</span> Enums and Pattern Matching</a><ul>
+<li><a href="12-enums-patterns.html#what-to-expect-from-this-chapter"><span class="toc-section-number">12.1</span> What to expect from this chapter</a></li>
+<li><a href="12-enums-patterns.html#enums-with-data"><span class="toc-section-number">12.2</span> Enums with data</a></li>
+<li><a href="12-enums-patterns.html#match"><span class="toc-section-number">12.3</span> <code>match</code></a></li>
+<li><a href="12-enums-patterns.html#patterns"><span class="toc-section-number">12.4</span> Patterns</a></li>
+<li><a href="12-enums-patterns.html#if-let-let-else-and-matches"><span class="toc-section-number">12.5</span> <code>if let</code>, <code>let else</code> and <code>matches!</code></a></li>
+<li><a href="12-enums-patterns.html#c-like-enums"><span class="toc-section-number">12.6</span> C-like enums</a></li>
+<li><a href="12-enums-patterns.html#option-is-an-enum"><span class="toc-section-number">12.7</span> <code>Option</code> is an enum</a></li>
+<li><a href="12-enums-patterns.html#summary"><span class="toc-section-number">12.8</span> Summary</a></li>
+<li class="toc-project"><a href="12-enums-patterns.html#exercises-projects">Project: stackvm-rs</a></li>
+</ul></li>
+<li><a href="13-option-result.html"><span class="toc-section-number">13</span> <code>Option</code> and <code>Result</code></a><ul>
+<li><a href="13-option-result.html#what-to-expect-from-this-chapter"><span class="toc-section-number">13.1</span> What to expect from this chapter</a></li>
+<li><a href="13-option-result.html#the-whole-picture"><span class="toc-section-number">13.2</span> The whole picture</a></li>
+<li><a href="13-option-result.html#option-t"><span class="toc-section-number">13.3</span> <code>Option&lt;T&gt;</code></a></li>
+<li><a href="13-option-result.html#result-t-e"><span class="toc-section-number">13.4</span> <code>Result&lt;T, E&gt;</code></a></li>
+<li><a href="13-option-result.html#the-operator"><span class="toc-section-number">13.5</span> The <code>?</code> operator</a></li>
+<li><a href="13-option-result.html#combinators-on-result"><span class="toc-section-number">13.6</span> Combinators on <code>Result</code></a></li>
+<li><a href="13-option-result.html#collecting-results"><span class="toc-section-number">13.7</span> Collecting results</a></li>
+<li><a href="13-option-result.html#unwrap-and-expect"><span class="toc-section-number">13.8</span> <code>unwrap</code> and <code>expect</code></a></li>
+<li><a href="13-option-result.html#option-or-result"><span class="toc-section-number">13.9</span> <code>Option</code> or <code>Result</code>?</a></li>
+<li><a href="13-option-result.html#summary"><span class="toc-section-number">13.10</span> Summary</a></li>
+<li class="toc-project"><a href="13-option-result.html#exercises-projects">Project: iniparse, a configuration parser</a></li>
+</ul></li>
+<li><a href="14-error-handling.html"><span class="toc-section-number">14</span> Error Handling in Practice</a><ul>
+<li><a href="14-error-handling.html#what-to-expect-from-this-chapter"><span class="toc-section-number">14.1</span> What to expect from this chapter</a></li>
+<li><a href="14-error-handling.html#a-complete-error-type"><span class="toc-section-number">14.2</span> A complete error type</a></li>
+<li><a href="14-error-handling.html#main-can-return-result"><span class="toc-section-number">14.3</span> <code>main</code> can return <code>Result</code></a></li>
+<li><a href="14-error-handling.html#and-from"><span class="toc-section-number">14.4</span> <code>?</code> and <code>From</code></a></li>
+<li><a href="14-error-handling.html#thiserror-and-anyhow"><span class="toc-section-number">14.5</span> <code>thiserror</code> and <code>anyhow</code></a></li>
+<li><a href="14-error-handling.html#panics"><span class="toc-section-number">14.6</span> Panics</a></li>
+<li><a href="14-error-handling.html#summary"><span class="toc-section-number">14.7</span> Summary</a></li>
+<li class="toc-project"><a href="14-error-handling.html#exercises-projects">Project: calc-rs, an expression calculator</a></li>
+</ul></li>
+<li><a href="15-collections.html"><span class="toc-section-number">15</span> Collections</a><ul>
+<li><a href="15-collections.html#what-to-expect-from-this-chapter"><span class="toc-section-number">15.1</span> What to expect from this chapter</a></li>
+<li><a href="15-collections.html#a-tour"><span class="toc-section-number">15.2</span> A tour</a></li>
+<li><a href="15-collections.html#vec-t"><span class="toc-section-number">15.3</span> <code>Vec&lt;T&gt;</code></a></li>
+<li><a href="15-collections.html#hashmap-k-v"><span class="toc-section-number">15.4</span> <code>HashMap&lt;K, V&gt;</code></a></li>
+<li><a href="15-collections.html#ordered-maps-and-sets"><span class="toc-section-number">15.5</span> Ordered maps and sets</a></li>
+<li><a href="15-collections.html#queues-and-heaps"><span class="toc-section-number">15.6</span> Queues and heaps</a></li>
+<li><a href="15-collections.html#sorting"><span class="toc-section-number">15.7</span> Sorting</a></li>
+<li><a href="15-collections.html#choosing"><span class="toc-section-number">15.8</span> Choosing</a></li>
+<li><a href="15-collections.html#summary"><span class="toc-section-number">15.9</span> Summary</a></li>
+<li class="toc-project"><a href="15-collections.html#exercises-projects">Project: wordfreq-rs</a></li>
+</ul></li>
+<li><a href="16-modules-crates.html"><span class="toc-section-number">16</span> Modules, Crates and Workspaces</a><ul>
+<li><a href="16-modules-crates.html#what-to-expect-from-this-chapter"><span class="toc-section-number">16.1</span> What to expect from this chapter</a></li>
+<li><a href="16-modules-crates.html#modules"><span class="toc-section-number">16.2</span> Modules</a></li>
+<li><a href="16-modules-crates.html#crates-and-packages"><span class="toc-section-number">16.3</span> Crates and packages</a></li>
+<li><a href="16-modules-crates.html#dependencies"><span class="toc-section-number">16.4</span> Dependencies</a></li>
+<li><a href="16-modules-crates.html#workspaces"><span class="toc-section-number">16.5</span> Workspaces</a></li>
+<li><a href="16-modules-crates.html#summary"><span class="toc-section-number">16.6</span> Summary</a></li>
+<li class="toc-project"><a href="16-modules-crates.html#exercises-projects">Project: hexkit, a workspace</a></li>
+</ul></li>
+<li><a href="17-traits.html"><span class="toc-section-number">17</span> Traits</a><ul>
+<li><a href="17-traits.html#what-to-expect-from-this-chapter"><span class="toc-section-number">17.1</span> What to expect from this chapter</a></li>
+<li><a href="17-traits.html#defining-and-implementing-a-trait"><span class="toc-section-number">17.2</span> Defining and implementing a trait</a></li>
+<li><a href="17-traits.html#trait-bounds"><span class="toc-section-number">17.3</span> Trait bounds</a></li>
+<li><a href="17-traits.html#the-standard-traits"><span class="toc-section-number">17.4</span> The standard traits</a></li>
+<li><a href="17-traits.html#the-orphan-rule"><span class="toc-section-number">17.5</span> The orphan rule</a></li>
+<li><a href="17-traits.html#associated-items"><span class="toc-section-number">17.6</span> Associated items</a></li>
+<li><a href="17-traits.html#summary"><span class="toc-section-number">17.7</span> Summary</a></li>
+<li class="toc-project"><a href="17-traits.html#exercises-projects">Project: vecmath, vectors and matrices with traits</a></li>
+</ul></li>
+<li><a href="18-generics-trait-objects.html"><span class="toc-section-number">18</span> Generics and Trait Objects</a><ul>
+<li><a href="18-generics-trait-objects.html#what-to-expect-from-this-chapter"><span class="toc-section-number">18.1</span> What to expect from this chapter</a></li>
+<li><a href="18-generics-trait-objects.html#generics"><span class="toc-section-number">18.2</span> Generics</a></li>
+<li><a href="18-generics-trait-objects.html#const-generics"><span class="toc-section-number">18.3</span> Const generics</a></li>
+<li><a href="18-generics-trait-objects.html#trait-objects"><span class="toc-section-number">18.4</span> Trait objects</a></li>
+<li><a href="18-generics-trait-objects.html#generics-or-trait-objects"><span class="toc-section-number">18.5</span> Generics or trait objects?</a></li>
+<li><a href="18-generics-trait-objects.html#summary"><span class="toc-section-number">18.6</span> Summary</a></li>
+<li class="toc-project"><a href="18-generics-trait-objects.html#exercises-projects">Project: ring-rs, a generic ring buffer</a></li>
+</ul></li>
+<li><a href="19-lifetimes.html"><span class="toc-section-number">19</span> Lifetimes</a><ul>
+<li><a href="19-lifetimes.html#what-to-expect-from-this-chapter"><span class="toc-section-number">19.1</span> What to expect from this chapter</a></li>
+<li><a href="19-lifetimes.html#a-function-returning-a-reference"><span class="toc-section-number">19.2</span> A function returning a reference</a></li>
+<li><a href="19-lifetimes.html#elision-when-you-don-t-write-lifetimes"><span class="toc-section-number">19.3</span> Elision: when you don't write lifetimes</a></li>
+<li><a href="19-lifetimes.html#structs-holding-references"><span class="toc-section-number">19.4</span> Structs holding references</a></li>
+<li><a href="19-lifetimes.html#static"><span class="toc-section-number">19.5</span> <code>'static</code></a></li>
+<li><a href="19-lifetimes.html#summary"><span class="toc-section-number">19.6</span> Summary</a></li>
+<li class="toc-project"><a href="19-lifetimes.html#exercises-projects">Project: lexer-rs, a zero-copy lexer</a></li>
+</ul></li>
+<li><a href="20-closures.html"><span class="toc-section-number">20</span> Closures</a><ul>
+<li><a href="20-closures.html#what-to-expect-from-this-chapter"><span class="toc-section-number">20.1</span> What to expect from this chapter</a></li>
+<li><a href="20-closures.html#the-whole-picture"><span class="toc-section-number">20.2</span> The whole picture</a></li>
+<li><a href="20-closures.html#syntax-and-capturing"><span class="toc-section-number">20.3</span> Syntax and capturing</a></li>
+<li><a href="20-closures.html#fn-fnmut-and-fnonce"><span class="toc-section-number">20.4</span> <code>Fn</code>, <code>FnMut</code> and <code>FnOnce</code></a></li>
+<li><a href="20-closures.html#move-closures"><span class="toc-section-number">20.5</span> <code>move</code> closures</a></li>
+<li><a href="20-closures.html#passing-returning-and-storing-closures"><span class="toc-section-number">20.6</span> Passing, returning and storing closures</a></li>
+<li><a href="20-closures.html#summary"><span class="toc-section-number">20.7</span> Summary</a></li>
+<li class="toc-project"><a href="20-closures.html#exercises-projects">Project: eventbus-rs</a></li>
+</ul></li>
+<li><a href="21-iterators.html"><span class="toc-section-number">21</span> Iterators</a><ul>
+<li><a href="21-iterators.html#what-to-expect-from-this-chapter"><span class="toc-section-number">21.1</span> What to expect from this chapter</a></li>
+<li><a href="21-iterators.html#the-tour"><span class="toc-section-number">21.2</span> The tour</a></li>
+<li><a href="21-iterators.html#the-iterator-trait"><span class="toc-section-number">21.3</span> The <code>Iterator</code> trait</a></li>
+<li><a href="21-iterators.html#iter-iter-mut-and-into-iter"><span class="toc-section-number">21.4</span> <code>iter</code>, <code>iter_mut</code> and <code>into_iter</code></a></li>
+<li><a href="21-iterators.html#adapters"><span class="toc-section-number">21.5</span> Adapters</a></li>
+<li><a href="21-iterators.html#consumers"><span class="toc-section-number">21.6</span> Consumers</a></li>
+<li><a href="21-iterators.html#laziness"><span class="toc-section-number">21.7</span> Laziness</a></li>
+<li><a href="21-iterators.html#writing-iterators"><span class="toc-section-number">21.8</span> Writing iterators</a></li>
+<li><a href="21-iterators.html#summary"><span class="toc-section-number">21.9</span> Summary</a></li>
+<li class="toc-project"><a href="21-iterators.html#exercises-projects">Project: logscope, a log analyzer</a></li>
+</ul></li>
+<li><a href="22-smart-pointers.html"><span class="toc-section-number">22</span> Smart Pointers and Interior Mutability</a><ul>
+<li><a href="22-smart-pointers.html#what-to-expect-from-this-chapter"><span class="toc-section-number">22.1</span> What to expect from this chapter</a></li>
+<li><a href="22-smart-pointers.html#the-whole-picture"><span class="toc-section-number">22.2</span> The whole picture</a></li>
+<li><a href="22-smart-pointers.html#box-t-one-owner-on-the-heap"><span class="toc-section-number">22.3</span> <code>Box&lt;T&gt;</code>: one owner, on the heap</a></li>
+<li><a href="22-smart-pointers.html#rc-t-shared-ownership"><span class="toc-section-number">22.4</span> <code>Rc&lt;T&gt;</code>: shared ownership</a></li>
+<li><a href="22-smart-pointers.html#interior-mutability-cell-and-refcell"><span class="toc-section-number">22.5</span> Interior mutability: <code>Cell</code> and <code>RefCell</code></a></li>
+<li><a href="22-smart-pointers.html#cycles-and-weak-t"><span class="toc-section-number">22.6</span> Cycles and <code>Weak&lt;T&gt;</code></a></li>
+<li><a href="22-smart-pointers.html#choosing"><span class="toc-section-number">22.7</span> Choosing</a></li>
+<li><a href="22-smart-pointers.html#summary"><span class="toc-section-number">22.8</span> Summary</a></li>
+<li class="toc-project"><a href="22-smart-pointers.html#exercises-projects">Project: treemap-rs, a binary search tree map</a></li>
+</ul></li>
+<li><a href="23-drop.html"><span class="toc-section-number">23</span> Drop and Resource Management</a><ul>
+<li><a href="23-drop.html#what-to-expect-from-this-chapter"><span class="toc-section-number">23.1</span> What to expect from this chapter</a></li>
+<li><a href="23-drop.html#drop-in-action"><span class="toc-section-number">23.2</span> <code>Drop</code> in action</a></li>
+<li><a href="23-drop.html#drop-order"><span class="toc-section-number">23.3</span> Drop order</a></li>
+<li><a href="23-drop.html#every-exit-runs-drop"><span class="toc-section-number">23.4</span> Every exit runs <code>Drop</code></a></li>
+<li><a href="23-drop.html#explicit-and-early-drops"><span class="toc-section-number">23.5</span> Explicit and early drops</a></li>
+<li><a href="23-drop.html#guards"><span class="toc-section-number">23.6</span> Guards</a></li>
+<li><a href="23-drop.html#leaks-are-safe"><span class="toc-section-number">23.7</span> Leaks are safe</a></li>
+<li><a href="23-drop.html#drop-must-not-fail"><span class="toc-section-number">23.8</span> <code>Drop</code> must not fail</a></li>
+<li><a href="23-drop.html#summary"><span class="toc-section-number">23.9</span> Summary</a></li>
+<li class="toc-project"><a href="23-drop.html#exercises-projects">Project: guardkit, resource guards</a></li>
+</ul></li>
+<li><a href="24-concurrency.html"><span class="toc-section-number">24</span> Concurrency</a><ul>
+<li><a href="24-concurrency.html#what-to-expect-from-this-chapter"><span class="toc-section-number">24.1</span> What to expect from this chapter</a></li>
+<li><a href="24-concurrency.html#the-tour"><span class="toc-section-number">24.2</span> The tour</a></li>
+<li><a href="24-concurrency.html#scoped-threads"><span class="toc-section-number">24.3</span> Scoped threads</a></li>
+<li><a href="24-concurrency.html#thread-spawn-arc-and-mutex"><span class="toc-section-number">24.4</span> <code>thread::spawn</code>, <code>Arc</code> and <code>Mutex</code></a></li>
+<li><a href="24-concurrency.html#rwlock-and-atomics"><span class="toc-section-number">24.5</span> <code>RwLock</code> and atomics</a></li>
+<li><a href="24-concurrency.html#channels"><span class="toc-section-number">24.6</span> Channels</a></li>
+<li><a href="24-concurrency.html#send-and-sync"><span class="toc-section-number">24.7</span> <code>Send</code> and <code>Sync</code></a></li>
+<li><a href="24-concurrency.html#higher-level"><span class="toc-section-number">24.8</span> Higher level</a></li>
+<li><a href="24-concurrency.html#summary"><span class="toc-section-number">24.9</span> Summary</a></li>
+<li class="toc-project"><a href="24-concurrency.html#exercises-projects">Project: pgrep-rs, a thread pool and parallel grep</a></li>
+</ul></li>
+<li><a href="25-files-io.html"><span class="toc-section-number">25</span> Files and I/O</a><ul>
+<li><a href="25-files-io.html#what-to-expect-from-this-chapter"><span class="toc-section-number">25.1</span> What to expect from this chapter</a></li>
+<li><a href="25-files-io.html#the-tour"><span class="toc-section-number">25.2</span> The tour</a></li>
+<li><a href="25-files-io.html#whole-files"><span class="toc-section-number">25.3</span> Whole files</a></li>
+<li><a href="25-files-io.html#file-read-and-write"><span class="toc-section-number">25.4</span> <code>File</code>, <code>Read</code> and <code>Write</code></a></li>
+<li><a href="25-files-io.html#buffering"><span class="toc-section-number">25.5</span> Buffering</a></li>
+<li><a href="25-files-io.html#write-i-o-code-against-traits"><span class="toc-section-number">25.6</span> Write I/O code against traits</a></li>
+<li><a href="25-files-io.html#errors"><span class="toc-section-number">25.7</span> Errors</a></li>
+<li><a href="25-files-io.html#paths-and-directories"><span class="toc-section-number">25.8</span> Paths and directories</a></li>
+<li><a href="25-files-io.html#standard-streams-and-a-surprise-about-pipes"><span class="toc-section-number">25.9</span> Standard streams, and a surprise about pipes</a></li>
+<li><a href="25-files-io.html#summary"><span class="toc-section-number">25.10</span> Summary</a></li>
+<li class="toc-project"><a href="25-files-io.html#exercises-projects">Project: dupfind-rs, find duplicate files</a></li>
+</ul></li>
+<li><a href="26-cli-tools.html"><span class="toc-section-number">26</span> Command-Line Tools</a><ul>
+<li><a href="26-cli-tools.html#what-to-expect-from-this-chapter"><span class="toc-section-number">26.1</span> What to expect from this chapter</a></li>
+<li><a href="26-cli-tools.html#a-complete-small-tool"><span class="toc-section-number">26.2</span> A complete small tool</a></li>
+<li><a href="26-cli-tools.html#clap"><span class="toc-section-number">26.3</span> <code>clap</code></a></li>
+<li><a href="26-cli-tools.html#summary"><span class="toc-section-number">26.4</span> Summary</a></li>
+<li class="toc-project"><a href="26-cli-tools.html#exercises-projects">Project: hexview-rs</a></li>
+</ul></li>
+<li><a href="27-networking.html"><span class="toc-section-number">27</span> Networking</a><ul>
+<li><a href="27-networking.html#what-to-expect-from-this-chapter"><span class="toc-section-number">27.1</span> What to expect from this chapter</a></li>
+<li><a href="27-networking.html#a-server-and-a-client"><span class="toc-section-number">27.2</span> A server and a client</a></li>
+<li><a href="27-networking.html#several-clients-a-thread-per-connection"><span class="toc-section-number">27.3</span> Several clients: a thread per connection</a></li>
+<li><a href="27-networking.html#framing-tcp-is-a-byte-stream"><span class="toc-section-number">27.4</span> Framing: TCP is a byte stream</a></li>
+<li><a href="27-networking.html#timeouts-and-limits"><span class="toc-section-number">27.5</span> Timeouts and limits</a></li>
+<li><a href="27-networking.html#udp-and-the-higher-levels"><span class="toc-section-number">27.6</span> UDP, and the higher levels</a></li>
+<li><a href="27-networking.html#summary"><span class="toc-section-number">27.7</span> Summary</a></li>
+<li class="toc-project"><a href="27-networking.html#exercises-projects">Project: kvserver-rs, a key-value server</a></li>
+</ul></li>
+<li><a href="28-macros.html"><span class="toc-section-number">28</span> Macros</a><ul>
+<li><a href="28-macros.html#what-to-expect-from-this-chapter"><span class="toc-section-number">28.1</span> What to expect from this chapter</a></li>
+<li><a href="28-macros.html#macro-rules"><span class="toc-section-number">28.2</span> <code>macro_rules!</code></a></li>
+<li><a href="28-macros.html#procedural-macros"><span class="toc-section-number">28.3</span> Procedural macros</a></li>
+<li><a href="28-macros.html#summary"><span class="toc-section-number">28.4</span> Summary</a></li>
+<li class="toc-project"><a href="28-macros.html#exercises-projects">Project: flagset, a bit-flags macro</a></li>
+</ul></li>
+<li><a href="29-unsafe.html"><span class="toc-section-number">29</span> Unsafe Rust</a><ul>
+<li><a href="29-unsafe.html#what-to-expect-from-this-chapter"><span class="toc-section-number">29.1</span> What to expect from this chapter</a></li>
+<li><a href="29-unsafe.html#what-unsafe-allows"><span class="toc-section-number">29.2</span> What <code>unsafe</code> allows</a></li>
+<li><a href="29-unsafe.html#the-tour"><span class="toc-section-number">29.3</span> The tour</a></li>
+<li><a href="29-unsafe.html#undefined-behavior-is-back"><span class="toc-section-number">29.4</span> Undefined behavior is back</a></li>
+<li><a href="29-unsafe.html#finding-ub-miri-and-sanitizers"><span class="toc-section-number">29.5</span> Finding UB: Miri and sanitizers</a></li>
+<li><a href="29-unsafe.html#summary"><span class="toc-section-number">29.6</span> Summary</a></li>
+<li class="toc-project"><a href="29-unsafe.html#exercises-projects">Project: minivec, a Vec from scratch</a></li>
+</ul></li>
+<li><a href="30-ffi.html"><span class="toc-section-number">30</span> FFI: Calling C and Being Called</a><ul>
+<li><a href="30-ffi.html#what-to-expect-from-this-chapter"><span class="toc-section-number">30.1</span> What to expect from this chapter</a></li>
+<li><a href="30-ffi.html#calling-c"><span class="toc-section-number">30.2</span> Calling C</a></li>
+<li><a href="30-ffi.html#being-called-from-c"><span class="toc-section-number">30.3</span> Being called from C</a></li>
+<li><a href="30-ffi.html#generating-bindings"><span class="toc-section-number">30.4</span> Generating bindings</a></li>
+<li><a href="30-ffi.html#summary"><span class="toc-section-number">30.5</span> Summary</a></li>
+<li class="toc-project"><a href="30-ffi.html#exercises-projects">Project: Rust inside your C program</a></li>
+</ul></li>
+<li><a href="31-binary-performance.html"><span class="toc-section-number">31</span> Binary Data and Performance</a><ul>
+<li><a href="31-binary-performance.html#what-to-expect-from-this-chapter"><span class="toc-section-number">31.1</span> What to expect from this chapter</a></li>
+<li><a href="31-binary-performance.html#the-tour"><span class="toc-section-number">31.2</span> The tour</a></li>
+<li><a href="31-binary-performance.html#bytes-and-byte-order"><span class="toc-section-number">31.3</span> Bytes and byte order</a></li>
+<li><a href="31-binary-performance.html#parsing-without-unsafe"><span class="toc-section-number">31.4</span> Parsing without <code>unsafe</code></a></li>
+<li><a href="31-binary-performance.html#layout"><span class="toc-section-number">31.5</span> Layout</a></li>
+<li><a href="31-binary-performance.html#performance"><span class="toc-section-number">31.6</span> Performance</a></li>
+<li><a href="31-binary-performance.html#summary"><span class="toc-section-number">31.7</span> Summary</a></li>
+<li class="toc-project"><a href="31-binary-performance.html#exercises-projects">Project: wavtool, a WAV file inspector and editor</a></li>
+</ul></li>
+<li><a href="32-async.html"><span class="toc-section-number">32</span> Async Rust</a><ul>
+<li><a href="32-async.html#what-to-expect-from-this-chapter"><span class="toc-section-number">32.1</span> What to expect from this chapter</a></li>
+<li><a href="32-async.html#futures-are-lazy"><span class="toc-section-number">32.2</span> Futures are lazy</a></li>
+<li><a href="32-async.html#the-tour-with-tokio"><span class="toc-section-number">32.3</span> The tour, with tokio</a></li>
+<li><a href="32-async.html#the-pitfalls"><span class="toc-section-number">32.4</span> The pitfalls</a></li>
+<li><a href="32-async.html#summary"><span class="toc-section-number">32.5</span> Summary</a></li>
+<li class="toc-project"><a href="32-async.html#exercises-projects">Project: chat-rs, an async chat server</a></li>
+</ul></li>
+<li><a href="33-professional-rust.html"><span class="toc-section-number">33</span> Professional Rust</a><ul>
+<li><a href="33-professional-rust.html#what-to-expect-from-this-chapter"><span class="toc-section-number">33.1</span> What to expect from this chapter</a></li>
+<li><a href="33-professional-rust.html#documentation-that-runs"><span class="toc-section-number">33.2</span> Documentation that runs</a></li>
+<li><a href="33-professional-rust.html#format-and-lint-gates"><span class="toc-section-number">33.3</span> Format and lint gates</a></li>
+<li><a href="33-professional-rust.html#api-design"><span class="toc-section-number">33.4</span> API design</a></li>
+<li><a href="33-professional-rust.html#versions-and-dependencies"><span class="toc-section-number">33.5</span> Versions and dependencies</a></li>
+<li><a href="33-professional-rust.html#beyond-example-tests"><span class="toc-section-number">33.6</span> Beyond example tests</a></li>
+<li><a href="33-professional-rust.html#error-messages-logging-and-releases"><span class="toc-section-number">33.7</span> Error messages, logging and releases</a></li>
+<li><a href="33-professional-rust.html#summary"><span class="toc-section-number">33.8</span> Summary</a></li>
+<li class="toc-project"><a href="33-professional-rust.html#exercises-projects">Project: publish-ready crate</a></li>
+</ul></li>
+<li><a href="34-capstone-chip8.html"><span class="toc-section-number">34</span> Capstone: a CHIP-8 Emulator</a><ul>
+<li><a href="34-capstone-chip8.html#what-to-expect-from-this-chapter"><span class="toc-section-number">34.1</span> What to expect from this chapter</a></li>
+<li><a href="34-capstone-chip8.html#the-machine"><span class="toc-section-number">34.2</span> The machine</a></li>
+<li><a href="34-capstone-chip8.html#a-starting-core"><span class="toc-section-number">34.3</span> A starting core</a></li>
+<li><a href="34-capstone-chip8.html#drawing-timing-and-input"><span class="toc-section-number">34.4</span> Drawing, timing and input</a></li>
+<li><a href="34-capstone-chip8.html#quirks"><span class="toc-section-number">34.5</span> Quirks</a></li>
+<li><a href="34-capstone-chip8.html#the-project"><span class="toc-section-number">34.6</span> The project</a></li>
+<li><a href="34-capstone-chip8.html#where-to-go-from-here"><span class="toc-section-number">34.7</span> Where to go from here</a></li>
+</ul></li>
+</ul></nav>
+<p class="meta">After the last chapter: <a href="projects.html">Project catalog</a> · <a href="map.html">Exercise map</a></p>
+<hr/><div style="text-align:center"><a href="index.html">Contents</a><span> | <a href="01-foreword.html" rel="next" title="1. Foreword">Next</a></span></div>
 </body></html>

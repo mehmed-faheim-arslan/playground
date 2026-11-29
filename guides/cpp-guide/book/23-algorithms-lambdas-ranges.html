@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>23. Algorithms, Lambdas and Ranges | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="22-containers.html" rel="prev" title="22. Containers">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="24-iterators.html" rel="next" title="24. Iterators and Your Own Containers">Next</a></span></div><hr/>
+<h1 data-number="23" id="algorithms-lambdas-and-ranges"><span class="header-section-number">23</span> Algorithms, Lambdas and Ranges</h1>
+<h2 data-number="23.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">23.1</span> What to expect from this chapter</h2>
+<p>Most loops do one of a handful of things: find something, count things, sort,
+transform each element, keep some elements, sum them up. C writes each one by
+hand, every time, with every chance of an off-by-one. The C++ standard library
+has them all as <strong>algorithms</strong>, tested and often faster than hand-written loops,
+and since C++20 they work on whole containers (<strong>ranges</strong>) and compose into
+pipelines (<strong>views</strong>). The glue is the <strong>lambda</strong>, an inline function that can
+capture local variables, which replaces C's function-pointer-plus-<code>void*</code>
+callbacks.</p>
+<p>This chapter covers lambdas and their captures, the <code>std::ranges</code> algorithms,
+projections, views and pipelines, and when a plain loop is still better.</p>
+<h2 data-number="23.2" id="lambdas"><span class="header-section-number">23.2</span> Lambdas</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">{</span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">};</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">is_big</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">threshold</span><span class="p">](</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">threshold</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} big values, first is {}"</span><span class="p">,</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="w">                 </span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">count_if</span><span class="p">(</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">is_big</span><span class="p">),</span><span class="w"> </span><span class="o">*</span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">find_if</span><span class="p">(</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">is_big</span><span class="p">));</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>3 big values, first is 5</span></code></pre></div>
+<p><code>[threshold](int x) { return x &gt; threshold; }</code> is a <strong>lambda expression</strong>: an
+unnamed function written where it's used. The parts:</p>
+<ul>
+<li><code>[threshold]</code>, the <strong>capture list</strong>: local variables the lambda can use, here
+  <code>threshold</code> copied in.</li>
+<li><code>(int x)</code>, the parameters, as for any function.</li>
+<li><code>{ return x &gt; threshold; }</code>, the body. The return type is deduced.</li>
+</ul>
+<p>Under the hood, a lambda is an object of an unnamed class with an <code>operator()</code>
+and the captured variables as members, a <strong>function object</strong>. Because the
+compiler knows exactly which function it is, a lambda passed to an algorithm is
+usually inlined completely, which is why <code>std::ranges::sort</code> with a lambda beats
+C's <code>qsort</code> with a function pointer.</p>
+<h3 data-number="23.2.1" id="captures"><span class="header-section-number">23.2.1</span> Captures</h3>
+<table>
+<thead>
+<tr>
+<th>Capture</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[]</code></td>
+<td>nothing</td>
+</tr>
+<tr>
+<td><code>[x]</code></td>
+<td>copy <code>x</code></td>
+</tr>
+<tr>
+<td><code>[&amp;x]</code></td>
+<td>refer to <code>x</code></td>
+</tr>
+<tr>
+<td><code>[=]</code></td>
+<td>copy whatever the body uses</td>
+</tr>
+<tr>
+<td><code>[&amp;]</code></td>
+<td>refer to whatever the body uses</td>
+</tr>
+<tr>
+<td><code>[this]</code>, <code>[*this]</code></td>
+<td>the current object, by pointer or by copy</td>
+</tr>
+<tr>
+<td><code>[n = 0]</code>, <code>[p = std::move(ptr)]</code></td>
+<td>a new member, initialized as given</td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb4"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">counter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">increment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="n">counter</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">++</span><span class="n">counter</span><span class="p">;</span><span class="w"> </span><span class="p">};</span><span class="w"> </span><span class="c1">// changes the outer variable</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">increment</span><span class="p">();</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">increment</span><span class="p">();</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">next_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">]()</span><span class="w"> </span><span class="k">mutable</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="o">++</span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="p">};</span><span class="w"> </span><span class="c1">// its own state</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">next_id</span><span class="p">();</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">counter</span><span class="p">,</span><span class="w"> </span><span class="n">next_id</span><span class="p">());</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>2 2</code>. A lambda's copied captures are <code>const</code> unless it's marked
+<code>mutable</code>.</p>
+<div class="watch">
+<p>A lambda that captures by reference must not outlive what it refers to. This
+compiles cleanly:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="n">make</span><span class="p">()</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">local</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span><span class="p">;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="n">local</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">local</span><span class="p">;</span><span class="w"> </span><span class="p">};</span><span class="w">   </span><span class="c1">// returns a reference to a dead local</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>and AddressSanitizer (with <code>ASAN_OPTIONS=detect_stack_use_after_return=1</code>)
+reports <code>stack-use-after-return</code> when it's called. Capture by value (<code>[local]</code>
+or <code>[=]</code>) for lambdas that are stored or returned; capture by reference for
+lambdas used immediately, like algorithm arguments. Core Guidelines F.52 and
+F.53.</p>
+</div>
+<h3 data-number="23.2.2" id="generic-lambdas-and-std-function"><span class="header-section-number">23.2.2</span> Generic lambdas and <code>std::function</code></h3>
+<p>A lambda with <code>auto</code> parameters is a template (chapter 19):</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">add</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[](</span><span class="k">auto</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="n">add</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span><span class="w">                          </span><span class="c1">// 3</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="n">add</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">{</span><span class="s">"a"</span><span class="p">},</span><span class="w"> </span><span class="s">"b"</span><span class="p">);</span><span class="w">         </span><span class="c1">// "ab"</span></span></code></pre></div>
+<p>Every lambda has its own unique type, so to store "some function taking an
+<code>int</code> and returning an <code>int</code>" in a member or a container, use <code>std::function</code>:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[](</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">()</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">callbacks</span><span class="p">;</span></span></code></pre></div>
+<p><code>std::function</code> erases the lambda's type and may allocate, so it's slower to
+call; prefer templates or <code>auto</code> where the type can be known.</p>
+<h2 data-number="23.3" id="algorithms"><span class="header-section-number">23.3</span> Algorithms</h2>
+<p>The <code>std::ranges</code> algorithms (in <code>&lt;algorithm&gt;</code>, C++20) take a whole container:</p>
+<table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>find</code>, <code>find_if</code>, <code>contains</code></td>
+<td>first matching element (an iterator; compare with <code>end()</code>)</td>
+</tr>
+<tr>
+<td><code>count</code>, <code>count_if</code>, <code>all_of</code>, <code>any_of</code>, <code>none_of</code></td>
+<td>counting and testing</td>
+</tr>
+<tr>
+<td><code>sort</code>, <code>stable_sort</code>, <code>partial_sort</code>, <code>nth_element</code></td>
+<td>ordering</td>
+</tr>
+<tr>
+<td><code>min</code>, <code>max</code>, <code>minmax</code>, <code>min_element</code>, <code>max_element</code></td>
+<td>extremes</td>
+</tr>
+<tr>
+<td><code>copy</code>, <code>copy_if</code>, <code>transform</code>, <code>fill</code>, <code>reverse</code>, <code>rotate</code></td>
+<td>modifying sequences</td>
+</tr>
+<tr>
+<td><code>remove</code>, <code>remove_if</code>, <code>unique</code></td>
+<td>(use <code>std::erase_if</code> for containers)</td>
+</tr>
+<tr>
+<td><code>binary_search</code>, <code>lower_bound</code>, <code>upper_bound</code>, <code>equal_range</code></td>
+<td>searching sorted ranges</td>
+</tr>
+<tr>
+<td><code>fold_left</code> (C++23)</td>
+<td>reduce to a single value</td>
+</tr>
+</tbody>
+</table>
+<p>And from <code>&lt;numeric&gt;</code>, <code>std::accumulate</code>, <code>std::iota</code> and friends (iterator pairs,
+not yet range versions).</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">sort</span><span class="p">(</span><span class="n">v</span><span class="p">);</span><span class="w">                                    </span><span class="c1">// ascending</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">sort</span><span class="p">(</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">greater</span><span class="p">{});</span><span class="w">            </span><span class="c1">// descending</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">fold_left</span><span class="p">(</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">plus</span><span class="p">{});</span><span class="w">  </span><span class="c1">// sum</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="n">has_neg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">any_of</span><span class="p">(</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">});</span></span></code></pre></div>
+<h3 data-number="23.3.1" id="projections"><span class="header-section-number">23.3.1</span> Projections</h3>
+<p>Most <code>std::ranges</code> algorithms take a <strong>projection</strong>: a function applied to each
+element before comparing. To sort people by age, project to the member:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Person</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">age</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">sort</span><span class="p">(</span><span class="n">people</span><span class="p">,</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Person</span><span class="o">::</span><span class="n">age</span><span class="p">);</span><span class="w">               </span><span class="c1">// {} = default comparison</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">oldest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">max</span><span class="p">(</span><span class="n">people</span><span class="p">,</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Person</span><span class="o">::</span><span class="n">age</span><span class="p">);</span></span></code></pre></div>
+<p><code>&amp;Person::age</code> is a pointer to a data member, and projecting through it reads
+the member. No comparison lambda to write, and nothing to get backwards.</p>
+<div class="practice">
+<p class="practice-rule">Use an algorithm instead of a raw loop when one fits.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="n">found</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">found</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w"> </span><span class="k">break</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="n">found</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">contains</span><span class="p">(</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Item</span><span class="o">::</span><span class="n">id</span><span class="p">);</span></span></code></pre></div></div>
+<p>The algorithm's name says what the loop does, it can't be off by one, and it's
+often faster. Core Guidelines ES.1 ("Prefer the standard library to other
+libraries and to 'handcrafted code'") and P.3 ("Express intent").</p>
+</div>
+<h2 data-number="23.4" id="views-and-pipelines"><span class="header-section-number">23.4</span> Views and pipelines</h2>
+<p>A <strong>view</strong> is a lazy, non-owning range adaptor: it describes a transformation
+of a range without computing or storing anything until you iterate. Views
+compose with <code>|</code>:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;ranges&gt;</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">};</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">squares_of_odds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">views</span><span class="o">::</span><span class="n">filter</span><span class="p">([](</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">})</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="w">                             </span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">views</span><span class="o">::</span><span class="n">transform</span><span class="p">([](</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">squares_of_odds</span><span class="p">);</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">owned</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">squares_of_odds</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">to</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&gt;</span><span class="p">();</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">owned</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">views</span><span class="o">::</span><span class="n">iota</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">views</span><span class="o">::</span><span class="n">reverse</span><span class="p">);</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">views</span><span class="o">::</span><span class="n">iota</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">views</span><span class="o">::</span><span class="n">chunk</span><span class="p">(</span><span class="mi">4</span><span class="p">));</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>[1, 9, 25, 81]</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>[1, 9, 25, 81] [5, 4, 3, 2, 1]</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>[[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]]</span></code></pre></div>
+<p>Nothing is computed when <code>squares_of_odds</code> is defined; the filter and transform
+run element by element as <code>std::println</code> iterates. <code>std::ranges::to&lt;std::vector&gt;()</code>
+(C++23) materializes a view into a container.</p>
+<p>The views you'll use most:</p>
+<table>
+<thead>
+<tr>
+<th>View</th>
+<th>Produces</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>views::filter(pred)</code>, <code>views::transform(f)</code></td>
+<td>matching elements; mapped elements</td>
+</tr>
+<tr>
+<td><code>views::take(n)</code>, <code>views::drop(n)</code>, <code>views::take_while</code>, <code>views::drop_while</code></td>
+<td>prefixes and suffixes</td>
+</tr>
+<tr>
+<td><code>views::reverse</code>, <code>views::iota(a, b)</code></td>
+<td>reversed; the numbers <code>a..b-1</code></td>
+</tr>
+<tr>
+<td><code>views::enumerate(r)</code> (C++23)</td>
+<td><code>(index, element)</code> pairs</td>
+</tr>
+<tr>
+<td><code>views::zip(a, b)</code> (C++23)</td>
+<td>pairs of elements from both</td>
+</tr>
+<tr>
+<td><code>views::split(r, sep)</code>, <code>views::join</code>, <code>views::chunk(n)</code>, <code>views::slide(n)</code></td>
+<td>reshaping</td>
+</tr>
+<tr>
+<td><code>views::keys</code>, <code>views::values</code></td>
+<td>the keys or values of a map</td>
+</tr>
+</tbody>
+</table>
+<p><code>enumerate</code> and <code>zip</code> give the indexed and parallel loops from the Zig book's
+<code>for (a, b, 0..)</code>:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">person</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">views</span><span class="o">::</span><span class="n">enumerate</span><span class="p">(</span><span class="n">people</span><span class="p">))</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="s">"{}:{} "</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">person</span><span class="p">.</span><span class="n">name</span><span class="p">);</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="p">[</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">score</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">views</span><span class="o">::</span><span class="n">zip</span><span class="p">(</span><span class="n">names</span><span class="p">,</span><span class="w"> </span><span class="n">scores</span><span class="p">))</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<div class="watch">
+<p>Views don't own their elements, so a view of a temporary container dangles, as
+<code>std::string_view</code> does. And some views (<code>filter</code>) cache state, so iterating a
+<code>const</code> view or iterating twice can surprise you. Build a pipeline and use it
+immediately, or materialize it with <code>std::ranges::to</code>.</p>
+</div>
+<h2 data-number="23.5" id="when-a-loop-is-better"><span class="header-section-number">23.5</span> When a loop is better</h2>
+<p>Algorithms and pipelines are clearer for single, standard operations. For logic
+with several steps, early exits with different results, or state carried across
+iterations in more than one variable, a plain range-for is often easier to read
+than a long pipeline of lambdas. The goal is clarity: pick whichever says what
+the code does most directly.</p>
+<div class="std">
+<p>Modern C++ uses <code>std::ranges</code> algorithms with projections, views for simple
+pipelines, lambdas capturing by reference only when used immediately and by
+value when stored, <code>std::function</code> only where type erasure is needed, and
+<code>std::ranges::to</code> to materialize results. Core Guidelines F.50 ("Use a lambda
+when a function won't do"), F.52, F.53, ES.1.</p>
+</div>
+<h2 data-number="23.6" id="summary"><span class="header-section-number">23.6</span> Summary</h2>
+<ul>
+<li>Lambdas <code>[captures](params) { body }</code> are inline function objects; <code>[x]</code>
+  copies, <code>[&amp;x]</code> refers, <code>[n = 0]</code> creates a member; <code>mutable</code> allows changing
+  copies.</li>
+<li>Never let a reference-capturing lambda outlive what it captures.</li>
+<li><code>auto</code> parameters make generic lambdas; <code>std::function</code> stores any callable.</li>
+<li><code>std::ranges</code> algorithms take whole containers; projections like
+  <code>&amp;Person::age</code> select what to compare.</li>
+<li>Views (<code>filter</code>, <code>transform</code>, <code>take</code>, <code>enumerate</code>, <code>zip</code>, ...) compose lazily
+  with <code>|</code>; <code>std::ranges::to</code> materializes them; views don't own.</li>
+<li>Use an algorithm when one fits; a plain loop when the logic is genuinely
+  custom.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Capture a variable by value and by reference, change the original, and call both lambdas.</li>
+<li>Return a reference-capturing lambda from a function and run it under ASan with <code>detect_stack_use_after_return=1</code>.</li>
+<li>Sort a vector of structs by two different members with projections.</li>
+<li>Print <code>views::iota(1, 20) | views::filter(is_prime) | views::take(5)</code>.</li>
+<li><code>views::enumerate</code> a vector of strings.</li>
+<li>Materialize a view into a <code>std::set</code> with <code>std::ranges::to&lt;std::set&gt;()</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li>Rewrite three loops from earlier projects (stats, baseconv, wordfreq++) with algorithms, and compare readability and speed.</li>
+<li><code>top_k(std::span&lt;const int&gt;, std::size_t k)</code> with <code>std::ranges::partial_sort_copy</code> or <code>nth_element</code>.</li>
+<li>A pipeline that reads lines (chapter 9's <code>getline</code>), keeps those containing a word, numbers them with <code>enumerate</code>, and prints the first ten.</li>
+<li><code>std::vector&lt;std::string&gt; words_by_length(std::vector&lt;std::string&gt;)</code> sorted by length then alphabetically, with a single <code>sort</code> and a comparator lambda.</li>
+<li>A run-length encoder using <code>std::ranges::adjacent_find</code> or <code>views::chunk_by</code> (C++23).</li>
+</ol>
+<h3 class="project">Project: minisearch, a tiny search engine</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> the C++ ladder's "mini search engine": the string tools from chapter 9, the containers from chapter 22 and this chapter's algorithms in one program; reports with chapter 7's <code>stats</code>.</li>
+<li><strong>Teaches:</strong> an inverted index with <code>std::unordered_map</code>, algorithms with projections, set intersection, ranking, lambdas, views for output.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>minisearch DIR</code> indexes every <code>.txt</code> file in a directory (chapter 26's <code>std::filesystem</code>; use <code>std::filesystem::directory_iterator</code> from the docs for now), then answers queries from stdin.</li>
+<li>The index maps each lower-cased word to a sorted <code>std::vector</code> of <code>(document, count)</code>.</li>
+<li>A query of several words returns documents containing <strong>all</strong> of them, ranked by a score (sum of counts, or TF-IDF as an extension), top 10, with the score.</li>
+<li>Index statistics at startup (documents, distinct words, average document length) computed with your <code>stats</code> library.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>minisearch/</code> as in chapter 2 with tests, reusing your <code>words</code> and lower-casing functions from chapter 9. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write <code>Index::add(doc_id, text)</code>, counting words per document into a <code>std::unordered_map&lt;std::string, std::vector&lt;Posting&gt;&gt;</code>. <br/><span class="verify">Check: a test indexes two small documents and checks the postings of a shared word.</span></li>
+<li>Write <code>Index::search(std::span&lt;const std::string&gt;)</code>: fetch each word's postings, intersect them by document id (<code>std::ranges::set_intersection</code> with a projection, on postings sorted by document), and score. <br/><span class="verify">Check: a test where only one of three documents contains both words.</span></li>
+<li>Rank with <code>std::ranges::sort</code> by score descending, then document id, and take the top 10 with <code>views::take</code>. <br/><span class="verify">Check: ties are ordered deterministically.</span></li>
+<li>Load a directory of text files (download a few Project Gutenberg books). <br/><span class="verify">Check: indexing finishes, and statistics print at startup.</span></li>
+<li>Write the query loop over <code>std::getline</code>, printing results with <code>views::enumerate</code> for ranks. <br/><span class="verify">Check: queries return plausible documents; an unknown word returns nothing.</span></li>
+<li>Time indexing and a query with <code>-O2</code>, and profile the slowest part (chapter 31 preview: <code>perf record</code>). <br/><span class="verify">Check: timings and the slowest function recorded in the README.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>TF-IDF scoring, and compare rankings.</li>
+<li>Phrase queries (store positions in the postings).</li>
+<li>Prefix queries with a <code>std::map</code> of words and <code>lower_bound</code>.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> multi-word queries return exactly the documents containing all words, ranking is deterministic and tested, and the code has no hand-written loop that an algorithm with a projection would express more clearly.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="22-containers.html" rel="prev" title="22. Containers">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="24-iterators.html" rel="next" title="24. Iterators and Your Own Containers">Next</a></span></div>
+</body></html>

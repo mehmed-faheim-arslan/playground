@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>4. Testing | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="03-variables.html" rel="prev" title="3. Variables, Types and Initialization">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="05-numbers.html" rel="next" title="5. Numbers and Conversions">Next</a></span></div><hr/>
+<h1 data-number="4" id="testing"><span class="header-section-number">4</span> Testing</h1>
+<h2 data-number="4.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">4.1</span> What to expect from this chapter</h2>
+<p>C++ has no testing built into the language, unlike Zig's <code>test</code> blocks. What it
+has is three tools of increasing size: <code>static_assert</code>, checked by the
+compiler; <code>assert</code>, checked at runtime in debug builds; and test frameworks,
+libraries that collect and run test functions and report failures. Real
+projects use a framework (GoogleTest or Catch2, set up with CMake in chapter
+28).</p>
+<p>Until then, this chapter has you build a tiny framework of your own, about 40
+lines, using one modern feature, <code>std::source_location</code>, to report where a
+check failed. From here on, the exercises are written test-first against it.
+That's deliberate: writing a test harness once teaches you what the big
+frameworks are doing for you.</p>
+<h2 data-number="4.2" id="static-assert-checks-at-compile-time"><span class="header-section-number">4.2</span> <code>static_assert</code>: checks at compile time</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines err"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="k">sizeof</span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="s">"this code assumes 16-bit int"</span><span class="p">);</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>error: static assertion failed: this code assumes 16-bit int</span></code></pre></div>
+<p><code>static_assert(condition, message)</code> is checked while compiling; if the
+condition is false, the build fails with your message. It costs nothing at
+runtime. Use it for assumptions about types and sizes (<code>sizeof</code>, alignment,
+<code>std::numeric_limits</code>), and, from chapter 21 on, to test <code>constexpr</code> functions
+without running anything:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">square</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">square</span><span class="p">(</span><span class="mi">7</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">49</span><span class="p">);</span><span class="w">   </span><span class="c1">// a test that runs in the compiler</span></span></code></pre></div>
+<p>The message is optional since C++17.</p>
+<h2 data-number="4.3" id="assert-checks-at-runtime-in-debug-builds"><span class="header-section-number">4.3</span> <code>assert</code>: checks at runtime, in debug builds</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cassert&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">assert</span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>prog: prog.cpp:6: int main(): Assertion `x == 3' failed.</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>Aborted</span></code></pre></div>
+<p><code>assert</code> is C's macro, unchanged. When the condition is false it prints the
+file, line, function and the expression, and aborts. When the macro <code>NDEBUG</code>
+is defined (<code>-DNDEBUG</code>, which release builds usually pass), every <code>assert</code>
+disappears, condition and all.</p>
+<p>That makes <code>assert</code> a tool for <strong>invariants</strong>: things that are true if your
+program is correct (chapter 16 of the Zig book called them bugs, not errors).
+It's not a tool for tests, because tests must keep running and report every
+failure, and it's never a tool for checking input, because it vanishes in
+release builds.</p>
+<div class="watch">
+<p>Never put code with side effects inside <code>assert</code>:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="n">assert</span><span class="p">(</span><span class="n">file</span><span class="p">.</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">));</span><span class="w">   </span><span class="c1">// in a -DNDEBUG build, the file is never opened</span></span></code></pre></div>
+<p>The whole expression is removed when <code>NDEBUG</code> is defined. Do the work first,
+then assert on the result.</p>
+</div>
+<h2 data-number="4.4" id="a-test-harness-in-40-lines"><span class="header-section-number">4.4</span> A test harness in 40 lines</h2>
+<p>Here's <code>check.hpp</code>, the harness this book's exercises use until chapter 28:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// check.hpp: a minimal test harness (this chapter's project grows it).</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#pragma once</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;source_location&gt;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="k">namespace</span><span class="w"> </span><span class="nn">check</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="kr">inline</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">failures</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Expected</span><span class="p">,</span><span class="w"> </span><span class="k">typename</span><span class="w"> </span><span class="nc">Actual</span><span class="o">&gt;</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="n">equal</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Expected</span><span class="o">&amp;</span><span class="w"> </span><span class="n">expected</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Actual</span><span class="o">&amp;</span><span class="w"> </span><span class="n">actual</span><span class="p">,</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="w">           </span><span class="n">std</span><span class="o">::</span><span class="n">source_location</span><span class="w"> </span><span class="n">where</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">source_location</span><span class="o">::</span><span class="n">current</span><span class="p">())</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">expected</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">actual</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">++</span><span class="n">failures</span><span class="p">;</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"{}:{}: expected {}, got {}"</span><span class="p">,</span><span class="w"> </span><span class="n">where</span><span class="p">.</span><span class="n">file_name</span><span class="p">(),</span><span class="w"> </span><span class="n">where</span><span class="p">.</span><span class="n">line</span><span class="p">(),</span><span class="w"> </span><span class="n">expected</span><span class="p">,</span><span class="w"> </span><span class="n">actual</span><span class="p">);</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a><span class="kr">inline</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">is_true</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">condition</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">what</span><span class="p">,</span></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a><span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="n">source_location</span><span class="w"> </span><span class="n">where</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">source_location</span><span class="o">::</span><span class="n">current</span><span class="p">())</span></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">condition</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">++</span><span class="n">failures</span><span class="p">;</span></span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"{}:{}: expected true: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">where</span><span class="p">.</span><span class="n">file_name</span><span class="p">(),</span><span class="w"> </span><span class="n">where</span><span class="p">.</span><span class="n">line</span><span class="p">(),</span><span class="w"> </span><span class="n">what</span><span class="p">);</span></span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a><span class="kr">inline</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">report</span><span class="p">()</span></span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb9-30"><a href="#cb9-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failures</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"all checks passed"</span><span class="p">);</span></span>
+<span id="cb9-31"><a href="#cb9-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">else</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"{} check(s) failed"</span><span class="p">,</span><span class="w"> </span><span class="n">failures</span><span class="p">);</span></span>
+<span id="cb9-32"><a href="#cb9-32" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">failures</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb9-33"><a href="#cb9-33" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb9-34"><a href="#cb9-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-35"><a href="#cb9-35" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w"> </span><span class="c1">// namespace check</span></span></code></pre></div>
+<p>Two features make it work.</p>
+<p><strong>Function templates</strong> (chapter 19). <code>template &lt;typename Expected, typename
+Actual&gt;</code> lets <code>equal</code> accept any two types that can be compared with <code>==</code> and
+printed with <code>{}</code>. You'll learn to write templates properly later; for now,
+read it as "works for any type that makes sense".</p>
+<p><strong><code>std::source_location</code>.</strong> A default argument of
+<code>std::source_location::current()</code> is evaluated <em>at the call site</em>, so inside
+<code>equal</code>, <code>where.file_name()</code> and <code>where.line()</code> name the line of the test that
+called it. That's what C test frameworks need a macro for (<code>__FILE__</code> and
+<code>__LINE__</code> expanded at the call). Here it's an ordinary function.</p>
+<p><code>inline int failures = 0;</code> is an <strong>inline variable</strong> (C++17): a global defined
+in a header that every file including the header shares, without a
+separate definition in some <code>.cpp</code> file.</p>
+<h3 data-number="4.4.1" id="using-it"><span class="header-section-number">4.4.1</span> Using it</h3>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">"check.hpp"</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">digit_sum</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="n">n</span><span class="p">)</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">sum</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">10</span><span class="p">);</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">sum</span><span class="p">;</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">test_digit_sum</span><span class="p">()</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">check</span><span class="o">::</span><span class="n">equal</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="n">digit_sum</span><span class="p">(</span><span class="mi">123</span><span class="p">));</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">check</span><span class="o">::</span><span class="n">equal</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="n">digit_sum</span><span class="p">(</span><span class="mi">1204</span><span class="p">));</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">check</span><span class="o">::</span><span class="n">equal</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">digit_sum</span><span class="p">(</span><span class="mi">0</span><span class="p">));</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">test_digit_sum</span><span class="p">();</span></span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">check</span><span class="o">::</span><span class="n">report</span><span class="p">();</span></span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-Wall<span class="w"> </span>-Wextra<span class="w"> </span>-o<span class="w"> </span>digits_test<span class="w"> </span>digits_test.cpp<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./digits_test</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>all<span class="w"> </span>checks<span class="w"> </span>passed</span></code></pre></div>
+<p>Break the first check, expecting 5, and run again:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>digits_test.cpp:15: expected 5, got 6</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>1 check(s) failed</span></code></pre></div>
+<p>The exit status is 1, so a Makefile or CI script can tell that the tests
+failed. A failing check doesn't stop the run, so you see every failure at
+once.</p>
+<p><code>static_cast&lt;int&gt;(...)</code> is C++'s spelling of a cast you mean (chapter 5);
+<code>-Wconversion</code> would warn about the implicit conversion from <code>unsigned</code>
+otherwise.</p>
+<h3 data-number="4.4.2" id="where-tests-live"><span class="header-section-number">4.4.2</span> Where tests live</h3>
+<p>The convention for a small project is a separate test program per module:
+<code>wordcount.cpp</code> holds the code, <code>wordcount_test.cpp</code> holds the tests and its
+own <code>main</code>, and both are built from the same sources. In the chapter 2
+Makefile, add a <code>test</code> target:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode make"><code class="sourceCode make"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="nf">test</span><span class="o">:</span><span class="w"> </span><span class="k">$(</span><span class="nv">filter-out</span> <span class="nv">main.cpp</span>,<span class="k">$(</span><span class="nv">SRCS</span><span class="k">))</span> <span class="k">$(</span><span class="nv">wildcard</span> <span class="nv">tests</span>/*<span class="nv">.cpp</span><span class="k">)</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">$(</span>CXX<span class="k">)</span><span class="w"> </span><span class="k">$(</span>CXXFLAGS<span class="k">)</span><span class="w"> </span>-I.<span class="w"> </span>-o<span class="w"> </span><span class="k">$(</span>PROG<span class="k">)</span>_test<span class="w"> </span>$^<span class="w"> </span><span class="k">$(</span>LDFLAGS<span class="k">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./<span class="k">$(</span>PROG<span class="k">)</span>_test</span></code></pre></div>
+<p>That compiles everything except <code>main.cpp</code>, plus the test files in <code>tests/</code>,
+and runs the result, under the sanitizers. Every test run is also a memory and
+undefined-behavior check, the C++ equivalent of Zig's leak-checking test
+allocator.</p>
+<div class="practice">
+<p class="practice-rule">Run tests under the sanitizers.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="n">g</span><span class="o">++</span><span class="w"> </span><span class="o">-</span><span class="n">O2</span><span class="w"> </span><span class="o">-</span><span class="n">o</span><span class="w"> </span><span class="n">tests</span><span class="w"> </span><span class="n">tests</span><span class="p">.</span><span class="n">cpp</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">.</span><span class="o">/</span><span class="n">tests</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="n">g</span><span class="o">++</span><span class="w"> </span><span class="o">-</span><span class="n">std</span><span class="o">=</span><span class="n">c</span><span class="o">++</span><span class="mi">23</span><span class="w"> </span><span class="o">-</span><span class="n">g</span><span class="w"> </span><span class="o">-</span><span class="n">fsanitize</span><span class="o">=</span><span class="n">address</span><span class="p">,</span><span class="n">undefined</span><span class="w"> </span><span class="o">-</span><span class="n">o</span><span class="w"> </span><span class="n">tests</span><span class="w"> </span><span class="n">tests</span><span class="p">.</span><span class="n">cpp</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">.</span><span class="o">/</span><span class="n">tests</span></span></code></pre></div></div>
+<p>A test that passes while reading freed memory is passing by accident. Under
+AddressSanitizer and UBSan, the same test fails with a report pointing at the
+bug. Tests are where sanitizer builds pay for themselves.</p>
+</div>
+<h2 data-number="4.5" id="what-to-test"><span class="header-section-number">4.5</span> What to test</h2>
+<p>Everything from the Zig book's testing chapter applies, because it's about
+tests, not languages:</p>
+<ul>
+<li><strong>Test one behavior per test function</strong>, named as a sentence:
+  <code>test_parse_rejects_trailing_comma</code>.</li>
+<li><strong>Test the edges</strong>: zero, one, empty, the maximum value, one past the end.</li>
+<li><strong>Test failure paths</strong> as carefully as success. Once you have
+  <code>std::expected</code> (chapter 17) and exceptions (chapter 18), you'll check that
+  bad input produces the right error.</li>
+<li><strong>Write the test first</strong>, watch it fail, then make it pass.</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Test edges, not just the comfortable middle.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="n">check</span><span class="o">::</span><span class="n">equal</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="n">digit_sum</span><span class="p">(</span><span class="mi">123</span><span class="p">));</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="n">check</span><span class="o">::</span><span class="n">equal</span><span class="p">(</span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="n">digit_sum</span><span class="p">(</span><span class="mi">12345</span><span class="p">));</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="n">check</span><span class="o">::</span><span class="n">equal</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">digit_sum</span><span class="p">(</span><span class="mi">0</span><span class="p">));</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="n">check</span><span class="o">::</span><span class="n">equal</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">digit_sum</span><span class="p">(</span><span class="mi">1</span><span class="p">));</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="n">check</span><span class="o">::</span><span class="n">equal</span><span class="p">(</span><span class="mi">81</span><span class="p">,</span><span class="w"> </span><span class="n">digit_sum</span><span class="p">(</span><span class="mi">999'999'999</span><span class="p">));</span><span class="w">   </span><span class="c1">// nine nines</span></span></code></pre></div></div>
+<p>Bugs live at boundaries. A test at zero and one at the largest input find more
+than any number of tests in the middle. (The <code>'</code> in <code>999'999'999</code> is C++'s digit
+separator.)</p>
+</div>
+<div class="std">
+<p>C++ projects use a test framework: GoogleTest and Catch2 are the most common,
+with doctest and Boost.Test also widespread. Tests run under sanitizers in CI,
+and often also in a release-mode build. <code>static_assert</code> documents and enforces
+type and size assumptions, and <code>assert</code> guards invariants. Core Guidelines
+P.5 and P.6: "Prefer compile-time checking to run-time checking" and "What
+cannot be checked at compile time should be checkable at run time."</p>
+</div>
+<h2 data-number="4.6" id="summary"><span class="header-section-number">4.6</span> Summary</h2>
+<ul>
+<li><code>static_assert(cond, "msg")</code> fails the build; use it for type and size
+  assumptions and for testing <code>constexpr</code> code.</li>
+<li><code>assert(cond)</code> aborts at runtime with the expression and location, and
+  disappears under <code>NDEBUG</code>: for invariants only, never with side effects.</li>
+<li>Test frameworks collect checks and report every failure; this book's
+  <code>check.hpp</code> uses templates and <code>std::source_location</code> to do it in 40 lines.</li>
+<li>Build tests as separate programs, run them under the sanitizers, and return a
+  non-zero status on failure.</li>
+<li>One behavior per test, edges first, failure paths included, test first.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Write a <code>static_assert</code> that fails, and one about <code>sizeof(long)</code> that passes on your machine.</li>
+<li>Make an <code>assert</code> fail, then build with <code>-DNDEBUG</code> and run again.</li>
+<li>Put a side effect inside an <code>assert</code> and see it vanish under <code>NDEBUG</code>.</li>
+<li>Use <code>check.hpp</code> to test <code>digit_sum</code>, make one check fail, and check the exit status.</li>
+<li>Print <code>std::source_location::current().line()</code> in two places.</li>
+<li>Add the <code>test</code> target to your project Makefile.</li>
+</ul>
+<h3>Exercises</h3>
+<p>All test-first with <code>check.hpp</code>.</p>
+<ol>
+<li><code>bool is_leap_year(int year)</code>. Test 1900, 2000, 2023 and 2024, and say in a comment why each is there.</li>
+<li><code>int count_vowels(std::string_view s)</code>. Test the empty string, no vowels, and upper case.</li>
+<li><code>int clamp_int(int x, int lo, int hi)</code>. Test below, inside, above and both edges. Then compare with <code>std::clamp</code>.</li>
+<li>Add <code>check::not_equal</code> and <code>check::near(expected, actual, tolerance)</code> for floating point, with tests of the harness itself (a check that's supposed to fail must increment <code>failures</code>).</li>
+<li>Use <code>static_assert</code> to test a <code>constexpr</code> function <code>factorial(int)</code> for 0, 1 and 10.</li>
+</ol>
+<h3 class="project">Project: minitest, a better harness</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> the test-first habit every later project assumes; also a first look at what GoogleTest and Catch2 do inside.</li>
+<li><strong>Teaches:</strong> <code>std::source_location</code>, function templates (by example), registering functions, <code>static_assert</code>, exit statuses for scripts.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>minitest.hpp</code> with <code>equal</code>, <code>not_equal</code>, <code>is_true</code>, <code>near</code> and <code>report</code>.</li>
+<li>Named test cases: <code>minitest::add("digit sum of zero", test_fn);</code> and <code>minitest::run_all()</code>, which prints each test's name and PASS or FAIL, and returns the number of failures.</li>
+<li><code>--filter TEXT</code> runs only tests whose name contains TEXT.</li>
+<li>Used to test a small numeric library (<code>gcd</code>, <code>lcm</code>, <code>is_prime</code>, <code>digit_count</code>).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>minitest/</code> as in chapter 2, copy this chapter's <code>check.hpp</code> as <code>minitest.hpp</code>, and write a README with the spec and estimate. <br/><span class="verify">Check: the digit-sum example passes.</span></li>
+<li>Add a <code>struct TestCase { std::string_view name; void (*fn)(); };</code> and a registry (<code>inline std::vector&lt;TestCase&gt; tests;</code>), with <code>add</code> and <code>run_all</code>. Count failures per test by comparing <code>failures</code> before and after each call. <br/><span class="verify">Check: three registered tests print three PASS lines.</span></li>
+<li>Add <code>near</code> for floating point with a tolerance, and <code>not_equal</code>. <br/><span class="verify">Check: a test that <code>near(0.3, 0.1 + 0.2, 1e-9)</code> passes and <code>equal(0.3, 0.1 + 0.2)</code> fails.</span></li>
+<li>Add <code>--filter</code>, reading <code>argc</code>/<code>argv</code> in a <code>main</code> provided by the header behind a <code>#define MINITEST_MAIN</code> (the one place a macro is the simplest tool; say so in a comment). <br/><span class="verify">Check: <code>./tests --filter prime</code> runs only the prime tests.</span></li>
+<li>Write the number library test-first: for each function, the test, a failing run, then the code. <br/><span class="verify">Check: every function had a failing test before it existed.</span></li>
+<li>Add a <code>test</code> target to the Makefile and run it under the sanitizers. <br/><span class="verify">Check: <code>make test</code> exits 0, and exits 1 after you break a function.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Time each test with <code>std::chrono::steady_clock</code> and print the slowest.</li>
+<li>Catch exceptions thrown by a test and report them as failures (after chapter 18).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the numeric library is fully tested with your harness, <code>--filter</code> works, failures print file and line, and the README compares your harness with what GoogleTest provides (read its primer).</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="03-variables.html" rel="prev" title="3. Variables, Types and Initialization">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="05-numbers.html" rel="next" title="5. Numbers and Conversions">Next</a></span></div>
+</body></html>

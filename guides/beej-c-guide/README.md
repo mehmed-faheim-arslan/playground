@@ -1,9 +1,9 @@
 # Beej's Guide to C — local copy with Exercises & Projects
 
-Part of the learning bundles in `~/​_dev/playground/guides/` — hub:
+Part of the learning bundles in `~/_dev/playground/guides/` — hub:
 [`../index.html`](../index.html). Sibling: [the Zig bundle](../zig-guide/).
-Master document: [`../Programming & Systems Roadmap v2.md`](../Programming%20%26%20Systems%20Roadmap%20v2.md)
-(same folder as the guides).
+Master document: [`../../Programming & Systems Roadmap v2.md`](../../Programming%20%26%20Systems%20Roadmap%20v2.md)
+(at the repository root).
 
 Offline copy of [Beej's Guide to C Programming](https://beej.us/guide/bgc/)
 (HTML split edition, downloaded 2026-11-27 as `bgc.zip`) with a locally written
@@ -17,7 +17,7 @@ K.N. King's chapter-end exercise sets and cross-referenced with
 - `bgc/exercises-index.html` — one-page map: every chapter, its drills/exercises/project, time estimate, roadmap link.
 - `bgc.zip` — pristine upstream download (re-extract to reset).
 - `exercises_data_a.py` / `_b.py` / `_c.py` — all exercise/project content (chapters 2–12, 13–24, 25–41).
-- `inject_exercises.py` — inserts the sections into `bgc/*.html` (idempotent; skips already-injected files).
+- `inject_exercises.py`: inserts or replaces the sections (and their stylesheet) in `bgc/*.html`; re-running with unchanged data produces identical files.
 - `exercises_index.py` — regenerates `bgc/exercises-index.html` from the data files.
 
 ## Editing / regenerating
@@ -47,3 +47,7 @@ bitset (ch. 24) feeds Huffman (roadmap #7); BMP tool (ch. 37) closes the loop wi
 
 Guide content © Brian "Beej" Hall, used per the terms on his site; exercise
 content is locally written for personal study.
+
+## Styling
+
+Every page uses the shared stylesheet `../assets/guide.css` (Literata for text, Inter for headings, JetBrains Mono for code; fonts bundled in `../assets/fonts/` under the SIL Open Font License). The upstream pages get it linked by `python3 ../apply_theme.py`; re-run that after re-extracting or replacing the upstream HTML.

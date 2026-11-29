@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>17. Traits | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="16-modules-crates.html" rel="prev" title="16. Modules, Crates and Workspaces">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="18-generics-trait-objects.html" rel="next" title="18. Generics and Trait Objects">Next</a></span></div><hr/>
+<h1 data-number="17" id="traits"><span class="header-section-number">17</span> Traits</h1>
+<h2 data-number="17.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">17.1</span> What to expect from this chapter</h2>
+<p>A <strong>trait</strong> names a set of methods a type can implement: a capability like
+"can be printed", "can be compared", "has an area", "can be added". Traits are
+how Rust does everything that C++ spreads across abstract base classes,
+templates' requirements (concepts), operator overloading and type traits, and
+what Zig does with <code>anytype</code> and hand-built interfaces. Generic functions require
+traits of their type parameters (chapter 18), and a trait can also be used as a
+runtime interface (trait objects, chapter 18).</p>
+<p>This chapter covers defining and implementing traits, default methods, trait
+bounds, the standard traits you'll implement most (<code>Display</code>, <code>From</code>, <code>Default</code>,
+the operator traits), and the coherence rule that decides which implementations
+you're allowed to write.</p>
+<h2 data-number="17.2" id="defining-and-implementing-a-trait"><span class="header-section-number">17.2</span> Defining and implementing a trait</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fmt</span><span class="p">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">ops</span><span class="p">::</span><span class="n">Add</span><span class="p">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">trait</span><span class="w"> </span><span class="n">Shape</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">area</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">f64</span><span class="p">;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">name</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"shape"</span><span class="p">)</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">describe</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">"{} with area {:.2}"</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">name</span><span class="p">(),</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">area</span><span class="p">())</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Circle</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">r</span><span class="p">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Square</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">side</span><span class="p">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">Shape</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Circle</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">area</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="kt">f64</span><span class="p">::</span><span class="n">consts</span><span class="p">::</span><span class="n">PI</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">r</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">r</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">name</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s">"circle"</span><span class="p">.</span><span class="n">into</span><span class="p">()</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">Shape</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Square</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">area</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">side</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">side</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">print_area</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">impl</span><span class="w"> </span><span class="n">Shape</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">describe</span><span class="p">());</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">total_area</span><span class="o">&lt;</span><span class="n">T</span><span class="p">:</span><span class="w"> </span><span class="nc">Shape</span><span class="o">&gt;</span><span class="p">(</span><span class="n">shapes</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="n">T</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">shapes</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">s</span><span class="o">|</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">area</span><span class="p">()).</span><span class="n">sum</span><span class="p">()</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="cp">#[derive(Debug, Clone, Copy, PartialEq, Default)]</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">Add</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Vec2</span><span class="p">;</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">o</span><span class="p">:</span><span class="w"> </span><span class="nc">Vec2</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="nc">self</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="nc">self</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">fmt</span><span class="p">::</span><span class="n">Display</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">fmt</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">fmt</span><span class="p">::</span><span class="n">Formatter</span><span class="o">&lt;'</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">fmt</span><span class="p">::</span><span class="nb">Result</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">write!</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="s">"({}, {})"</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">y</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="nb">From</span><span class="o">&lt;</span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="kt">f64</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">from</span><span class="p">((</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">):</span><span class="w"> </span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="kt">f64</span><span class="p">))</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Self</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="k">trait</span><span class="w"> </span><span class="n">Summary</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">summarize</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">Summary</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">summarize</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">"{} numbers"</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">len</span><span class="p">())</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">print_area</span><span class="p">(</span><span class="o">&amp;</span><span class="n">Circle</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">r</span><span class="p">:</span><span class="w"> </span><span class="mf">1.0</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">print_area</span><span class="p">(</span><span class="o">&amp;</span><span class="n">Square</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">side</span><span class="p">:</span><span class="w"> </span><span class="mf">2.0</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:.2}"</span><span class="p">,</span><span class="w"> </span><span class="n">total_area</span><span class="p">(</span><span class="o">&amp;</span><span class="p">[</span><span class="n">Square</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">side</span><span class="p">:</span><span class="w"> </span><span class="mf">1.0</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">Square</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">side</span><span class="p">:</span><span class="w"> </span><span class="mf">2.0</span><span class="w"> </span><span class="p">}]));</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="mf">2.0</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Vec2</span><span class="p">::</span><span class="n">from</span><span class="p">((</span><span class="mf">3.0</span><span class="p">,</span><span class="w"> </span><span class="mf">4.0</span><span class="p">));</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">w</span><span class="p">:</span><span class="w"> </span><span class="nc">Vec2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="mf">0.5</span><span class="p">).</span><span class="n">into</span><span class="p">();</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{v} {w} {:?} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">Vec2</span><span class="p">::</span><span class="n">default</span><span class="p">(),</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">to_string</span><span class="p">().</span><span class="n">len</span><span class="p">());</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">].</span><span class="n">summarize</span><span class="p">());</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>circle with area 3.14</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>shape with area 4.00</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>5.00</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>(4, 6) (0.5, 0.5) Vec2 { x: 0.0, y: 0.0 } 6</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>3 numbers</span></code></pre></div>
+<ul>
+<li><strong><code>trait Shape { ... }</code></strong> declares the methods. <code>fn area(&amp;self) -&gt; f64;</code> has no
+  body: every implementing type must provide it. <code>name</code> and <code>describe</code> have
+  <strong>default</strong> bodies that types may override; <code>describe</code> calls the required
+  <code>area</code>, so a type implementing only <code>area</code> gets <code>describe</code> for free.</li>
+<li><strong><code>impl Shape for Circle { ... }</code></strong> implements the trait for a type. Forgetting
+  a required method is an error: <code>error[E0046]: not all trait items implemented,
+  missing: area</code>.</li>
+<li>Implementations are separate from the type's definition: you can implement your
+  trait for types you didn't write (<code>impl Summary for Vec&lt;i32&gt;</code>), which C++ and
+  Java can't do without wrappers.</li>
+</ul>
+<h2 data-number="17.3" id="trait-bounds"><span class="header-section-number">17.3</span> Trait bounds</h2>
+<p>A function can accept any type that implements a trait:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">print_area</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">impl</span><span class="w"> </span><span class="n">Shape</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">                  </span><span class="c1">// any type implementing Shape</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">total_area</span><span class="o">&lt;</span><span class="n">T</span><span class="p">:</span><span class="w"> </span><span class="nc">Shape</span><span class="o">&gt;</span><span class="p">(</span><span class="n">shapes</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="n">T</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// the same, with a named type parameter</span></span></code></pre></div>
+<p><code>impl Shape</code> in argument position and <code>&lt;T: Shape&gt;</code> are two spellings of the same
+thing: a <strong>generic</strong> function, compiled separately for each concrete type
+(monomorphization, chapter 18), with the method calls resolved statically and
+usually inlined. Passing a type that doesn't implement the trait is an error at
+the call:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>error[E0277]: the trait bound `{integer}: Shape` is not satisfied</span></code></pre></div>
+<p>This is C++20's concepts, with one important difference: in Rust, the bound is the
+<strong>only</strong> thing the function body may use. A generic function can call <code>area</code> on a
+<code>T: Shape</code> and nothing else, so errors are always reported at the call site or in
+the signature, never deep inside an instantiation.</p>
+<h2 data-number="17.4" id="the-standard-traits"><span class="header-section-number">17.4</span> The standard traits</h2>
+<p>You'll implement or derive these constantly:</p>
+<table>
+<thead>
+<tr>
+<th>Trait</th>
+<th>Gives</th>
+<th>Usually</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Debug</code></td>
+<td><code>{:?}</code></td>
+<td>derived</td>
+</tr>
+<tr>
+<td><code>Display</code></td>
+<td><code>{}</code>, <code>.to_string()</code></td>
+<td>written</td>
+</tr>
+<tr>
+<td><code>Clone</code>, <code>Copy</code></td>
+<td><code>.clone()</code>, implicit copies</td>
+<td>derived</td>
+</tr>
+<tr>
+<td><code>PartialEq</code>, <code>Eq</code>, <code>PartialOrd</code>, <code>Ord</code>, <code>Hash</code></td>
+<td>comparisons, sorting, map keys</td>
+<td>derived</td>
+</tr>
+<tr>
+<td><code>Default</code></td>
+<td><code>T::default()</code></td>
+<td>derived or written</td>
+</tr>
+<tr>
+<td><code>From&lt;T&gt;</code> (and <code>Into</code>, automatically)</td>
+<td>conversions; <code>?</code>'s error conversion</td>
+<td>written</td>
+</tr>
+<tr>
+<td><code>TryFrom&lt;T&gt;</code></td>
+<td>fallible conversions</td>
+<td>written</td>
+</tr>
+<tr>
+<td><code>FromStr</code></td>
+<td><code>"...".parse::&lt;T&gt;()</code></td>
+<td>written</td>
+</tr>
+<tr>
+<td><code>Add</code>, <code>Sub</code>, <code>Mul</code>, <code>Neg</code>, <code>Index</code>, ...</td>
+<td>operators</td>
+<td>written</td>
+</tr>
+<tr>
+<td><code>Iterator</code></td>
+<td><code>for</code> loops and adapters (chapter 21)</td>
+<td>written</td>
+</tr>
+<tr>
+<td><code>Drop</code></td>
+<td>cleanup (chapter 23)</td>
+<td>written</td>
+</tr>
+<tr>
+<td><code>AsRef&lt;T&gt;</code>, <code>Borrow&lt;T&gt;</code></td>
+<td>cheap reference conversions</td>
+<td>written</td>
+</tr>
+</tbody>
+</table>
+<h3 data-number="17.4.1" id="conversions-from-and-into"><span class="header-section-number">17.4.1</span> Conversions: <code>From</code> and <code>Into</code></h3>
+<div class="sourceCode" id="cb5"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="nb">From</span><span class="o">&lt;</span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="kt">f64</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">from</span><span class="p">((</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">):</span><span class="w"> </span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="kt">f64</span><span class="p">))</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Self</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Vec2</span><span class="p">::</span><span class="n">from</span><span class="p">((</span><span class="mf">3.0</span><span class="p">,</span><span class="w"> </span><span class="mf">4.0</span><span class="p">));</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="nc">Vec2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="mf">0.5</span><span class="p">).</span><span class="n">into</span><span class="p">();</span><span class="w">   </span><span class="c1">// Into comes free with From</span></span></code></pre></div>
+<p>Implement <code>From</code>, never <code>Into</code> directly: the standard library provides <code>Into</code>
+automatically for every <code>From</code>. <code>From</code> is also how <code>?</code> converts error types
+(chapter 14).</p>
+<h3 data-number="17.4.2" id="operators"><span class="header-section-number">17.4.2</span> Operators</h3>
+<p>Operators are traits in <code>std::ops</code>:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">Add</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">type</span><span class="w"> </span><span class="nc">Output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Vec2</span><span class="p">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">o</span><span class="p">:</span><span class="w"> </span><span class="nc">Vec2</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="nc">self</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="nc">self</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>type Output = Vec2;</code> is an <strong>associated type</strong>: part of the trait that each
+implementation chooses (adding two <code>Vec2</code>s gives a <code>Vec2</code>; adding a <code>Duration</code> to
+an <code>Instant</code> gives an <code>Instant</code>). The same pattern covers <code>Sub</code>, <code>Mul</code>, <code>Div</code>,
+<code>Neg</code>, <code>AddAssign</code> (<code>+=</code>), <code>Index</code> (<code>v[i]</code>) and more. As in C++, overload only where
+the meaning is the conventional one.</p>
+<div class="practice">
+<p class="practice-rule">Implement the standard traits instead of inventing method names.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">plus</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">o</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">Vec2</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">from_tuple</span><span class="p">(</span><span class="n">t</span><span class="p">:</span><span class="w"> </span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="kt">f64</span><span class="p">))</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">to_str</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">Add</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="nb">From</span><span class="o">&lt;</span><span class="p">(</span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="kt">f64</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">fmt</span><span class="p">::</span><span class="n">Display</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Vec2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// gives .to_string() for free</span></span></code></pre></div></div>
+<p>Standard traits plug a type into the rest of the language and library: operators,
+<code>.into()</code>, <code>?</code>, <code>format!</code>, <code>parse</code>, sorting, hashing. Rust API Guidelines
+C-COMMON-TRAITS and C-CONV-TRAITS.</p>
+</div>
+<h2 data-number="17.5" id="the-orphan-rule"><span class="header-section-number">17.5</span> The orphan rule</h2>
+<p>You can implement a trait for a type only if <strong>the trait or the type is defined
+in your crate</strong>:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fmt</span><span class="p">;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">fmt</span><span class="p">::</span><span class="n">Display</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">fmt</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">fmt</span><span class="p">::</span><span class="n">Formatter</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">fmt</span><span class="p">::</span><span class="nb">Result</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">write!</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="s">"v"</span><span class="p">)</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>error[E0117]: only traits defined in the current crate can be implemented for types defined outside of the crate</span></code></pre></div>
+<p>Both <code>Display</code> and <code>Vec</code> are the standard library's, so this impl belongs to
+neither crate. The rule (called <strong>coherence</strong>) guarantees that two crates can't
+both implement the same trait for the same type, which would be ambiguous. The
+workaround is a newtype (chapter 11): <code>struct Numbers(Vec&lt;i32&gt;);</code> is your type, so
+you can implement <code>Display</code> for it.</p>
+<h2 data-number="17.6" id="associated-items"><span class="header-section-number">17.6</span> Associated items</h2>
+<p>Besides methods, traits can declare associated types (like <code>Output</code> above, or
+<code>Iterator::Item</code>) and associated constants (<code>const ZERO: Self;</code>), each chosen by
+the implementation. And a trait can require another: <code>trait Shape: fmt::Debug {
+... }</code> means every <code>Shape</code> must also be <code>Debug</code> (a <strong>supertrait</strong>).</p>
+<div class="std">
+<p>Idiomatic Rust types derive or implement the standard traits that make sense
+(<code>Debug</code> always; <code>Clone</code>, <code>PartialEq</code>, <code>Eq</code>, <code>Hash</code>, <code>Default</code> where meaningful;
+<code>Display</code> for user-facing types; <code>From</code> conversions), use <code>impl Trait</code> or generic
+bounds for functions that need capabilities, keep traits small and focused, and use
+newtypes to implement foreign traits on foreign types. Rust API Guidelines,
+"Interoperability" section.</p>
+</div>
+<h2 data-number="17.7" id="summary"><span class="header-section-number">17.7</span> Summary</h2>
+<ul>
+<li><code>trait T { fn required(&amp;self); fn provided(&amp;self) { ... } }</code> declares methods;
+  <code>impl T for Type { ... }</code> implements them (<code>E0046</code> if one is missing).</li>
+<li><code>fn f(x: &amp;impl T)</code> and <code>fn f&lt;X: T&gt;(x: &amp;X)</code> accept any implementing type, checked
+  at the call (<code>E0277</code>); bodies may use only what the bounds provide.</li>
+<li>Derive <code>Debug</code>, <code>Clone</code>, <code>PartialEq</code>, ...; write <code>Display</code>, <code>From</code>, <code>FromStr</code>,
+  operator traits; <code>Into</code> comes free with <code>From</code>.</li>
+<li>Associated types (<code>type Output</code>) and constants belong to the implementation.</li>
+<li>Orphan rule (<code>E0117</code>): implement a trait only if the trait or the type is yours;
+  use a newtype otherwise.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Implement a trait but leave out a required method.</li>
+<li>Override a default method in one type and not in another.</li>
+<li>Pass a type that doesn't implement a trait to an <code>impl Trait</code> function.</li>
+<li>Implement <code>Display</code> for <code>Vec&lt;i32&gt;</code>, read the error, then wrap it in a newtype.</li>
+<li>Implement <code>From&lt;&amp;str&gt;</code> for a struct and use <code>.into()</code>.</li>
+<li>Implement <code>AddAssign</code> and use <code>+=</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li>A <code>Describe</code> trait with <code>fn describe(&amp;self) -&gt; String</code>, implemented for <code>i32</code>, <code>String</code> and a struct of yours.</li>
+<li><code>Money</code> (cents) with <code>Add</code>, <code>Sub</code>, <code>Mul&lt;i64&gt;</code>, <code>Display</code> (<code>12.34</code>), <code>FromStr</code> and <code>Default</code>.</li>
+<li>A <code>Shape</code> trait with <code>area</code> and <code>perimeter</code>, implemented by three shapes, and <code>fn largest&lt;T: Shape&gt;(shapes: &amp;[T]) -&gt; Option&lt;&amp;T&gt;</code>.</li>
+<li><code>TryFrom&lt;u8&gt;</code> for an opcode enum, rejecting unknown bytes.</li>
+<li>A <code>Temperature</code> newtype with <code>From&lt;Celsius&gt;</code> and <code>From&lt;Fahrenheit&gt;</code> newtypes.</li>
+</ol>
+<h3 class="project">Project: vecmath, vectors and matrices with traits</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the vector and matrix types for the ray tracer (#14b) and simulations; compare with the C++ book's <code>matrix</code>/<code>mat</code>.</li>
+<li><strong>Teaches:</strong> operator traits with associated <code>Output</code>, <code>Display</code>, <code>From</code>, <code>Default</code>, <code>Index</code>/<code>IndexMut</code>, derives, tests of algebraic identities.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>Vec3 { x, y, z: f64 }</code> with <code>Add</code>, <code>Sub</code>, <code>Neg</code>, <code>Mul&lt;f64&gt;</code>, <code>Mul&lt;Vec3&gt; for f64</code> (scalar on the left), <code>AddAssign</code>, <code>dot</code>, <code>cross</code>, <code>length</code>, <code>normalized</code>, <code>Display</code>, <code>From&lt;[f64; 3]&gt;</code>, <code>Default</code>.</li>
+<li><code>Mat3 { m: [[f64; 3]; 3] }</code> with <code>Mul&lt;Vec3&gt;</code>, <code>Mul&lt;Mat3&gt;</code>, <code>Index&lt;(usize, usize)&gt;</code>, <code>IndexMut</code>, <code>identity()</code>, <code>transpose()</code>, <code>Display</code>.</li>
+<li>Tests of identities: <code>a.cross(b)</code> is perpendicular to both, <code>(A * B)ᵀ = Bᵀ * Aᵀ</code>, <code>I * v = v</code>, with a tolerance.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new --lib vecmath</code>. <br/><span class="verify">Check: tests run.</span></li>
+<li>Write <code>Vec3</code> with the operators, one test each. <br/><span class="verify">Check: <code>Vec3::new(1.,2.,3.) + Vec3::new(4.,5.,6.) == Vec3::new(5.,7.,9.)</code>.</span></li>
+<li>Add <code>Mul&lt;Vec3&gt; for f64</code> (a foreign type on the left: allowed because <code>Vec3</code> is yours). <br/><span class="verify">Check: <code>2.0 * v == v * 2.0</code>.</span></li>
+<li>Add <code>dot</code>, <code>cross</code>, <code>length</code>, <code>normalized</code> and an <code>approx_eq</code> helper for tests. <br/><span class="verify">Check: <code>x̂ × ŷ = ẑ</code>; <code>cross</code> is perpendicular to its inputs for random vectors.</span></li>
+<li>Write <code>Mat3</code> with <code>Index</code>/<code>IndexMut</code> and the products. <br/><span class="verify">Check: identity tests and the transpose identity for random matrices.</span></li>
+<li>Add <code>Display</code> for both and a rotation-matrix constructor. <br/><span class="verify">Check: rotating <code>x̂</code> by 90° about <code>z</code> gives <code>ŷ</code> (approximately).</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Make <code>Vec3</code> generic over the element type (<code>Vec3&lt;T&gt;</code> with bounds), chapter 18.</li>
+<li>Start <em>Ray Tracing in One Weekend</em> with these types.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every operator and identity is tested, arithmetic reads like the formulas, and no method duplicates what a standard trait provides.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="16-modules-crates.html" rel="prev" title="16. Modules, Crates and Workspaces">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="18-generics-trait-objects.html" rel="next" title="18. Generics and Trait Objects">Next</a></span></div>
+</body></html>

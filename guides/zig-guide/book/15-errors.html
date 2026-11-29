@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>15. Errors | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="14-optionals.html" rel="prev" title="14. Optionals">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="16-error-handling.html" rel="next" title="16. Error Handling in Practice">Next</a></span></div><hr/>
+<h1 data-number="15" id="errors"><span class="header-section-number">15</span> Errors</h1>
+<h2 data-number="15.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">15.1</span> What to expect from this chapter</h2>
+<p>C reports failure through return codes and <code>errno</code>, and both share a fatal
+weakness: ignoring them is the default. Forget to check <code>fopen</code>'s return value
+and the program carries on with a NULL <code>FILE *</code> until it crashes somewhere
+else. C++ and Java went the other way with exceptions, which can't be
+ignored but jump invisibly out of any function call, so you can't tell from
+reading a function where it might stop.</p>
+<p>Zig's errors are values, like C's return codes, but the type system tracks
+them like exceptions. A function that can fail says so in its return type,
+the compiler won't let a caller ignore it, and the one keyword that passes an
+error up, <code>try</code>, is written at every place it can happen. You've used <code>try</code>
+since chapter 2. This chapter explains what it does, along with error sets,
+<code>catch</code>, and the error return traces you've been reading in panics and test
+failures.</p>
+<h2 data-number="15.2" id="errors-are-values"><span class="header-section-number">15.2</span> Errors are values</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">digitValue</span><span class="p">(</span><span class="n">c</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="k">error</span><span class="p">{</span><span class="n">NotADigit</span><span class="p">}</span><span class="o">!</span><span class="kt">u8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="s">'0'</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="s">'9'</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">NotADigit</span><span class="p">;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="s">'0'</span><span class="p">;</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">digitValue</span><span class="p">(</span><span class="s">'7'</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">digitValue</span><span class="p">(</span><span class="s">'x'</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>7 0</span></code></pre></div>
+<p>Three new pieces.</p>
+<ul>
+<li><strong><code>error.NotADigit</code></strong> is an error value. Errors are names: there's no
+  number to choose, no header to declare them in. Writing <code>error.Something</code>
+  anywhere creates it.</li>
+<li><strong><code>error{NotADigit}</code></strong> is an <strong>error set</strong>, a type whose values are the
+  errors listed. It's like an enum of failure reasons.</li>
+<li><strong><code>error{NotADigit}!u8</code></strong> is an <strong>error union</strong>: a value that's either one
+  of the errors in the set or a <code>u8</code>. The <code>!</code> joins the two. <code>return c - '0'</code>
+  returns the <code>u8</code> case, and <code>return error.NotADigit</code> returns the error case.</li>
+</ul>
+<p><code>catch 0</code> is the simplest way to deal with an error union: "if this is an
+error, use 0 instead". You'll meet better ways below.</p>
+<h3 data-number="15.2.1" id="you-can-t-ignore-an-error"><span class="header-section-number">15.2.1</span> You can't ignore an error</h3>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">mightFail</span><span class="p">()</span><span class="w"> </span><span class="o">!</span><span class="kt">u8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">mightFail</span><span class="p">();</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>error: error union of type '...!u8' is ignored</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>note: consider using 'try', 'catch', or 'if'</span></code></pre></div>
+<p>Not even <code>_ = mightFail();</code> works for an error union (<code>error union is
+discarded</code>), unlike ordinary values. To deliberately ignore an error you must
+write <code>mightFail() catch {}</code>, which is visible and easy to grep for. Ignoring a
+failure in Zig is always a decision someone made on purpose.</p>
+<h2 data-number="15.3" id="error-sets"><span class="header-section-number">15.3</span> Error sets</h2>
+<p>Error sets can be named like any type:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">ParseError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">error</span><span class="p">{</span><span class="w"> </span><span class="n">Empty</span><span class="p">,</span><span class="w"> </span><span class="n">BadDigit</span><span class="p">,</span><span class="w"> </span><span class="n">TooBig</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">text</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="n">ParseError</span><span class="o">!</span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<p>An error value belongs to every set that lists it: <code>error.Empty</code> is a valid
+<code>ParseError</code>, and also a valid <code>error{Empty, Io}</code>. A function can return any
+error from its declared set, and returning one that isn't in it is a compile
+error:</p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>error: expected type 'error{A}!u8', found 'error{B}'</span></code></pre></div>
+<p>Two sets combine with <code>||</code>:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">ConfigError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ParseError</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="k">error</span><span class="p">{</span><span class="w"> </span><span class="n">FileMissing</span><span class="p">,</span><span class="w"> </span><span class="n">PermissionDenied</span><span class="w"> </span><span class="p">};</span></span></code></pre></div>
+<h3 data-number="15.3.1" id="inferred-error-sets"><span class="header-section-number">15.3.1</span> Inferred error sets</h3>
+<p>Writing out every error a function can return gets tedious, especially when it
+calls other functions that can fail. Leave the set out, and the compiler works
+it out:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">loadConfig</span><span class="p">(</span><span class="n">path</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="n">Config</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<p><code>!Config</code> means "a <code>Config</code>, or any error this function can actually return",
+and the compiler collects them from every <code>return error.X</code> and every <code>try</code> in
+the body. That's what <code>pub fn main() !void</code> has been doing since chapter 2.</p>
+<p>The compiler still knows the exact set: a <code>switch</code> on the error must handle
+every member, and the compiler lists any you missed. What you lose is
+documentation, because a reader can't see the set in the signature.</p>
+<div class="practice">
+<p class="practice-rule">Name the error set in public APIs; let it be inferred inside.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">parseHeader</span><span class="p">(</span><span class="n">bytes</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="n">Header</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// callers must read the body</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">HeaderError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">error</span><span class="p">{</span><span class="w"> </span><span class="n">TooShort</span><span class="p">,</span><span class="w"> </span><span class="n">BadMagic</span><span class="p">,</span><span class="w"> </span><span class="n">UnsupportedVersion</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">parseHeader</span><span class="p">(</span><span class="n">bytes</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="n">HeaderError</span><span class="o">!</span><span class="n">Header</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>An explicit set is documentation the compiler checks: callers know what to
+handle, and adding a new error is a visible change to the API. Inferred sets
+are fine for private helpers and <code>main</code>, where the set is an implementation
+detail.</p>
+</div>
+<h3 data-number="15.3.2" id="anyerror"><span class="header-section-number">15.3.2</span> <code>anyerror</code></h3>
+<p><code>anyerror</code> is the set of every error in the whole program. You'll see it in
+function pointer types and in code that stores errors generically. Avoid it in
+your own signatures: a function returning <code>anyerror!T</code> tells callers nothing,
+and a <code>switch</code> on it can't be exhaustive.</p>
+<h2 data-number="15.4" id="try"><span class="header-section-number">15.4</span> <code>try</code></h2>
+<p><code>try x</code> means: if <code>x</code> is an error, return that error from the current function
+right now; otherwise, give me the value.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">text</span><span class="p">);</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// is shorthand for</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="o">|</span><span class="n">err</span><span class="o">|</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">err</span><span class="p">;</span></span></code></pre></div>
+<p>That's the whole definition. It has two consequences.</p>
+<p>The function using <code>try</code> must itself return an error union that can hold the
+error, so <code>try</code> spreads upward through the call stack until something handles
+the error, or <code>main</code> returns it. Using <code>try</code> in a function that returns plain
+<code>u8</code> is a compile error.</p>
+<p>And every place a function can stop early is marked. In a function with five
+<code>try</code>s, there are exactly five places (plus the <code>return</code>s) where it can exit.
+That's the property exceptions lack, and it's what makes code that handles
+cleanup (chapter 17) possible to reason about.</p>
+<h3 data-number="15.4.1" id="what-happens-when-main-returns-an-error"><span class="header-section-number">15.4.1</span> What happens when <code>main</code> returns an error</h3>
+<div class="sourceCode" id="cb13"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">Empty</span><span class="p">;</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="s">'0'</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="s">'9'</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">BadDigit</span><span class="p">;</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">mul</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">TooBig</span><span class="p">;</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">add</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="s">'0'</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">TooBig</span><span class="p">;</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">n</span><span class="p">;</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">parseSetting</span><span class="p">(</span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">s</span><span class="p">);</span></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">parseSetting</span><span class="p">(</span><span class="s">"99999999999"</span><span class="p">);</span></span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">n</span><span class="p">});</span></span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Run it:</p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>error: TooBig</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>/.../lib/std/math.zig:563:21: 0x11eddcb in mul (std.zig)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    if (ov[1] != 0) return error.Overflow;</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>                    ^</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>/home/you/parse.zig:8:44: 0x11edadf in parse (parse.zig)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>        n = std.math.mul(u32, n, 10) catch return error.TooBig;</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>                                           ^</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>/home/you/parse.zig:15:12: 0x11e9969 in parseSetting (parse.zig)</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    return try parse(s);</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>           ^</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>/home/you/parse.zig:19:15: 0x11e9bf6 in main (parse.zig)</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>    const n = try parseSetting("99999999999");</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>              ^</span></code></pre></div>
+<p>The program prints the error's name, then an <strong>error return trace</strong>, and exits
+with status 1. Read the trace from the top. It's not a stack trace of where
+the program was when it stopped, which would just be <code>main</code>. It's the path
+the <em>error</em> travelled: it started as <code>error.Overflow</code> inside <code>std.math.mul</code>,
+was turned into <code>error.TooBig</code> on line 8 of <code>parse</code>, and was passed up by the
+<code>try</code>s on lines 15 and 19. In a large program, that path is often the whole
+explanation of a bug.</p>
+<p>Debug builds always record the trace. Build the same program with
+<code>-O ReleaseSafe</code> and you get only the <code>error: TooBig</code> line, because recording
+traces has a small runtime cost that release builds skip by default. Do your
+debugging in Debug.</p>
+<div class="tip">
+<p>Error return traces are why <code>try</code> is better than <code>catch |err| return err</code>
+written out, even though they mean the same thing: both record the trace, but
+<code>try</code> is shorter and the reader can't mistake it for something more
+complicated.</p>
+</div>
+<h2 data-number="15.5" id="catch"><span class="header-section-number">15.5</span> <code>catch</code></h2>
+<p><code>catch</code> handles the error case. It comes in several forms:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">                     </span><span class="c1">// a default</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">                </span><span class="c1">// give up (in a void function)</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="o">|</span><span class="n">err</span><span class="o">|</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">err</span><span class="p">;</span><span class="w">      </span><span class="c1">// what try does</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">InvalidConfig</span><span class="p">;</span><span class="w">   </span><span class="c1">// replace with your own error</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="o">|</span><span class="n">err</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"bad number {s}: {t}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">text</span><span class="p">,</span><span class="w"> </span><span class="n">err</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">err</span><span class="p">;</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p>Like <code>orelse</code> for optionals (chapter 14), the right-hand side is either a
+value of the payload type or a <code>noreturn</code> expression, and <code>|err|</code> captures the
+error.</p>
+<p><code>{t}</code> formats an error by its name. (<code>@errorName(err)</code> gives the name as a
+string, for when you need it outside a format string.)</p>
+<h3 data-number="15.5.1" id="handling-each-error-differently"><span class="header-section-number">15.5.1</span> Handling each error differently</h3>
+<p><code>catch |err| switch (err)</code> handles errors one by one, and the switch must be
+exhaustive:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">ParseError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">error</span><span class="p">{</span><span class="w"> </span><span class="n">Empty</span><span class="p">,</span><span class="w"> </span><span class="n">BadDigit</span><span class="p">,</span><span class="w"> </span><span class="n">TooBig</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="n">ParseError</span><span class="o">!</span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">Empty</span><span class="p">;</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="s">'0'</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="s">'9'</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">BadDigit</span><span class="p">;</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">mul</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">TooBig</span><span class="p">;</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">add</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="s">'0'</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">TooBig</span><span class="p">;</span></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">n</span><span class="p">;</span></span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">inputs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">][]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">{</span><span class="w"> </span><span class="s">"42"</span><span class="p">,</span><span class="w"> </span><span class="s">""</span><span class="p">,</span><span class="w"> </span><span class="s">"4x2"</span><span class="p">,</span><span class="w"> </span><span class="s">"99999999999"</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">inputs</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">text</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-19"><a href="#cb15-19" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="o">|</span><span class="n">err</span><span class="o">|</span><span class="w"> </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-20"><a href="#cb15-20" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">error</span><span class="p">.</span><span class="n">Empty</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-21"><a href="#cb15-21" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"(empty)</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb15-22"><a href="#cb15-22" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">continue</span><span class="p">;</span></span>
+<span id="cb15-23"><a href="#cb15-23" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">},</span></span>
+<span id="cb15-24"><a href="#cb15-24" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">error</span><span class="p">.</span><span class="n">BadDigit</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-25"><a href="#cb15-25" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s}: not a number</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">text</span><span class="p">});</span></span>
+<span id="cb15-26"><a href="#cb15-26" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">continue</span><span class="p">;</span></span>
+<span id="cb15-27"><a href="#cb15-27" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">},</span></span>
+<span id="cb15-28"><a href="#cb15-28" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">error</span><span class="p">.</span><span class="n">TooBig</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">maxInt</span><span class="p">(</span><span class="kt">u32</span><span class="p">),</span><span class="w"> </span><span class="c1">// clamp</span></span>
+<span id="cb15-29"><a href="#cb15-29" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">};</span></span>
+<span id="cb15-30"><a href="#cb15-30" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s} -&gt; {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">text</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb15-31"><a href="#cb15-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb15-32"><a href="#cb15-32" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb23"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>42 -&gt; 42</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>(empty)</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>4x2: not a number</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>99999999999 -&gt; 4294967295</span></code></pre></div>
+<p>Each prong is either a value (the result for that error) or a block that
+leaves (<code>continue</code>, <code>return</code>). Leave out <code>error.TooBig</code> and the compiler says
+<code>switch must handle all possibilities</code>. When someone adds an error to
+<code>ParseError</code> later, every switch over it fails to compile until it handles
+the new case, the same benefit as exhaustive switches over enums (chapter 8).</p>
+<h3 data-number="15.5.2" id="if-with-an-error"><span class="header-section-number">15.5.2</span> <code>if</code> with an error</h3>
+<p><code>if</code> can take an error union too, with a capture for each case:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">parse</span><span class="p">(</span><span class="n">text</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">n</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"got {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">n</span><span class="p">});</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="o">|</span><span class="n">err</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"failed: {t}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">err</span><span class="p">});</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Use it when success and failure lead to two different blocks of code, and
+<code>catch</code> when failure has a value or an exit.</p>
+<h2 data-number="15.6" id="when-to-handle-when-to-pass-up"><span class="header-section-number">15.6</span> When to handle, when to pass up</h2>
+<p>Most functions should pass errors up with <code>try</code>. A function deep in a parser
+doesn't know whether a bad number should stop the program, be skipped, or be
+reported in a list of problems; the code that called the parser does. So
+errors usually travel up to one of a few places that decide:</p>
+<ul>
+<li><strong><code>main</code></strong>, which prints a message and chooses an exit status.</li>
+<li><strong>A loop over independent items</strong> (requests, files, lines), which reports a
+  failed item and carries on with the next.</li>
+<li><strong>A place with a real fallback</strong> (use a default config, retry a network
+  call).</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Handle an error where you can do something useful about it.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">readCount</span><span class="p">(</span><span class="n">text</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">parseInt</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">text</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"bad count</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">          </span><span class="c1">// the caller can't tell 0 from failure</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">};</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">readCount</span><span class="p">(</span><span class="n">text</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">parseInt</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">text</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">);</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="c1">// in main: const count = readCount(arg) catch |err| { report(arg, err); return err; };</span></span></code></pre></div></div>
+<p>A low-level function that prints and substitutes a default makes the decision
+for every caller, and hides the failure from code that might have handled it
+better. Return the error; decide at the top.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Never <code>catch unreachable</code> on something that can really fail.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb5"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">parseInt</span><span class="p">(</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">arg</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="k">unreachable</span><span class="p">;</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">parseInt</span><span class="p">(</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">arg</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="o">|</span><span class="n">err</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"invalid port '{s}': {t}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">arg</span><span class="p">,</span><span class="w"> </span><span class="n">err</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">err</span><span class="p">;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<p><code>catch unreachable</code> claims the error can't happen. On user input, it can, and
+the result is a panic in safe builds and undefined behavior in ReleaseFast.
+It's correct only when you've already proven success, for example after
+validating the string yourself, and it deserves a comment saying so.</p>
+</div>
+<h2 data-number="15.7" id="errors-and-optionals-together"><span class="header-section-number">15.7</span> Errors and optionals together</h2>
+<p>A function can return <code>!?T</code>: an error, or <code>null</code>, or a value. Unwrap the error
+first, then the optional:</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="k">try</span><span class="w"> </span><span class="n">reader</span><span class="p">.</span><span class="n">next</span><span class="p">())</span><span class="w"> </span><span class="o">|</span><span class="n">item</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// try handles read errors; the while capture handles the end (null)</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>You'll see this shape with readers in chapter 25.</p>
+<h2 data-number="15.8" id="errors-carry-no-data"><span class="header-section-number">15.8</span> Errors carry no data</h2>
+<p>A Zig error is just a name. It can't carry a message, a line number or the
+file it was reading. That's deliberate: errors stay as cheap as integers
+(which is what they are at runtime) and can't allocate. When the caller needs
+details, the convention is an extra out-parameter, a "diagnostics" struct the
+function fills in before returning the error:</p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">Diagnostics</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">line</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">column</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">text</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">diag</span><span class="o">:</span><span class="w"> </span><span class="o">?*</span><span class="n">Diagnostics</span><span class="p">)</span><span class="w"> </span><span class="n">ParseError</span><span class="o">!</span><span class="n">Ast</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">...</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">diag</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">d</span><span class="o">|</span><span class="w"> </span><span class="n">d</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">column</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">col</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">UnexpectedToken</span><span class="p">;</span></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>The standard library's JSON parser and the Zig compiler itself work this way.
+Chapter 16 builds one.</p>
+<div class="std">
+<p>Professional Zig code passes errors up with <code>try</code>, names error sets on public
+functions, handles errors in a few deliberate places, and maps them to
+messages and exit statuses in <code>main</code>. <code>catch {}</code> and <code>catch unreachable</code> stand
+out in review and need a comment. When a function's errors need context, it
+takes a diagnostics parameter rather than printing.</p>
+</div>
+<h2 data-number="15.9" id="summary"><span class="header-section-number">15.9</span> Summary</h2>
+<ul>
+<li><code>error.Name</code> is an error value; <code>error{A, B}</code> is an error set; <code>E!T</code> is an
+  error union, and <code>!T</code> infers the set.</li>
+<li>Error unions can't be ignored, not even with <code>_ =</code>; <code>catch {}</code> ignores
+  deliberately.</li>
+<li><code>try x</code> returns the error from the current function, or gives the value.</li>
+<li>An error returned from <code>main</code> prints its name and an error return trace (the
+  path the error took), and exits with status 1.</li>
+<li><code>catch default</code>, <code>catch |err| ...</code>, and <code>catch |err| switch (err) { ... }</code>
+  (exhaustive) handle errors; <code>if (x) |v| ... else |err| ...</code> branches.</li>
+<li>Combine sets with <code>||</code>; avoid <code>anyerror</code> in your own APIs.</li>
+<li>Pass errors up; handle them where something useful can be done.</li>
+<li>Errors carry no data; use a diagnostics struct for details.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Call a function returning <code>!u8</code> without using the result, then with <code>_ =</code>. Read both errors.</li>
+<li>Return an error that isn't in a function's declared set and read the error.</li>
+<li>Return an error from <code>main</code> and read the trace. Build the same program with <code>-O ReleaseSafe</code> and compare.</li>
+<li>Write <code>catch |err| switch (err)</code> and leave out one error.</li>
+<li>Print an error with <code>{t}</code> and with <code>@errorName</code>.</li>
+<li>Use <code>try</code> in a function that returns plain <code>void</code> and read the error.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first, with <code>expectError</code> for every error path.</p>
+<ol>
+<li><code>safeDivide(a: i32, b: i32) error{DivisionByZero, Overflow}!i32</code>. Which input causes <code>Overflow</code>? Test it.</li>
+<li><code>parseTime(s: []const u8) !struct { h: u8, m: u8 }</code> for <code>"HH:MM"</code>, with a named error set covering every kind of bad input. Test each error.</li>
+<li><code>parseRgb(s: []const u8)</code> for <code>"#rrggbb"</code>, returning a struct or an error. Reuse <code>hexDigit</code> from chapter 8.</li>
+<li>Write a function that processes a list of strings, parsing each as a number, and returns a struct with the sum and the number of failures, without stopping at the first bad string.</li>
+<li>Write <code>parseIntList(text: []const u8, out: []i64, diag: *Diagnostics) ![]i64</code> for comma-separated numbers, filling <code>diag.index</code> with the position of the bad item on failure. Test that the index is right.</li>
+</ol>
+<h3 class="project">Project: baseconv v2, errors done properly</h3>
+<ul>
+<li><strong>Time:</strong> 1 session.</li>
+<li><strong>Roadmap:</strong> returns to chapter 5's baseconv (Roadmap: port of the C base converter); the error-handling half of the port, compared against the C version's return codes.</li>
+<li><strong>Teaches:</strong> named error sets, <code>try</code> through layers, exhaustive <code>catch</code> switches, mapping errors to messages and exit statuses in one place, a diagnostics struct.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>ConvertError = error{ InvalidBase, InvalidDigit, Overflow, EmptyInput }</code> and <code>UsageError = error{ MissingArgument, TooManyArguments }</code>, named in every public signature.</li>
+<li>Every error message is produced in <strong>one</strong> function, <code>report(err, diag)</code>, called from <code>main</code>, which uses an exhaustive switch.</li>
+<li>Messages say exactly what was wrong: <code>invalid digit '9' at position 3 for base 8</code>.</li>
+<li>Exit statuses: 0 for success, 1 for bad input, 2 for usage errors.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Copy chapter 5's baseconv into a new commit on the same project, and list every place it currently prints an error or calls <code>std.process.exit</code>. <br/><span class="verify">Check: the list is in the README, with line numbers.</span></li>
+<li>Declare the two named error sets and change <code>parse</code> and <code>format</code> to return <code>ConvertError!...</code> explicitly. <br/><span class="verify">Check: it compiles, and <code>expectError</code> tests exist for every member of <code>ConvertError</code>.</span></li>
+<li>Add <code>Diagnostics = struct { position: usize = 0, char: u8 = 0 }</code> and make <code>parse</code> fill it in before returning <code>error.InvalidDigit</code>. <br/><span class="verify">Check: a test that <code>parse("1290", 8, &amp;diag)</code> fails with <code>diag.position == 2</code> and <code>diag.char == '9'</code>.</span></li>
+<li>Move all argument handling into <code>parseArgs(...) UsageError!Args</code>. <br/><span class="verify">Check: <code>main</code> contains no <code>std.debug.print</code> calls for errors.</span></li>
+<li>Write <code>report(err: anyerror, diag: Diagnostics) u8</code>, printing the message and returning the exit status, with a <code>switch</code> that lists every error you return. (<code>anyerror</code> is justified here: explain why in a comment, and include an <code>else</code> prong for errors you didn't expect.) <br/><span class="verify">Check: every error has its own message.</span></li>
+<li>Make <code>main</code> call <code>run()</code>, which returns <code>!void</code>, and on error call <code>report</code> and exit with its status. <br/><span class="verify">Check: <code>baseconv 12 99 10; echo $?</code> prints <code>1</code>, and <code>baseconv; echo $?</code> prints <code>2</code>.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Add <code>--verbose</code>, which prints the error return trace as well, using <code>@errorReturnTrace()</code> and <code>std.debug.dumpErrorReturnTrace</code> (read <code>lib/std/debug.zig</code> to find out how).</li>
+<li>Write a side-by-side table in the README: each failure, how the C version reported it, and how this version does.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every error is reported from one place with a specific message and the right exit status, every error path has a test, and the README's C-versus-Zig comparison is written.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="14-optionals.html" rel="prev" title="14. Optionals">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="16-error-handling.html" rel="next" title="16. Error Handling in Practice">Next</a></span></div>
+</body></html>

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>28. CMake and Testing Frameworks | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="27-cli-tools.html" rel="prev" title="27. Command-Line Tools">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="29-interfacing-with-c.html" rel="next" title="29. Interfacing with C">Next</a></span></div><hr/>
+<h1 data-number="28" id="cmake-and-testing-frameworks"><span class="header-section-number">28</span> CMake and Testing Frameworks</h1>
+<h2 data-number="28.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">28.1</span> What to expect from this chapter</h2>
+<p>Every project so far has used chapter 2's little Makefile. Real C++ projects
+need more: several libraries and executables, dependencies, tests, sanitizer
+builds, release builds, IDE integration, and builds on platforms other than
+yours. C++ has no build system in the language (unlike Zig's <code>build.zig</code> or
+Rust's Cargo), and the de facto standard is <strong>CMake</strong>: a tool that reads a
+<code>CMakeLists.txt</code> and generates build files for Ninja, Make, Visual Studio or
+Xcode.</p>
+<p>CMake has a reputation for being hard, mostly earned by old-style CMake. This
+chapter teaches <strong>modern</strong> (target-based) CMake: describe targets and their
+properties, never global flags. Then it replaces <code>check.hpp</code> with
+<strong>GoogleTest</strong>, the most widely used C++ test framework, and adds presets for
+debug, sanitizer and release builds.</p>
+<h2 data-number="28.2" id="a-project-layout"><span class="header-section-number">28.2</span> A project layout</h2>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>hexview/</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>├── CMakeLists.txt</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>├── CMakePresets.json</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>├── include/hexview/format.hpp    the library's public header</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>├── src/format.cpp                the library's code</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>├── src/main.cpp                  the command-line program</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>└── tests/format_test.cpp         GoogleTest tests</span></code></pre></div>
+<p>Public headers live under <code>include/&lt;project&gt;/</code>, so users write
+<code>#include "hexview/format.hpp"</code> and project headers can't collide with anyone
+else's. The library holds the logic; <code>main.cpp</code> is thin (chapter 27's advice).</p>
+<h2 data-number="28.3" id="cmakelists-txt"><span class="header-section-number">28.3</span> <code>CMakeLists.txt</code></h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode cmake"><code class="sourceCode cmake"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="nb">cmake_minimum_required</span><span class="p">(</span><span class="s">VERSION</span><span class="w"> </span><span class="s">3.28</span><span class="p">)</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="nb">project</span><span class="p">(</span><span class="s">hexview</span><span class="w"> </span><span class="s">VERSION</span><span class="w"> </span><span class="s">0.1.0</span><span class="w"> </span><span class="s">LANGUAGES</span><span class="w"> </span><span class="s">CXX</span><span class="p">)</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="nb">set</span><span class="p">(</span><span class="s">CMAKE_CXX_STANDARD</span><span class="w"> </span><span class="s">23</span><span class="p">)</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="nb">set</span><span class="p">(</span><span class="s">CMAKE_CXX_STANDARD_REQUIRED</span><span class="w"> </span><span class="s">ON</span><span class="p">)</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="nb">set</span><span class="p">(</span><span class="s">CMAKE_CXX_EXTENSIONS</span><span class="w"> </span><span class="s">OFF</span><span class="p">)</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="nb">set</span><span class="p">(</span><span class="s">CMAKE_EXPORT_COMPILE_COMMANDS</span><span class="w"> </span><span class="s">ON</span><span class="p">)</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="nb">option</span><span class="p">(</span><span class="s">HEXVIEW_SANITIZE</span><span class="w"> </span><span class="s2">"Build with AddressSanitizer and UBSan"</span><span class="w"> </span><span class="s">OFF</span><span class="p">)</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="nb">add_library</span><span class="p">(</span><span class="s">hexview_warnings</span><span class="w"> </span><span class="s">INTERFACE</span><span class="p">)</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="nb">target_compile_options</span><span class="p">(</span><span class="s">hexview_warnings</span><span class="w"> </span><span class="s">INTERFACE</span><span class="w"> </span><span class="s">-Wall</span><span class="w"> </span><span class="s">-Wextra</span><span class="w"> </span><span class="s">-Wpedantic</span><span class="w"> </span><span class="s">-Wconversion</span><span class="w"> </span><span class="s">-Wshadow</span><span class="p">)</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="nb">if</span><span class="p">(</span><span class="s">HEXVIEW_SANITIZE</span><span class="p">)</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nb">target_compile_options</span><span class="p">(</span><span class="s">hexview_warnings</span><span class="w"> </span><span class="s">INTERFACE</span><span class="w"> </span><span class="s">-fsanitize=address,undefined</span><span class="w"> </span><span class="s">-fno-omit-frame-pointer</span><span class="p">)</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nb">target_link_options</span><span class="p">(</span><span class="s">hexview_warnings</span><span class="w"> </span><span class="s">INTERFACE</span><span class="w"> </span><span class="s">-fsanitize=address,undefined</span><span class="p">)</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="nb">endif</span><span class="p">()</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="nb">add_library</span><span class="p">(</span><span class="s">hexview_lib</span><span class="w"> </span><span class="s">src/format.cpp</span><span class="p">)</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="nb">target_include_directories</span><span class="p">(</span><span class="s">hexview_lib</span><span class="w"> </span><span class="s">PUBLIC</span><span class="w"> </span><span class="s">include</span><span class="p">)</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">hexview_lib</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">hexview_warnings</span><span class="p">)</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="nb">add_executable</span><span class="p">(</span><span class="s">hexview</span><span class="w"> </span><span class="s">src/main.cpp</span><span class="p">)</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">hexview</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">hexview_lib</span><span class="w"> </span><span class="s">hexview_warnings</span><span class="p">)</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="nb">enable_testing</span><span class="p">()</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="nb">find_package</span><span class="p">(</span><span class="s">GTest</span><span class="w"> </span><span class="s">REQUIRED</span><span class="p">)</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="nb">add_executable</span><span class="p">(</span><span class="s">hexview_tests</span><span class="w"> </span><span class="s">tests/format_test.cpp</span><span class="p">)</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">hexview_tests</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">hexview_lib</span><span class="w"> </span><span class="s">hexview_warnings</span><span class="w"> </span><span class="s">GTest::gtest_main</span><span class="p">)</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="nb">include</span><span class="p">(</span><span class="s">GoogleTest</span><span class="p">)</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="nb">gtest_discover_tests</span><span class="p">(</span><span class="s">hexview_tests</span><span class="p">)</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="nb">install</span><span class="p">(</span><span class="s">TARGETS</span><span class="w"> </span><span class="s">hexview</span><span class="p">)</span></span></code></pre></div>
+<p>Section by section:</p>
+<ul>
+<li><strong><code>cmake_minimum_required</code> and <code>project</code></strong> name the project and the CMake
+  version whose behavior you rely on.</li>
+<li><strong><code>CMAKE_CXX_STANDARD 23</code></strong> with <code>REQUIRED ON</code> and <code>EXTENSIONS OFF</code> means
+  <code>-std=c++23</code> (not <code>gnu++23</code>).</li>
+<li><strong><code>CMAKE_EXPORT_COMPILE_COMMANDS</code></strong> writes <code>compile_commands.json</code> into the
+  build directory, which clangd and clang-tidy read to know how each file is
+  compiled. Symlink it into the project root.</li>
+<li><strong><code>option(HEXVIEW_SANITIZE ...)</code></strong> declares a user-settable switch.</li>
+<li><strong><code>hexview_warnings</code></strong> is an <code>INTERFACE</code> library: it compiles nothing, it only
+  carries compile and link options. Linking a target to it applies them. That's
+  the modern replacement for setting global <code>CMAKE_CXX_FLAGS</code>.</li>
+<li><strong><code>add_library(hexview_lib src/format.cpp)</code></strong> builds the library.
+  <code>target_include_directories(... PUBLIC include)</code> means "this target, and
+  anything that links to it, gets <code>include</code> on its include path".</li>
+<li><strong><code>add_executable</code></strong> builds the program, and <code>target_link_libraries</code> links it
+  to the library, which brings the library's <code>PUBLIC</code> include directory along.</li>
+<li><strong>The test section</strong> finds GoogleTest, builds the test program linked to the
+  library and <code>GTest::gtest_main</code>, and <code>gtest_discover_tests</code> registers each
+  <code>TEST</code> with CTest.</li>
+<li><strong><code>install</code></strong> says what <code>cmake --install</code> copies.</li>
+</ul>
+<h3 data-number="28.3.1" id="targets-and-visibility"><span class="header-section-number">28.3.1</span> Targets and visibility</h3>
+<p>Everything is a <strong>target</strong> (a library or executable) with properties, and the
+<code>PUBLIC</code>/<code>PRIVATE</code>/<code>INTERFACE</code> keywords decide how properties propagate:</p>
+<table>
+<thead>
+<tr>
+<th>Keyword</th>
+<th>Applies to the target</th>
+<th>Applies to targets that link to it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PRIVATE</code></td>
+<td>yes</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>INTERFACE</code></td>
+<td>no</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>PUBLIC</code></td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<p>A library's include directory is <code>PUBLIC</code> (its own code and its users need it);
+warning flags are <code>PRIVATE</code> (you don't impose your warnings on users).</p>
+<div class="practice">
+<p class="practice-rule">Use targets and <code>target_*</code> commands; never set global flags.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cmake"><code class="sourceCode cmake"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="nb">set</span><span class="p">(</span><span class="s">CMAKE_CXX_FLAGS</span><span class="w"> </span><span class="s2">"${CMAKE_CXX_FLAGS} -Wall -fsanitize=address"</span><span class="p">)</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="nb">include_directories</span><span class="p">(</span><span class="s">include</span><span class="p">)</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="nb">link_libraries</span><span class="p">(</span><span class="s">gtest</span><span class="p">)</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cmake"><code class="sourceCode cmake"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="nb">target_compile_options</span><span class="p">(</span><span class="s">hexview_warnings</span><span class="w"> </span><span class="s">INTERFACE</span><span class="w"> </span><span class="s">-Wall</span><span class="w"> </span><span class="s">-Wextra</span><span class="p">)</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="nb">target_include_directories</span><span class="p">(</span><span class="s">hexview_lib</span><span class="w"> </span><span class="s">PUBLIC</span><span class="w"> </span><span class="s">include</span><span class="p">)</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">hexview_tests</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">hexview_lib</span><span class="w"> </span><span class="s">GTest::gtest_main</span><span class="p">)</span></span></code></pre></div></div>
+<p>Global settings apply to everything, including dependencies that don't want
+them, and make it impossible to tell which target needs what. Target properties
+are local, propagate exactly as declared, and compose.</p>
+</div>
+<h2 data-number="28.4" id="building"><span class="header-section-number">28.4</span> Building</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/debug<span class="w"> </span>-G<span class="w"> </span>Ninja<span class="w"> </span>-DCMAKE_BUILD_TYPE<span class="o">=</span>Debug<span class="w"> </span>-DHEXVIEW_SANITIZE<span class="o">=</span>ON</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cmake<span class="w"> </span>--build<span class="w"> </span>build/debug</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>ctest<span class="w"> </span>--test-dir<span class="w"> </span>build/debug<span class="w"> </span>--output-on-failure</span></code></pre></div>
+<p>CMake works <strong>out of source</strong>: everything generated goes into the build
+directory, so you can have several (debug, release, sanitizer) side by side, and
+deleting one is always safe. <code>CMAKE_BUILD_TYPE</code> chooses the flags: <code>Debug</code>
+(<code>-g</code>), <code>Release</code> (<code>-O3 -DNDEBUG</code>), <code>RelWithDebInfo</code> (<code>-O2 -g -DNDEBUG</code>).</p>
+<h3 data-number="28.4.1" id="presets"><span class="header-section-number">28.4.1</span> Presets</h3>
+<p>Typing those options is error-prone, so put them in <code>CMakePresets.json</code>:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nt">"configurePresets"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"debug"</span><span class="p">,</span><span class="w"> </span><span class="nt">"generator"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Ninja"</span><span class="p">,</span><span class="w"> </span><span class="nt">"binaryDir"</span><span class="p">:</span><span class="w"> </span><span class="s2">"build/debug"</span><span class="p">,</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">      </span><span class="nt">"cacheVariables"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"CMAKE_BUILD_TYPE"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Debug"</span><span class="p">,</span><span class="w"> </span><span class="nt">"HEXVIEW_SANITIZE"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ON"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"release"</span><span class="p">,</span><span class="w"> </span><span class="nt">"generator"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Ninja"</span><span class="p">,</span><span class="w"> </span><span class="nt">"binaryDir"</span><span class="p">:</span><span class="w"> </span><span class="s2">"build/release"</span><span class="p">,</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">      </span><span class="nt">"cacheVariables"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"CMAKE_BUILD_TYPE"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Release"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="p">],</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nt">"buildPresets"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"debug"</span><span class="p">,</span><span class="w"> </span><span class="nt">"configurePreset"</span><span class="p">:</span><span class="w"> </span><span class="s2">"debug"</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"release"</span><span class="p">,</span><span class="w"> </span><span class="nt">"configurePreset"</span><span class="p">:</span><span class="w"> </span><span class="s2">"release"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">],</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nt">"testPresets"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"debug"</span><span class="p">,</span><span class="w"> </span><span class="nt">"configurePreset"</span><span class="p">:</span><span class="w"> </span><span class="s2">"debug"</span><span class="p">,</span><span class="w"> </span><span class="nt">"output"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"outputOnFailure"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">]</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cmake<span class="w"> </span>--preset<span class="w"> </span>debug</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cmake<span class="w"> </span>--build<span class="w"> </span>--preset<span class="w"> </span>debug</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>ctest<span class="w"> </span>--preset<span class="w"> </span>debug</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="m">100</span>%<span class="w"> </span>tests<span class="w"> </span>passed<span class="w"> </span>out<span class="w"> </span>of<span class="w"> </span><span class="m">2</span></span></code></pre></div>
+<p>Presets are shared configuration: everyone on the project, the CI, and IDEs
+(VS Code, CLion, Visual Studio) build the same way. Keep a
+<code>CMakeUserPresets.json</code> (not committed) for personal variations.</p>
+<h2 data-number="28.5" id="googletest"><span class="header-section-number">28.5</span> GoogleTest</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">"hexview/format.hpp"</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;gtest/gtest.h&gt;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="n">TEST</span><span class="p">(</span><span class="n">FormatLine</span><span class="p">,</span><span class="w"> </span><span class="n">PrintsOffsetAndBytes</span><span class="p">)</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="o">&gt;</span><span class="w"> </span><span class="n">data</span><span class="p">{</span><span class="mh">0xde</span><span class="p">,</span><span class="w"> </span><span class="mh">0xad</span><span class="p">};</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">EXPECT_EQ</span><span class="p">(</span><span class="n">hexview</span><span class="o">::</span><span class="n">format_line</span><span class="p">(</span><span class="mi">16</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="p">),</span><span class="w"> </span><span class="s">"00000010  de ad"</span><span class="p">);</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="n">TEST</span><span class="p">(</span><span class="n">FormatLine</span><span class="p">,</span><span class="w"> </span><span class="n">EmptyLineHasOnlyOffset</span><span class="p">)</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">EXPECT_EQ</span><span class="p">(</span><span class="n">hexview</span><span class="o">::</span><span class="n">format_line</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="p">{}),</span><span class="w"> </span><span class="s">"00000000 "</span><span class="p">);</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>TEST(Suite, Name)</code> defines a test. The assertion macros come in two flavors:
+<code>EXPECT_*</code> records a failure and continues the test; <code>ASSERT_*</code> records it and
+returns from the test (use it when the rest of the test can't run, like a null
+pointer you're about to dereference). The common ones:</p>
+<table>
+<thead>
+<tr>
+<th>Macro</th>
+<th>Checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EXPECT_EQ(a, b)</code>, <code>EXPECT_NE</code>, <code>EXPECT_LT</code>, <code>EXPECT_LE</code>, ...</td>
+<td>comparisons</td>
+</tr>
+<tr>
+<td><code>EXPECT_TRUE(c)</code>, <code>EXPECT_FALSE(c)</code></td>
+<td>booleans</td>
+</tr>
+<tr>
+<td><code>EXPECT_DOUBLE_EQ(a, b)</code>, <code>EXPECT_NEAR(a, b, tol)</code></td>
+<td>floating point</td>
+</tr>
+<tr>
+<td><code>EXPECT_THROW(stmt, Type)</code>, <code>EXPECT_NO_THROW(stmt)</code></td>
+<td>exceptions</td>
+</tr>
+<tr>
+<td><code>EXPECT_THAT(x, matcher)</code></td>
+<td>GoogleMock matchers (<code>HasSubstr</code>, <code>ElementsAre</code>, ...)</td>
+</tr>
+</tbody>
+</table>
+<p>Unlike <code>check.hpp</code>, these are macros. They need the expression text and the
+line, and they predate <code>std::source_location</code>. A failure shows both values:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>format_test.cpp:8: Failure</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>Expected equality of these values:</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  hexview::format_line(16, data)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    Which is: "00000010  de ad"</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  "00000010  de af"</span></code></pre></div>
+<p>Run one test with <code>--gtest_filter=FormatLine.*</code>, and repeat or shuffle tests
+with <code>--gtest_repeat</code> and <code>--gtest_shuffle</code> to flush out order dependencies.
+Catch2 and doctest are the main alternatives, with similar features and an
+expression-decomposing <code>CHECK(a == b)</code> style.</p>
+<h2 data-number="28.6" id="dependencies"><span class="header-section-number">28.6</span> Dependencies</h2>
+<p>There's no single C++ package manager, so dependencies come from one of:</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>installed on the system</td>
+<td><code>find_package(GTest REQUIRED)</code></td>
+</tr>
+<tr>
+<td>downloaded at configure time</td>
+<td><code>FetchContent_Declare</code> + <code>FetchContent_MakeAvailable</code></td>
+</tr>
+<tr>
+<td>a package manager</td>
+<td>vcpkg or Conan, which provide packages to <code>find_package</code> (chapter 33)</td>
+</tr>
+</tbody>
+</table>
+<p><code>find_package</code> works here because GoogleTest is installed. For a dependency
+that isn't, <code>FetchContent</code> downloads and builds it as part of your project:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cmake"><code class="sourceCode cmake"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="nb">include</span><span class="p">(</span><span class="s">FetchContent</span><span class="p">)</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="nb">FetchContent_Declare</span><span class="p">(</span><span class="s">googletest</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="s">GIT_REPOSITORY</span><span class="w"> </span><span class="s">https://github.com/google/googletest.git</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="s">GIT_TAG</span><span class="w"> </span><span class="s">v1.17.0</span><span class="p">)</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="nb">FetchContent_MakeAvailable</span><span class="p">(</span><span class="s">googletest</span><span class="p">)</span></span></code></pre></div>
+<p>Pin a tag or commit, never a branch, so builds are reproducible.</p>
+<div class="std">
+<p>Modern C++ projects use target-based CMake with presets, export
+<code>compile_commands.json</code> for tooling, keep warnings in an interface target,
+provide a sanitizer configuration that CI runs, and test with GoogleTest, Catch2
+or doctest through CTest. Dependencies come from <code>find_package</code> backed by vcpkg
+or Conan, or <code>FetchContent</code> pinned to a tag. Libraries keep public headers under
+<code>include/&lt;name&gt;/</code>.</p>
+</div>
+<h2 data-number="28.7" id="summary"><span class="header-section-number">28.7</span> Summary</h2>
+<ul>
+<li>CMake generates build files from <code>CMakeLists.txt</code>; builds are out of source,
+  one directory per configuration.</li>
+<li>Describe targets (<code>add_library</code>, <code>add_executable</code>) and their properties with
+  <code>target_*</code> commands; <code>PUBLIC</code>/<code>PRIVATE</code>/<code>INTERFACE</code> control propagation; an
+  <code>INTERFACE</code> library carries shared flags.</li>
+<li><code>CMakePresets.json</code> shares configurations (debug with sanitizers, release);
+  <code>cmake --preset</code>, <code>cmake --build --preset</code>, <code>ctest --preset</code>.</li>
+<li>GoogleTest: <code>TEST(Suite, Name)</code>, <code>EXPECT_*</code> continues, <code>ASSERT_*</code> stops;
+  <code>gtest_discover_tests</code> registers tests with CTest.</li>
+<li>Dependencies via <code>find_package</code>, <code>FetchContent</code> (pinned) or a package manager.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Configure and build the example in Debug and Release presets, and compare binary sizes.</li>
+<li>Make a test fail and read GoogleTest's output; then run only one test with <code>--gtest_filter</code>.</li>
+<li>Change a <code>PUBLIC</code> include directory to <code>PRIVATE</code> and read the error in the executable.</li>
+<li>Turn <code>HEXVIEW_SANITIZE</code> on, introduce an out-of-bounds read in a test, and run <code>ctest --preset debug</code>.</li>
+<li>Symlink <code>compile_commands.json</code> into the project root and check clangd finds the headers.</li>
+<li>Run <code>cmake --build --preset debug --verbose</code> and find the compiler flags.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Move one of your earlier projects (stats, datekit or minisearch) to this layout, with its tests in GoogleTest.</li>
+<li>Add a <code>format</code> target that runs <code>clang-format --dry-run --Werror</code> on the sources (<code>add_custom_target</code>).</li>
+<li>Add a <code>RelWithDebInfo</code> preset and a <code>-DCMAKE_CXX_FLAGS=-D_GLIBCXX_ASSERTIONS</code> hardened preset.</li>
+<li>Add a second library target that depends on the first, and check that include directories propagate as expected.</li>
+<li>Use <code>FetchContent</code> to add a small header-only library (for example <code>fmt</code> or <code>CLI11</code>) to a scratch project.</li>
+</ol>
+<h3 class="project">Project: hexview++ with CMake</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> #15 continued: chapter 27's tool, packaged as a library and a CLI with tests and presets.</li>
+<li><strong>Teaches:</strong> project layout, target-based CMake, an interface target for warnings, presets for debug/sanitize/release, GoogleTest through CTest, installing.</li>
+<li><strong>MVP:</strong><ul>
+<li>The layout above: <code>hexview_lib</code> (formatting, dumping and argument parsing), the <code>hexview</code> executable, and <code>hexview_tests</code> with every chapter 27 test ported to GoogleTest.</li>
+<li>Presets: <code>debug</code> (with sanitizers), <code>release</code>, and <code>hardened</code> (release plus <code>_GLIBCXX_ASSERTIONS</code>).</li>
+<li><code>cmake --install build/release --prefix ~/.local</code> installs the binary.</li>
+<li>Warnings as errors in CI via a <code>HEXVIEW_WERROR</code> option.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Lay out the directories and move chapter 27's code in: logic into <code>src/</code> and <code>include/hexview/</code>, <code>main</code> into <code>src/main.cpp</code>. <br/><span class="verify">Check: the code compiles by hand with g++ before you write any CMake.</span></li>
+<li>Write <code>CMakeLists.txt</code> with the library, the executable and the warning interface target. <br/><span class="verify">Check: <code>cmake -S . -B build &amp;&amp; cmake --build build</code> builds with no warnings.</span></li>
+<li>Port the tests to GoogleTest and register them with <code>gtest_discover_tests</code>. <br/><span class="verify">Check: <code>ctest --test-dir build</code> lists every test by name.</span></li>
+<li>Add the presets and the sanitizer and <code>-Werror</code> options. <br/><span class="verify">Check: <code>cmake --preset debug &amp;&amp; cmake --build --preset debug &amp;&amp; ctest --preset debug</code> passes under ASan and UBSan.</span></li>
+<li>Add <code>install(TARGETS hexview)</code> and install to a prefix. <br/><span class="verify">Check: <code>~/.local/bin/hexview --help</code> works.</span></li>
+<li>Export <code>compile_commands.json</code> and run <code>clang-tidy -p build/debug src/*.cpp</code> if clang-tidy is installed (chapter 32). <br/><span class="verify">Check: you've read and fixed or justified each finding.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>A CI configuration that builds every preset and runs the tests.</li>
+<li>Package with CPack (<code>include(CPack)</code>) into a <code>.tar.gz</code>.</li>
+<li>A <code>fuzz</code> target with libFuzzer for <code>parse_args</code> (needs Clang).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> a fresh clone builds, tests and installs with three preset commands, the sanitizer preset runs every test cleanly, and no global flags appear in <code>CMakeLists.txt</code>.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="27-cli-tools.html" rel="prev" title="27. Command-Line Tools">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="29-interfacing-with-c.html" rel="next" title="29. Interfacing with C">Next</a></span></div>
+</body></html>

@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>34. Capstone: a CHIP-8 Emulator | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="33-professional-cpp.html" rel="prev" title="33. Professional C++">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="projects.html" rel="next" title="Project catalog">Next</a></span></div><hr/>
+<h1 data-number="34" id="capstone-a-chip-8-emulator"><span class="header-section-number">34</span> Capstone: a CHIP-8 Emulator</h1>
+<h2 data-number="34.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">34.1</span> What to expect from this chapter</h2>
+<p>This chapter is a project with enough explanation to start it well. You'll
+build an emulator for CHIP-8, the small 1970s virtual machine the Zig book
+ended with: 4 KiB of memory, sixteen 8-bit registers, a 64 × 32 monochrome
+display, a 16-key keypad, two timers and 35 instructions. If you built it in
+Zig, this is the port, and the comparison is half the value. If not, it's a
+complete, well-specified system that uses most of this book:</p>
+<table>
+<thead>
+<tr>
+<th>Part of the emulator</th>
+<th>Chapters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fixed-size registers and memory (<code>std::array</code>), wrapping arithmetic</td>
+<td>5, 10</td>
+</tr>
+<tr>
+<td>instructions as a <code>std::variant</code>, decoded from 16-bit words</td>
+<td>16</td>
+</tr>
+<tr>
+<td>errors in ROMs as <code>std::expected</code></td>
+<td>17</td>
+</tr>
+<tr>
+<td>dispatch with <code>std::visit</code> and <code>overloaded</code></td>
+<td>16, 23</td>
+</tr>
+<tr>
+<td>a <code>Machine</code> class with invariants, no I/O inside</td>
+<td>11</td>
+</tr>
+<tr>
+<td>loading ROM files, command-line options</td>
+<td>26, 27</td>
+</tr>
+<tr>
+<td>terminal or SDL front end in a separate library target</td>
+<td>28, 29</td>
+</tr>
+<tr>
+<td>tests in GoogleTest, sanitizers, a release</td>
+<td>28, 32, 33</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="34.2" id="the-machine"><span class="header-section-number">34.2</span> The machine</h2>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Size</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>memory</td>
+<td>4096 bytes</td>
+<td>programs load at <code>0x200</code>; the built-in font usually at <code>0x50</code></td>
+</tr>
+<tr>
+<td><code>V0</code>–<code>VF</code></td>
+<td>16 × <code>std::uint8_t</code></td>
+<td><code>VF</code> doubles as the carry/borrow/collision flag</td>
+</tr>
+<tr>
+<td><code>I</code></td>
+<td>12 bits used</td>
+<td>address register</td>
+</tr>
+<tr>
+<td><code>PC</code></td>
+<td>12 bits used</td>
+<td>starts at <code>0x200</code></td>
+</tr>
+<tr>
+<td>stack</td>
+<td>16 return addresses</td>
+<td>for <code>CALL</code>/<code>RET</code></td>
+</tr>
+<tr>
+<td>delay and sound timers</td>
+<td><code>std::uint8_t</code></td>
+<td>count down at 60 Hz</td>
+</tr>
+<tr>
+<td>display</td>
+<td>64 × 32 bits</td>
+<td>sprites are XORed on</td>
+</tr>
+</tbody>
+</table>
+<p>Instructions are 16 bits, big-endian, and decoding works on nibbles: <code>0xDXYN</code>
+draws an N-row sprite at <code>(VX, VY)</code> from address <code>I</code>.</p>
+<h2 data-number="34.3" id="a-starting-core"><span class="header-section-number">34.3</span> A starting core</h2>
+<p>Here's a core with nine instructions, written as the full program will be:
+decoding into a <code>std::variant</code>, executing with <code>std::visit</code>, and reporting bad
+ROMs through <code>std::expected</code> instead of crashing:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;expected&gt;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;variant&gt;</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="k">namespace</span><span class="w"> </span><span class="nn">chip8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">ClearScreen</span><span class="w"> </span><span class="p">{};</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Return</span><span class="w"> </span><span class="p">{};</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Jump</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">addr</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Call</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">addr</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">SkipIfEqual</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">LoadImm</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">AddImm</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">AddReg</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">LoadIndex</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">addr</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="k">using</span><span class="w"> </span><span class="n">Instruction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">variant</span><span class="o">&lt;</span><span class="n">ClearScreen</span><span class="p">,</span><span class="w"> </span><span class="n">Return</span><span class="p">,</span><span class="w"> </span><span class="n">Jump</span><span class="p">,</span><span class="w"> </span><span class="n">Call</span><span class="p">,</span><span class="w"> </span><span class="n">SkipIfEqual</span><span class="p">,</span><span class="w"> </span><span class="n">LoadImm</span><span class="p">,</span><span class="w"> </span><span class="n">AddImm</span><span class="p">,</span><span class="w"> </span><span class="n">AddReg</span><span class="p">,</span><span class="w"> </span><span class="n">LoadIndex</span><span class="o">&gt;</span><span class="p">;</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Error</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">bad_instruction</span><span class="p">,</span><span class="w"> </span><span class="n">stack_overflow</span><span class="p">,</span><span class="w"> </span><span class="n">stack_underflow</span><span class="p">,</span><span class="w"> </span><span class="n">pc_out_of_range</span><span class="p">,</span><span class="w"> </span><span class="n">rom_too_big</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="n">Instruction</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="n">decode</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">w</span><span class="p">)</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="p">((</span><span class="n">w</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">8</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xF</span><span class="p">);</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="p">((</span><span class="n">w</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">4</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xF</span><span class="p">);</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">kk</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">w</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xFF</span><span class="p">);</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">nnn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">w</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xFFF</span><span class="p">);</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">w</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">12</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mh">0x0</span><span class="p">:</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">w</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x00E0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">ClearScreen</span><span class="p">{};</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">w</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x00EE</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Return</span><span class="p">{};</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">break</span><span class="p">;</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mh">0x1</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Jump</span><span class="p">{</span><span class="n">nnn</span><span class="p">};</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mh">0x2</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Call</span><span class="p">{</span><span class="n">nnn</span><span class="p">};</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mh">0x3</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">SkipIfEqual</span><span class="p">{</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">kk</span><span class="p">};</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mh">0x6</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">LoadImm</span><span class="p">{</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">kk</span><span class="p">};</span></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mh">0x7</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">AddImm</span><span class="p">{</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">kk</span><span class="p">};</span></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mh">0x8</span><span class="p">:</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">((</span><span class="n">w</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xF</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x4</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">AddReg</span><span class="p">{</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">};</span></span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">break</span><span class="p">;</span></span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mh">0xA</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">LoadIndex</span><span class="p">{</span><span class="n">nnn</span><span class="p">};</span></span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">Error</span><span class="o">::</span><span class="n">bad_instruction</span><span class="p">};</span></span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="p">...</span><span class="w"> </span><span class="n">Fs</span><span class="o">&gt;</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">overloaded</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">Fs</span><span class="p">...</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">using</span><span class="w"> </span><span class="n">Fs</span><span class="o">::</span><span class="k">operator</span><span class="p">()...;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Machine</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="n">load</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">rom</span><span class="p">)</span></span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rom</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">memory_</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mh">0x200</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">Error</span><span class="o">::</span><span class="n">rom_too_big</span><span class="p">};</span></span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">copy</span><span class="p">(</span><span class="n">rom</span><span class="p">,</span><span class="w"> </span><span class="n">memory_</span><span class="p">.</span><span class="n">begin</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mh">0x200</span><span class="p">);</span></span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span></span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="n">step</span><span class="p">()</span></span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">{</span><span class="n">pc_</span><span class="p">}</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">memory_</span><span class="p">.</span><span class="n">size</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">Error</span><span class="o">::</span><span class="n">pc_out_of_range</span><span class="p">};</span></span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">word</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">memory_</span><span class="p">[</span><span class="n">pc_</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">8</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">memory_</span><span class="p">[</span><span class="n">pc_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">]);</span></span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">pc_</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span></span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">ins</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decode</span><span class="p">(</span><span class="n">word</span><span class="p">);</span></span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">ins</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">ins</span><span class="p">.</span><span class="n">error</span><span class="p">()};</span></span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">visit</span><span class="p">(</span><span class="n">overloaded</span><span class="p">{</span></span>
+<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">ClearScreen</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">display_</span><span class="p">.</span><span class="n">fill</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">Return</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sp_</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">Error</span><span class="o">::</span><span class="n">stack_underflow</span><span class="p">};</span></span>
+<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="n">pc_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stack_</span><span class="p">[</span><span class="o">--</span><span class="n">sp_</span><span class="p">];</span></span>
+<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span></span>
+<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">},</span></span>
+<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">Jump</span><span class="w"> </span><span class="n">j</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">pc_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">j</span><span class="p">.</span><span class="n">addr</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">Call</span><span class="w"> </span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-75"><a href="#cb3-75" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sp_</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">stack_</span><span class="p">.</span><span class="n">size</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">Error</span><span class="o">::</span><span class="n">stack_overflow</span><span class="p">};</span></span>
+<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="n">stack_</span><span class="p">[</span><span class="n">sp_</span><span class="o">++</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pc_</span><span class="p">;</span></span>
+<span id="cb3-77"><a href="#cb3-77" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="n">pc_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">addr</span><span class="p">;</span></span>
+<span id="cb3-78"><a href="#cb3-78" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span></span>
+<span id="cb3-79"><a href="#cb3-79" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">},</span></span>
+<span id="cb3-80"><a href="#cb3-80" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">SkipIfEqual</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">v_</span><span class="p">[</span><span class="n">s</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">value</span><span class="p">)</span><span class="w"> </span><span class="n">pc_</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-81"><a href="#cb3-81" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">LoadImm</span><span class="w"> </span><span class="n">l</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">v_</span><span class="p">[</span><span class="n">l</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">l</span><span class="p">.</span><span class="n">value</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-82"><a href="#cb3-82" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">AddImm</span><span class="w"> </span><span class="n">a</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">v_</span><span class="p">[</span><span class="n">a</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">v_</span><span class="p">[</span><span class="n">a</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">value</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-83"><a href="#cb3-83" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">AddReg</span><span class="w"> </span><span class="n">a</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-84"><a href="#cb3-84" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v_</span><span class="p">[</span><span class="n">a</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">v_</span><span class="p">[</span><span class="n">a</span><span class="p">.</span><span class="n">y</span><span class="p">];</span></span>
+<span id="cb3-85"><a href="#cb3-85" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="n">v_</span><span class="p">[</span><span class="n">a</span><span class="p">.</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">sum</span><span class="p">);</span></span>
+<span id="cb3-86"><a href="#cb3-86" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="n">v_</span><span class="p">[</span><span class="mh">0xF</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mh">0xFF</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb3-87"><a href="#cb3-87" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span></span>
+<span id="cb3-88"><a href="#cb3-88" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">},</span></span>
+<span id="cb3-89"><a href="#cb3-89" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">LoadIndex</span><span class="w"> </span><span class="n">l</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">i_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">l</span><span class="p">.</span><span class="n">addr</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-90"><a href="#cb3-90" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">},</span><span class="w"> </span><span class="o">*</span><span class="n">ins</span><span class="p">);</span></span>
+<span id="cb3-91"><a href="#cb3-91" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-92"><a href="#cb3-92" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-93"><a href="#cb3-93" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">v</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">reg</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">v_</span><span class="p">.</span><span class="n">at</span><span class="p">(</span><span class="n">reg</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-94"><a href="#cb3-94" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">pc</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">pc_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-95"><a href="#cb3-95" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-96"><a href="#cb3-96" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb3-97"><a href="#cb3-97" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="p">,</span><span class="w"> </span><span class="mi">4096</span><span class="o">&gt;</span><span class="w"> </span><span class="n">memory_</span><span class="p">{};</span></span>
+<span id="cb3-98"><a href="#cb3-98" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v_</span><span class="p">{};</span></span>
+<span id="cb3-99"><a href="#cb3-99" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="o">&gt;</span><span class="w"> </span><span class="n">stack_</span><span class="p">{};</span></span>
+<span id="cb3-100"><a href="#cb3-100" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="mi">32</span><span class="o">&gt;</span><span class="w"> </span><span class="n">display_</span><span class="p">{};</span></span>
+<span id="cb3-101"><a href="#cb3-101" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">i_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb3-102"><a href="#cb3-102" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">pc_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x200</span><span class="p">;</span></span>
+<span id="cb3-103"><a href="#cb3-103" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">sp_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb3-104"><a href="#cb3-104" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb3-105"><a href="#cb3-105" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-106"><a href="#cb3-106" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w"> </span><span class="c1">// namespace chip8</span></span>
+<span id="cb3-107"><a href="#cb3-107" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-108"><a href="#cb3-108" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span></span>
+<span id="cb3-109"><a href="#cb3-109" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb3-110"><a href="#cb3-110" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">chip8</span><span class="p">;</span></span>
+<span id="cb3-111"><a href="#cb3-111" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Machine</span><span class="w"> </span><span class="n">m</span><span class="p">;</span></span>
+<span id="cb3-112"><a href="#cb3-112" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="o">&gt;</span><span class="w"> </span><span class="n">rom</span><span class="p">{</span><span class="mh">0x60</span><span class="p">,</span><span class="w"> </span><span class="mi">200</span><span class="p">,</span><span class="w"> </span><span class="mh">0x61</span><span class="p">,</span><span class="w"> </span><span class="mi">100</span><span class="p">,</span><span class="w"> </span><span class="mh">0x80</span><span class="p">,</span><span class="w"> </span><span class="mh">0x14</span><span class="p">,</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="mh">0xEE</span><span class="p">};</span></span>
+<span id="cb3-113"><a href="#cb3-113" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">m</span><span class="p">.</span><span class="n">load</span><span class="p">(</span><span class="n">rom</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb3-114"><a href="#cb3-114" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-115"><a href="#cb3-115" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">m</span><span class="p">.</span><span class="n">step</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb3-116"><a href="#cb3-116" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-117"><a href="#cb3-117" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"V0={} VF={} pc={:#x}"</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">v</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">v</span><span class="p">(</span><span class="mh">0xF</span><span class="p">),</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">pc</span><span class="p">());</span></span>
+<span id="cb3-118"><a href="#cb3-118" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">step</span><span class="p">();</span><span class="w"> </span><span class="c1">// 00EE with an empty stack</span></span>
+<span id="cb3-119"><a href="#cb3-119" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"return with empty stack: {}"</span><span class="p">,</span><span class="w"> </span><span class="o">!</span><span class="n">r</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">error</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">Error</span><span class="o">::</span><span class="n">stack_underflow</span><span class="p">);</span></span>
+<span id="cb3-120"><a href="#cb3-120" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>V0=44 VF=1 pc=0x206</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>return with empty stack: true</span></code></pre></div>
+<p>What to notice:</p>
+<ul>
+<li><strong>Decode, then execute.</strong> <code>decode</code> turns a word into a typed instruction with
+  named operands, or an error. <code>step</code> never looks at raw bits. Each instruction
+  struct is the documentation of its operands.</li>
+<li><strong><code>std::visit</code> is exhaustive.</strong> Add an instruction struct to the variant and
+  forget its lambda, and <code>step</code> doesn't compile (chapter 16). That's the C++
+  version of the Zig book's exhaustive switch over a tagged union.</li>
+<li><strong>ROMs are untrusted input.</strong> Returning with an empty stack, calling 17 levels
+  deep, or running off the end of memory are <code>Error</code>s, never undefined behavior.
+  Built with <code>-fsanitize=address,undefined</code>, the test runs clean.</li>
+<li><strong><code>8XY4</code> keeps the carry</strong>: computing in <code>unsigned</code> and storing the low byte
+  is chapter 5's integer promotion used on purpose, with <code>-Wconversion</code> making
+  every narrowing explicit.</li>
+<li><strong>No I/O in the core.</strong> <code>Machine</code> doesn't print, sleep or read keys, so it can
+  be tested headlessly and given any front end.</li>
+</ul>
+<h2 data-number="34.4" id="drawing-timing-and-input"><span class="header-section-number">34.4</span> Drawing, timing and input</h2>
+<p><strong>Drawing</strong> (<code>DXYN</code>) XORs each sprite byte onto the display; <code>VF</code> becomes 1 if
+any lit pixel was turned off (a collision). Storing each row as a <code>std::uint64_t</code>
+makes a sprite row one shift and one XOR. Implementations differ on whether
+sprites wrap or clip at the edges (see quirks).</p>
+<p><strong>Timing</strong>: run a frame loop at 60 Hz, executing about 10 instructions per frame
+(around 600 per second), decrementing the timers once per frame, and drawing.
+Compute each frame's deadline from <code>std::chrono::steady_clock</code> and
+<code>std::this_thread::sleep_until</code> it, so the loop doesn't drift.</p>
+<p><strong>Rendering</strong> in a terminal: two pixel rows per text row with half-block
+characters (<code>▀</code>, <code>▄</code>, <code>█</code>), cursor home (<code>\x1b[H</code>) each frame, one buffered
+write per frame. Or use SDL2 through its C API (chapter 29) for a real window
+and key-up events.</p>
+<p><strong>Input</strong> in a terminal needs raw mode (<code>tcgetattr</code>/<code>tcsetattr</code> from
+<code>&lt;termios.h&gt;</code>, clearing <code>ICANON</code> and <code>ECHO</code>), restored by a RAII class's
+destructor (chapter 12), so even an exception leaves the terminal usable.
+Map the keypad to <code>1234</code>/<code>qwer</code>/<code>asdf</code>/<code>zxcv</code>.</p>
+<h2 data-number="34.5" id="quirks"><span class="header-section-number">34.5</span> Quirks</h2>
+<p>Implementations disagree on a few instructions, and test ROMs check them:</p>
+<table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>COSMAC VIP</th>
+<th>CHIP-48 / SUPER-CHIP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>8XY6</code>, <code>8XYE</code></td>
+<td>shift <code>VY</code> into <code>VX</code></td>
+<td>shift <code>VX</code></td>
+</tr>
+<tr>
+<td><code>FX55</code>, <code>FX65</code></td>
+<td><code>I</code> incremented</td>
+<td><code>I</code> unchanged</td>
+</tr>
+<tr>
+<td><code>BNNN</code></td>
+<td><code>NNN + V0</code></td>
+<td><code>XNN + VX</code></td>
+</tr>
+<tr>
+<td><code>8XY1/2/3</code></td>
+<td>reset <code>VF</code></td>
+<td>leave <code>VF</code></td>
+</tr>
+<tr>
+<td>sprites at the edge</td>
+<td>clip</td>
+<td>clip (wrapping is a common emulator choice)</td>
+</tr>
+</tbody>
+</table>
+<p>Make them fields of a <code>Quirks</code> struct passed to the <code>Machine</code>'s constructor,
+with tests for both settings.</p>
+<div class="practice">
+<p class="practice-rule">Validate against test ROMs, not only your own tests.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// Pong runs, ship it</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// a GoogleTest per instruction, plus the community test suite (flags, quirks,</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// keypad, display) passing under ASan+UBSan; each failure becomes a unit test first</span></span></code></pre></div></div>
+<p>Games exercise a fraction of the instruction set and tolerate bugs. The
+community test ROMs (the Timendus CHIP-8 test suite is the usual one) check every
+instruction and quirk.</p>
+</div>
+<h2 data-number="34.6" id="the-project"><span class="header-section-number">34.6</span> The project</h2>
+<h3 class="project">Project: chip8++, the emulator</h3>
+<ul>
+<li><strong>Time:</strong> 4–6 sessions.</li>
+<li><strong>Roadmap:</strong> #11, the CHIP-8 emulator, the capstone of the C++ book; compare with your Zig version if you built one.</li>
+<li><strong>Teaches:</strong> everything in the table at the top of this chapter, in one program with a clean core/front-end split.</li>
+<li><strong>MVP:</strong><ul>
+<li>All 35 standard instructions as variant alternatives, decoded by <code>decode</code> and executed by an exhaustive <code>std::visit</code>.</li>
+<li>The font at <code>0x50</code>, ROM loading with errors naming the file, and every malformed-program condition reported as an <code>Error</code> with the PC.</li>
+<li>A <code>chip8_core</code> library target (no I/O) and a <code>chip8</code> executable with a 60 Hz frame loop, terminal rendering and raw keyboard input restored by RAII.</li>
+<li>A <code>Quirks</code> struct selectable from the command line.</li>
+<li>GoogleTest tests for every instruction; the test suite passes under ASan and UBSan.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with CMake (chapter 28): <code>chip8_core</code>, <code>chip8</code> and <code>chip8_tests</code>, with the presets from chapter 32. <br/><span class="verify">Check: the presets build an empty project.</span></li>
+<li>Move this chapter's core into <code>chip8_core</code> and its <code>main</code> checks into GoogleTest tests. <br/><span class="verify">Check: tests pass under the sanitizer preset.</span></li>
+<li>Add the remaining arithmetic, logic, jump and skip instructions, one test ROM (a byte array) per instruction, test first. <br/><span class="verify">Check: <code>std::visit</code> compiles only when every alternative is handled.</span></li>
+<li>Add the display, the font, <code>DXYN</code> with collisions, <code>FX29</code>, <code>FX33</code> (BCD), <code>FX55</code> and <code>FX65</code>. <br/><span class="verify">Check: a ROM drawing the digit 7 leaves the right bits in the display.</span></li>
+<li>Add timers (<code>FX07</code>, <code>FX15</code>, <code>FX18</code>), <code>tick()</code>, and keys (<code>EX9E</code>, <code>EXA1</code>, <code>FX0A</code>, which waits without advancing the PC). <br/><span class="verify">Check: tests with keys set directly.</span></li>
+<li>Write the front end: ROM loading (chapter 26), the frame loop with <code>sleep_until</code>, rendering, and raw mode in a RAII class. <br/><span class="verify">Check: the IBM logo ROM displays; quitting restores the terminal even after an error.</span></li>
+<li>Add <code>Quirks</code> and command-line options for them and the speed (chapter 27's parser). <br/><span class="verify">Check: the quirks test ROM passes with the right settings.</span></li>
+<li>Run the community test suite and fix every failure, adding a unit test for each first. <br/><span class="verify">Check: every test ROM shows its pass screen.</span></li>
+<li>Release as in chapter 33: formatting, clang-tidy, docs, CI, version, tag. <br/><span class="verify">Check: a friend can install it and play a game from the README.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>An SDL2 front end with scaling and sound, as a second executable on the same core.</li>
+<li>A debugger mode: pause, step, registers, stack and disassembly around the PC.</li>
+<li>SUPER-CHIP: 128 × 64 mode, scrolling and the extra instructions.</li>
+<li>Save states by serializing the <code>Machine</code>.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every instruction is unit-tested, the community test ROMs pass, several games are playable, the core has no I/O and runs its tests under the sanitizers, malformed ROMs produce errors instead of crashes, and the release is published.</li>
+</ul>
+<h2 data-number="34.7" id="where-to-go-from-here"><span class="header-section-number">34.7</span> Where to go from here</h2>
+<p>You've worked through modern C++ from <code>std::println</code> to templates, concurrency
+and the tools around them. Some directions:</p>
+<ul>
+<li><strong>The roadmap's next projects</strong> in <code>projects.html</code>: a ray tracer (#14b, with
+  your <code>mat</code> type), a Redis-like server (#16), a Game Boy emulator (#14a), a
+  storage engine.</li>
+<li><strong>Read good C++.</strong> The standard library implementation in
+  <code>/usr/include/c++/16/</code> (dense, but instructive), and well-run open-source
+  projects: LLVM, Abseil, fmt, SerenityOS, the Chromium style guide.</li>
+<li><strong>Books.</strong> Stroustrup's <em>A Tour of C++</em> (third edition) for a short overview,
+  <em>Effective Modern C++</em> by Scott Meyers for C++11/14 depth, and the Core
+  Guidelines themselves.</li>
+<li><strong>Then Rust</strong>, the next guide on the roadmap: it takes C++'s ideas about
+  ownership, RAII and zero-cost abstraction, and makes the compiler enforce
+  them.</li>
+</ul>
+<hr/><div style="text-align:center"><span><a href="33-professional-cpp.html" rel="prev" title="33. Professional C++">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="projects.html" rel="next" title="Project catalog">Next</a></span></div>
+</body></html>

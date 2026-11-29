@@ -3,18 +3,21 @@
 Offline copy of the official [Zig Language Reference](https://ziglang.org/documentation/0.17.1/)
 for Zig **0.17.1** (the version installed here via mise) with locally written
 **"Exercises & Projects" blocks** appended to 48 sections. Part of the learning
-bundles in `~/​_dev/playground/guides/` — hub: [`../index.html`](../index.html).
+bundles in `~/_dev/playground/guides/` — hub: [`../index.html`](../index.html).
 Sibling: [the C bundle](../beej-c-guide/). Master document:
-[`../Programming & Systems Roadmap v2.md`](../Programming%20%26%20Systems%20Roadmap%20v2.md).
-Cross-referenced throughout, in the same style as the
+[`../../Programming & Systems Roadmap v2.md`](../../Programming%20%26%20Systems%20Roadmap%20v2.md).
 
 ## Layout
 
-- `book/index.html`: **start here now.** The Beej-style Zig *book*: 18 chapters, each
-  ending in Drills → Exercises → ⭐ Project, from hello world to a CHIP-8 emulator,
-  plus `book/projects.html` (the whole roadmap, including §12.4–12.7, mapped onto Zig)
-  and `book/map.html`. Source in `src/*.md`; rebuild with `python3 ../build_books.py zig`
+- `book/index.html`: **start here now.** The Beej-style Zig *book*: 34 chapters at
+  Beej's depth, from hello world to a CHIP-8 emulator. Every chapter has "Good
+  practice" (Avoid/Prefer) and "Industry standard" boxes, and ends in Drills →
+  Exercises → ⭐ Project with step-by-step builds (each step ends in a check). Plus
+  `book/projects.html` (the whole roadmap, including §12.4–12.7, mapped onto Zig) and
+  `book/map.html`. Source in `src/*.md`; rebuild with `python3 ../build_books.py zig`
   and re-check every code block against 0.17.1 with `python3 ../verify_books.py zig`.
+  For a future rewrite in progress, both scripts accept `BOOK_SRC=dir` (and the
+  builder `BOOK_OUT=dir`) to work on another source folder without touching `book/`.
 - `tutorial.html` — the original one-page companion (superseded by `book/`, kept for reference): the friendly companion (Beej-style voice for C
   programmers — motivation before each concept, confusions anticipated in advance).
   18 sections covering the whole core language path.
@@ -65,6 +68,17 @@ changes fast; the big 0.17 change is the `std.Io` rework:
   `dupeSentinel(u8, s, 0)`. `tutorial.html` and the reference drills were corrected for the first three
   (plus a wrong `digitSum(maxInt(u32))` expectation, which is 57, not 42).
 
+- found while writing the 34-chapter book (2026-11-29): `std.mem.indexOf*` / `lastIndexOf*` are
+  deprecated in favor of `find*` (`find`, `findScalar`, `findScalarPos`, `findLast`);
+  `std.heap.DebugAllocator` is deprecated in favor of `std.heap.SafeAllocator`
+  (`.init(std.heap.page_allocator, .{})`, `deinit()` returns the leak count), and `init.gpa` is a
+  `SafeAllocator` in Debug and ReleaseSafe; `std.meta.Int` is gone, use `@Int(.unsigned, n)`;
+  optimize modes have short names (`.debug`, `.safe`, `.fast`, `.small`; `.ReleaseSafe` etc. are
+  deprecated aliases until after 0.18); `errdefer |err|` no longer parses; `std.StaticBitSet` /
+  `IntegerBitSet` are deprecated for `std.bit_set.Static` / `Integer`; `std.StringArrayHashMapUnmanaged`
+  for `std.array_hash_map.String(V)`; `ArrayList` is unmanaged (`.empty`, `append(gpa, x)`);
+  `Dir.rename(old, new_dir, new, io)` takes `io` last; `b.addFmt` paths are `LazyPath`s.
+
 If you upgrade Zig, re-run the verification habit on these patterns before trusting them:
 `python3 ../verify_books.py zig` compiles and tests every complete block in `book/`.
 
@@ -89,3 +103,7 @@ If you upgrade Zig, re-run the verification habit on these patterns before trust
 
 Reference content © the Zig Software Foundation; used under the terms on
 ziglang.org. Companion content is locally written for personal study.
+
+## Styling
+
+Every page uses the shared stylesheet `../assets/guide.css` (Literata for text, Inter for headings, JetBrains Mono for code; fonts bundled in `../assets/fonts/` under the SIL Open Font License). The upstream pages get it linked by `python3 ../apply_theme.py`; re-run that after re-extracting or replacing the upstream HTML.

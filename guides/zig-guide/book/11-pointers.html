@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>11. Pointers | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="10-arrays.html" rel="prev" title="10. Arrays">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="12-slices-strings.html" rel="next" title="12. Slices and Strings">Next</a></span></div><hr/>
+<h1 data-number="11" id="pointers"><span class="header-section-number">11</span> Pointers</h1>
+<h2 data-number="11.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">11.1</span> What to expect from this chapter</h2>
+<p>If you've finished the C guide, you know what a pointer is: the address of a
+value in memory. Zig's pointers are the same thing at runtime, the same eight
+bytes on a 64-bit machine. What's different is how much the type tells you.</p>
+<p>In C, a <code>char *</code> might point to one char, to the first of a hundred, or to
+nothing at all, and only the documentation (or a crash) tells you which. Zig
+splits that into separate types: a pointer to exactly one value, a pointer to
+an unknown number of values, a pointer to a fixed-size array, a slice
+(pointer plus length, next chapter), and an <em>optional</em> pointer when "nothing"
+is allowed. Ordinary pointers can't be null. Once you know which type you
+have, you know what you can do with it, and the compiler stops you doing the
+rest.</p>
+<h2 data-number="11.2" id="taking-an-address-and-following-it"><span class="header-section-number">11.2</span> Taking an address and following it</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">41</span><span class="p">;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="c1">// p points to n</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="c1">// follow the pointer and change what's there</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="nb">@TypeOf</span><span class="p">(</span><span class="n">p</span><span class="p">)});</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>42 42</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>*u32</span></code></pre></div>
+<ul>
+<li><code>&amp;n</code> takes the address of <code>n</code>, as in C.</li>
+<li><code>*u32</code> is the type "pointer to a <code>u32</code>". The star goes <em>before</em> the type
+  it points to, and the whole thing reads left to right.</li>
+<li><code>p.*</code> <strong>dereferences</strong>: it's the value <code>p</code> points to. C writes that <code>*p</code>.
+  Zig's postfix form chains without parentheses: <code>a.b.*.c</code> instead of
+  <code>(*a-&gt;b).c</code>.</li>
+</ul>
+<p>Notice that <code>p</code> is a <code>const</code>, even though we changed <code>n</code> through it. The
+<code>const</code> applies to <code>p</code> itself (it'll always point to <code>n</code>), not to the value it
+points to. What it points to is controlled by the pointer <em>type</em>, next.</p>
+<h2 data-number="11.3" id="pointers-to-constants"><span class="header-section-number">11.3</span> Pointers to constants</h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="c1">// p is a *const u32</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>error: cannot assign to constant</span></code></pre></div>
+<p>Taking the address of a <code>const</code> gives a <code>*const u32</code>: a pointer through which
+you can read but not write. Taking the address of a <code>var</code> gives a <code>*u32</code>, and
+a <code>*u32</code> converts automatically to a <code>*const u32</code> (giving up the right to
+write is always safe). The other direction doesn't:</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>error: expected type '*u32', found '*const u32'</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>note: cast discards const qualifier</span></code></pre></div>
+<p>That's C's <code>const int *</code>, with one improvement: in C you can cast <code>const</code> away
+and write anyway, and Zig has no ordinary cast that does it (<code>@constCast</code>
+exists, and you should feel bad using it).</p>
+<div class="practice">
+<p class="practice-rule">Make pointer parameters <code>*const</code> unless the function writes.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">printPoint</span><span class="p">(</span><span class="n">p</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">Point</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d},{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">printPoint</span><span class="p">(</span><span class="n">p</span><span class="o">:</span><span class="w"> </span><span class="n">Point</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d},{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">moveRight</span><span class="p">(</span><span class="n">p</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">Point</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>A function that only reads should usually take the value itself (chapter 9:
+the compiler passes big values by reference anyway). When you do need a
+pointer to read through, make it <code>*const T</code>. Then <code>*T</code> in a signature means
+exactly one thing: <em>this function changes your value</em>. That's the <code>const</code> the
+C guide asked you to put on what a pointer points to, enforced by default.</p>
+</div>
+<h2 data-number="11.4" id="pointers-as-parameters"><span class="header-section-number">11.4</span> Pointers as parameters</h2>
+<p>The main use of a single-item pointer is letting a function change the
+caller's variable:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">increment</span><span class="p">(</span><span class="n">counter</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">counter</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">moveRight</span><span class="p">(</span><span class="n">p</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">Point</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="c1">// no p.*.x needed</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">hits</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">increment</span><span class="p">(</span><span class="o">&amp;</span><span class="n">hits</span><span class="p">);</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">increment</span><span class="p">(</span><span class="o">&amp;</span><span class="n">hits</span><span class="p">);</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Point</span><span class="p">{</span><span class="w"> </span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">moveRight</span><span class="p">(</span><span class="o">&amp;</span><span class="n">pos</span><span class="p">);</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"hits {d}, pos {d},{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">hits</span><span class="p">,</span><span class="w"> </span><span class="n">pos</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">pos</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>hits 2, pos 2,2</span></code></pre></div>
+<p>The <code>&amp;</code> at the call site is visible: when you read <code>increment(&amp;hits)</code>, you
+know <code>hits</code> may change. When you read <code>printPoint(pos)</code>, you know it won't.</p>
+<p>Look at <code>moveRight</code>: <code>p.x</code> works directly on a pointer to a struct. Zig
+dereferences automatically for field access, so there's no <code>-&gt;</code> operator. The
+same applies to methods (chapter 13). You only need <code>.*</code> for the whole value:
+<code>p.*</code> is the <code>Point</code>, <code>p.x</code> is its field.</p>
+<h2 data-number="11.5" id="pointers-can-t-be-null"><span class="header-section-number">11.5</span> Pointers can't be null</h2>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">p</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="p">;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>error: expected type '*u32', found '@TypeOf(null)'</span></code></pre></div>
+<p>A <code>*u32</code> always points to a <code>u32</code>. When "no value" is a real possibility, you
+say so in the type with an <strong>optional pointer</strong>, <code>?*u32</code>, and the compiler
+makes you check it before use:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span><span class="p">;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">maybe</span><span class="o">:</span><span class="w"> </span><span class="o">?*</span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">maybe</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">p</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"points to {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">p</span><span class="p">.</span><span class="o">*</span><span class="p">});</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"nothing</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">maybe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">n</span><span class="p">;</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">maybe</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">p</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"points to {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">p</span><span class="p">.</span><span class="o">*</span><span class="p">});</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>nothing</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>points to 42</span></code></pre></div>
+<p><code>if (maybe) |p|</code> runs its body only when <code>maybe</code> isn't null, and inside it <code>p</code>
+is a plain <code>*u32</code> that can't be null. Optionals in general are chapter 14's
+subject; what matters here is that a <code>?*u32</code> costs nothing extra. It's still
+one pointer-sized word, with address 0 meaning null, exactly like a C pointer.
+The only difference is that the compiler knows which pointers might be null
+and which can't.</p>
+<p>That's Tony Hoare's "billion-dollar mistake" fixed at zero runtime cost. In C,
+every pointer might be NULL, so either every function checks (and you wonder
+whether it's necessary) or nobody does (and you wonder why it crashed).</p>
+<h2 data-number="11.6" id="pointers-to-arrays-and-many-item-pointers"><span class="header-section-number">11.6</span> Pointers to arrays and many-item pointers</h2>
+<p>A pointer to an array, <code>*[4]u8</code>, knows the array's length, because it's part
+of the type:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">arr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">u8</span><span class="p">{</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">pa</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">arr</span><span class="p">;</span><span class="w"> </span><span class="c1">// *[4]u8</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">pa</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">21</span><span class="p">;</span><span class="w"> </span><span class="c1">// index through the pointer directly</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{} len {d}: {any}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="nb">@TypeOf</span><span class="p">(</span><span class="n">pa</span><span class="p">),</span><span class="w"> </span><span class="n">pa</span><span class="p">.</span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="n">arr</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">pa</span><span class="p">)</span><span class="w"> </span><span class="o">|*</span><span class="n">b</span><span class="o">|</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="c1">// and loop over it</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{any}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">arr</span><span class="p">});</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb21"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>*[4]u8 len 4: { 10, 21, 30, 40 }</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>{ 11, 22, 31, 41 }</span></code></pre></div>
+<p>Indexing, <code>.len</code> and <code>for</code> work through a pointer to an array as they do on
+the array, and indexes are still bounds-checked. This is what you were doing
+in chapter 7 when you wrote <code>for (&amp;scores) |*s|</code>: <code>&amp;scores</code> is a <code>*[3]u32</code>,
+and looping over it gives pointers to the elements.</p>
+<p>Then there's the C kind of pointer, which points to "some number of" values
+with no length: the <strong>many-item pointer</strong>, <code>[*]T</code>.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">arr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">u8</span><span class="p">{</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">many</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="o">*</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">arr</span><span class="p">;</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">many</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span><span class="w"> </span><span class="p">(</span><span class="n">many</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb22"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>30 20</span></code></pre></div>
+<p>A <code>[*]u8</code> supports indexing and pointer arithmetic (<code>many + 1</code>), like a C
+<code>char *</code>. It has no <code>.len</code>, so indexing <strong>can't be bounds-checked</strong>. You'll see
+<code>[*]T</code> mainly at the boundary with C (chapter 29), where C functions take and
+return such pointers. In Zig code, you convert it to a slice as soon as you
+know the length, and work with the slice.</p>
+<p>A single-item pointer <code>*T</code> supports neither:</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>error: type '*u32' does not support indexing</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>error: incompatible types: '*u32' and 'comptime_int'    (for p + 1)</span></code></pre></div>
+<p>That's deliberate. A pointer to one value has no "next element", so pointer
+arithmetic on it is always a bug.</p>
+<h3 data-number="11.6.1" id="the-pointer-types-so-far"><span class="header-section-number">11.6.1</span> The pointer types so far</h3>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Points to</th>
+<th>Index?</th>
+<th><code>.len</code>?</th>
+<th>Arithmetic?</th>
+<th>Null?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>*T</code></td>
+<td>exactly one <code>T</code></td>
+<td>no</td>
+<td>no</td>
+<td>no</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>*[N]T</code></td>
+<td>an array of <code>N</code></td>
+<td>yes, checked</td>
+<td>yes</td>
+<td>no</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>[*]T</code></td>
+<td>an unknown number</td>
+<td>yes, unchecked</td>
+<td>no</td>
+<td>yes</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>[]T</code> (chapter 12)</td>
+<td>a run of known length</td>
+<td>yes, checked</td>
+<td>yes</td>
+<td>no</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>?*T</code>, <code>?[*]T</code></td>
+<td>as above, or nothing</td>
+<td>after checking</td>
+<td></td>
+<td></td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>[*c]T</code> (chapter 29)</td>
+<td>C's anything-pointer</td>
+<td>yes</td>
+<td>no</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<p>Each one can have <code>const</code> after the star: <code>*const T</code>, <code>[*]const T</code>,
+<code>[]const T</code>.</p>
+<h2 data-number="11.7" id="pointers-to-pointers"><span class="header-section-number">11.7</span> Pointers to pointers</h2>
+<p>They work as you'd expect:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">p</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">n</span><span class="p">;</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">pp</span><span class="o">:</span><span class="w"> </span><span class="o">**</span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">p</span><span class="p">;</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="n">pp</span><span class="p">.</span><span class="o">*</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">7</span><span class="p">;</span><span class="w"> </span><span class="c1">// n is now 7</span></span></code></pre></div>
+<p>You'll rarely need them in Zig. In C, <code>char **</code> usually means either "an array
+of strings" or "a function wants to change my pointer", and both have better
+spellings in Zig: a slice of slices (<code>[]const []const u8</code>) and a returned
+value.</p>
+<h2 data-number="11.8" id="dangling-pointers"><span class="header-section-number">11.8</span> Dangling pointers</h2>
+<p>A pointer is only valid while the thing it points to exists. Return the
+address of a local variable, and you return a pointer to stack memory that's
+reused by the next function call. The simplest case is caught:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">broken</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">local</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="o">&amp;</span><span class="n">local</span><span class="p">;</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">broken</span><span class="p">();</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb24"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>error: returning address of expired local variable 'local'</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>note: declared runtime-known here</span></code></pre></div>
+<p>But only the simplest case. Put the pointer inside a struct, or return a slice
+of a local array (<code>return buf[0..];</code>), and it compiles. When I ran such a
+program, reading the dangling pointer happened to give the old value, 5. That's
+the worst possible outcome: the bug is invisible until the stack gets reused
+and the value changes under you.</p>
+<div class="watch">
+<p>Zig doesn't have a borrow checker. It catches dangling pointers in obvious
+cases and leaves the rest to you, as C does. The rule is C's: <strong>never keep a
+pointer to something that lives shorter than the pointer.</strong> Locals die when
+their function returns, and heap memory dies when it's freed (chapter 21).
+When a function needs to give its caller memory, it either fills a buffer the
+caller passes in, or allocates with an allocator the caller passes in. Both
+patterns appear in the next chapters.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Let the caller own the memory: fill a buffer you're given.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">formatId</span><span class="p">(</span><span class="n">id</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">buf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">16</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">bufPrint</span><span class="p">(</span><span class="o">&amp;</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="s">"ID-{d}"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">id</span><span class="p">})</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="k">unreachable</span><span class="p">;</span><span class="w">  </span><span class="c1">// dangles</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">formatId</span><span class="p">(</span><span class="n">buf</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">bufPrint</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="s">"ID-{d}"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">id</span><span class="p">});</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="c1">// caller: var buf: [16]u8 = undefined; const s = try formatId(&amp;buf, 42);</span></span></code></pre></div></div>
+<p>The returned slice points into memory the caller controls and knows the
+lifetime of. The standard library's <code>bufPrint</code>, <code>printInt</code> (chapter 5) and many
+others work this way.</p>
+</div>
+<h2 data-number="11.9" id="addresses-as-numbers"><span class="header-section-number">11.9</span> Addresses as numbers</h2>
+<p><code>@intFromPtr(p)</code> gives a pointer's address as a <code>usize</code>, and <code>@ptrFromInt(n)</code>
+goes the other way. You need these for hardware registers at fixed addresses
+(embedded and OS work) and for printing an address while debugging (or use
+<code>{*}</code> in a format string). Everything else that converts between pointer
+types, like <code>@ptrCast</code> and <code>@alignCast</code>, is chapter 32's subject, together with
+the alignment rules behind them.</p>
+<h2 data-number="11.10" id="the-x-trick-explained"><span class="header-section-number">11.10</span> The <code>_ = &amp;x;</code> trick, explained</h2>
+<p>Since chapter 5, small examples have had lines like this:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">250</span><span class="p">;</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">;</span></span></code></pre></div>
+<p>Now you can read it: take <code>x</code>'s address and discard it. Because the address
+has been taken, the compiler can no longer assume <code>x</code> stays 250 (anything
+holding that address could change it), so <code>x</code> is a real runtime variable, and
+the "never mutated" error doesn't apply. It's a trick for examples that want
+to show runtime behavior. In real code, the variable gets its value from
+input, and the trick isn't needed.</p>
+<div class="std">
+<p>Zig code passes values for input, <code>*T</code> for "I will modify this", and slices
+for sequences. <code>[*]T</code> and <code>[*c]T</code> appear only at the C boundary, converted to
+slices immediately. Optional pointers mark the genuinely optional, such as a
+parent link in a tree. Reviewers flag functions that return pointers or
+slices into their own locals, and any <code>@constCast</code>.</p>
+</div>
+<h2 data-number="11.11" id="summary"><span class="header-section-number">11.11</span> Summary</h2>
+<ul>
+<li><code>&amp;x</code> takes an address; <code>p.*</code> dereferences; <code>*T</code> is a pointer to one <code>T</code>.</li>
+<li><code>*const T</code> is read-only. <code>*T</code> converts to <code>*const T</code>, not back.</li>
+<li>Pointer parameters make modification visible at the call site (<code>f(&amp;x)</code>).</li>
+<li>Field access through a pointer is automatic: <code>p.x</code>.</li>
+<li>Pointers can't be null; <code>?*T</code> can, at no extra cost, and must be checked.</li>
+<li><code>*[N]T</code> knows its length and is bounds-checked; <code>[*]T</code> is C's unknown-length
+  pointer, with arithmetic and no checks.</li>
+<li>Returning <code>&amp;local</code> directly is a compile error, but other dangling pointers
+  aren't caught: don't let a pointer outlive what it points to.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Change a <code>var</code> through a pointer, then try the same through a pointer to a <code>const</code> and read the error.</li>
+<li>Assign a <code>*const u32</code> to a <code>*u32</code> variable and read the error and its note.</li>
+<li>Try <code>null</code> in a <code>*u32</code>, then use <code>?*u32</code> and an <code>if</code> capture.</li>
+<li>Index a <code>*u32</code> and add 1 to it; read both errors. Do the same with a <code>[*]u32</code>.</li>
+<li>Write the dangling-pointer function directly (caught) and inside a struct (not caught). Print the dangling value, then call another function in between and print it again.</li>
+<li>Print a pointer with <code>{*}</code> and with <code>{x}</code> of <code>@intFromPtr</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>swap(a: *i32, b: *i32) void</code>. Test swapping two variables and two array elements. What happens if you pass the same pointer twice? Test it.</li>
+<li><code>minPointer(xs: *[6]i32) *i32</code>, returning a pointer to the smallest element. Use it to set the smallest element to 0, and test.</li>
+<li><code>sortThree(a: *i32, b: *i32, c: *i32) void</code>, sorting three variables in place with <code>swap</code>. Test all six orders of three distinct numbers.</li>
+<li><code>findFirst(xs: *[8]u8, value: u8) ?*u8</code>. Use the result to change the found element, and test the not-found case.</li>
+<li>Using a <code>[*]const u8</code> and a length, write <code>sumBytes(p: [*]const u8, len: usize) u32</code>. Then call it with a length one too long and see what happens (and why no panic). Rewrite it with a slice, and repeat.</li>
+</ol>
+<h3 class="project">Project: pool-list, a linked list without malloc</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> Zig ladder step 3; ports the C guide's linked-list project, replacing <code>malloc</code> with a fixed pool, as embedded and kernel code does.</li>
+<li><strong>Teaches:</strong> pointers to structs, optional pointers for links, a free list, pointer invariants, and keeping pointers valid (the pool never moves).</li>
+<li><strong>MVP:</strong><ul>
+<li><code>const Node = struct { value: i32, next: ?*Node };</code> and a pool <code>var nodes: [64]Node = undefined;</code> with a free list threaded through the unused nodes.</li>
+<li><code>List</code> operations: <code>push</code> (front), <code>append</code> (back), <code>pop</code> (front), <code>remove(value)</code>, <code>find(value) ?*Node</code>, <code>len</code>, and printing.</li>
+<li><code>push</code>/<code>append</code> return <code>error.PoolExhausted</code> when all 64 nodes are in use; removed nodes go back to the free list and are reused.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=pool-list KIND=zig</code> and a README with the spec and your time estimate. Draw the pool, the free list and one list on paper. <br/><span class="verify">Check: your drawing shows every <code>next</code> pointer.</span></li>
+<li>Write a <code>Pool</code> struct holding the <code>[64]Node</code> array and <code>free: ?*Node</code>. Write <code>init(pool: *Pool)</code>, which links every node into the free list (<code>nodes[i].next = &amp;nodes[i + 1]</code>, and <code>null</code> at the end). <br/><span class="verify">Check: a test that walking the free list visits exactly 64 nodes.</span></li>
+<li>Write <code>alloc(pool: *Pool) !*Node</code> (take the first free node) and <code>release(pool: *Pool, node: *Node)</code> (put it back at the front). <br/><span class="verify">Check: allocating 64 succeeds, the 65th returns <code>error.PoolExhausted</code>, and releasing one makes the next allocation succeed and return that same node.</span></li>
+<li>Write <code>List</code> with <code>head: ?*Node</code> and <code>push</code>, <code>pop</code> and <code>len</code>. <br/><span class="verify">Check: push 1, 2, 3 then pop three times gives 3, 2, 1, and a fourth pop returns <code>null</code>.</span></li>
+<li>Add <code>append</code>. Walk to the last node with a <code>while (node.next) |next| node = next;</code> loop, or keep a <code>tail</code> pointer and keep it correct. <br/><span class="verify">Check: appending to an empty list, then pushing, then appending gives the right order.</span></li>
+<li>Add <code>find</code> and <code>remove</code>. For <code>remove</code>, keep a pointer to the previous node (or to the previous <code>next</code> field: <code>*?*Node</code>, a pointer to an optional pointer, and work out why that removes the special case for the head). <br/><span class="verify">Check: tests removing the head, a middle node, the tail, and a value that isn't there.</span></li>
+<li>Write a <code>main</code> that runs a few hundred random operations against both your list and a plain array model of it, comparing after each step. <br/><span class="verify">Check: no mismatch over 10 000 operations with a fixed seed; <code>release</code> puts every node back (the free list has 64 nodes at the end).</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Make it a doubly linked list with <code>prev</code> pointers, and keep the invariants tested.</li>
+<li>Make the pool generic over the value type (come back after chapter 24).</li>
+<li>Compare with <code>std.SinglyLinkedList</code> in <code>lib/std/SinglyLinkedList.zig</code>: it's <em>intrusive</em> (the link lives inside your struct). Read it and write down how it differs from yours.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the random-operations test passes, every node returns to the free list, and the README explains why the pool's pointers stay valid when the C version's <code>realloc</code>-based pool might not.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="10-arrays.html" rel="prev" title="10. Arrays">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="12-slices-strings.html" rel="next" title="12. Slices and Strings">Next</a></span></div>
+</body></html>

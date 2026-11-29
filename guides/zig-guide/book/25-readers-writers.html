@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>25. Readers and Writers | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="24-generics.html" rel="prev" title="24. Generics and Reflection">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="26-files.html" rel="next" title="26. Files and Directories">Next</a></span></div><hr/>
+<h1 data-number="25" id="readers-and-writers"><span class="header-section-number">25</span> Readers and Writers</h1>
+<h2 data-number="25.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">25.1</span> What to expect from this chapter</h2>
+<p>Since chapter 2, output has gone through <code>std.debug.print</code>, which writes
+straight to stderr with no buffering. That's fine for debugging and wrong for
+real output: every call is a system call, and output that a user redirects
+(<code>tool &gt; out.txt</code>) should be on stdout. Input hasn't appeared at all yet.</p>
+<p>This chapter covers Zig's I/O interfaces: <code>std.Io.Writer</code>, which every kind of
+output goes through (files, terminals, sockets, memory buffers), and
+<code>std.Io.Reader</code> for input. Both are <strong>buffered by design</strong>: you give them the
+buffer, which means you choose the memory, you know how big it is, and
+forgetting to flush is the one mistake to watch for. And because they're
+interfaces, a function written against them works on a file, a socket or an
+in-memory buffer, which makes I/O code testable without touching the disk.</p>
+<h2 data-number="25.2" id="writing-to-stdout-properly"><span class="header-section-number">25.2</span> Writing to stdout properly</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="n">init</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">process</span><span class="p">.</span><span class="n">Init</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">buffer</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4096</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">stdout_writer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">File</span><span class="p">.</span><span class="n">stdout</span><span class="p">().</span><span class="n">writer</span><span class="p">(</span><span class="n">init</span><span class="p">.</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">buffer</span><span class="p">);</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">stdout_writer</span><span class="p">.</span><span class="n">interface</span><span class="p">;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">..</span><span class="mi">4</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">i</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">try</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"line {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">i</span><span class="p">});</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">writeAll</span><span class="p">(</span><span class="s">"done</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">flush</span><span class="p">();</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>line 1</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>line 2</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>line 3</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>done</span></code></pre></div>
+<p>Step by step:</p>
+<ol>
+<li><code>var buffer: [4096]u8 = undefined;</code> is the output buffer, on the stack. You
+   choose its size; 4 KiB is a sensible default.</li>
+<li><code>std.Io.File.stdout().writer(init.io, &amp;buffer)</code> creates a <strong>file writer</strong>:
+   a struct that knows how to send bytes to stdout using <code>init.io</code>, and stores
+   pending output in your buffer.</li>
+<li><code>&amp;stdout_writer.interface</code> is a pointer to its <code>std.Io.Writer</code>, the generic
+   interface. All the printing methods are on the interface.</li>
+<li><code>print</code> and <code>writeAll</code> copy bytes into the buffer. Only when the buffer
+   fills does the writer make a system call to write it out.</li>
+<li><strong><code>flush</code></strong> writes whatever is left in the buffer. Without it, the last
+   (partial) buffer of output is lost.</li>
+</ol>
+<p>That's four calls producing one <code>write</code> system call, instead of four. For a
+program that prints a million lines, the difference is seconds.</p>
+<div class="watch">
+<p>Forget the <code>flush</code> and your program's output is silently missing its end,
+often all of it, since small outputs never fill the buffer. There's no error,
+just no output. Every function that owns a buffered writer must call <code>try
+out.flush()</code> before it's done. And since flushing can fail (a closed pipe, a
+full disk), it's a <code>try</code> at the end of the function, <strong>not</strong> a <code>defer</code>, which
+can't propagate errors (chapter 17).</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Use a buffered stdout writer for program output.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">results</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">r</span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">r</span><span class="p">});</span><span class="w">   </span><span class="c1">// stderr, one syscall each</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">buf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4096</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">File</span><span class="p">.</span><span class="n">stdout</span><span class="p">().</span><span class="n">writer</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">buf</span><span class="p">);</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">results</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">r</span><span class="o">|</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">interface</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">r</span><span class="p">});</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">interface</span><span class="p">.</span><span class="n">flush</span><span class="p">();</span></span></code></pre></div></div>
+<p>Program output belongs on stdout, so pipes and redirection work, and it should
+be buffered, so it's fast. Keep <code>std.debug.print</code> for diagnostics.</p>
+</div>
+<h2 data-number="25.3" id="the-writer-interface"><span class="header-section-number">25.3</span> The <code>Writer</code> interface</h2>
+<p><code>std.Io.Writer</code> has everything you need for output:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Writes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>print(fmt, args)</code></td>
+<td>formatted text, as <code>std.debug.print</code></td>
+</tr>
+<tr>
+<td><code>writeAll(bytes)</code></td>
+<td>a byte slice</td>
+</tr>
+<tr>
+<td><code>writeByte(b)</code></td>
+<td>one byte</td>
+</tr>
+<tr>
+<td><code>splatByteAll(b, n)</code></td>
+<td>the byte <code>b</code>, <code>n</code> times (padding, rules)</td>
+</tr>
+<tr>
+<td><code>flush()</code></td>
+<td>everything buffered</td>
+</tr>
+</tbody>
+</table>
+<p>The important design decision is to write functions against
+<code>*std.Io.Writer</code>, not against a file:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">writeTable</span><span class="p">(</span><span class="n">w</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Writer</span><span class="p">,</span><span class="w"> </span><span class="n">rows</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="p">[</span><span class="mi">2</span><span class="p">][]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">rows</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">row</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">try</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s:&lt;10}|{s:&gt;6}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"writeTable aligns its columns"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">buf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">128</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">w</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Writer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">fixed</span><span class="p">(</span><span class="o">&amp;</span><span class="n">buf</span><span class="p">);</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">writeTable</span><span class="p">(</span><span class="o">&amp;</span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">.{</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="s">"apples"</span><span class="p">,</span><span class="w"> </span><span class="s">"3"</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="s">"kiwis"</span><span class="p">,</span><span class="w"> </span><span class="s">"12"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqualStrings</span><span class="p">(</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="s">"apples    |     3</span><span class="se">\n</span><span class="s">kiwis     |    12</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">w</span><span class="p">.</span><span class="n">buffered</span><span class="p">(),</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">);</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>std.Io.Writer.fixed(&amp;buf)</code> (here as a decl literal, <code>.fixed(&amp;buf)</code>) is a
+writer that writes into a fixed buffer and fails with <code>error.WriteFailed</code> when
+it's full. <code>w.buffered()</code> is what's been written. The same <code>writeTable</code> writes
+to stdout in the real program and to memory in the test, without any change.</p>
+<p>When you don't know how much output there'll be, <code>std.Io.Writer.Allocating</code>
+grows its buffer with an allocator:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">aw</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Writer</span><span class="p">.</span><span class="n">Allocating</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">init</span><span class="p">(</span><span class="n">gpa</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">aw</span><span class="p">.</span><span class="n">deinit</span><span class="p">();</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">writeTable</span><span class="p">(</span><span class="o">&amp;</span><span class="n">aw</span><span class="p">.</span><span class="n">writer</span><span class="p">,</span><span class="w"> </span><span class="n">rows</span><span class="p">);</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">aw</span><span class="p">.</span><span class="n">written</span><span class="p">();</span><span class="w">   </span><span class="c1">// everything written so far</span></span></code></pre></div>
+<p>The <code>format</code> methods from chapter 13 receive a <code>*std.Io.Writer</code> too, so a
+type's formatting works with every kind of output.</p>
+<h2 data-number="25.4" id="reading-input"><span class="header-section-number">25.4</span> Reading input</h2>
+<p>The <code>Reader</code> side mirrors the writer: a buffer you provide, a file reader that
+fills it, and the <code>std.Io.Reader</code> interface with the methods.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">numberLines</span><span class="p">(</span><span class="n">reader</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Reader</span><span class="p">,</span><span class="w"> </span><span class="n">writer</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Writer</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">usize</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">count</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="k">try</span><span class="w"> </span><span class="n">reader</span><span class="p">.</span><span class="n">takeDelimiter</span><span class="p">(</span><span class="se">'\n'</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">line</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">count</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">try</span><span class="w"> </span><span class="n">writer</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d:&gt;4}  {s}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">count</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">count</span><span class="p">;</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="n">init</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">process</span><span class="p">.</span><span class="n">Init</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">in_buf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4096</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">out_buf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4096</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">stdin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">File</span><span class="p">.</span><span class="n">stdin</span><span class="p">().</span><span class="n">reader</span><span class="p">(</span><span class="n">init</span><span class="p">.</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">in_buf</span><span class="p">);</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">stdout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">File</span><span class="p">.</span><span class="n">stdout</span><span class="p">().</span><span class="n">writer</span><span class="p">(</span><span class="n">init</span><span class="p">.</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">out_buf</span><span class="p">);</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">numberLines</span><span class="p">(</span><span class="o">&amp;</span><span class="n">stdin</span><span class="p">.</span><span class="n">interface</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">stdout</span><span class="p">.</span><span class="n">interface</span><span class="p">);</span></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">stdout</span><span class="p">.</span><span class="n">interface</span><span class="p">.</span><span class="n">flush</span><span class="p">();</span></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} lines</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">n</span><span class="p">});</span></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span><span class="nb">printf</span><span class="w"> </span><span class="s1">'one\ntwo\nthree'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>zig<span class="w"> </span>run<span class="w"> </span>number.zig</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="w">   </span><span class="m">1</span><span class="w">  </span>one</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="w">   </span><span class="m">2</span><span class="w">  </span>two</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">   </span><span class="m">3</span><span class="w">  </span>three</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="m">3</span><span class="w"> </span>lines</span></code></pre></div>
+<p><code>takeDelimiter('\n')</code> returns <code>!?[]u8</code>, the "error, end, or value" shape that
+chapter 15 promised:</p>
+<ul>
+<li>an <strong>error</strong> if reading fails, passed up by <code>try</code>;</li>
+<li><strong><code>null</code></strong> at the end of the input, which ends the <code>while</code>;</li>
+<li>otherwise <strong>a slice of the line</strong>, without the <code>\n</code>. A last line with no
+  newline (<code>three</code> above) is still returned.</li>
+</ul>
+<p>The slice points <strong>into the reader's buffer</strong>, and it's only valid until the
+next read. That's what makes reading lines free (no allocation, no copy), and
+it's chapter 12's slice rule applied: if you need the line later, copy it
+(<code>try gpa.dupe(u8, line)</code>), as chapter 22's word counter does with map keys.</p>
+<h3 data-number="25.4.1" id="lines-longer-than-the-buffer"><span class="header-section-number">25.4.1</span> Lines longer than the buffer</h3>
+<p>A line has to fit in the reader's buffer. If it doesn't, <code>takeDelimiter</code>
+returns <code>error.StreamTooLong</code>. With a 4096-byte buffer, a 5000-character line
+is an error, not a silent truncation. Pick the buffer size for the input you
+expect (64 KiB is generous for text), and decide whether a too-long line should
+stop the program or be skipped. For input that isn't line-based, don't use
+<code>takeDelimiter</code>; read in chunks, below.</p>
+<h3 data-number="25.4.2" id="the-reader-methods"><span class="header-section-number">25.4.2</span> The <code>Reader</code> methods</h3>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Reads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>takeDelimiter(d)</code></td>
+<td>up to <code>d</code>, excluding it; <code>null</code> at the end</td>
+</tr>
+<tr>
+<td><code>takeDelimiterInclusive(d)</code></td>
+<td>up to and including <code>d</code></td>
+</tr>
+<tr>
+<td><code>takeByte()</code></td>
+<td>one byte, or <code>error.EndOfStream</code></td>
+</tr>
+<tr>
+<td><code>takeInt(T, .big/.little)</code></td>
+<td>an integer in the given byte order (chapter 20)</td>
+</tr>
+<tr>
+<td><code>take(n)</code></td>
+<td>the next <code>n</code> bytes, as a slice of the buffer</td>
+</tr>
+<tr>
+<td><code>peek(n)</code></td>
+<td>the next <code>n</code> bytes, without consuming them</td>
+</tr>
+<tr>
+<td><code>toss(n)</code></td>
+<td>skip <code>n</code> buffered bytes</td>
+</tr>
+<tr>
+<td><code>readSliceShort(dest)</code></td>
+<td>fill <code>dest</code> as far as possible; returns the count, smaller at the end</td>
+</tr>
+<tr>
+<td><code>allocRemaining(gpa, limit)</code></td>
+<td>everything that's left, in new memory</td>
+</tr>
+<tr>
+<td><code>streamRemaining(writer)</code></td>
+<td>copy everything that's left to a writer</td>
+</tr>
+</tbody>
+</table>
+<p><code>std.Io.Reader.fixed(bytes)</code> is a reader over bytes already in memory, which
+is how you test code that reads:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"numberLines counts lines"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">r</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Reader</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">fixed</span><span class="p">(</span><span class="s">"a</span><span class="se">\n</span><span class="s">bb</span><span class="se">\n</span><span class="s">ccc"</span><span class="p">);</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">buf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">100</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">w</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Writer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">fixed</span><span class="p">(</span><span class="o">&amp;</span><span class="n">buf</span><span class="p">);</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">numberLines</span><span class="p">(</span><span class="o">&amp;</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">w</span><span class="p">));</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqualStrings</span><span class="p">(</span><span class="s">"   1  a</span><span class="se">\n</span><span class="s">   2  bb</span><span class="se">\n</span><span class="s">   3  ccc</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">buffered</span><span class="p">());</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<h3 data-number="25.4.3" id="reading-in-chunks"><span class="header-section-number">25.4.3</span> Reading in chunks</h3>
+<p>For binary data, or text processed byte by byte, read fixed-size chunks:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">chunk</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">8192</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="kc">true</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">reader</span><span class="p">.</span><span class="n">readSliceShort</span><span class="p">(</span><span class="o">&amp;</span><span class="n">chunk</span><span class="p">);</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">process</span><span class="p">(</span><span class="n">chunk</span><span class="p">[</span><span class="mi">0</span><span class="p">..</span><span class="n">n</span><span class="p">]);</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">chunk</span><span class="p">.</span><span class="n">len</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span><span class="w">   </span><span class="c1">// a short read means the end</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>readSliceShort</code> fills as much of <code>chunk</code> as it can, and returns fewer bytes
+only at the end of the input. The chapter project reads this way.</p>
+<h3 data-number="25.4.4" id="reading-everything-at-once"><span class="header-section-number">25.4.4</span> Reading everything at once</h3>
+<p>When the whole input fits in memory comfortably and the program needs all of
+it (parsing a config file, say), read it all:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">reader</span><span class="p">.</span><span class="n">allocRemaining</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">limited</span><span class="p">(</span><span class="mi">10</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024</span><span class="p">));</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">free</span><span class="p">(</span><span class="n">text</span><span class="p">);</span></span></code></pre></div>
+<p>The limit is required. It's the maximum you're willing to read, so a
+gigabyte of input becomes <code>error.StreamTooLong</code> instead of an out-of-memory
+crash. Choose it from what your program can reasonably handle.</p>
+<div class="practice">
+<p class="practice-rule">Stream input when you can; read it all only when you must.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">all</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">reader</span><span class="p">.</span><span class="n">allocRemaining</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">unlimited</span><span class="p">);</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">splitScalar</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">all</span><span class="p">,</span><span class="w"> </span><span class="se">'\n'</span><span class="p">);</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="k">try</span><span class="w"> </span><span class="n">reader</span><span class="p">.</span><span class="n">takeDelimiter</span><span class="p">(</span><span class="se">'\n'</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">line</span><span class="o">|</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>Streaming uses a fixed amount of memory however large the input is, starts
+producing output immediately, and works on endless input like a log being
+written. Read everything only when the algorithm needs it all (sorting,
+parsing a tree), and then always with a limit.</p>
+</div>
+<h2 data-number="25.5" id="stdout-stderr-and-the-terminal"><span class="header-section-number">25.5</span> stdout, stderr and the terminal</h2>
+<p>Three files are open when the program starts:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Get it with</th>
+<th>Use for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>stdin</td>
+<td><code>std.Io.File.stdin()</code></td>
+<td>input</td>
+</tr>
+<tr>
+<td>stdout</td>
+<td><code>std.Io.File.stdout()</code></td>
+<td>the program's output</td>
+</tr>
+<tr>
+<td>stderr</td>
+<td><code>std.Io.File.stderr()</code></td>
+<td>errors, warnings, progress</td>
+</tr>
+</tbody>
+</table>
+<p><code>std.debug.print</code> and <code>std.log</code> write to stderr. For a stderr writer of your
+own (with colors, for example), use <code>std.Io.File.stderr().writer(io, &amp;buf)</code>
+the same way as stdout.</p>
+<p>Whether stdout is a terminal or a pipe matters for some programs (colors,
+progress bars, paging). <code>try std.Io.File.stdout().isTty(io)</code> tells you; check
+it before printing escape codes.</p>
+<div class="std">
+<p>Zig programs write their output through a buffered <code>*std.Io.Writer</code> with one
+<code>flush</code> at the end of the function that owns it, and pass <code>*std.Io.Writer</code> and
+<code>*std.Io.Reader</code> to everything that does I/O. Tests use <code>.fixed</code> readers and
+writers or <code>Writer.Allocating</code>. Line-oriented input uses <code>takeDelimiter</code> with a
+buffer sized for the expected lines, and whole-input reads always have a
+limit.</p>
+</div>
+<h2 data-number="25.6" id="summary"><span class="header-section-number">25.6</span> Summary</h2>
+<ul>
+<li><code>std.Io.File.stdout().writer(io, &amp;buf)</code> gives a buffered file writer; its
+  <code>.interface</code> is a <code>*std.Io.Writer</code> with <code>print</code>, <code>writeAll</code> and <code>writeByte</code>.</li>
+<li>Always <code>try flush()</code> at the end; never in a <code>defer</code>.</li>
+<li>Write functions against <code>*std.Io.Writer</code>; test them with <code>.fixed(&amp;buf)</code> or
+  <code>Writer.Allocating</code>.</li>
+<li><code>std.Io.File.stdin().reader(io, &amp;buf)</code> gives a buffered reader.
+  <code>takeDelimiter('\n')</code> returns <code>!?[]u8</code>: error, <code>null</code> at the end, or a line
+  slice valid until the next read.</li>
+<li>Lines must fit in the buffer (<code>error.StreamTooLong</code> otherwise); read binary
+  data in chunks with <code>readSliceShort</code>; <code>allocRemaining</code> needs a limit.</li>
+<li><code>std.Io.Reader.fixed(bytes)</code> reads from memory, for tests.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Remove the <code>flush</code> from the first example and run it.</li>
+<li>Print 100 000 lines with <code>std.debug.print</code> and with a buffered stdout writer, and time both with output redirected to <code>/dev/null</code>.</li>
+<li>Write to a <code>.fixed</code> writer with a 4-byte buffer until it fails, and print the error.</li>
+<li>Read lines from stdin with a 16-byte buffer and feed it a long line.</li>
+<li>Write a test for a function that reads with a <code>.fixed</code> reader.</li>
+<li>Print whether stdout is a terminal, then run the program with <code>| cat</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first, with fixed readers and writers.</p>
+<ol>
+<li><code>cat</code>: copy stdin to stdout with <code>streamRemaining</code>. Then <code>tac</code>, which prints lines in reverse order (you must read everything: say why).</li>
+<li><code>head -n N</code>: print the first N lines and stop reading. Check that <code>seq 1 1000000000 | head</code> with yours exits immediately.</li>
+<li><code>uniq</code>: print lines, skipping consecutive duplicates. You must copy the previous line, since the slice is invalid after the next read.</li>
+<li>A <code>grep</code>-like filter: print lines containing a fixed string, with <code>-n</code> for line numbers and <code>-v</code> to invert.</li>
+<li><code>rot13</code> over stdin, in chunks, without any line handling.</li>
+<li>A formatter that reads <code>key=value</code> lines and writes a table with the keys aligned, using <code>Writer.Allocating</code> to build the output first so the column width can be computed.</li>
+</ol>
+<h3 class="project">Project: zwc, word count</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> a port of the C guide's <code>wc</code> project; the first program that behaves like a real Unix filter, reading stdin and writing stdout.</li>
+<li><strong>Teaches:</strong> chunked reading with a fixed buffer, buffered output, a state machine that works across chunk boundaries, UTF-8 character counting, testing I/O with fixed readers.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>zwc</code> reads stdin and prints lines, words and bytes, like <code>wc</code>.</li>
+<li>Options <code>-l</code>, <code>-w</code>, <code>-c</code> and <code>-m</code> (characters: UTF-8 code points) select the counts, in <code>wc</code>'s order.</li>
+<li>No allocation at all: one input buffer and one output buffer, both fixed.</li>
+<li>Correct for input of any size, including words and UTF-8 characters split across two chunks.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=zwc KIND=zig</code> and a README with the spec and your time estimate. <br/><span class="verify">Check: <code>make run PROJECT=zwc</code> runs the template.</span></li>
+<li>Write <code>Counts = struct { lines: u64 = 0, words: u64 = 0, bytes: u64 = 0, chars: u64 = 0 }</code> and <code>Counter</code> with <code>in_word: bool</code> and <code>update(self: *Counter, chunk: []const u8)</code>. <br/><span class="verify">Check: tests that <code>"hello world\n"</code> gives 1 line, 2 words and 12 bytes.</span></li>
+<li>Make word counting work across chunks: a word starts when a non-space byte follows a space (or the start), and <code>in_word</code> carries over between <code>update</code> calls. <br/><span class="verify">Check: feeding <code>"hel"</code> then <code>"lo world"</code> counts 2 words, the same as <code>"hello world"</code> in one chunk.</span></li>
+<li>Count characters: count every byte that isn't a UTF-8 continuation byte (<code>b &amp; 0xC0 != 0x80</code>). This works across chunk boundaries without any state. Why? <br/><span class="verify">Check: <code>"héllo"</code> counts 5 characters and 6 bytes, even when split between <code>h\xc3</code> and <code>\xa9llo</code>.</span></li>
+<li>Write <code>countAll(reader: *std.Io.Reader) !Counts</code>, reading chunks with <code>readSliceShort</code>. <br/><span class="verify">Check: a test with a <code>.fixed</code> reader over a few KiB of generated text gives the same counts as a single <code>update</code> over all of it.</span></li>
+<li>Write <code>main</code>: stdin reader, stdout writer, the options, output in <code>wc</code>'s format, and <code>flush</code>. <br/><span class="verify">Check: <code>zwc &lt; somefile</code> and <code>wc &lt; somefile</code> agree on several files, including an empty file and a file with no final newline.</span></li>
+<li>Time it on a large file (generate one with <code>seq 1 10000000 &gt; big.txt</code>) in ReleaseFast against <code>wc</code>. Then try input buffer sizes from 512 bytes to 1 MiB. <br/><span class="verify">Check: a table of buffer size and time in the README.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>File arguments, with a per-file line and a total (after chapter 26).</li>
+<li><code>-L</code>: the length of the longest line, which must also work across chunks.</li>
+<li>Count words the way <code>wc</code> does in your locale, and find an input where you disagree with it.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> your counts match <code>wc</code> on every test file, including chunk-boundary cases, it allocates nothing, and the README has the buffer-size timings.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="24-generics.html" rel="prev" title="24. Generics and Reflection">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="26-files.html" rel="next" title="26. Files and Directories">Next</a></span></div>
+</body></html>

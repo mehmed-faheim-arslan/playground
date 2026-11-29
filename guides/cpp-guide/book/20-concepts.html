@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>20. Concepts | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="19-templates.html" rel="prev" title="19. Templates">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="21-constexpr.html" rel="next" title="21. constexpr and Compile-Time Programming">Next</a></span></div><hr/>
+<h1 data-number="20" id="concepts"><span class="header-section-number">20</span> Concepts</h1>
+<h2 data-number="20.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">20.1</span> What to expect from this chapter</h2>
+<p>Chapter 19's templates accept any type, and find out whether it works only
+when they're instantiated, deep inside the template body. <strong>Concepts</strong> (C++20)
+let a template state its requirements up front: "<code>T</code> must be totally ordered",
+"<code>R</code> must be a random-access range", "<code>S</code> must have an <code>area()</code> returning a
+number". The compiler checks the requirements at the call site, picks between
+overloads based on them, and when a type doesn't qualify, says which
+requirement failed.</p>
+<p>Concepts also document. <code>template &lt;std::integral T&gt;</code> tells a reader what <code>T</code>
+may be, which <code>template &lt;typename T&gt;</code> never did. This chapter covers the
+standard concepts, the three ways to apply them, writing your own with
+<code>requires</code> expressions, and overloading on concepts.</p>
+<h2 data-number="20.2" id="constraining-a-template"><span class="header-section-number">20.2</span> Constraining a template</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;concepts&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">totally_ordered</span><span class="w"> </span><span class="n">T</span><span class="o">&gt;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="n">T</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">b</span><span class="p">)</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>std::totally_ordered T</code> instead of <code>typename T</code> means "any <code>T</code> that satisfies
+the concept <code>std::totally_ordered</code>": it has <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>, <code>==</code> and <code>!=</code>,
+with consistent meanings. Call it with a type that doesn't:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource cpp numberLines err"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;concepts&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">totally_ordered</span><span class="w"> </span><span class="n">T</span><span class="o">&gt;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="n">T</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">S</span><span class="w"> </span><span class="p">{};</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="n">S</span><span class="p">{},</span><span class="w"> </span><span class="n">S</span><span class="p">{});</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>error: no matching function for call to 'max_of(S, S)'</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  ...</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>        • constraints not satisfied</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>          • required for the satisfaction of '__weakly_eq_cmp_with&lt;_Tp, _Tp&gt;' [with _Tp = S]</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>          • required for the satisfaction of 'equality_comparable&lt;_Tp&gt;' [with _Tp = S]</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>          • required for the satisfaction of 'totally_ordered&lt;T&gt;' [with T = S]</span></code></pre></div>
+<p>Honesty first: this message is <em>longer</em> than chapter 19's unconstrained one
+(about 60 lines against 7 for this tiny example). The benefit isn't length. It's
+<strong>where</strong> and <strong>what</strong>: the error is at your call, not inside the template, and
+it names the requirement you broke (<code>S</code> isn't <code>equality_comparable</code>, so it isn't
+<code>totally_ordered</code>). Read from the bottom of the "required for" chain up.</p>
+<p>The difference is dramatic with library templates. <code>std::sort</code> on a
+<code>std::list</code> (which can't be sorted that way: its iterators aren't
+random-access) produces 34 lines of errors from inside <code>&lt;bits/stl_algo.h&gt;</code>.
+The constrained <code>std::ranges::sort</code> says at the call:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>error: no match for call to '(const std::ranges::__sort_fn) (std::__cxx11::list&lt;int&gt;&amp;)'</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>        • constraints not satisfied</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>          • required for the satisfaction of 'random_access_range&lt;_Range&gt;' [with _Range = std::__cxx11::list&lt;int&gt;&amp;]</span></code></pre></div>
+<p>The list isn't a random-access range. (Sort a list with its member <code>l.sort()</code>.)</p>
+<h2 data-number="20.3" id="the-standard-concepts"><span class="header-section-number">20.3</span> The standard concepts</h2>
+<p>The <code>&lt;concepts&gt;</code>, <code>&lt;iterator&gt;</code> and <code>&lt;ranges&gt;</code> headers define the concepts you'll
+use most:</p>
+<table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>Satisfied by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std::integral&lt;T&gt;</code>, <code>std::floating_point&lt;T&gt;</code></td>
+<td>integer types; <code>float</code>, <code>double</code>, ...</td>
+</tr>
+<tr>
+<td><code>std::signed_integral&lt;T&gt;</code>, <code>std::unsigned_integral&lt;T&gt;</code></td>
+<td>as named</td>
+</tr>
+<tr>
+<td><code>std::same_as&lt;T, U&gt;</code>, <code>std::convertible_to&lt;From, To&gt;</code></td>
+<td>type relationships</td>
+</tr>
+<tr>
+<td><code>std::derived_from&lt;D, B&gt;</code></td>
+<td><code>D</code> inherits from <code>B</code></td>
+</tr>
+<tr>
+<td><code>std::equality_comparable&lt;T&gt;</code>, <code>std::totally_ordered&lt;T&gt;</code></td>
+<td><code>==</code>; all six comparisons</td>
+</tr>
+<tr>
+<td><code>std::copyable&lt;T&gt;</code>, <code>std::movable&lt;T&gt;</code>, <code>std::regular&lt;T&gt;</code></td>
+<td>value-type behavior</td>
+</tr>
+<tr>
+<td><code>std::invocable&lt;F, Args...&gt;</code>, <code>std::predicate&lt;F, Args...&gt;</code></td>
+<td>callable with those arguments (returning <code>bool</code>)</td>
+</tr>
+<tr>
+<td><code>std::ranges::range&lt;R&gt;</code>, <code>std::ranges::random_access_range&lt;R&gt;</code></td>
+<td>iterable; with random access</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="20.4" id="three-ways-to-write-a-constraint"><span class="header-section-number">20.4</span> Three ways to write a constraint</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// 1. a concept instead of `typename`</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="w"> </span><span class="n">T</span><span class="o">&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="n">T</span><span class="w"> </span><span class="n">gcd</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">b</span><span class="p">);</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="c1">// 2. a requires-clause, for anything more complex</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">requires</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="k">sizeof</span><span class="p">(</span><span class="n">T</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">4</span><span class="p">)</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="n">T</span><span class="w"> </span><span class="n">gcd_wide</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">b</span><span class="p">);</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="c1">// 3. an abbreviated function template: `Concept auto`</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">gcd_any</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">b</span><span class="p">);</span></span></code></pre></div>
+<p>All three constrain the same way. Use the first for simple single-concept
+parameters, the second when the condition combines concepts or involves
+several parameters, and the third for short functions and lambdas.</p>
+<h2 data-number="20.5" id="writing-your-own-concepts"><span class="header-section-number">20.5</span> Writing your own concepts</h2>
+<p>A <strong>requires expression</strong> lists operations a type must support; a <code>concept</code>
+names it:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="k">concept</span><span class="w"> </span><span class="nc">Shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">requires</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">area</span><span class="p">()</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">convertible_to</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">name</span><span class="p">()</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">convertible_to</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="p">;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p>Read it as: "a <code>T</code> is a <code>Shape</code> if, for a <code>const T&amp; s</code>, <code>s.area()</code> compiles and
+returns something convertible to <code>double</code>, and <code>s.name()</code> compiles and returns
+something convertible to <code>std::string</code>". Nothing is ever executed; it's checked
+at compile time. A concept is just a compile-time <code>bool</code>, so
+<code>static_assert(Shape&lt;Square&gt;);</code> tests it.</p>
+<p>That's <strong>structural</strong> typing: any type with the right operations is a <code>Shape</code>,
+without inheriting from anything, much like Zig's <code>anytype</code> with the
+requirements written down.</p>
+<h2 data-number="20.6" id="the-whole-picture"><span class="header-section-number">20.6</span> The whole picture</h2>
+<div class="sourceCode" id="cb9"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;concepts&gt;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;list&gt;</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;ranges&gt;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">totally_ordered</span><span class="w"> </span><span class="n">T</span><span class="o">&gt;</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="n">T</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="k">concept</span><span class="w"> </span><span class="nc">Shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">requires</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">area</span><span class="p">()</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">convertible_to</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">;</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">name</span><span class="p">()</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">convertible_to</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="p">;</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Square</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">side</span><span class="p">;</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="nf">area</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">side</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">side</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">name</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"square"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">describe</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Shape</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} with area {}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">name</span><span class="p">(),</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">area</span><span class="p">());</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">kind</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="w"> </span><span class="k">auto</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"integer"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">kind</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">floating_point</span><span class="w"> </span><span class="k">auto</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"floating point"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">range</span><span class="w"> </span><span class="n">R</span><span class="o">&gt;</span></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">requires</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">range_value_t</span><span class="o">&lt;</span><span class="n">R</span><span class="o">&gt;&gt;</span></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">total</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">R</span><span class="o">&amp;</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">t</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span></span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">max_of</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">));</span></span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">describe</span><span class="p">(</span><span class="n">Square</span><span class="p">{</span><span class="mi">3</span><span class="p">});</span></span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">kind</span><span class="p">(</span><span class="mi">42</span><span class="p">),</span><span class="w"> </span><span class="n">kind</span><span class="p">(</span><span class="mf">4.2</span><span class="p">));</span></span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">}),</span><span class="w"> </span><span class="n">total</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">list</span><span class="p">{</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">}));</span></span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">static_assert</span><span class="p">(</span><span class="n">Shape</span><span class="o">&lt;</span><span class="n">Square</span><span class="o">&gt;</span><span class="p">);</span></span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">static_assert</span><span class="p">(</span><span class="o">!</span><span class="n">Shape</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">);</span></span>
+<span id="cb9-29"><a href="#cb9-29" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>9</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>square with area 9</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>integer floating point</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>6 9</span></code></pre></div>
+<p>Three things to notice in that program:</p>
+<ul>
+<li><code>describe(const Shape auto&amp; s)</code> accepts <code>Square</code> (or any future type with
+  <code>area()</code> and <code>name()</code>), and rejects anything else at the call, with
+  "constraints not satisfied" naming <code>Shape</code>.</li>
+<li><code>kind</code> is <strong>overloaded on concepts</strong>: one version for integers, one for
+  floating point. The compiler picks the one whose constraints are satisfied
+  (and if both are, the more constrained one). That replaces older tricks like
+  <code>std::enable_if</code> and tag dispatch, which you'll still see in older code.</li>
+<li><code>total</code> constrains a range <em>and</em> its element type with a requires-clause, so
+  it works for a <code>std::vector</code> and a <code>std::list</code> of integers and nothing else.</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Constrain every template parameter.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="n">T</span><span class="w"> </span><span class="n">average</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">);</span><span class="w">    </span><span class="c1">// works for strings? for pointers?</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">requires</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">floating_point</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="n">T</span><span class="w"> </span><span class="n">average</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">);</span></span></code></pre></div></div>
+<p>An unconstrained template accepts types it can't handle and fails somewhere
+inside. A constrained one documents its requirements, fails at the call, and
+can be overloaded cleanly. Core Guidelines T.10 ("Specify concepts for all
+template arguments") and T.11 ("Whenever possible use standard concepts").</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Prefer standard concepts; define your own around meaningful abstractions.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">concept</span><span class="w"> </span><span class="nc">HasPlus</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">requires</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="p">};</span><span class="w">   </span><span class="c1">// syntax, not meaning</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">concept</span><span class="w"> </span><span class="nc">Number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">floating_point</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">;</span></span></code></pre></div></div>
+<p>A concept should describe a kind of thing (a number, a shape, a range), not a
+single operation. Single-operation concepts are easy to satisfy by accident
+(<code>std::string</code> has <code>+</code>). Core Guidelines T.20 ("Avoid 'concepts' without
+meaningful semantics").</p>
+</div>
+<div class="std">
+<p>Modern C++ code constrains templates with standard concepts where they fit and
+with small named concepts for domain abstractions, overloads on concepts
+instead of <code>enable_if</code>, tests concepts with <code>static_assert</code>, and uses the
+constrained <code>std::ranges</code> algorithms. Core Guidelines T.10–T.26.</p>
+</div>
+<h2 data-number="20.7" id="summary"><span class="header-section-number">20.7</span> Summary</h2>
+<ul>
+<li>A concept is a named compile-time predicate on types; <code>template &lt;Concept T&gt;</code>,
+  <code>requires</code> clauses and <code>Concept auto</code> parameters apply it.</li>
+<li>Constraint failures are reported at the call site, naming the unsatisfied
+  concept; read the "required for" chain from the bottom.</li>
+<li><code>&lt;concepts&gt;</code>, <code>&lt;iterator&gt;</code> and <code>&lt;ranges&gt;</code> provide <code>integral</code>,
+  <code>totally_ordered</code>, <code>invocable</code>, <code>random_access_range</code> and many more.</li>
+<li><code>requires (const T&amp; x) { { expr } -&gt; concept; }</code> checks that expressions
+  compile and what they return; <code>concept Name = ...;</code> names it.</li>
+<li>Overloads can be selected by concept; the more constrained one wins.</li>
+<li>Constrain every template parameter; prefer standard concepts.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Call a <code>std::totally_ordered</code>-constrained function with a struct that has no comparisons, and find the concept in the error.</li>
+<li><code>std::sort</code> and <code>std::ranges::sort</code> a <code>std::list</code> and compare the errors.</li>
+<li><code>static_assert</code> that <code>int</code> is <code>std::integral</code> and <code>double</code> isn't.</li>
+<li>Write <code>void show(std::floating_point auto x)</code> and call it with an <code>int</code>.</li>
+<li>Add <code>bool operator==(const S&amp;) const = default;</code> and <code>&lt;=&gt;</code> to a struct and confirm it now satisfies <code>std::totally_ordered</code>.</li>
+<li>Write a two-line concept and test it with <code>static_assert</code> on three types.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Constrain chapter 19's <code>max_of</code>, <code>sum_all</code> and <code>RingBuffer</code> with appropriate standard concepts.</li>
+<li>A <code>concept Container</code> requiring <code>begin()</code>, <code>end()</code> and <code>size()</code>, and a <code>print_container(const Container auto&amp;)</code>; test with vector, list, string and a type that should fail.</li>
+<li>Overload <code>describe(auto x)</code> three ways: for <code>std::integral</code>, for <code>std::floating_point</code>, and for <code>std::ranges::range</code> (printing each element).</li>
+<li>A <code>Hashable</code> concept (there's <code>std::hash&lt;T&gt;{}(x)</code> returning <code>std::size_t</code>) and a function template that builds an <code>std::unordered_set</code> from a vector, constrained by it.</li>
+<li>Constrain chapter 19's <code>Mat</code> multiplication so <code>T</code> must be a <code>Number</code> (your concept), and test that <code>Mat&lt;std::string, 2, 2&gt;</code> is rejected at the right place.</li>
+</ol>
+<h3 class="project">Project: genalgo, a small constrained algorithm library</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the "generic algorithms" exercise behind the roadmap's data-structures lab; the C++ answer to C's <code>qsort(void*, ...)</code>.</li>
+<li><strong>Teaches:</strong> writing constrained function templates, standard concepts for ranges and callables, custom concepts, concept-based overloading, testing with <code>static_assert</code> and runtime tests.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>my::find_if(range, pred)</code>, <code>my::count_if</code>, <code>my::accumulate(range, init, op)</code>, <code>my::min_element</code>, <code>my::is_sorted</code>, <code>my::binary_search</code>, <code>my::insertion_sort</code>, <code>my::merge_sort</code>, each a function template constrained with <code>std::ranges::range</code>/<code>random_access_range</code>, <code>std::predicate</code>, <code>std::invocable</code> and <code>std::totally_ordered</code> (or a custom comparator).</li>
+<li>Each checked against the <code>std::ranges</code> version on random data.</li>
+<li>Negative tests: a comment-documented list of calls that must not compile (sorting a list, a predicate returning a string, comparing a type without <code>&lt;</code>), each confirmed by trying it.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>genalgo/</code> as in chapter 2 with tests; the library is <code>genalgo.hpp</code>. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write <code>find_if</code> and <code>count_if</code> with <code>std::ranges::range R</code> and <code>std::predicate&lt;std::ranges::range_reference_t&lt;R&gt;&gt; P</code>. <br/><span class="verify">Check: tests on vectors, lists, strings and arrays, with lambdas.</span></li>
+<li>Write <code>accumulate</code> with an <code>std::invocable</code> operation. <br/><span class="verify">Check: summing, multiplying, and concatenating strings.</span></li>
+<li>Write <code>min_element</code>, <code>is_sorted</code> and <code>binary_search</code>, the last requiring <code>random_access_range</code>. <br/><span class="verify">Check: <code>binary_search</code> on a <code>std::list</code> doesn't compile; agree with <code>std::ranges</code> on random sorted vectors.</span></li>
+<li>Write <code>insertion_sort</code> and <code>merge_sort</code>, with an optional comparator defaulting to <code>std::ranges::less</code>. <br/><span class="verify">Check: random tests against <code>std::ranges::sort</code>, including sorting descending with <code>std::ranges::greater</code>.</span></li>
+<li>Write the negative tests: for each, a short file that must fail to compile, and a Makefile target that compiles each and expects failure (<code>! $(CXX) ... 2&gt;/dev/null</code>). <br/><span class="verify">Check: <code>make negative</code> passes.</span></li>
+<li>Time <code>merge_sort</code> against <code>std::ranges::sort</code> on a million ints with <code>-O2</code>. <br/><span class="verify">Check: recorded in the README.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Make <code>merge_sort</code> work on any <code>std::ranges::bidirectional_range</code>, and compare with <code>std::ranges::stable_sort</code>.</li>
+<li>Add projections (a third parameter that maps elements before comparing), as <code>std::ranges</code> algorithms have.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every algorithm matches <code>std::ranges</code> on random tests, every template parameter is constrained, the negative-compile tests pass, and the README shows one of your constraint errors next to the unconstrained equivalent.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="19-templates.html" rel="prev" title="19. Templates">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="21-constexpr.html" rel="next" title="21. constexpr and Compile-Time Programming">Next</a></span></div>
+</body></html>

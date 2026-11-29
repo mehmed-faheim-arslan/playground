@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>3. Variables, Types and Initialization | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="02-hello-world.html" rel="prev" title="2. Hello, World and the Toolchain">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="04-testing.html" rel="next" title="4. Testing">Next</a></span></div><hr/>
+<h1 data-number="3" id="variables-types-and-initialization"><span class="header-section-number">3</span> Variables, Types and Initialization</h1>
+<h2 data-number="3.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">3.1</span> What to expect from this chapter</h2>
+<p>Declaring a variable looks the same in C++ as in C, <code>int count = 0;</code>, and for
+simple cases it is the same. But C++ adds several ways to initialize, a type
+inference keyword (<code>auto</code>), two kinds of constant (<code>const</code> and <code>constexpr</code>),
+and one notorious parsing trap. This chapter sorts them out and gives you the
+rules modern C++ code follows: initialize everything, prefer braces, prefer
+<code>const</code>, and let the compiler work out types when they're obvious.</p>
+<h2 data-number="3.2" id="declaring-and-initializing"><span class="header-section-number">3.2</span> Declaring and initializing</h2>
+<p>Here are four ways to give an <code>int</code> the value 5:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span><span class="w">     </span><span class="c1">// copy initialization: C's syntax</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">b</span><span class="p">(</span><span class="mi">5</span><span class="p">);</span><span class="w">      </span><span class="c1">// direct initialization: constructor-call syntax</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">c</span><span class="p">{</span><span class="mi">5</span><span class="p">};</span><span class="w">      </span><span class="c1">// brace (list) initialization: C++11</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">5</span><span class="p">};</span><span class="w">   </span><span class="c1">// copy-list initialization</span></span></code></pre></div>
+<p>For an <code>int</code> they all do the same thing. They differ in what they allow, and
+the difference that matters is <strong>narrowing</strong>:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource cpp numberLines err"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="p">{</span><span class="mi">300</span><span class="p">};</span><span class="w">   </span><span class="c1">// 300 doesn't fit in a char</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">c</span><span class="p">;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>error: narrowing conversion of '300' from 'int' to 'char' [-Wnarrowing]</span></code></pre></div>
+<p>Braces refuse conversions that can lose information. <code>char c = 300;</code> compiles
+(with a warning under <code>-Wconversion</code>) and stores whatever <code>300</code> becomes in a
+<code>char</code>, which is 44 on a typical machine. With braces, the compiler stops you.</p>
+<p>When the value isn't a constant, the C++ standard still says narrowing in
+braces is an error, but GCC only <em>warns</em> by default:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">3.7</span><span class="p">;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">{</span><span class="n">d</span><span class="p">};</span><span class="w">   </span><span class="c1">// GCC: warning: narrowing conversion of 'd' from 'double' to 'int'</span></span></code></pre></div>
+<p>Add <code>-pedantic-errors</code> (or <code>-Werror</code>) to make GCC treat it as the error the
+standard says it is.</p>
+<p>Braces have one more advantage: <code>T x{};</code> with empty braces <strong>value-initializes</strong>,
+which for numbers means zero. <code>int z{};</code> is 0, every time, for every type that
+has a sensible "empty" value.</p>
+<div class="practice">
+<p class="practice-rule">Initialize every variable, preferably with braces.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">total</span><span class="p">;</span><span class="w">                 </span><span class="c1">// indeterminate: reading it is undefined behavior</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="n">ratio</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w">  </span><span class="c1">// integer division, then a silent conversion</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">300</span><span class="p">;</span><span class="w">              </span><span class="c1">// compiles; stores 44</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">total</span><span class="p">{};</span><span class="w">               </span><span class="c1">// 0</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="n">ratio</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">3.0</span><span class="p">;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="p">{</span><span class="sc">'A'</span><span class="p">};</span></span></code></pre></div></div>
+<p>An uninitialized local is the same trap as in C: its value is whatever was on
+the stack. Braces give you zero when you write <code>{}</code> and a compile error when the
+value doesn't fit. Core Guidelines ES.20 ("Always initialize an object") and
+ES.23 ("Prefer the <code>{}</code> initializer syntax").</p>
+</div>
+<h3 data-number="3.2.1" id="the-most-vexing-parse"><span class="header-section-number">3.2.1</span> The most vexing parse</h3>
+<p>Here's the trap. With a class type, empty parentheses don't do what they look
+like:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Widget</span><span class="w"> </span><span class="p">{};</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="n">Widget</span><span class="w"> </span><span class="nf">w</span><span class="p">();</span><span class="w">   </span><span class="c1">// NOT a Widget: declares a function named w that returns a Widget</span></span></code></pre></div>
+<p>C++ inherited C's rule that anything that <em>can</em> be read as a declaration <em>is</em>
+one, and <code>Widget w();</code> can be read as a function declaration. GCC warns
+(<code>empty parentheses were disambiguated as a function declaration</code>), and the
+first time you call <code>w.something()</code> you get a baffling error. Write
+<code>Widget w;</code> or <code>Widget w{};</code>. Braces never have this problem, which is another
+reason to prefer them.</p>
+<h3 data-number="3.2.2" id="when-braces-mean-something-else"><span class="header-section-number">3.2.2</span> When braces mean something else</h3>
+<p>Braces have one surprise of their own. For types that take a <em>list</em> of values,
+like <code>std::vector</code>, braces mean "these are the elements":</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">a</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">);</span><span class="w"> </span><span class="c1">// parentheses: 3 elements, each 7</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="p">{</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">};</span><span class="w"> </span><span class="c1">// braces: 2 elements, 3 and 7</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">);</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb21"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>[7, 7, 7] [3, 7]</span></code></pre></div>
+<p>That's the one place where you need parentheses: calling a container's
+"count and value" constructor. Everywhere else, braces.</p>
+<h2 data-number="3.3" id="auto"><span class="header-section-number">3.3</span> <code>auto</code></h2>
+<p><code>auto</code> asks the compiler to deduce a variable's type from its initializer:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span><span class="p">;</span><span class="w">        </span><span class="c1">// int</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42u</span><span class="p">;</span><span class="w">       </span><span class="c1">// unsigned int</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">3.0f</span><span class="p">;</span><span class="w">      </span><span class="c1">// float</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hi"</span><span class="p">;</span><span class="w">      </span><span class="c1">// const char*: a C string literal, not std::string</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">std</span><span class="o">::</span><span class="nn">string_literals</span><span class="p">;</span></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hi"</span><span class="n">s</span><span class="p">;</span><span class="w">     </span><span class="c1">// std::string, thanks to the s suffix</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {} {} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">);</span></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>auto</code> doesn't make a variable dynamically typed; it's still exactly one type,
+fixed at compile time. It only saves you writing it. That matters most with
+long type names (iterators, chapter 24, are the classic case) and for
+avoiding mismatches: <code>auto n = v.size();</code> is always the right type, while
+<code>int n = v.size();</code> silently converts.</p>
+<p>Watch the literal types: <code>"hi"</code> is a <code>const char*</code> (a C string), and <code>"hi"s</code>
+is a <code>std::string</code>. The <code>using namespace std::string_literals;</code> line enables
+the <code>s</code> suffix; it's one of the few <code>using namespace</code> directives that's normal
+to write (inside a function).</p>
+<div class="practice">
+<p class="practice-rule">Use <code>auto</code> when the type is obvious or doesn't matter; spell it out when it's a decision.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;::</span><span class="n">const_iterator</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">names</span><span class="p">.</span><span class="n">begin</span><span class="p">();</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8080</span><span class="p">;</span><span class="w">             </span><span class="c1">// is this meant to be a uint16_t?</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">names</span><span class="p">.</span><span class="n">begin</span><span class="p">();</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8080</span><span class="p">;</span></span></code></pre></div></div>
+<p><code>auto</code> removes noise where the type is visible on the right-hand side or
+irrelevant to the reader. Where the type is the point (a protocol field, a
+public API, a width chosen deliberately), write it. Core Guidelines ES.11:
+"Use <code>auto</code> to avoid redundant repetition of type names."</p>
+</div>
+<h2 data-number="3.4" id="const-and-constexpr"><span class="header-section-number">3.4</span> <code>const</code> and <code>constexpr</code></h2>
+<p><code>const</code> means "this won't change after initialization", as in C, but C++ uses
+it far more, and it's enforced:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode numberSource cpp numberLines err"><code class="sourceCode cpp"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">6</span><span class="p">;</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb22"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>error: assignment of read-only variable 'x'</span></code></pre></div>
+<p><code>constexpr</code> goes further: the value must be <strong>known at compile time</strong>, and the
+compiler computes it.</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">kBufferSize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024</span><span class="p">;</span><span class="w">      </span><span class="c1">// computed by the compiler</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">kPi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">3.141592653589793</span><span class="p">;</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">char</span><span class="p">,</span><span class="w"> </span><span class="n">kBufferSize</span><span class="o">&gt;</span><span class="w"> </span><span class="n">buffer</span><span class="p">{};</span><span class="w">    </span><span class="c1">// usable wherever a constant is required</span></span></code></pre></div>
+<p>A <code>constexpr</code> variable can be used as an array size, a template argument
+(chapter 19) or a <code>case</code> label, like a C <code>#define</code> constant, but it has a type
+and a scope, and the debugger can see it. Functions can be <code>constexpr</code> too
+(chapter 7), and then the compiler can run them while compiling:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode numberSource cpp numberLines err"><code class="sourceCode cpp"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">square</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">square</span><span class="p">(</span><span class="n">n</span><span class="p">);</span><span class="w">   </span><span class="c1">// n isn't a constant</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">y</span><span class="p">;</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb23"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>error: the value of 'n' is not usable in a constant expression</span></code></pre></div>
+<p>Make <code>n</code> <code>constexpr</code> (or <code>const</code> with a constant initializer) and it compiles,
+with <code>y</code> computed before the program runs. Chapter 21 is about compile-time
+programming.</p>
+<div class="practice">
+<p class="practice-rule">Replace <code>#define</code> constants with <code>constexpr</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#define BUFFER_SIZE 4096</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#define PI 3.14159</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">kBufferSize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4096</span><span class="p">;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">kPi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">3.14159</span><span class="p">;</span></span></code></pre></div></div>
+<p>A macro is text substitution: no type, no scope, invisible to the debugger,
+and it can collide with any identifier anywhere. A <code>constexpr</code> variable has all
+four. Core Guidelines ES.31: "Don't use macros for constants or functions."</p>
+</div>
+<h3 data-number="3.4.1" id="const-by-default"><span class="header-section-number">3.4.1</span> <code>const</code> by default</h3>
+<p>As in Zig, the habit to build is: make a variable <code>const</code> unless it needs to
+change. C++ won't tell you when you forgot (there's no "never mutated" error),
+so this is a discipline rather than a rule. It pays off: a reader of a long
+function can treat every <code>const</code> as settled and focus on the few variables
+that change.</p>
+<h2 data-number="3.5" id="scope-shadowing-and-lifetime"><span class="header-section-number">3.5</span> Scope, shadowing and lifetime</h2>
+<p>Scopes work as in C: a variable declared in a block lives until the closing
+brace. C++ allows <strong>shadowing</strong> (an inner variable with the same name as an
+outer one), and <code>-Wshadow</code> warns about it:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w">   </span><span class="c1">// warning: declaration of 'x' shadows a previous local [-Wshadow]</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Add <code>-Wshadow</code> to your flags; shadowing is almost always a mistake.</p>
+<p>A <code>static</code> local variable is initialized once, the first time control reaches
+it, and keeps its value between calls, as in C:</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">nextId</span><span class="p">()</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">counter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="c1">// initialized once</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="o">++</span><span class="n">counter</span><span class="p">;</span></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">nextId</span><span class="p">();</span></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">nextId</span><span class="p">();</span></span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">nextId</span><span class="p">());</span></span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>3</code>. In C++ that one-time initialization is also thread-safe: if
+several threads call <code>nextId()</code> for the first time at once, exactly one
+initializes <code>counter</code>.</p>
+<h2 data-number="3.6" id="structured-bindings"><span class="header-section-number">3.6</span> Structured bindings</h2>
+<p>A pair, a struct or an array can be unpacked into names in one declaration:</p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="p">[</span><span class="n">quotient</span><span class="p">,</span><span class="w"> </span><span class="n">remainder</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="p">{</span><span class="mi">17</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">17</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">5</span><span class="p">};</span></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} remainder {}"</span><span class="p">,</span><span class="w"> </span><span class="n">quotient</span><span class="p">,</span><span class="w"> </span><span class="n">remainder</span><span class="p">);</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>3 remainder 2</code>. You'll use structured bindings with functions that
+return several values (chapter 7) and when looping over maps (chapter 22).</p>
+<h2 data-number="3.7" id="type-aliases"><span class="header-section-number">3.7</span> Type aliases</h2>
+<p><code>using</code> gives a type a new name, replacing C's <code>typedef</code>, and reads in the
+natural order:</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="k">using</span><span class="w"> </span><span class="n">Bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="o">&gt;</span><span class="p">;</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="k">using</span><span class="w"> </span><span class="n">Callback</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="p">)(</span><span class="kt">int</span><span class="p">);</span><span class="w">          </span><span class="c1">// compare: typedef void (*Callback)(int);</span></span></code></pre></div>
+<h2 data-number="3.8" id="names"><span class="header-section-number">3.8</span> Names</h2>
+<p>C++ has no single official style, but most code bases follow one of a few
+conventions. This book uses a common one:</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Style</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>variables, functions</td>
+<td><code>snake_case</code> or <code>camelCase</code> (pick one per project)</td>
+<td><code>line_count</code>, <code>parseHeader</code></td>
+</tr>
+<tr>
+<td>types</td>
+<td><code>PascalCase</code></td>
+<td><code>Tokenizer</code>, <code>HexView</code></td>
+</tr>
+<tr>
+<td>constants</td>
+<td><code>kPascalCase</code></td>
+<td><code>kBufferSize</code></td>
+</tr>
+<tr>
+<td>macros (avoid them)</td>
+<td><code>ALL_CAPS</code></td>
+<td><code>NDEBUG</code></td>
+</tr>
+<tr>
+<td>namespaces</td>
+<td><code>lowercase</code></td>
+<td><code>greet</code>, <code>hexview</code></td>
+</tr>
+</tbody>
+</table>
+<p>The standard library itself uses <code>snake_case</code> for everything
+(<code>std::string_view</code>, <code>push_back</code>). Whatever your project chooses, the rule that
+matters is consistency, enforced by clang-tidy's naming checks (chapter 33).</p>
+<div class="std">
+<p>Professional C++ initializes every variable, uses braces except for container
+size constructors, marks everything <code>const</code> or <code>constexpr</code> that can be, uses
+<code>auto</code> where the type is obvious from the right-hand side, has no <code>#define</code>
+constants, and compiles with <code>-Wshadow</code>. These map to Core Guidelines ES.20,
+ES.23, ES.11, Con.4 and ES.31.</p>
+</div>
+<h2 data-number="3.9" id="summary"><span class="header-section-number">3.9</span> Summary</h2>
+<ul>
+<li>Initialize everything. Braces (<code>int x{5};</code>) reject narrowing; <code>{}</code> gives zero.
+  GCC only warns on non-constant narrowing unless you add <code>-pedantic-errors</code>.</li>
+<li><code>Widget w();</code> declares a function (the most vexing parse); write <code>Widget w{};</code>.</li>
+<li>For containers, <code>(n, value)</code> and <code>{a, b}</code> mean different things.</li>
+<li><code>auto</code> deduces a fixed type; <code>"hi"</code> is <code>const char*</code>, <code>"hi"s</code> is <code>std::string</code>.</li>
+<li><code>const</code>: won't change. <code>constexpr</code>: computed at compile time; replaces
+  <code>#define</code> constants.</li>
+<li>Shadowing is allowed but warned about with <code>-Wshadow</code>; <code>static</code> locals are
+  initialized once, thread-safely.</li>
+<li>Structured bindings unpack pairs, structs and arrays; <code>using</code> declares type
+  aliases.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Write <code>char c{300};</code> and <code>char c = 300;</code> and compare the diagnostics. Print the second one's value.</li>
+<li>Write <code>int x{d};</code> for a <code>double d</code> with and without <code>-pedantic-errors</code>.</li>
+<li>Declare <code>std::string s();</code> and try to call <code>s.size()</code>. Read the error.</li>
+<li>Print <code>std::vector&lt;int&gt;(3, 7)</code> and <code>std::vector&lt;int&gt;{3, 7}</code>.</li>
+<li>Declare <code>auto x = "text";</code> and <code>auto y = "text"s;</code> and print <code>sizeof</code> of each.</li>
+<li>Shadow a variable and compile with and without <code>-Wshadow</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write a program that declares one variable of each fundamental type (<code>bool</code>, <code>char</code>, <code>int</code>, <code>long long</code>, <code>float</code>, <code>double</code>) with <code>{}</code> and prints each. Then initialize each with a value that narrows and note which ones the compiler catches.</li>
+<li>Replace every <code>#define</code> in a header from one of your C projects with <code>constexpr</code> variables, and compile a file that uses them.</li>
+<li>Use a <code>static</code> local to write <code>int callCount()</code> and a <code>constexpr</code> function <code>int cube(int)</code> used to size a <code>std::array</code>.</li>
+<li>Unpack <code>std::pair{3, "three"}</code> with a structured binding, and a C-style array <code>int rgb[3]</code> too.</li>
+<li>Write <code>using Matrix = std::array&lt;std::array&lt;double, 3&gt;, 3&gt;;</code> and declare a zero matrix with <code>{}</code>.</li>
+</ol>
+<h3 class="project">Project: receipt</h3>
+<ul>
+<li><strong>Time:</strong> 1 session.</li>
+<li><strong>Roadmap:</strong> warm-up; the first program where every variable is deliberately <code>const</code>, <code>constexpr</code> or mutable.</li>
+<li><strong>Teaches:</strong> brace initialization, <code>constexpr</code> constants instead of macros, <code>auto</code>, structured bindings, aligned formatted output.</li>
+<li><strong>MVP:</strong><ul>
+<li>A fixed list of items (name, unit price in cents, quantity) in the program, for now as parallel <code>constexpr</code> arrays or an array of <code>std::pair</code> (structs come in chapter 11).</li>
+<li>Prints a receipt: item lines with aligned columns, subtotal, tax at a <code>constexpr</code> rate, and total, with prices in cents converted to <code>12.34</code> for display only.</li>
+<li>A discount code given as an argument applies a percentage from a small table.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>receipt/</code> with <code>main.cpp</code>, the chapter 2 Makefile and a README with the spec and estimate. <br/><span class="verify">Check: <code>make run</code> builds with no warnings.</span></li>
+<li>Declare the items and <code>constexpr</code> tax rate (as an integer in basis points, like <code>825</code> for 8.25%). <br/><span class="verify">Check: there are no <code>#define</code>s and no floating-point prices anywhere.</span></li>
+<li>Print one line per item, <code>name</code> left-aligned in 20 columns and the line total right-aligned, with <code>{:&lt;20}</code> and <code>{:&gt;8}</code>. Format cents as <code>{}.{:02}</code>. <br/><span class="verify">Check: columns line up for names of different lengths.</span></li>
+<li>Compute subtotal, tax (rounded to the nearest cent, explain your rounding in a comment) and total. <br/><span class="verify">Check: a hand-calculated total for your item list matches.</span></li>
+<li>Add discount codes as an array of <code>std::pair&lt;std::string_view, int&gt;</code> and look up <code>argv[1]</code> with a loop and a structured binding (<code>for (const auto&amp; [code, percent] : codes)</code>). <br/><span class="verify">Check: a valid code reduces the total; an invalid one prints a message to stderr and exits with status 1.</span></li>
+<li>Review: every variable is <code>const</code>/<code>constexpr</code> unless it's an accumulator. <br/><span class="verify">Check: you can name each non-<code>const</code> variable and why it changes.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Read items from a file (after chapter 26).</li>
+<li>Several tax rates per item category, chosen with an <code>enum class</code> (after chapter 16).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> totals are exact to the cent, the output is aligned, it compiles cleanly with <code>-Wall -Wextra -Wconversion -Wshadow</code>, and the README explains why money is in integer cents.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="02-hello-world.html" rel="prev" title="2. Hello, World and the Toolchain">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="04-testing.html" rel="next" title="4. Testing">Next</a></span></div>
+</body></html>

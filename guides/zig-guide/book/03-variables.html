@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>3. Variables and Values | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="02-hello-world.html" rel="prev" title="2. Hello, World!">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="04-testing.html" rel="next" title="4. Testing">Next</a></span></div><hr/>
+<h1 data-number="3" id="variables-and-values"><span class="header-section-number">3</span> Variables and Values</h1>
+<h2 data-number="3.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">3.1</span> What to expect from this chapter</h2>
+<p>Every program stores values somewhere, and in Zig that "somewhere" comes with
+more rules than you're used to from C. You must initialize everything. You
+must use everything you declare. You can't reuse a name that's already in
+scope. Those rules feel strict for about a week, and then you start to notice
+that whole categories of bugs have gone missing from your programs.</p>
+<p>By the end of the chapter you'll know the difference between <code>const</code> and
+<code>var</code>, how Zig works out types for you (and when it refuses to), what
+<code>undefined</code> really means, and how blocks can produce values.</p>
+<h2 data-number="3.2" id="const-and-var"><span class="header-section-number">3.2</span> <code>const</code> and <code>var</code></h2>
+<p>Zig has two ways to give a value a name:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">limit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span><span class="w"> </span><span class="c1">// never changes</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">count</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="c1">// changes, so it's a var</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">count</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">limit</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">count</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"counted to {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">count</span><span class="p">});</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>A <code>const</code> is bound once and never changes. A <code>var</code> can be assigned again.
+That's the whole difference, and you choose between them every time you
+declare something.</p>
+<p>In C you'd write <code>int count = 0;</code> and add <code>const</code> in the rare cases you
+remember to. Zig flips the default: you write <code>const</code> unless you have a
+reason not to, and the compiler checks that you've chosen correctly <em>in both
+directions</em>. Try assigning to a constant:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">6</span><span class="p">;</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb28"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>error: cannot assign to constant</span></code></pre></div>
+<p>No surprise there. But now try the opposite, a <code>var</code> you never change:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb29"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>error: local variable is never mutated</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>note: consider using 'const'</span></code></pre></div>
+<p>That's an error, not a warning. A <code>var</code> is a promise to the reader that
+this value is going to change, so watch it. A <code>var</code> that never changes is a
+broken promise, and Zig won't compile it.</p>
+<div class="practice">
+<p class="practice-rule">Use <code>const</code> by default; let the compiler tell you when you need <code>var</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Ada"</span><span class="p">;</span><span class="w">      </span><span class="c1">// never reassigned</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">total</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">    </span><span class="c1">// reassigned below</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Ada"</span><span class="p">;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">total</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span></code></pre></div></div>
+<p>When most names are <code>const</code>, the few <code>var</code>s stand out, and those are the
+values that can change under you. The compiler enforces this anyway, but
+writing <code>const</code> first saves you a round trip.</p>
+</div>
+<h2 data-number="3.3" id="unused-things-are-errors"><span class="header-section-number">3.3</span> Unused things are errors</h2>
+<p>The other half of the same idea:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb30"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>error: unused local constant</span></code></pre></div>
+<p>Every local constant, variable and function parameter must be used. Dead
+names are usually leftovers from a refactor, or a sign that you meant to use
+the value and forgot, and in C those are exactly the bugs that slip through
+with a warning nobody reads.</p>
+<p>When you really do want to ignore something, assign it to <code>_</code>, the
+<strong>discard</strong>:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">some_value</span><span class="p">;</span><span class="w"> </span><span class="c1">// "I know, and I don't care"</span></span></code></pre></div>
+<p>You'll see <code>_ = x;</code> often while code is half-written. It's fine as
+scaffolding; just don't leave it in finished code without a reason.</p>
+<div class="tip">
+<p>Errors about unused names arrive constantly while you're experimenting. If
+you've set up ZLS (chapter 1), your editor shows them as you type, and many
+editors can be told to insert or remove the <code>_ = x;</code> lines automatically.</p>
+</div>
+<p>There's one more variant you'll run into. If a <code>var</code> is only ever passed to
+something by pointer, the compiler can't easily tell whether it's mutated,
+and the idiom to say "yes, really a var" is <code>_ = &amp;x;</code>. You won't need it until
+chapter 11, but now you'll recognize it.</p>
+<h2 data-number="3.4" id="type-annotations-and-inference"><span class="header-section-number">3.4</span> Type annotations and inference</h2>
+<p>You can tell Zig a name's type with a colon, or let it work the type out:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span><span class="w"> </span><span class="c1">// annotated</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="c1">// inferred: u32, because a is u32</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span><span class="w"> </span><span class="c1">// inferred: comptime_int (more on this below)</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hi"</span><span class="p">;</span><span class="w"> </span><span class="c1">// inferred: a pointer to a string literal (chapter 12)</span></span></code></pre></div>
+<p>The annotation goes after the name, <code>name: Type</code>. Zig reads left to right:
+"<code>a</code>, which is a <code>u32</code>, equals 5." Coming from C, where the type comes first
+and declarators wrap around the name (<code>int (*fp)(void)</code>), this is one of the
+first things that feels odd and one of the first you'll be glad of.</p>
+<h3 data-number="3.4.1" id="comptime-int-and-why-var-needs-a-type"><span class="header-section-number">3.4.1</span> <code>comptime_int</code> and why <code>var</code> needs a type</h3>
+<p>Look at that <code>c = 5</code> again. What type does <code>5</code> have? It's not <code>i32</code>, as it
+would be in C. An integer literal in Zig has the type <strong><code>comptime_int</code></strong>: an
+integer of unlimited size that exists only while the compiler runs.</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">big</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">100</span><span class="p">;</span><span class="w"> </span><span class="c1">// fine: comptime_int has no size limit</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">big</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">98</span><span class="p">});</span><span class="w"> </span><span class="c1">// prints 4</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="nb">@TypeOf</span><span class="p">(</span><span class="mi">1</span><span class="n">_000_000</span><span class="p">)});</span><span class="w"> </span><span class="c1">// comptime_int</span></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="nb">@TypeOf</span><span class="p">(</span><span class="mf">3.5</span><span class="p">)});</span><span class="w"> </span><span class="c1">// comptime_float</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>1 &lt;&lt; 100</code> doesn't fit in any machine integer, and that's fine, because the
+compiler does this arithmetic itself, exactly. When a <code>comptime_int</code> meets a
+real type (you assign it to a <code>u8</code>, pass it to a function taking <code>i64</code>), the
+compiler checks that it fits, at compile time:</p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">256</span><span class="p">;</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb31"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>error: type 'u8' cannot represent integer value '256'</span></code></pre></div>
+<p>C would quietly store 0 there.</p>
+<p>Underscores in number literals are for readability and mean nothing:
+<code>1_000_000</code> is one million.</p>
+<p>Here's the catch. A <code>const</code> can hold a <code>comptime_int</code> forever, because its
+value is known at compile time. A <code>var</code> can't, because a <code>var</code> changes at
+runtime and the running program needs to know how many bytes to reserve:</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">z</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb32"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>error: variable of type 'comptime_int' must be const or comptime</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>note: to modify this variable at runtime, it must be given an explicit fixed-size number type</span></code></pre></div>
+<p>That's why you nearly always see <code>var</code> with a type annotation, <code>var z: u32 =
+5;</code>, while <code>const</code> usually goes without one. Chapter 5 covers the integer
+types you can choose from.</p>
+<div class="practice">
+<p class="practice-rule">Annotate a type where the reader needs it, not everywhere.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">count</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">items</span><span class="p">.</span><span class="n">len</span><span class="p">;</span><span class="w">     </span><span class="c1">// the annotation repeats what's obvious</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@as</span><span class="p">(</span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">              </span><span class="c1">// a cast standing in for an annotation</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">items</span><span class="p">.</span><span class="n">len</span><span class="p">;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">i</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span></code></pre></div></div>
+<p>Inference is safe in Zig because nothing converts silently. Annotate <code>var</code>s
+(you must), public API, and places where the type is a decision ("this is a
+<code>u16</code> because the file format says so"). Leave it off where it would only
+repeat the right-hand side.</p>
+</div>
+<h2 data-number="3.5" id="every-variable-must-be-initialized"><span class="header-section-number">3.5</span> Every variable must be initialized</h2>
+<p>C lets you write <code>int x;</code> and read garbage. Zig doesn't let you declare a
+variable without giving it a value. But sometimes you <em>don't have</em> a value
+yet: a buffer that a read will fill, an array you're about to loop over. For
+those cases there's <strong><code>undefined</code></strong>:</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">buf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{any}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">buf</span><span class="p">});</span></span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{any}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">buf</span><span class="p">});</span></span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Output in a Debug build:</p>
+<div class="sourceCode" id="cb33"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>{ 170, 170, 170, 170 }</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>{ 1, 2, 3, 4 }</span></code></pre></div>
+<p><code>undefined</code> means "I'll write this before I read it." It isn't a value you
+can test for (there's no <code>if (x == undefined)</code>); it's a statement of intent
+to the compiler and to the reader. Reading an <code>undefined</code> value is a bug,
+just as reading an uninitialized C variable is.</p>
+<p>The difference is visibility. In Debug builds Zig fills <code>undefined</code> memory
+with the byte <code>0xaa</code> (170), a pattern that's easy to spot in a debugger or a
+print. And <code>undefined</code> is a word you can search for: <code>grep -n undefined</code> lists
+every place a program promises to initialize something later. In C, the same
+search would mean reading every declaration.</p>
+<div class="watch">
+<p><code>0xaa</code> filling is a Debug-build aid, not a guarantee. In release builds,
+<code>undefined</code> memory holds whatever was there before. Never write code that
+"works" because it happens to see <code>0xaa</code>.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Use <code>undefined</code> only when the very next step fills the value.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb5"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">total</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">prices</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">p</span><span class="o">|</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">p</span><span class="p">;</span><span class="w">      </span><span class="c1">// adds to garbage</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">total</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">prices</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">p</span><span class="o">|</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">p</span><span class="p">;</span></span></code></pre></div></div>
+<p><code>undefined</code> is for storage that's about to be overwritten completely (a read
+buffer, an output array). If the code <em>reads</em> the value before writing all
+of it, you need a real starting value.</p>
+</div>
+<h2 data-number="3.6" id="no-shadowing"><span class="header-section-number">3.6</span> No shadowing</h2>
+<p>In C you can declare a variable in an inner block with the same name as one
+in the outer block, and the inner one hides ("shadows") the outer one. Zig
+doesn't allow it:</p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">const</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span></span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb34"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>error: local constant 'a' shadows local constant from outer scope</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>note: previous declaration here</span></code></pre></div>
+<p>The same goes for a local that would hide a top-level declaration in the
+file. Inside any given scope, a name means exactly one thing. When you're
+reading a long function, you never have to check whether <code>len</code> three
+screens down is the same <code>len</code> you saw at the top.</p>
+<p>The usual fix is a better name: <code>line_len</code> and <code>total_len</code> instead of two
+<code>len</code>s.</p>
+<h2 data-number="3.7" id="scopes-and-blocks"><span class="header-section-number">3.7</span> Scopes and blocks</h2>
+<p>A pair of braces makes a <strong>block</strong>, and a block makes a scope. Names declared
+inside it vanish at the closing brace, as in C:</p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">tmp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">compute</span><span class="p">();</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">use</span><span class="p">(</span><span class="n">tmp</span><span class="p">);</span></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="c1">// tmp doesn't exist here</span></span></code></pre></div>
+<p>So far, so familiar. What's new is that a block can produce a value. Give the
+block a <strong>label</strong> and leave it with <code>break :label value</code>:</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">temperature</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mi">3</span><span class="p">;</span></span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">blk</span><span class="o">:</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">temperature</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="w"> </span><span class="o">:</span><span class="n">blk</span><span class="w"> </span><span class="s">"freezing"</span><span class="p">;</span></span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">temperature</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">15</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="w"> </span><span class="o">:</span><span class="n">blk</span><span class="w"> </span><span class="s">"cold"</span><span class="p">;</span></span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">break</span><span class="w"> </span><span class="o">:</span><span class="n">blk</span><span class="w"> </span><span class="s">"warm"</span><span class="p">;</span></span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">};</span></span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">description</span><span class="p">});</span></span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>freezing</code>. The label (<code>blk</code> is the conventional name, but any
+identifier works) marks the block, and <code>break :blk "freezing"</code> leaves it with
+that value. The whole block is an expression, so its result can initialize a
+<code>const</code>.</p>
+<p>Why is that useful? Because without it, you'd write this:</p>
+<div class="sourceCode" id="cb24"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">description</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">temperature</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"freezing"</span><span class="p">;</span></span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">temperature</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">15</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"cold"</span><span class="p">;</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"warm"</span><span class="p">;</span></span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>That's a <code>var</code> that only exists because its value takes several steps to
+work out, and an <code>undefined</code> that you have to convince yourself is always
+overwritten. The labeled block keeps <code>description</code> a <code>const</code> and puts all the
+logic for it in one place.</p>
+<div class="practice">
+<p class="practice-rule">Compute a multi-step value in a labeled block, not with a <code>var</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb7"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">port</span><span class="o">:</span><span class="w"> </span><span class="kt">u16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8080</span><span class="p">;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">parsePort</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">]);</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb8"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">port</span><span class="o">:</span><span class="w"> </span><span class="kt">u16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">blk</span><span class="o">:</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="w"> </span><span class="o">:</span><span class="n">blk</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">parsePort</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">]);</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">break</span><span class="w"> </span><span class="o">:</span><span class="n">blk</span><span class="w"> </span><span class="mi">8080</span><span class="p">;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<p>The <code>const</code> tells the reader the value is settled from here on. For a simple
+two-way choice, <code>if</code> is also an expression (chapter 7):
+<code>const port: u16 = if (args.len &gt; 1) try parsePort(args[1]) else 8080;</code>.</p>
+</div>
+<h2 data-number="3.8" id="destructuring"><span class="header-section-number">3.8</span> Destructuring</h2>
+<p>You can unpack a tuple into several names at once:</p>
+<div class="sourceCode" id="cb25"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">q</span><span class="p">,</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="mi">17</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">17</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} remainder {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">q</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>That prints <code>3 remainder 2</code>. Each name gets its own <code>const</code> or <code>var</code>, and you
+can mix them. It's most useful with functions that return several values as
+a tuple or array, which you'll see from chapter 9 on.</p>
+<div class="watch">
+<p>Destructuring assigns from left to right, so it <strong>does not swap</strong>:</p>
+<div class="sourceCode" id="cb26"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span></span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="c1">// prints "2 2"!</span></span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>x</code> is set to <code>y</code> (2), and then <code>y</code> is set to the <em>new</em> <code>x</code> (also 2). To
+swap two values, use <code>std.mem.swap(i32, &amp;x, &amp;y)</code>.</p>
+</div>
+<h2 data-number="3.9" id="top-level-declarations"><span class="header-section-number">3.9</span> Top-level declarations</h2>
+<p>Declarations outside any function, at the <strong>top level</strong> of a file (Zig also
+calls this <strong>container level</strong>, for reasons chapter 13 makes clear), follow
+slightly different rules:</p>
+<div class="sourceCode" id="cb27"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">per_box</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">boxes</span><span class="p">;</span><span class="w"> </span><span class="c1">// uses names declared below: fine</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">per_box</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">12</span><span class="p">;</span></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">boxes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span></span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">calls</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="c1">// a global variable</span></span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">bump</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">calls</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">bump</span><span class="p">();</span></span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">bump</span><span class="p">();</span></span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} items, bump called {d} times</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">total</span><span class="p">,</span><span class="w"> </span><span class="n">calls</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Output: <code>36 items, bump called 2 times</code>.</p>
+<p>Three things are different from local declarations:</p>
+<ol>
+<li><strong>Order doesn't matter.</strong> <code>total</code> uses <code>per_box</code> before it's declared. The
+   compiler resolves top-level declarations by dependency, not by position, so
+   there's no need for C's forward declarations or header ordering puzzles.
+   (A declaration that depends on itself is still an error.)</li>
+<li><strong>They're analyzed lazily.</strong> A top-level declaration that nothing uses is
+   never even checked. Add <code>const broken: u8 = 300;</code> at the top of that file and
+   it still compiles, because nothing refers to <code>broken</code>. This is what lets
+   one standard library work on every platform: code for Windows is never
+   analyzed when you build for Linux. It also means an unused function with a
+   type error won't complain until you call it, so write a test for it
+   (chapter 4).</li>
+<li><strong>Their values are computed at compile time.</strong> <code>total</code> is 36 before the
+   program runs. A top-level <code>const</code> can't call a function that only works at
+   runtime, like reading a file.</li>
+</ol>
+<p>A top-level <code>var</code> is a global variable, with C's usual problems: anything can
+change it, and every test that touches it shares it. Zig makes you
+initialize it, but otherwise treats it as you'd expect.</p>
+<div class="practice">
+<p class="practice-rule">Pass state in parameters instead of keeping it in globals.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb9"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">config</span><span class="o">:</span><span class="w"> </span><span class="n">Config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{};</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">render</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">config</span><span class="p">.</span><span class="n">verbose</span><span class="p">)</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb10"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">render</span><span class="p">(</span><span class="n">config</span><span class="o">:</span><span class="w"> </span><span class="n">Config</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">config</span><span class="p">.</span><span class="n">verbose</span><span class="p">)</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>A function whose inputs are all parameters can be called from a test with any
+input, and its signature tells you everything it depends on. That's the same
+reason <code>main</code> receives <code>init</code> instead of reaching for globals (chapter 2).
+Keep top-level <code>var</code>s for genuinely process-wide state, and expect to justify
+each one.</p>
+</div>
+<h2 data-number="3.10" id="names"><span class="header-section-number">3.10</span> Names</h2>
+<p>Zig's style guide sets naming conventions, and every Zig project follows
+them:</p>
+<table>
+<thead>
+<tr>
+<th>Kind of name</th>
+<th>Style</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>variables, constants, fields</td>
+<td><code>snake_case</code></td>
+<td><code>line_count</code>, <code>max_len</code></td>
+</tr>
+<tr>
+<td>functions</td>
+<td><code>camelCase</code></td>
+<td><code>parseHeader</code>, <code>readAll</code></td>
+</tr>
+<tr>
+<td>types</td>
+<td><code>TitleCase</code></td>
+<td><code>Token</code>, <code>ArrayList</code></td>
+</tr>
+<tr>
+<td>files that define one type</td>
+<td><code>TitleCase.zig</code></td>
+<td><code>Tokenizer.zig</code></td>
+</tr>
+<tr>
+<td>other files and directories</td>
+<td><code>snake_case</code></td>
+<td><code>main.zig</code>, <code>hex_view/</code></td>
+</tr>
+</tbody>
+</table>
+<p>A function that <em>returns a type</em> is named like a type (<code>ArrayList(u8)</code>),
+which you'll appreciate in chapter 24. Acronyms are treated as words:
+<code>readHttpHeader</code>, not <code>readHTTPHeader</code>.</p>
+<p>Names can't be keywords, and they can't start with a digit. If you really
+need an identifier that would otherwise be illegal (usually a C name that
+happens to be a Zig keyword), write it as <code>@"name"</code>: <code>@"error"</code>,
+<code>@"type"</code>. You'll see that form in generated code and in a few standard
+library fields.</p>
+<div class="std">
+<p><code>zig fmt</code> doesn't rename anything, so naming is on you. The conventions above
+come from the official style guide in the Language Reference (the "Style
+Guide" section of <code>../index.html</code>), and code review in any Zig project will
+hold you to them. Chapter 33 covers the rest of the style guide.</p>
+</div>
+<h2 data-number="3.11" id="summary"><span class="header-section-number">3.11</span> Summary</h2>
+<ul>
+<li><code>const</code> for values that never change, <code>var</code> for ones that do. The compiler
+  rejects a <code>var</code> that's never mutated.</li>
+<li>Unused locals and parameters are compile errors; <code>_ = x;</code> discards on
+  purpose.</li>
+<li>Types are inferred unless you annotate them; integer literals are
+  <code>comptime_int</code> until they meet a real type, and a <code>var</code> needs that real
+  type.</li>
+<li><code>undefined</code> is explicit "not initialized yet"; in Debug it's filled with
+  <code>0xaa</code>.</li>
+<li>No shadowing. One name, one meaning per scope.</li>
+<li>Labeled blocks produce values: <code>const x = blk: { ... break :blk v; };</code>.</li>
+<li>Top-level declarations are order-independent, lazily analyzed and computed at
+  compile time.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Declare <code>var x: u32 = 5;</code> and never change it. Read the error and its note, then fix it with the suggested change.</li>
+<li>Declare a <code>const</code> you never use, then silence the error with <code>_ =</code>. Delete both lines.</li>
+<li>Write <code>var n = 0; n += 1;</code> and read the error. Fix it with a type annotation.</li>
+<li>Print <code>@TypeOf(42)</code>, <code>@TypeOf(42.0)</code>, <code>@TypeOf('a')</code> and <code>@TypeOf(true)</code>. Predict each first.</li>
+<li>Declare <code>var buf: [8]u8 = undefined;</code> and print it with <code>{any}</code>. Build with <code>-O ReleaseFast</code> and print it again.</li>
+<li>Try the destructuring "swap" from this chapter, then fix it with <code>std.mem.swap</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write a labeled block that computes the grade letter (<code>'A'</code> to <code>'F'</code>) for a score held in a <code>const</code>, and print it. Then rewrite it with <code>if</code>/<code>else</code> expressions and decide which reads better.</li>
+<li>Write a program with three top-level constants in reverse dependency order (<code>c</code> uses <code>b</code>, <code>b</code> uses <code>a</code>, <code>a</code> declared last). Confirm it compiles. Now make <code>a</code> depend on <code>c</code> and read the error.</li>
+<li>Add a top-level <code>const broken: u8 = 300;</code> to a working program and confirm it still compiles. Then print <code>broken</code> and read the error. Write two sentences on why lazy analysis is both useful and dangerous.</li>
+<li>Rename the variables of a C program you've written to Zig's naming conventions (the program doesn't need to be ported, only the names). How many did you have to change?</li>
+<li>Use destructuring to split 1000 seconds into minutes and seconds in one line, and print <code>16m40s</code>.</li>
+</ol>
+<h3 class="project">Project: units, a unit converter</h3>
+<ul>
+<li><strong>Time:</strong> 1 session.</li>
+<li><strong>Roadmap:</strong> warm-up for the Zig ladder; the first program where you pick a <code>const</code> or <code>var</code> for every name on purpose.</li>
+<li><strong>Teaches:</strong> <code>const</code> versus <code>var</code>, type annotations, <code>comptime_int</code> and float literals, labeled blocks, top-level constants as a lookup table.</li>
+<li><strong>MVP:</strong><ul>
+<li>Converts between at least four length units (mm, cm, m, km, in, ft) given as <code>units 12 ft m</code>.</li>
+<li>The conversion factors are top-level constants, each with its source in a comment.</li>
+<li>Prints the result with two decimal places; an unknown unit prints a message to stderr and exits with an error.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=units KIND=zig</code> and write a README with the spec and your time estimate. <br/><span class="verify">Check: <code>make run PROJECT=units</code> runs the template.</span></li>
+<li>Declare one top-level <code>const</code> per unit giving its size in metres (<code>const ft_in_m = 0.3048;</code>). <br/><span class="verify">Check: <code>@TypeOf(ft_in_m)</code> prints <code>comptime_float</code>.</span></li>
+<li>Hard-code a conversion in <code>main</code>: <code>const value: f64 = 12;</code>, convert feet to metres, print with <code>{d:.2}</code>. <br/><span class="verify">Check: prints <code>3.66</code>.</span></li>
+<li>Write a labeled block that turns a unit name into its factor, with <code>std.mem.eql(u8, name, "ft")</code> comparisons and <code>break :blk</code> for each. Leave unknown names for the next step. <br/><span class="verify">Check: changing the hard-coded unit name changes the result.</span></li>
+<li>Make the unknown case print <code>unknown unit: xyz</code> to stderr and <code>return error.UnknownUnit</code>. <br/><span class="verify">Check: <code>echo $?</code> is non-zero after an unknown unit.</span></li>
+<li>Read the three arguments as in chapter 2's fortune project and parse the number with <code>try std.fmt.parseFloat(f64, arg)</code>. <br/><span class="verify">Check: <code>units 12 ft m</code> prints <code>3.66</code> and <code>units 1 km mm</code> prints <code>1000000.00</code>.</span></li>
+<li>Review every <code>var</code> in the program and turn each one you can into a <code>const</code>. <br/><span class="verify">Check: the program has at most two <code>var</code>s, and you can say why each one changes.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Add a second family (mass or temperature). Temperature isn't a single factor, so the lookup has to return an offset too; destructure it.</li>
+<li><code>units --list</code> prints every unit and its factor, aligned.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every documented conversion is right to two decimal places, every bad input gives a message instead of a crash, and the README explains which names are <code>var</code> and why.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="02-hello-world.html" rel="prev" title="2. Hello, World!">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="04-testing.html" rel="next" title="4. Testing">Next</a></span></div>
+</body></html>

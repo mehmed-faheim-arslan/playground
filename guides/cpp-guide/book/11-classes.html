@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>11. Classes | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="10-arrays-vector-span.html" rel="prev" title="10. Arrays, vector and span">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="12-raii.html" rel="next" title="12. RAII and Destructors">Next</a></span></div><hr/>
+<h1 data-number="11" id="classes"><span class="header-section-number">11</span> Classes</h1>
+<h2 data-number="11.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">11.1</span> What to expect from this chapter</h2>
+<p>In C, a struct is a bag of fields, and the rules about which field values make
+sense live in comments and in every function that touches the struct. A C++
+<strong>class</strong> keeps the data and its rules together: the data is private, the
+functions that may change it are members, and <strong>constructors</strong> guarantee that
+every object starts in a valid state. That guarantee, an <strong>invariant</strong> that
+holds from construction until destruction, is what classes are for.</p>
+<p>This chapter covers <code>struct</code> and <code>class</code>, member functions, constructors and
+member initializer lists, access control, <code>const</code> member functions, <code>static</code>
+members, and the rules for designing a class. Destructors are next chapter's
+subject.</p>
+<h2 data-number="11.2" id="struct-data-with-defaults"><span class="header-section-number">11.2</span> <code>struct</code>: data with defaults</h2>
+<p>A C++ <code>struct</code> can do everything a C struct can, plus default member values:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Config</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"app"</span><span class="p">;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8080</span><span class="p">;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">verbose</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="n">Config</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w">                         </span><span class="c1">// all defaults</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="n">Config</span><span class="w"> </span><span class="n">b</span><span class="p">{.</span><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">9000</span><span class="p">};</span><span class="w">           </span><span class="c1">// designated initializer (C++20): name and verbose default</span></span></code></pre></div>
+<p>Designated initializers work as in C99, with one restriction: the fields must
+be named in declaration order. A struct like this, all public data with no
+constructors, is an <strong>aggregate</strong>, and that's the right design for plain data
+with no rules to enforce: options, coordinates, results.</p>
+<h2 data-number="11.3" id="class-data-with-rules"><span class="header-section-number">11.3</span> <code>class</code>: data with rules</h2>
+<p>Here's a fraction that's always in lowest terms, with a positive denominator,
+and never has a zero denominator:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Fraction</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Fraction</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="n">num</span><span class="p">,</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">den</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">num_</span><span class="p">{</span><span class="n">num</span><span class="p">},</span><span class="w"> </span><span class="n">den_</span><span class="p">{</span><span class="n">den</span><span class="p">}</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">den_</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">invalid_argument</span><span class="p">{</span><span class="s">"zero denominator"</span><span class="p">};</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">normalize</span><span class="p">();</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">explicit</span><span class="w"> </span><span class="n">Fraction</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="n">whole</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">Fraction</span><span class="p">(</span><span class="n">whole</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">num</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">num_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">den</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">den_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">num_</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">den_</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="n">scale</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="n">k</span><span class="p">)</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">num_</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="n">k</span><span class="p">;</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">normalize</span><span class="p">();</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="n">normalize</span><span class="p">();</span></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">num_</span><span class="p">;</span></span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">den_</span><span class="p">;</span></span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">Fraction::normalize</span><span class="p">()</span></span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">num_</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="n">num_</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">num_</span><span class="p">;</span></span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">den_</span><span class="p">;</span></span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">b</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kt">long</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">;</span></span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">num_</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span></span>
+<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">den_</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span></span>
+<span id="cb6-43"><a href="#cb6-43" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-44"><a href="#cb6-44" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">den_</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-45"><a href="#cb6-45" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">num_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="n">num_</span><span class="p">;</span></span>
+<span id="cb6-46"><a href="#cb6-46" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">den_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="n">den_</span><span class="p">;</span></span>
+<span id="cb6-47"><a href="#cb6-47" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-48"><a href="#cb6-48" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb6-49"><a href="#cb6-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-50"><a href="#cb6-50" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb6-51"><a href="#cb6-51" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb6-52"><a href="#cb6-52" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Fraction</span><span class="w"> </span><span class="n">f</span><span class="p">{</span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="mi">-8</span><span class="p">};</span></span>
+<span id="cb6-53"><a href="#cb6-53" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}/{} = {}"</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">num</span><span class="p">(),</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">den</span><span class="p">(),</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">value</span><span class="p">());</span></span>
+<span id="cb6-54"><a href="#cb6-54" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">f</span><span class="p">.</span><span class="n">scale</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span></span>
+<span id="cb6-55"><a href="#cb6-55" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}/{}"</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">num</span><span class="p">(),</span><span class="w"> </span><span class="n">f</span><span class="p">.</span><span class="n">den</span><span class="p">());</span></span>
+<span id="cb6-56"><a href="#cb6-56" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>-3/4 = -0.75</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>-3/2</span></code></pre></div>
+<p>There's a lot here. Let's go through it.</p>
+<h3 data-number="11.3.1" id="public-and-private"><span class="header-section-number">11.3.1</span> <code>public</code> and <code>private</code></h3>
+<p>Members after <code>public:</code> are usable by anyone; members after <code>private:</code> only by
+the class's own member functions. Try to reach <code>num_</code> from <code>main</code>:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>error: 'long int Fraction::num_' is private within this context</span></code></pre></div>
+<p>That's the point. Because only <code>Fraction</code>'s members can change <code>num_</code> and
+<code>den_</code>, and every one of them calls <code>normalize()</code> after changing them, <em>every</em>
+<code>Fraction</code> in the program is in lowest terms with a positive denominator. No
+caller can break that, by mistake or otherwise. In C, the same promise would be
+a comment.</p>
+<p>The only difference between <code>struct</code> and <code>class</code> is the default: <code>struct</code>
+members are public unless you say otherwise, <code>class</code> members private. The
+convention: <code>struct</code> for plain data, <code>class</code> for types with invariants. The
+trailing underscore on private data (<code>num_</code>) is a common convention for
+telling members from locals.</p>
+<h3 data-number="11.3.2" id="constructors"><span class="header-section-number">11.3.2</span> Constructors</h3>
+<p>A <strong>constructor</strong> is a member function with the class's name and no return
+type, called automatically when an object is created:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="n">Fraction</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="n">num</span><span class="p">,</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">den</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">num_</span><span class="p">{</span><span class="n">num</span><span class="p">},</span><span class="w"> </span><span class="n">den_</span><span class="p">{</span><span class="n">den</span><span class="p">}</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">...</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>The part between <code>:</code> and <code>{</code> is the <strong>member initializer list</strong>: it initializes
+each member directly, before the body runs. Initialize members there rather
+than by assignment in the body; for some members (references, <code>const</code> members,
+classes without a default constructor) it's the only way, and it's never
+slower. Members are initialized in the order they're <strong>declared</strong> in the class,
+whatever the order in the list (<code>-Wall</code> warns when the two disagree).</p>
+<p>If the arguments are invalid, the constructor <strong>throws an exception</strong> (chapter
+18), and no object is created. That's how a constructor refuses to create an
+object that would break the invariant.</p>
+<p><code>Fraction(long whole) : Fraction(whole, 1) {}</code> is a <strong>delegating constructor</strong>:
+it calls the other constructor to do the work.</p>
+<h3 data-number="11.3.3" id="explicit"><span class="header-section-number">11.3.3</span> <code>explicit</code></h3>
+<p>A constructor taking one argument also acts as an implicit conversion. Without
+<code>explicit</code>, <code>Fraction f = 3;</code> would compile, and so would passing <code>3</code> to a
+function expecting a <code>Fraction</code>. That's occasionally useful and usually a bug,
+so mark single-argument constructors <code>explicit</code>:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>error: could not convert '3' from 'int' to 'Fraction'</span></code></pre></div>
+<p>Now you must write <code>Fraction{3}</code>. Core Guidelines C.46: "By default, declare
+single-argument constructors <code>explicit</code>."</p>
+<h3 data-number="11.3.4" id="const-member-functions"><span class="header-section-number">11.3.4</span> <code>const</code> member functions</h3>
+<p><code>long num() const</code> promises not to modify the object. You can only call <code>const</code>
+member functions on a <code>const</code> object (or through a <code>const&amp;</code>):</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="n">Fraction</span><span class="w"> </span><span class="n">half</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">};</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="n">half</span><span class="p">.</span><span class="n">value</span><span class="p">();</span><span class="w">     </span><span class="c1">// fine: value() is const</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="n">half</span><span class="p">.</span><span class="n">scale</span><span class="p">(</span><span class="mi">2</span><span class="p">);</span><span class="w">    </span><span class="c1">// error: passing 'const Fraction' as 'this' argument discards qualifiers</span></span></code></pre></div>
+<p>And inside a <code>const</code> member function, the compiler rejects any change to the
+members (<code>increment of member ... in read-only object</code>). Mark every member
+function that doesn't modify the object <code>const</code>; otherwise it can't be called on
+<code>const</code> references, which is how most objects are passed (chapter 7).</p>
+<h3 data-number="11.3.5" id="defining-members-outside-the-class"><span class="header-section-number">11.3.5</span> Defining members outside the class</h3>
+<p><code>void Fraction::normalize() { ... }</code> defines a member function outside the
+class body. <code>Fraction::</code> says which class it belongs to. In real code, the
+class definition goes in a header and the longer member functions in a <code>.cpp</code>
+file; short functions are usually defined in the class body, which makes them
+implicitly <code>inline</code>.</p>
+<h3 data-number="11.3.6" id="this"><span class="header-section-number">11.3.6</span> <code>this</code></h3>
+<p>Inside a member function, the members are in scope by name (<code>num_</code>), and
+<code>this</code> is a pointer to the object the function was called on. You rarely need
+to write it, except to return the object itself (<code>return *this;</code>) or to
+distinguish a member from a parameter with the same name.</p>
+<h2 data-number="11.4" id="static-members"><span class="header-section-number">11.4</span> <code>static</code> members</h2>
+<p>A <code>static</code> member belongs to the class, not to any one object:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Fraction</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">static</span><span class="w"> </span><span class="n">Fraction</span><span class="w"> </span><span class="n">half</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">};</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// a named constructor</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">max_den</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1'000'000</span><span class="p">;</span><span class="w">  </span><span class="c1">// a class constant</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">...</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fraction</span><span class="o">::</span><span class="n">half</span><span class="p">();</span></span></code></pre></div>
+<p>Static member functions have no <code>this</code>; static data members are effectively
+globals scoped by the class. Named constructors like <code>half()</code> are a common use:
+they give a meaningful name to a particular way of building an object.</p>
+<h2 data-number="11.5" id="the-layout-cost"><span class="header-section-number">11.5</span> The layout cost</h2>
+<p>A class with no virtual functions (chapter 25) is laid out exactly like a C
+struct with the same data members: <code>sizeof(Fraction)</code> is 16, two <code>long</code>s.
+Member functions take no space in objects; <code>f.value()</code> compiles to a call of an
+ordinary function with <code>&amp;f</code> as a hidden first argument. Access control is a
+compile-time check only. That's the zero-overhead principle from the Foreword:
+the guarantee costs nothing at runtime.</p>
+<h2 data-number="11.6" id="designing-a-class"><span class="header-section-number">11.6</span> Designing a class</h2>
+<div class="practice">
+<p class="practice-rule">Establish the invariant in the constructor; keep data private.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Range</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">lo</span><span class="p">,</span><span class="w"> </span><span class="n">hi</span><span class="p">;</span><span class="w">              </span><span class="c1">// anyone can set lo &gt; hi</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">contains</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Range</span><span class="o">&amp;</span><span class="w"> </span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">hi</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Range</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Range</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">lo</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">hi</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">lo_</span><span class="p">{</span><span class="n">lo</span><span class="p">},</span><span class="w"> </span><span class="n">hi_</span><span class="p">{</span><span class="n">hi</span><span class="p">}</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">lo_</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">hi_</span><span class="p">)</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">invalid_argument</span><span class="p">{</span><span class="s">"Range: lo &gt; hi"</span><span class="p">};</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">contains</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">lo_</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">hi_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">lo</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">lo_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">hi</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">hi_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">lo_</span><span class="p">,</span><span class="w"> </span><span class="n">hi_</span><span class="p">;</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<p>If a type has a rule that relates its members, make the members private and
+check the rule in the constructor and every mutating member function. If it has
+no such rule, a plain <code>struct</code> is better than a class with getters and setters
+for everything. Core Guidelines C.2: "Use <code>class</code> if the class has an invariant;
+use <code>struct</code> if the data members can vary independently."</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Make member functions <code>const</code> unless they modify the object.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="nf">value</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kt">double</span><span class="p">(</span><span class="n">num_</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">den_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// can't be called on a const Fraction</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="nf">value</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">num_</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">den_</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>Most objects are passed as <code>const&amp;</code>, and a non-<code>const</code> member function can't
+be called through one. Core Guidelines Con.2: "By default, make member
+functions <code>const</code>."</p>
+</div>
+<div class="std">
+<p>Professional C++ uses aggregates (<code>struct</code> with default member values) for
+plain data and classes with private data and validating constructors for types
+with invariants. Single-argument constructors are <code>explicit</code>, member functions
+that don't modify are <code>const</code>, members are initialized in the member
+initializer list or with default member initializers, and classes live in a
+header/source pair named after the class. Core Guidelines C.2, C.9 ("Minimize
+exposure of members"), C.41 ("A constructor should create a fully initialized
+object"), C.46, C.48 ("Prefer default member initializers").</p>
+</div>
+<h2 data-number="11.7" id="summary"><span class="header-section-number">11.7</span> Summary</h2>
+<ul>
+<li><code>struct</code>: public by default, for plain data; default member values and
+  designated initializers (<code>{.port = 9000}</code>).</li>
+<li><code>class</code>: private by default, for types with invariants; the constructor
+  establishes the invariant, member functions preserve it.</li>
+<li>Member initializer lists initialize members in declaration order;
+  delegating constructors reuse each other.</li>
+<li><code>explicit</code> stops one-argument constructors from being implicit conversions.</li>
+<li><code>const</code> member functions don't modify the object and are the only ones
+  callable on <code>const</code> objects.</li>
+<li><code>static</code> members belong to the class; named constructors are a common use.</li>
+<li>A class without virtual functions is laid out like a C struct; access control
+  costs nothing at runtime.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Access a private member from outside the class and read the error.</li>
+<li>Call a non-<code>const</code> member function on a <code>const</code> object.</li>
+<li>Remove <code>explicit</code> from a one-argument constructor and pass an <code>int</code> where the class is expected.</li>
+<li>Initialize members in the initializer list in a different order from their declaration, with <code>-Wall</code>.</li>
+<li>Print <code>sizeof</code> of a class with two <code>int</code> members and five member functions.</li>
+<li>Create a struct with a designated initializer that names fields out of order.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li>A <code>Range</code> class as in the good-practice block, with <code>overlaps(const Range&amp;)</code> and <code>intersect(const Range&amp;)</code> returning an <code>std::optional&lt;Range&gt;</code>.</li>
+<li>A <code>Temperature</code> class that stores kelvin internally, with named constructors <code>from_celsius</code> and <code>from_fahrenheit</code>, accessors for each scale, and a constructor that rejects values below absolute zero.</li>
+<li>A <code>Stack</code> class over a <code>std::vector&lt;int&gt;</code> with <code>push</code>, <code>pop</code> (throwing on empty), <code>top</code>, <code>size</code> and <code>empty</code>, where the vector is private.</li>
+<li>A <code>Money</code> class holding cents as <code>std::int64_t</code> with <code>from_string("12.34")</code>, addition and formatting. Why is a class better than a raw <code>int64_t</code> here?</li>
+<li>Rewrite chapter 7's <code>stats</code> summary struct and decide, field by field, whether it should become a class.</li>
+</ol>
+<h3>Project: datekit, a <code>Date</code> class</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the calendar logic from chapter 6's <code>cal++</code>, turned into a reusable value type; used again for log analysis in chapter 23.</li>
+<li><strong>Teaches:</strong> invariants enforced by a constructor, private data, <code>const</code> member functions, named constructors, a header/source pair, tests at the edges.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>class Date</code> that can only hold valid dates (1 January 1 to 31 December 9999): the constructor throws <code>std::invalid_argument</code> for 30 February.</li>
+<li>Members: <code>year()</code>, <code>month()</code>, <code>day()</code>, <code>day_of_week()</code>, <code>day_of_year()</code>, <code>is_leap_year()</code>, <code>add_days(int)</code> (returning a new <code>Date</code>), <code>days_until(const Date&amp;)</code>.</li>
+<li>Named constructors <code>Date::parse("2026-11-29")</code> and <code>Date::from_days(long)</code> (days since 1 January 1).</li>
+<li>A <code>to_string()</code> producing ISO 8601 (<code>2026-11-29</code>).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>datekit/</code> with <code>date.hpp</code>, <code>date.cpp</code>, <code>main.cpp</code> and tests, as in chapters 2 and 4. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write the constructor with validation, reusing chapter 6's leap-year and days-in-month logic as private static helpers. <br/><span class="verify">Check: tests that 29 February 2024 is accepted, 29 February 2023 and 31 April are rejected, and year 0 is rejected.</span></li>
+<li>Store the date as a day count internally (days since 1 January 1), computing year, month and day in the accessors, or store y/m/d and convert when needed. Write down your choice and the trade-off. <br/><span class="verify">Check: the accessors return what the constructor received, for 10 000 random valid dates.</span></li>
+<li>Write <code>from_days</code> and the private conversion to days. <br/><span class="verify">Check: <code>from_days(d.to_days()) == d</code> field by field for every day of 2024, and day 0 is 1 January 1.</span></li>
+<li>Write <code>add_days</code> and <code>days_until</code>. <br/><span class="verify">Check: adding 1 to 31 December 2024 gives 1 January 2025; adding -1 to 1 March 2024 gives 29 February 2024; <code>days_until</code> across a leap day is right.</span></li>
+<li>Write <code>day_of_week</code> from the day count, and <code>parse</code> and <code>to_string</code> with <code>std::from_chars</code> and <code>std::format("{:04}-{:02}-{:02}", ...)</code>. <br/><span class="verify">Check: 29 November 2026 is a Sunday; <code>parse</code> rejects <code>2026-13-01</code>, <code>2026-1-1</code> and <code>abc</code>.</span></li>
+<li>Write a CLI: <code>datekit 2026-11-29 +30</code> prints the date 30 days later and its weekday. <br/><span class="verify">Check: matches <code>date -d "2026-11-29 +30 days"</code>.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Compare with <code>std::chrono::year_month_day</code>: write <code>to_chrono()</code> and test your arithmetic against it.</li>
+<li>Comparison operators (after chapter 15).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> no <code>Date</code> with an invalid date can be constructed, all members are tested at month, year and leap-day boundaries, every accessor is <code>const</code>, and the CLI matches <code>date</code>.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="10-arrays-vector-span.html" rel="prev" title="10. Arrays, vector and span">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="12-raii.html" rel="next" title="12. RAII and Destructors">Next</a></span></div>
+</body></html>

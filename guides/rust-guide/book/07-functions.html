@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>7. Functions | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="06-control-flow.html" rel="prev" title="6. Control Flow and Expressions">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="08-ownership.html" rel="next" title="8. Ownership">Next</a></span></div><hr/>
+<h1 data-number="7" id="functions"><span class="header-section-number">7</span> Functions</h1>
+<h2 data-number="7.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">7.1</span> What to expect from this chapter</h2>
+<p>Rust functions look like C functions with the types written after the names,
+and a few rules that differ: the last expression of the body is the return
+value, parameters are immutable unless marked <code>mut</code>, there's no overloading and
+no default arguments, unused <code>Result</code> values are warned about, and a function
+that never returns has the return type <code>!</code>. This chapter covers those, returning
+several values, function pointers, <code>const fn</code>, and recursion. Closures, the
+other kind of callable, are chapter 20.</p>
+<h2 data-number="7.2" id="defining-functions"><span class="header-section-number">7.2</span> Defining functions</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">divmod</span><span class="p">(</span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">(</span><span class="n">a</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">b</span><span class="p">)</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">q</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">divmod</span><span class="p">(</span><span class="mi">17</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">);</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{q} remainder {r}"</span><span class="p">);</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>3 remainder 2</code>. <code>fn name(param: Type, ...) -&gt; ReturnType { body }</code>.
+Every parameter must have a type annotation; inference stops at function
+boundaries, so a function's signature is always a complete description of its
+interface. Functions can be defined in any order, as in Zig.</p>
+<h3 data-number="7.2.1" id="the-last-expression-is-the-return-value"><span class="header-section-number">7.2.1</span> The last expression is the return value</h3>
+<p><code>(a / b, a % b)</code> has no semicolon, so it's the body's value, and the function
+returns it. <code>return expr;</code> exists for returning early. The common mistake:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">double</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">double</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>error[E0308]: mismatched types</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a> --&gt; src/main.rs:1:22</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>1 | fn double(x: i32) -&gt; i32 {</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>  |    ------            ^^^ expected `i32`, found `()`</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  |    |</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  |    implicitly returns `()` as its body has no tail or `return` expression</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>2 |     x * 2;</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>  |          - help: remove this semicolon to return this value</span></code></pre></div>
+<p>The semicolon turned the expression into a statement, so the body's value is
+<code>()</code>, and the compiler says exactly which semicolon to remove.</p>
+<h3 data-number="7.2.2" id="parameters-are-immutable"><span class="header-section-number">7.2.2</span> Parameters are immutable</h3>
+<p>Like Zig's, Rust's parameters can't be assigned to:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>error[E0384]: cannot assign to immutable argument `x`</span></code></pre></div>
+<p>unless declared <code>mut x: i32</code>, which makes the function's local copy mutable.
+That's purely local: the caller's value is unaffected (it was copied or moved
+in, chapter 8).</p>
+<h2 data-number="7.3" id="returning-several-values"><span class="header-section-number">7.3</span> Returning several values</h2>
+<p>Return a tuple for two or three obvious values, and a struct when they deserve
+names:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">MinMax</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">min</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">max</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">min_max</span><span class="p">(</span><span class="n">xs</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">i32</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">MinMax</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">xs</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">xs</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="o">&amp;</span><span class="n">xs</span><span class="p">[</span><span class="mi">1</span><span class="o">..</span><span class="p">]</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lo</span><span class="p">.</span><span class="n">min</span><span class="p">(</span><span class="n">x</span><span class="p">);</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hi</span><span class="p">.</span><span class="n">max</span><span class="p">(</span><span class="n">x</span><span class="p">);</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">MinMax</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">min</span><span class="p">:</span><span class="w"> </span><span class="nc">lo</span><span class="p">,</span><span class="w"> </span><span class="n">max</span><span class="p">:</span><span class="w"> </span><span class="nc">hi</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>(<code>&amp;[i32]</code> is a slice, chapter 10; structs are chapter 11.) There are no output
+parameters in idiomatic Rust: results are returned.</p>
+<div class="practice">
+<p class="practice-rule">Return values, don't fill output parameters.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">divmod</span><span class="p">(</span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">q</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">*</span><span class="n">q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">*</span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">divmod</span><span class="p">(</span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">(</span><span class="n">a</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">b</span><span class="p">)</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<p>A returned tuple or struct can't be half-filled, needs no pre-declared variables,
+and is destructured at the call site. Use <code>&amp;mut</code> parameters to modify something
+the caller already has, not to return new values.</p>
+</div>
+<h2 data-number="7.4" id="no-overloading-no-default-arguments"><span class="header-section-number">7.4</span> No overloading, no default arguments</h2>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>error[E0428]: the name `area` is defined multiple times</span></code></pre></div>
+<p>Each function name means one function. Use different names (<code>circle_area</code>,
+<code>rect_area</code>), or a trait when the same operation applies to different types
+(chapter 17). There are no default arguments; the idioms are a builder or a
+struct of options implementing <code>Default</code> (chapter 11):</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Server</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">Config</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">port</span><span class="p">:</span><span class="w"> </span><span class="mi">8080</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">});</span></span></code></pre></div>
+<p>Calling with the wrong number of arguments is an error that suggests the
+missing one (<code>error[E0061]: this function takes 2 arguments but 1 argument was
+supplied</code>).</p>
+<h2 data-number="7.5" id="results-must-be-used"><span class="header-section-number">7.5</span> Results must be used</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">parse</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="nb">String</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="n">parse</span><span class="p">();</span><span class="w">   </span><span class="c1">// warning: unused `Result` that must be used</span></span></code></pre></div>
+<p><code>Result</code> (chapter 13) is marked <code>#[must_use]</code>, so ignoring a function's error is a
+warning, and with <code>#![deny(warnings)]</code> or Clippy in CI, an error. You can mark your
+own functions and types <code>#[must_use]</code> the same way, like C++'s <code>[[nodiscard]]</code>.
+Ignoring on purpose is <code>let _ = parse();</code>.</p>
+<h2 data-number="7.6" id="functions-that-never-return"><span class="header-section-number">7.6</span> Functions that never return</h2>
+<p>A function that exits, loops forever or panics has the return type <code>!</code>, "never":</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">fatal</span><span class="p">(</span><span class="n">msg</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="o">!</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">eprintln!</span><span class="p">(</span><span class="s">"fatal: {msg}"</span><span class="p">);</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">::</span><span class="n">process</span><span class="p">::</span><span class="n">exit</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">port</span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mi">8080</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">fatal</span><span class="p">(</span><span class="s">"bad config"</span><span class="p">)</span><span class="w"> </span><span class="p">};</span></span></code></pre></div>
+<p>Because <code>!</code> converts to any type, a call to <code>fatal</code> fits in any branch, like Zig's
+<code>noreturn</code>. <code>panic!</code>, <code>loop {}</code> without <code>break</code>, <code>return</code> and <code>continue</code> all have
+type <code>!</code>.</p>
+<h2 data-number="7.7" id="function-pointers"><span class="header-section-number">7.7</span> Function pointers</h2>
+<p>A function's name is a value of a function item type that converts to a function
+pointer, <code>fn(i32) -&gt; i32</code>:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">double</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">apply_twice</span><span class="p">(</span><span class="n">f</span><span class="p">:</span><span class="w"> </span><span class="nc">fn</span><span class="p">(</span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">f</span><span class="p">(</span><span class="n">f</span><span class="p">(</span><span class="n">x</span><span class="p">))</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">apply_twice</span><span class="p">(</span><span class="n">double</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">));</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>12</code>. Function pointers can't capture variables; closures can
+(chapter 20), and generic parameters (<code>impl Fn(i32) -&gt; i32</code>) accept both, which is
+what most Rust APIs take.</p>
+<h2 data-number="7.8" id="const-fn"><span class="header-section-number">7.8</span> <code>const fn</code></h2>
+<p>A <code>const fn</code> can be evaluated at compile time, to initialize <code>const</code>s and
+<code>static</code>s, and called normally at runtime:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">square</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="n">AREA</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">square</span><span class="p">(</span><span class="mi">12</span><span class="p">);</span><span class="w">   </span><span class="c1">// computed by the compiler: 144</span></span></code></pre></div>
+<p><code>const fn</code> bodies can use loops, <code>if</code>, <code>match</code> and arithmetic, but not heap
+allocation or trait methods in general; the set grows with each release. It's
+Rust's version of <code>constexpr</code> and comptime, smaller in scope.</p>
+<h2 data-number="7.9" id="recursion"><span class="header-section-number">7.9</span> Recursion</h2>
+<p>Recursion works as in C, with C's stack limits (8 MiB for the main thread on
+Linux; 2 MiB by default for spawned threads), and no guaranteed tail-call
+elimination. A stack overflow is reported, not undefined:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>thread 'main' (2588530) has overflowed its stack</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>fatal runtime error: stack overflow, aborting</span></code></pre></div>
+<p>As in the other books: bound recursion that input can deepen, or use a loop with
+your own stack (<code>Vec</code>).</p>
+<div class="std">
+<p>Idiomatic Rust functions are short, take borrowed parameters (<code>&amp;str</code>, <code>&amp;[T]</code>,
+chapter 9) unless they need ownership, return values or <code>Result</code>s instead of
+output parameters, use structs or builders instead of long parameter lists
+(Clippy's <code>too_many_arguments</code> lint fires at 7), and accept callables as generic
+<code>impl Fn</code> parameters. Public functions are documented with <code>///</code> comments
+(chapter 33).</p>
+</div>
+<h2 data-number="7.10" id="summary"><span class="header-section-number">7.10</span> Summary</h2>
+<ul>
+<li><code>fn name(p: T) -&gt; R { ... }</code>: every parameter typed; order in the file doesn't matter.</li>
+<li>The last expression without a semicolon is the return value; <code>return</code> for early exits.</li>
+<li>Parameters are immutable unless <code>mut</code>.</li>
+<li>Return tuples or structs, not output parameters.</li>
+<li>No overloading or default arguments: distinct names, traits, <code>Default</code> and
+  builders.</li>
+<li>Unused <code>Result</code>s are warned about (<code>#[must_use]</code>).</li>
+<li><code>-&gt; !</code> for functions that never return; <code>fn(A) -&gt; R</code> is a function pointer;
+  <code>const fn</code> runs at compile time.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Add a semicolon to a function's last expression and follow the compiler's hint.</li>
+<li>Assign to a parameter, then mark it <code>mut</code>.</li>
+<li>Define two functions with the same name.</li>
+<li>Ignore a <code>Result</code>, then silence it with <code>let _ =</code>.</li>
+<li>Use a <code>-&gt; !</code> function in one branch of an <code>if</code> expression.</li>
+<li>Compute a <code>const</code> with a <code>const fn</code>, then try to allocate a <code>Vec</code> inside it.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>fn gcd(a: u64, b: u64) -&gt; u64</code>, recursive and iterative, tested to agree on a thousand pairs.</li>
+<li><code>fn stats(xs: &amp;[f64]) -&gt; Option&lt;(f64, f64, f64)&gt;</code> returning min, max and mean, or <code>None</code> for an empty slice.</li>
+<li><code>fn solve_quadratic(a: f64, b: f64, c: f64) -&gt; Vec&lt;f64&gt;</code> returning zero, one or two roots.</li>
+<li>A <code>const fn</code> <code>is_prime(n: u32) -&gt; bool</code> used to build a <code>const</code> lookup table of the primes below 50.</li>
+<li><code>fn map_in_place(xs: &amp;mut [i32], f: fn(i32) -&gt; i32)</code>, tested with two functions.</li>
+</ol>
+<h3 class="project">Project: solver-rs, roots and integrals</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> numerical methods (roadmap §15); function pointers as parameters.</li>
+<li><strong>Teaches:</strong> small single-purpose functions, <code>fn</code> pointer parameters, returning structs, float tolerances, <code>Option</code> results.</li>
+<li><strong>MVP:</strong><ul>
+<li>A table of at least five named functions (<code>x² − 2</code>, <code>cos x − x</code>, <code>x³ − x − 1</code>, <code>eˣ − 3</code>, <code>sin x</code>) as <code>(&amp;str, fn(f64) -&gt; f64, f64, f64)</code> tuples (name, function, interval).</li>
+<li><code>bisect</code>, <code>newton</code> (with a numeric derivative), <code>trapezoid</code> and <code>simpson</code>, each returning a struct with the result and the iteration or step count.</li>
+<li><code>bisect</code> returns <code>None</code> when the interval doesn't bracket a root; <code>newton</code> returns <code>None</code> if it doesn't converge in N iterations.</li>
+<li>A results table, aligned.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new solver</code> with a library and binary. <br/><span class="verify">Check: builds and tests run.</span></li>
+<li>Write <code>bisect(f: fn(f64) -&gt; f64, lo: f64, hi: f64, tol: f64) -&gt; Option&lt;Root&gt;</code>. <br/><span class="verify">Check: √2 to within 1e-12; an interval without a sign change gives <code>None</code>.</span></li>
+<li>Write <code>derivative</code> with central differences and <code>newton</code>. <br/><span class="verify">Check: same root as bisection, fewer iterations; a non-converging case gives <code>None</code>.</span></li>
+<li>Write <code>trapezoid</code> and <code>simpson</code>. <br/><span class="verify">Check: ∫₀^π sin = 2, Simpson's within 1e-7 at n = 100 (its error is about 1.1e-8).</span></li>
+<li>Write the table and the output. <br/><span class="verify">Check: every row filled and aligned; clippy clean.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Accept closures instead of <code>fn</code> pointers (<code>impl Fn(f64) -&gt; f64</code>, chapter 20), so functions with parameters work.</li>
+<li>Adaptive Simpson's rule with a recursion depth limit.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every method is tested against known answers, failure cases return <code>None</code>, and the README compares the methods' iteration counts.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="06-control-flow.html" rel="prev" title="6. Control Flow and Expressions">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="08-ownership.html" rel="next" title="8. Ownership">Next</a></span></div>
+</body></html>

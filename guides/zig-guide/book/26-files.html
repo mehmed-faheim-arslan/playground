@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>26. Files and Directories | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="25-readers-writers.html" rel="prev" title="25. Readers and Writers">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="27-cli-tools.html" rel="next" title="27. Command-Line Tools">Next</a></span></div><hr/>
+<h1 data-number="26" id="files-and-directories"><span class="header-section-number">26</span> Files and Directories</h1>
+<h2 data-number="26.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">26.1</span> What to expect from this chapter</h2>
+<p>Chapter 25 read and wrote streams. This chapter puts those streams on files:
+opening, creating, reading, writing and closing them, and working with
+directories (creating, listing, walking whole trees, deleting). Along the way
+you'll see the error sets the file system returns, and how to turn them into
+messages a user can act on.</p>
+<p>The file API lives in <code>std.Io</code>, like the stream types, and every operation
+takes the <code>io</code> value from <code>main</code>'s <code>init</code>, for the reason chapter 2 gave: code
+that receives its I/O as a parameter can be pointed at a test directory, or at
+a different implementation entirely.</p>
+<h2 data-number="26.2" id="a-first-tour"><span class="header-section-number">26.2</span> A first tour</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="n">init</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">process</span><span class="p">.</span><span class="n">Init</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">io</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">io</span><span class="p">;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">gpa</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">gpa</span><span class="p">;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">cwd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Dir</span><span class="p">.</span><span class="n">cwd</span><span class="p">();</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">createDirPath</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="s">"demo/notes"</span><span class="p">);</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">writeFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">sub_path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"demo/hello.txt"</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hello</span><span class="se">\n</span><span class="s">world</span><span class="se">\n</span><span class="s">"</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">readFileAlloc</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="s">"demo/hello.txt"</span><span class="p">,</span><span class="w"> </span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">limited</span><span class="p">(</span><span class="mi">1024</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024</span><span class="p">));</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">free</span><span class="p">(</span><span class="n">text</span><span class="p">);</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"read {d} bytes:</span><span class="se">\n</span><span class="s">{s}"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">deleteTree</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="s">"demo"</span><span class="p">);</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>read 12 bytes:</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>hello</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>world</span></code></pre></div>
+<ul>
+<li><code>std.Io.Dir.cwd()</code> is the current working directory, as a <code>Dir</code>. Every path
+  operation is a method on a directory, and paths are relative to it. (There
+  are <code>...Absolute</code> variants for absolute paths.)</li>
+<li><code>createDirPath</code> makes a directory and any missing parents, like <code>mkdir -p</code>.</li>
+<li><code>writeFile</code> creates (or truncates) a file and writes a whole slice to it.</li>
+<li><code>readFileAlloc</code> reads a whole file into allocated memory, with a <strong>limit</strong>
+  (chapter 25's rule for reading everything). A larger file is
+  <code>error.StreamTooLong</code>. The caller frees the result.</li>
+<li><code>deleteTree</code> removes a directory and everything in it, like <code>rm -r</code>. Use it
+  with care.</li>
+</ul>
+<p>For small files read or written in one go, those three calls are all you
+need. For anything else, you open a <code>File</code>.</p>
+<h2 data-number="26.3" id="opening-files"><span class="header-section-number">26.3</span> Opening files</h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Dir</span><span class="p">.</span><span class="n">cwd</span><span class="p">().</span><span class="n">openFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="s">"data.txt"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">file</span><span class="p">.</span><span class="n">close</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span></code></pre></div>
+<p><code>openFile</code> opens an existing file, read-only by default. The options struct
+(chapter 13's pattern) has a <code>.mode</code> field for <code>.read_write</code> or <code>.write_only</code>.
+<code>createFile</code> creates a file, or truncates an existing one:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Dir</span><span class="p">.</span><span class="n">cwd</span><span class="p">().</span><span class="n">createFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="s">"report.txt"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">close</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span></code></pre></div>
+<p>Its options include <code>.truncate = false</code> (keep existing content) and
+<code>.exclusive = true</code> (fail with <code>error.PathAlreadyExists</code> if the file exists,
+which is how you avoid overwriting something by accident).</p>
+<p>The <code>defer file.close(io);</code> on the next line is non-negotiable (chapter 17).
+<code>close</code> returns <code>void</code>, so it works in a <code>defer</code>.</p>
+<h3 data-number="26.3.1" id="reading-and-writing-through-streams"><span class="header-section-number">26.3.1</span> Reading and writing through streams</h3>
+<p>A <code>File</code> gives you the readers and writers from chapter 25:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="n">init</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">process</span><span class="p">.</span><span class="n">Init</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">io</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">io</span><span class="p">;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">cwd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Dir</span><span class="p">.</span><span class="n">cwd</span><span class="p">();</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">const</span><span class="w"> </span><span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">createFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="s">"log.txt"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">defer</span><span class="w"> </span><span class="n">file</span><span class="p">.</span><span class="n">close</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">var</span><span class="w"> </span><span class="n">buf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">1024</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">var</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">file</span><span class="p">.</span><span class="n">writer</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">buf</span><span class="p">);</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">..</span><span class="mi">4</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">i</span><span class="o">|</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">interface</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"entry {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">i</span><span class="p">});</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">try</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">interface</span><span class="p">.</span><span class="n">flush</span><span class="p">();</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">const</span><span class="w"> </span><span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">openFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="s">"log.txt"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">defer</span><span class="w"> </span><span class="n">file</span><span class="p">.</span><span class="n">close</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">const</span><span class="w"> </span><span class="n">info</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">file</span><span class="p">.</span><span class="n">stat</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} bytes</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">info</span><span class="p">.</span><span class="n">size</span><span class="p">});</span></span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">var</span><span class="w"> </span><span class="n">buf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">1024</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">var</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">file</span><span class="p">.</span><span class="n">reader</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">buf</span><span class="p">);</span></span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="k">try</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">interface</span><span class="p">.</span><span class="n">takeDelimiter</span><span class="p">(</span><span class="se">'\n'</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">line</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"&gt; {s}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">line</span><span class="p">});</span></span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">deleteFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="s">"log.txt"</span><span class="p">);</span></span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>24 bytes</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>&gt; entry 1</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>&gt; entry 2</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>&gt; entry 3</span></code></pre></div>
+<p>The blocks scope each file, so each is closed before the next part starts.
+<code>file.stat(io)</code> returns size, kind (file, directory, symlink, ...),
+permissions and timestamps.</p>
+<p>Everything from chapter 25 applies: <code>flush</code> before closing a writer, lines
+must fit in the reader's buffer, and the slices from <code>takeDelimiter</code> are only
+valid until the next read.</p>
+<div class="watch">
+<p>The order matters at the end of a write: <code>flush</code> first, then <code>close</code>. With
+<code>defer file.close(io)</code> near the top and <code>try w.interface.flush()</code> at the end,
+that's exactly what happens, because the explicit <code>flush</code> runs before the
+function returns and the <code>defer</code>. A <code>defer</code>red flush placed after the
+<code>defer close</code> would run <em>before</em> it (reverse order), which also works, but
+would swallow the flush's error. Explicit <code>try flush()</code> is the habit to keep.</p>
+</div>
+<h2 data-number="26.4" id="file-errors"><span class="header-section-number">26.4</span> File errors</h2>
+<p>File operations fail for reasons the user can do something about, so they
+deserve real messages. The common errors:</p>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>error.FileNotFound</code></td>
+<td>no such file or directory</td>
+</tr>
+<tr>
+<td><code>error.AccessDenied</code>, <code>error.PermissionDenied</code></td>
+<td>not allowed</td>
+</tr>
+<tr>
+<td><code>error.IsDir</code></td>
+<td>it's a directory, not a file</td>
+</tr>
+<tr>
+<td><code>error.NotDir</code></td>
+<td>a part of the path isn't a directory</td>
+</tr>
+<tr>
+<td><code>error.PathAlreadyExists</code></td>
+<td>(with <code>.exclusive</code>) it exists already</td>
+</tr>
+<tr>
+<td><code>error.NoSpaceLeft</code></td>
+<td>the disk is full</td>
+</tr>
+<tr>
+<td><code>error.FileTooBig</code>, <code>error.StreamTooLong</code></td>
+<td>over a size limit</td>
+</tr>
+<tr>
+<td><code>error.NameTooLong</code></td>
+<td>the path is too long</td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb9"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">openFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="p">.{})</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="o">|</span><span class="n">err</span><span class="o">|</span><span class="w"> </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">error</span><span class="p">.</span><span class="n">FileNotFound</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">log</span><span class="p">.</span><span class="n">err</span><span class="p">(</span><span class="s">"{s}: no such file"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">path</span><span class="p">});</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">InputMissing</span><span class="p">;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">},</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">error</span><span class="p">.</span><span class="n">AccessDenied</span><span class="p">,</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">PermissionDenied</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">log</span><span class="p">.</span><span class="n">err</span><span class="p">(</span><span class="s">"{s}: permission denied"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">path</span><span class="p">});</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">InputUnreadable</span><span class="p">;</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">},</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">else</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">e</span><span class="p">,</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p>That's chapter 16's translation at a boundary: the program's own error set
+(<code>InputMissing</code>, <code>InputUnreadable</code>) for the cases it reports specially, and
+everything else passed up unchanged. Always include the <strong>path</strong> in the
+message. "File not found" without saying which file is the most common
+useless error message in software.</p>
+<div class="practice">
+<p class="practice-rule">Say which file, and what you were doing with it.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">readFileAlloc</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">limited</span><span class="p">(</span><span class="n">max</span><span class="p">));</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// prints only: error: FileNotFound</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">readFileAlloc</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">limited</span><span class="p">(</span><span class="n">max</span><span class="p">))</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="o">|</span><span class="n">err</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">log</span><span class="p">.</span><span class="n">err</span><span class="p">(</span><span class="s">"cannot read input file '{s}': {t}"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">err</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">err</span><span class="p">;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<p>The error name is half a message. The user needs the path, and often the
+operation, to fix the problem. Add both where the error happens, because
+that's the only place both are known.</p>
+</div>
+<h2 data-number="26.5" id="directories"><span class="header-section-number">26.5</span> Directories</h2>
+<h3 data-number="26.5.1" id="listing-a-directory"><span class="header-section-number">26.5.1</span> Listing a directory</h3>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="n">init</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">process</span><span class="p">.</span><span class="n">Init</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">io</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">io</span><span class="p">;</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Dir</span><span class="p">.</span><span class="n">cwd</span><span class="p">().</span><span class="n">openDir</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="s">"."</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">iterate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">dir</span><span class="p">.</span><span class="n">close</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dir</span><span class="p">.</span><span class="n">iterate</span><span class="p">();</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="k">try</span><span class="w"> </span><span class="n">it</span><span class="p">.</span><span class="n">next</span><span class="p">(</span><span class="n">io</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">entry</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">const</span><span class="w"> </span><span class="n">marker</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">entry</span><span class="p">.</span><span class="n">kind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="p">.</span><span class="n">directory</span><span class="p">)</span><span class="w"> </span><span class="s">"/"</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s">""</span><span class="p">;</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s}{s}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">entry</span><span class="p">.</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">marker</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>openDir</code> with <code>.iterate = true</code> opens a directory for listing, and its
+<code>iterate()</code> gives an iterator whose <code>next(io)</code> returns <code>!?Entry</code> (error, end,
+or entry). Each <code>Entry</code> has a <code>name</code> and a <code>kind</code>. The order is whatever the
+file system returns, which is usually not alphabetical, so sort the names if
+the output is for people.</p>
+<p><code>entry.name</code> is only valid until the next call to <code>next</code>. Copy it if you keep
+it.</p>
+<h3 data-number="26.5.2" id="walking-a-tree"><span class="header-section-number">26.5.2</span> Walking a tree</h3>
+<p><code>dir.walk(gpa)</code> visits every entry below a directory, recursively:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">walker</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">dir</span><span class="p">.</span><span class="n">walk</span><span class="p">(</span><span class="n">gpa</span><span class="p">);</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">walker</span><span class="p">.</span><span class="n">deinit</span><span class="p">();</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="k">try</span><span class="w"> </span><span class="n">walker</span><span class="p">.</span><span class="n">next</span><span class="p">(</span><span class="n">io</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">entry</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// entry.path is relative to dir, like "sub/log.txt"</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// entry.basename is the last part, "log.txt"</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// entry.kind is .file, .directory, .sym_link, ...</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// entry.dir is the directory containing it, already open</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>The walker allocates (it keeps a stack of open directories), so it takes an
+allocator and must be <code>deinit</code>ed. To open a file it found, use the containing
+directory and the base name, <code>entry.dir.openFile(io, entry.basename, .{})</code>,
+which is faster than reopening from the top and works for paths too long to
+spell out in full.</p>
+<h3 data-number="26.5.3" id="creating-renaming-deleting"><span class="header-section-number">26.5.3</span> Creating, renaming, deleting</h3>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Method on <code>Dir</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>create a directory</td>
+<td><code>createDir(io, path, permissions)</code></td>
+</tr>
+<tr>
+<td>create with parents</td>
+<td><code>createDirPath(io, path)</code></td>
+</tr>
+<tr>
+<td>delete a file</td>
+<td><code>deleteFile(io, path)</code></td>
+</tr>
+<tr>
+<td>delete an empty directory</td>
+<td><code>deleteDir(io, path)</code></td>
+</tr>
+<tr>
+<td>delete a tree</td>
+<td><code>deleteTree(io, path)</code></td>
+</tr>
+<tr>
+<td>rename or move</td>
+<td><code>rename(old_path, new_dir, new_path, io)</code></td>
+</tr>
+<tr>
+<td>copy a file</td>
+<td><code>copyFile(old_path, new_dir, new_path, io, options)</code></td>
+</tr>
+<tr>
+<td>information without opening</td>
+<td><code>statFile(io, path, .{})</code></td>
+</tr>
+<tr>
+<td>check access</td>
+<td><code>access(io, path, .{})</code></td>
+</tr>
+</tbody>
+</table>
+<p>(Note that <code>rename</code> and <code>copyFile</code> take the target directory and the <code>io</code>
+after the paths, because the operation involves two directories.)</p>
+<h2 data-number="26.6" id="paths"><span class="header-section-number">26.6</span> Paths</h2>
+<p><code>std.fs.path</code> has the path-string functions. They work on strings only and
+never touch the disk:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fs</span><span class="p">.</span><span class="n">path</span><span class="p">.</span><span class="n">join</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">.{</span><span class="w"> </span><span class="s">"demo"</span><span class="p">,</span><span class="w"> </span><span class="s">"sub"</span><span class="p">,</span><span class="w"> </span><span class="s">"log.txt"</span><span class="w"> </span><span class="p">});</span><span class="w">   </span><span class="c1">// "demo/sub/log.txt"</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">free</span><span class="p">(</span><span class="n">p</span><span class="p">);</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">fs</span><span class="p">.</span><span class="n">path</span><span class="p">.</span><span class="n">basename</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="w">    </span><span class="c1">// "log.txt"</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">fs</span><span class="p">.</span><span class="n">path</span><span class="p">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="w">     </span><span class="c1">// "demo/sub" (an optional: null for "log.txt")</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">fs</span><span class="p">.</span><span class="n">path</span><span class="p">.</span><span class="n">extension</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="w">   </span><span class="c1">// ".txt"</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">fs</span><span class="p">.</span><span class="n">path</span><span class="p">.</span><span class="n">stem</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="w">        </span><span class="c1">// "log"</span></span></code></pre></div>
+<p><code>join</code> uses the right separator for the target (<code>\</code> on Windows), so build
+paths with it rather than with <code>++ "/" ++</code>.</p>
+<div class="practice">
+<p class="practice-rule">Write files atomically when a half-written file would be a problem.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">writeFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">sub_path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"config.json"</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">new_config</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// a crash in the middle leaves a truncated config.json</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">writeFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">sub_path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"config.json.tmp"</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">new_config</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">cwd</span><span class="p">.</span><span class="n">rename</span><span class="p">(</span><span class="s">"config.json.tmp"</span><span class="p">,</span><span class="w"> </span><span class="n">cwd</span><span class="p">,</span><span class="w"> </span><span class="s">"config.json"</span><span class="p">,</span><span class="w"> </span><span class="n">io</span><span class="p">);</span></span></code></pre></div></div>
+<p>Writing over a file truncates it first, so a crash or full disk halfway through
+leaves neither the old version nor the new one. Writing a temporary file and
+renaming it over the original is atomic on POSIX file systems: readers see
+either the old file or the complete new one. The standard library's
+<code>createFileAtomic</code> does the same with more care.</p>
+</div>
+<h2 data-number="26.7" id="testing-code-that-touches-files"><span class="header-section-number">26.7</span> Testing code that touches files</h2>
+<p>Tests shouldn't write into the project directory. <code>std.testing.tmpDir</code>
+creates a fresh temporary directory for one test and deletes it afterwards:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"saveScores writes one line per score"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">tmp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">tmpDir</span><span class="p">(.{});</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">tmp</span><span class="p">.</span><span class="n">cleanup</span><span class="p">();</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">saveScores</span><span class="p">(</span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="n">tmp</span><span class="p">.</span><span class="n">dir</span><span class="p">,</span><span class="w"> </span><span class="s">"scores.txt"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">.{</span><span class="w"> </span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">tmp</span><span class="p">.</span><span class="n">dir</span><span class="p">.</span><span class="n">readFileAlloc</span><span class="p">(</span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="s">"scores.txt"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">allocator</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">limited</span><span class="p">(</span><span class="mi">1024</span><span class="p">));</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">allocator</span><span class="p">.</span><span class="n">free</span><span class="p">(</span><span class="n">text</span><span class="p">);</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqualStrings</span><span class="p">(</span><span class="s">"10</span><span class="se">\n</span><span class="s">20</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">text</span><span class="p">);</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This is why file-handling functions should take a <code>Dir</code> and an <code>io</code> as
+parameters instead of always using <code>cwd()</code>: tests can pass a temporary
+directory. <code>std.testing.io</code> is an <code>Io</code> for use in tests.</p>
+<div class="std">
+<p>Zig code that touches the file system takes <code>io</code> (and usually a <code>Dir</code>) as
+parameters, closes every file with <code>defer</code> on the next line, flushes writers
+explicitly, reads whole files only with a limit, and reports errors with the
+path. Tests use <code>std.testing.tmpDir</code>. Paths are built with <code>std.fs.path.join</code>,
+and files that must not be left half-written are written to a temporary name
+and renamed.</p>
+</div>
+<h2 data-number="26.8" id="summary"><span class="header-section-number">26.8</span> Summary</h2>
+<ul>
+<li>Paths are relative to a <code>Dir</code>; <code>std.Io.Dir.cwd()</code> is the current directory.
+  Every operation takes <code>io</code>.</li>
+<li><code>readFileAlloc</code> (with a limit) and <code>writeFile</code> handle whole small files.</li>
+<li><code>openFile</code> and <code>createFile</code> give a <code>File</code>; <code>defer file.close(io)</code>; use
+  <code>file.reader</code>/<code>file.writer</code> for streams, <code>file.stat</code> for metadata.</li>
+<li>File errors are user-facing: translate the ones you can explain, and always
+  include the path.</li>
+<li><code>openDir(..., .{ .iterate = true })</code> and <code>iterate()</code> list a directory;
+  <code>walk(gpa)</code> walks a tree; <code>entry.name</code> is valid only until the next entry.</li>
+<li><code>createDirPath</code>, <code>deleteFile</code>, <code>deleteTree</code>, <code>rename</code> and friends manage
+  the tree; <code>std.fs.path</code> manipulates path strings.</li>
+<li>Test with <code>std.testing.tmpDir</code>; write important files atomically.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Open a file that doesn't exist and print the error with the path.</li>
+<li>Create a file with <code>.exclusive = true</code> twice.</li>
+<li>Write a file without flushing the writer, then read it back.</li>
+<li>List the current directory, then sort the names before printing.</li>
+<li>Walk your playground directory and count the files by extension.</li>
+<li>Write a test with <code>std.testing.tmpDir</code> that creates and reads a file.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first, using <code>tmpDir</code>.</p>
+<ol>
+<li><code>cp SRC DST</code>, streaming through a buffer, refusing to overwrite unless given <code>-f</code>.</li>
+<li><code>tree</code>: print a directory tree with indentation and <code>├──</code>/<code>└──</code> lines, directories first, sorted by name.</li>
+<li><code>du</code>: the total size of every file below a directory, with <code>-h</code> for human-readable sizes (<code>4.2M</code>).</li>
+<li><code>findext DIR EXT</code>: list every file with a given extension, with its size, sorted by size.</li>
+<li>A tiny key-value store in a file: <code>kv set key value</code>, <code>kv get key</code>, <code>kv list</code>, rewriting the file atomically on every <code>set</code>.</li>
+<li>Go back to chapter 22's wordfreq and chapter 25's zwc, and make them read the files named on the command line.</li>
+</ol>
+<h3 class="project">Project: dupfind, find duplicate files</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> a classic systems-tool project (the core of <code>fdupes</code>); exercises the file system, hashing and hash maps together.</li>
+<li><strong>Teaches:</strong> walking a tree, <code>stat</code> sizes, streaming file contents through a hash, grouping with hash maps, error handling per file, testing with temporary directories.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>dupfind DIR</code> prints every group of files with identical contents, one group per paragraph, with the wasted space for each group and in total.</li>
+<li>Fast: files are first grouped by size (files of different sizes can't be equal), and only files with a size twin are read and hashed.</li>
+<li>Hashing streams each file through a buffer (<code>std.crypto.hash.sha2.Sha256</code> or chapter 23's CRC with a final byte-by-byte check), so file size doesn't matter.</li>
+<li>Unreadable files are reported and skipped; the scan continues.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=dupfind KIND=zig</code> and a README with the spec and your time estimate. <br/><span class="verify">Check: <code>make run PROJECT=dupfind</code> runs the template.</span></li>
+<li>Write a test helper that builds a directory tree in a <code>tmpDir</code> from a list of <code>{ path, contents }</code>. <br/><span class="verify">Check: a test creates three files in two subdirectories and reads one back.</span></li>
+<li>Walk the tree and collect every regular file's path and size into an <code>ArrayList</code>. Paths from the walker must be copied; use an arena. <br/><span class="verify">Check: a test that the file count and sizes are right, and directories and symlinks are skipped.</span></li>
+<li>Group by size with an <code>AutoHashMapUnmanaged(u64, std.ArrayList(u32))</code> of indexes into the file list, and drop groups of one. <br/><span class="verify">Check: two equal files and one different file of the same size form one group of three; a unique size forms none.</span></li>
+<li>Write <code>hashFile(dir, io, path) ![32]u8</code> that streams the file through SHA-256 with <code>readSliceShort</code>. <br/><span class="verify">Check: the hash of a file containing <code>abc</code> matches <code>sha256sum</code>.</span></li>
+<li>Within each size group, group again by hash, and print groups of two or more with the wasted space (size × (count − 1)). <br/><span class="verify">Check: the tmpDir test finds exactly the duplicate groups you created.</span></li>
+<li>Handle errors per file: a file that can't be opened is reported with its path and left out of the groups. <br/><span class="verify">Check: a test with a file made unreadable (<code>chmod 000</code>, or <code>setFilePermissions</code>) still finds the other duplicates.</span></li>
+<li>Run it on a real directory (your Downloads, or a photo collection) and compare the result with <code>fdupes -r</code> or <code>jdupes -r</code>, if installed. <br/><span class="verify">Check: same groups, and timings recorded in the README.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li><code>--delete</code> to keep one file per group, with a confirmation prompt for each.</li>
+<li>Hash only the first 4 KiB first, and the rest only for files whose first blocks match.</li>
+<li>Use hard links to replace duplicates (with <code>hardLink</code>).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the tmpDir tests pass, unreadable files are reported without stopping the scan, results match an independent tool on a real directory, and the README explains why grouping by size first is safe.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="25-readers-writers.html" rel="prev" title="25. Readers and Writers">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="27-cli-tools.html" rel="next" title="27. Command-Line Tools">Next</a></span></div>
+</body></html>

@@ -11,9 +11,11 @@ Tag suffixes:  -err      must FAIL to compile (the book shows it on purpose)
 Blocks without an entry point and without a tag are reported as fragments.
 
 Usage: python3 verify_books.py [cpp|rust|zig ...]
+       BOOK_SRC=src-next python3 verify_books.py zig   # check a rewrite in progress
 Rust is invoked through mise:  mise exec rust@1.100.1 -- rustc
 """
 import concurrent.futures as cf
+import os
 import pathlib
 import re
 import subprocess
@@ -22,7 +24,7 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
 DIRS = {"cpp": "cpp-guide", "rust": "rust-guide", "zig": "zig-guide"}
-FENCE = re.compile(r"^```([a-z]+)(?:-(err|nocheck|frag))?[ \t]*\n(.*?)^```", re.M | re.S)
+FENCE = re.compile(r"^```([a-z]+)(?:-(err|nocheck|frag|avoid|prefer))?[ \t]*\n(.*?)^```", re.M | re.S)
 RUSTC = ["mise", "exec", "rust@1.100.1", "--", "rustc"]
 
 
@@ -74,7 +76,7 @@ def main():
     tmp = tempfile.mkdtemp(prefix="verify-books-")
     jobs, frags, skipped = [], 0, 0
     for lang in langs:
-        for md in sorted((ROOT / DIRS[lang] / "src").glob("*.md")):
+        for md in sorted((ROOT / DIRS[lang] / os.environ.get("BOOK_SRC", "src")).glob("*.md")):
             text = md.read_text()
             for m in FENCE.finditer(text):
                 blang, tag, code = m.group(1), m.group(2), m.group(3)
@@ -82,7 +84,7 @@ def main():
                     continue
                 line = text[:m.start()].count("\n") + 1
                 where = f"{md.relative_to(ROOT)}:{line}"
-                if tag in ("nocheck", "frag"):
+                if tag in ("nocheck", "frag", "avoid", "prefer"):
                     skipped += 1
                 elif tag == "err" or entry(lang, code):
                     jobs.append((lang, tag, code, where, tmp))

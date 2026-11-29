@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>24. Iterators and Your Own Containers | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="23-algorithms-lambdas-ranges.html" rel="prev" title="23. Algorithms, Lambdas and Ranges">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="25-inheritance.html" rel="next" title="25. Inheritance and Polymorphism">Next</a></span></div><hr/>
+<h1 data-number="24" id="iterators-and-your-own-containers"><span class="header-section-number">24</span> Iterators and Your Own Containers</h1>
+<h2 data-number="24.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">24.1</span> What to expect from this chapter</h2>
+<p>The standard algorithms in chapter 23 work on vectors, lists, maps, strings and
+arrays, even though those containers store their elements completely
+differently. What connects them is the <strong>iterator</strong>: an object that points at an
+element and can move to the next one, with the same interface whatever the
+container. Algorithms are written in terms of iterators, so any container that
+provides them gets every algorithm, and range-for, for free.</p>
+<p>This chapter covers iterators and their categories, how to give your own
+container iterators so that the standard library accepts it, generators
+(C++23's simplest way to produce a sequence), and what it takes to write a
+container that manages raw storage, which is the chapter project.</p>
+<h2 data-number="24.2" id="iterators"><span class="header-section-number">24.2</span> Iterators</h2>
+<p>An iterator generalizes a pointer into an array:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">};</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">begin</span><span class="p">();</span><span class="w">      </span><span class="c1">// points at the first element</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="o">*</span><span class="n">it</span><span class="p">;</span><span class="w">                      </span><span class="c1">// 1</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="o">++</span><span class="n">it</span><span class="p">;</span><span class="w">                     </span><span class="c1">// now at the second</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="n">it</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">end</span><span class="p">();</span><span class="w">            </span><span class="c1">// false: end() is one past the last</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="o">*</span><span class="n">std</span><span class="o">::</span><span class="n">next</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">begin</span><span class="p">(),</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span><span class="w"> </span><span class="c1">// 3</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">distance</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">begin</span><span class="p">(),</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">end</span><span class="p">());</span><span class="w">   </span><span class="c1">// 3</span></span></code></pre></div>
+<p><code>begin()</code> points at the first element and <code>end()</code> one <strong>past</strong> the last, so a
+range is the half-open interval <code>[begin, end)</code>, and an empty range has
+<code>begin() == end()</code>. A range-for loop is shorthand for:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">begin</span><span class="p">();</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">end</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">it</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="n">it</span><span class="p">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">...</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>so anything with <code>begin()</code> and <code>end()</code> returning iterators works in a range-for.</p>
+<h3 data-number="24.2.1" id="iterator-categories"><span class="header-section-number">24.2.1</span> Iterator categories</h3>
+<p>Containers offer different kinds of movement, and the iterator's <strong>category</strong>
+says which:</p>
+<table>
+<thead>
+<tr>
+<th>Category (C++20 concept)</th>
+<th>Supports</th>
+<th>Example containers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std::input_iterator</code></td>
+<td><code>*it</code>, <code>++it</code>, single pass</td>
+<td>stream readers, generators</td>
+</tr>
+<tr>
+<td><code>std::forward_iterator</code></td>
+<td>multiple passes</td>
+<td><code>std::forward_list</code>, unordered containers</td>
+</tr>
+<tr>
+<td><code>std::bidirectional_iterator</code></td>
+<td>also <code>--it</code></td>
+<td><code>std::list</code>, <code>std::map</code>, <code>std::set</code></td>
+</tr>
+<tr>
+<td><code>std::random_access_iterator</code></td>
+<td>also <code>it + n</code>, <code>it[n]</code>, <code>it1 - it2</code>, <code>&lt;</code></td>
+<td><code>std::deque</code></td>
+</tr>
+<tr>
+<td><code>std::contiguous_iterator</code></td>
+<td>elements adjacent in memory</td>
+<td><code>std::vector</code>, <code>std::array</code>, <code>std::string</code></td>
+</tr>
+</tbody>
+</table>
+<p>Algorithms require a minimum category: <code>std::ranges::sort</code> needs random access,
+which is why chapter 20's <code>std::ranges::sort</code> on a <code>std::list</code> failed with
+"<code>random_access_range</code> not satisfied", and <code>std::span</code> needs contiguous.</p>
+<h2 data-number="24.3" id="making-your-own-container-iterable"><span class="header-section-number">24.3</span> Making your own container iterable</h2>
+<p>Here's a ring buffer that keeps the last N values, with a forward iterator, and
+a generator:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;generator&gt;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iterator&gt;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;ranges&gt;</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Ring</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">explicit</span><span class="w"> </span><span class="n">Ring</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">cap</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">data_</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="n">push</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="o">&amp;</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">data_</span><span class="p">[(</span><span class="n">start_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">size_</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">data_</span><span class="p">.</span><span class="n">size</span><span class="p">()]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">size_</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">data_</span><span class="p">.</span><span class="n">size</span><span class="p">())</span><span class="w"> </span><span class="o">++</span><span class="n">size_</span><span class="p">;</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">start_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">start_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">data_</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">class</span><span class="w"> </span><span class="nc">iterator</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">public</span><span class="o">:</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">using</span><span class="w"> </span><span class="n">value_type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">T</span><span class="p">;</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">using</span><span class="w"> </span><span class="n">difference_type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">ptrdiff_t</span><span class="p">;</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">iterator</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">iterator</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Ring</span><span class="o">*</span><span class="w"> </span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">ring_</span><span class="p">{</span><span class="n">r</span><span class="p">},</span><span class="w"> </span><span class="n">i_</span><span class="p">{</span><span class="n">i</span><span class="p">}</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="n">T</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">*</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">ring_</span><span class="o">-&gt;</span><span class="n">data_</span><span class="p">[(</span><span class="n">ring_</span><span class="o">-&gt;</span><span class="n">start_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i_</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">ring_</span><span class="o">-&gt;</span><span class="n">data_</span><span class="p">.</span><span class="n">size</span><span class="p">()];</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">iterator</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">++</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">++</span><span class="n">i_</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">iterator</span><span class="w"> </span><span class="k">operator</span><span class="o">++</span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">old</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i_</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">old</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kt">bool</span><span class="w"> </span><span class="k">operator</span><span class="o">==</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">iterator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">o</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">i_</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">o</span><span class="p">.</span><span class="n">i_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">private</span><span class="o">:</span></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="n">Ring</span><span class="o">*</span><span class="w"> </span><span class="n">ring_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">};</span></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">iterator</span><span class="w"> </span><span class="nf">begin</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="k">this</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">};</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">iterator</span><span class="w"> </span><span class="nf">end</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="k">this</span><span class="p">,</span><span class="w"> </span><span class="n">size_</span><span class="p">};</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="n">data_</span><span class="p">;</span></span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">start_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">size_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">forward_iterator</span><span class="o">&lt;</span><span class="n">Ring</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;::</span><span class="n">iterator</span><span class="o">&gt;</span><span class="p">);</span></span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">forward_range</span><span class="o">&lt;</span><span class="n">Ring</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&gt;</span><span class="p">);</span></span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">generator</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">fibonacci</span><span class="p">()</span></span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nb">true</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">co_yield</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span></span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Ring</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">r</span><span class="p">{</span><span class="mi">3</span><span class="p">};</span></span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">i</span><span class="p">);</span></span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="s">"{} "</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">);</span></span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"| max {} count&gt;3 {}"</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">max_element</span><span class="p">(</span><span class="n">r</span><span class="p">),</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">count_if</span><span class="p">(</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w"> </span><span class="p">}));</span></span>
+<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">views</span><span class="o">::</span><span class="n">transform</span><span class="p">([](</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span><span class="w"> </span><span class="p">}));</span></span>
+<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">fibonacci</span><span class="p">()</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">views</span><span class="o">::</span><span class="n">take</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="s">"{} "</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">);</span></span>
+<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">();</span></span>
+<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">};</span></span>
+<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">begin</span><span class="p">();</span></span>
+<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">std</span><span class="o">::</span><span class="n">next</span><span class="p">(</span><span class="n">it</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">),</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">distance</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">begin</span><span class="p">(),</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">end</span><span class="p">()),</span><span class="w"> </span><span class="o">*</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">end</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">));</span></span>
+<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>3 4 5 | max 5 count&gt;3 2</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>[30, 40, 50]</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>0 1 1 2 3 5 8 13 21 34</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>3 3 3</span></code></pre></div>
+<p>The nested <code>iterator</code> class needs:</p>
+<ul>
+<li><code>value_type</code> and <code>difference_type</code> member types, so generic code can ask what
+  it points at;</li>
+<li><code>operator*</code> returning a reference to the element;</li>
+<li><code>++it</code> and <code>it++</code>;</li>
+<li><code>operator==</code> (and <code>!=</code> is generated from it);</li>
+<li>a default constructor.</li>
+</ul>
+<p>With those, <code>static_assert(std::forward_iterator&lt;Ring&lt;int&gt;::iterator&gt;)</code> passes,
+and <code>begin()</code>/<code>end()</code> on the container make it a <code>std::ranges::forward_range</code>.
+From then on, range-for, <code>std::ranges::max_element</code>, <code>count_if</code> and every view
+(<code>views::transform</code> above) work on <code>Ring</code>. The <code>static_assert</code>s are worth
+keeping in your code: if you break the iterator, the error appears there, not
+deep in some algorithm.</p>
+<p>For random-access iterators you'd add <code>--</code>, <code>+=</code>, <code>-</code>, <code>[]</code> and <code>&lt;=&gt;</code>, and for
+mutable access a non-<code>const</code> <code>begin()</code>/<code>end()</code> returning an iterator whose
+<code>operator*</code> returns <code>T&amp;</code>.</p>
+<div class="practice">
+<p class="practice-rule">Check your iterator against the standard concept.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// an iterator that "works in my range-for" but fails in std::ranges::find with 40 lines of errors</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">forward_iterator</span><span class="o">&lt;</span><span class="n">Ring</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;::</span><span class="n">iterator</span><span class="o">&gt;</span><span class="p">);</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">ranges</span><span class="o">::</span><span class="n">forward_range</span><span class="o">&lt;</span><span class="n">Ring</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&gt;</span><span class="p">);</span></span></code></pre></div></div>
+<p>The concept states exactly what the standard library requires, and the
+<code>static_assert</code> reports which requirement is missing at the point of definition.</p>
+</div>
+<h2 data-number="24.4" id="generators"><span class="header-section-number">24.4</span> Generators</h2>
+<p>Writing an iterator class is a lot of ceremony for "produce these values one at
+a time". C++23's <code>std::generator</code> (in <code>&lt;generator&gt;</code>) does it with a function:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">generator</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">fibonacci</span><span class="p">()</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nb">true</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">co_yield</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w">            </span><span class="c1">// hand a value to the caller, and pause here</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">;</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">fibonacci</span><span class="p">()</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">views</span><span class="o">::</span><span class="n">take</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="s">"{} "</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">);</span></span></code></pre></div>
+<p><code>fibonacci</code> is a <strong>coroutine</strong>: <code>co_yield</code> produces a value and suspends the
+function, and the next <code>++</code> on the iterator resumes it right after the
+<code>co_yield</code>. The infinite loop is fine, because the caller only asks for ten
+values. A generator is an input range, so it works with range-for and views.
+It allocates a coroutine frame on the heap, so it's slower than a hand-written
+iterator in hot loops, and much faster to write everywhere else. (Coroutines
+are also the basis of asynchronous I/O libraries, which are beyond this book.)</p>
+<h2 data-number="24.5" id="owning-raw-storage"><span class="header-section-number">24.5</span> Owning raw storage</h2>
+<p>Containers like <code>std::vector</code> separate <strong>allocating memory</strong> from
+<strong>constructing objects in it</strong>: a vector with capacity 8 and size 3 has memory
+for 8 elements and only 3 constructed objects. C++ has tools for exactly that:</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std::allocator&lt;T&gt;{}.allocate(n)</code></td>
+<td>raw memory for <code>n</code> <code>T</code>s, no constructors run</td>
+</tr>
+<tr>
+<td><code>std::allocator&lt;T&gt;{}.deallocate(p, n)</code></td>
+<td>free it</td>
+</tr>
+<tr>
+<td><code>std::construct_at(p, args...)</code></td>
+<td>construct a <code>T</code> at address <code>p</code></td>
+</tr>
+<tr>
+<td><code>std::destroy_at(p)</code></td>
+<td>run the destructor of the <code>T</code> at <code>p</code></td>
+</tr>
+<tr>
+<td><code>std::uninitialized_move(first, last, dest)</code></td>
+<td>move-construct a range into raw memory</td>
+</tr>
+</tbody>
+</table>
+<p>This is the deepest C++ you'll write in this book, and it's where the rules from
+chapters 12, 13 and 18 meet: every constructed object must be destroyed exactly
+once, moves must be used where they're <code>noexcept</code>, and if a constructor throws
+halfway through growing, the container must be left valid. The chapter project
+is exactly this.</p>
+<div class="practice">
+<p class="practice-rule">Write a container only when the standard ones can't do the job.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">MyVector</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">};</span><span class="w">   </span><span class="c1">// in application code</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">;</span><span class="w">   </span><span class="c1">// and std::array, std::deque, std::flat_map, boost::container ...</span></span></code></pre></div></div>
+<p>A correct container is hundreds of lines of subtle code (exception safety,
+allocator support, iterator invalidation). Write one to learn how they work, or
+when profiling proves you need a different structure (a ring buffer, a
+fixed-capacity inline vector), and test it hard.</p>
+</div>
+<div class="std">
+<p>Professional C++ containers provide <code>begin()</code>/<code>end()</code> (and <code>const</code> versions),
+iterators that satisfy the appropriate standard concept (checked with
+<code>static_assert</code>), and the member types generic code expects. Generators are used
+for lazy sequences where performance isn't critical. Custom storage management
+uses <code>std::allocator_traits</code>, <code>std::construct_at</code> and the <code>uninitialized_*</code>
+algorithms, never raw <code>malloc</code> and placement <code>new</code> scattered through the code.</p>
+</div>
+<h2 data-number="24.6" id="summary"><span class="header-section-number">24.6</span> Summary</h2>
+<ul>
+<li>An iterator points at an element; <code>begin()</code> and <code>end()</code> (one past the last)
+  define a half-open range; range-for uses them.</li>
+<li>Categories: input, forward, bidirectional, random access, contiguous;
+  algorithms require a minimum category.</li>
+<li>A custom iterator needs <code>value_type</code>, <code>difference_type</code>, <code>*</code>, <code>++</code>, <code>==</code> and a
+  default constructor; <code>static_assert</code> it against the standard concept, and the
+  whole standard library works with your container.</li>
+<li><code>std::generator</code> with <code>co_yield</code> produces a lazy sequence from a function.</li>
+<li>Containers separate allocation (<code>std::allocator</code>) from construction
+  (<code>std::construct_at</code>, <code>std::destroy_at</code>).</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Remove <code>difference_type</code> from <code>Ring::iterator</code> and read the <code>static_assert</code> failure.</li>
+<li>Call <code>std::ranges::sort</code> on a <code>Ring</code> and read which concept fails.</li>
+<li>Print <code>std::distance</code> and <code>std::next</code> results on a <code>std::list</code>.</li>
+<li>Write a generator for the squares of 1 to infinity and print the first 10 with <code>views::take</code>.</li>
+<li>Check <code>std::contiguous_iterator</code> for <code>std::vector&lt;int&gt;::iterator</code> and <code>std::deque&lt;int&gt;::iterator</code>.</li>
+<li>Iterate a <code>Ring</code> with a manual <code>begin()</code>/<code>end()</code> loop.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>A <code>Range</code> class (<code>Range{1, 10, 2}</code> is 1, 3, 5, 7, 9) with a forward iterator, usable in range-for and with <code>std::ranges::count</code>.</li>
+<li>A <code>Fixed2D&lt;T, R, C&gt;</code> grid with a <code>rows()</code> view that yields each row as a <code>std::span&lt;T&gt;</code>.</li>
+<li>A generator <code>read_lines(std::istream&amp;)</code> yielding each line, used in a pipeline with <code>views::filter</code>.</li>
+<li>Make chapter 14's <code>TreeMap</code> iterable in key order with a forward iterator that walks the tree using a stack of node pointers.</li>
+<li>A generator that yields the permutations of a vector (in lexicographic order, with <code>std::ranges::next_permutation</code>).</li>
+</ol>
+<h3>Project: vec, your own <code>std::vector</code></h3>
+<ul>
+<li><strong>Time:</strong> 3 sessions.</li>
+<li><strong>Roadmap:</strong> #5, the data-structures lab's dynamic array, done the C++ way: the container behind everything else.</li>
+<li><strong>Teaches:</strong> separating allocation from construction, the rule of five on a container, <code>noexcept</code> moves, the strong guarantee during growth, random-access iterators, testing with counting and throwing element types.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>template &lt;typename T&gt; class Vec</code> with <code>data_</code>, <code>size_</code>, <code>capacity_</code>, using <code>std::allocator&lt;T&gt;</code> for memory and <code>std::construct_at</code>/<code>std::destroy_at</code> for objects.</li>
+<li><code>push_back(const T&amp;)</code>, <code>push_back(T&amp;&amp;)</code>, <code>emplace_back(args...)</code>, <code>pop_back</code>, <code>operator[]</code>, <code>at</code>, <code>size</code>, <code>capacity</code>, <code>reserve</code>, <code>clear</code>, <code>begin</code>/<code>end</code> (pointers are valid random-access iterators).</li>
+<li>All five special members, with deep copy and <code>noexcept</code> move.</li>
+<li>Growth that moves elements when <code>T</code>'s move constructor is <code>noexcept</code> and copies otherwise (<code>std::move_if_noexcept</code>), leaving the vector unchanged if construction throws.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>vec/</code> as in chapter 2 with tests and a <code>Counted</code> test type that counts constructions, copies, moves and destructions in static counters. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write storage, <code>reserve</code> (allocate, move elements over with <code>std::uninitialized_move</code> or a loop of <code>construct_at</code>, destroy the old ones, deallocate), destructor and <code>push_back</code>. <br/><span class="verify">Check: after pushing 100 <code>Counted</code>s and destroying the <code>Vec</code>, constructions equal destructions.</span></li>
+<li>Write <code>emplace_back</code> with a variadic template (chapter 19) forwarding its arguments (<code>std::forward&lt;Args&gt;(args)...</code>). <br/><span class="verify">Check: emplacing constructs exactly once, with no copy or move.</span></li>
+<li>Write copy and move construction and assignment. <br/><span class="verify">Check: copies are deep and independent; a move transfers the buffer (no element constructions); self-assignment is safe.</span></li>
+<li>Use <code>std::move_if_noexcept</code> during growth. <br/><span class="verify">Check: with a <code>Counted</code> whose move is <code>noexcept</code>, growth only moves; with one whose move isn't, growth only copies.</span></li>
+<li>Add a <code>ThrowOnCopy</code> test type that throws on the k-th copy, and make growth strongly exception-safe: build the new buffer completely before touching the old one, and clean up the partly built buffer if a construction throws. <br/><span class="verify">Check: for every k, a throwing growth leaves the <code>Vec</code> with its old contents and no leaks under ASan.</span></li>
+<li>Add <code>static_assert(std::ranges::contiguous_range&lt;Vec&lt;int&gt;&gt;)</code> and use your <code>Vec</code> with <code>std::ranges::sort</code> and views. <br/><span class="verify">Check: compiles and sorts.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li><code>insert</code> and <code>erase</code> in the middle, with the same exception-safety care.</li>
+<li>A small-buffer version, <code>SmallVec&lt;T, N&gt;</code>, that stores up to N elements inline.</li>
+<li>Benchmark against <code>std::vector</code> with <code>-O2</code>.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> constructions always equal destructions, growth is strongly exception-safe for every failure point, ASan is clean, the standard algorithms accept it, and the README explains <code>move_if_noexcept</code>.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="23-algorithms-lambdas-ranges.html" rel="prev" title="23. Algorithms, Lambdas and Ranges">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="25-inheritance.html" rel="next" title="25. Inheritance and Polymorphism">Next</a></span></div>
+</body></html>

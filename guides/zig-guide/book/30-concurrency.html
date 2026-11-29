@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>30. Threads and Concurrency | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="29-calling-c.html" rel="prev" title="29. Calling C">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="31-simd.html" rel="next" title="31. Vectors and SIMD">Next</a></span></div><hr/>
+<h1 data-number="30" id="threads-and-concurrency"><span class="header-section-number">30</span> Threads and Concurrency</h1>
+<h2 data-number="30.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">30.1</span> What to expect from this chapter</h2>
+<p>Your machine has many cores, and everything so far has used one. Using more
+means running code concurrently, and that brings the hardest bugs in
+programming: data races, deadlocks, and results that are right on your machine
+and wrong on someone else's. Zig doesn't make concurrency safe the way Rust's
+type system tries to; it gives you C's power with better tools.</p>
+<p>This chapter covers operating-system threads with <code>std.Thread</code>, protecting
+shared data with <code>std.Io.Mutex</code> and atomics, and Zig 0.17's higher-level
+model, where <code>std.Io</code> runs functions concurrently for you with <code>io.async</code>,
+<code>std.Io.Group</code> and <code>std.Io.Queue</code>. We'll start by breaking something on
+purpose.</p>
+<h2 data-number="30.2" id="a-data-race"><span class="header-section-number">30.2</span> A data race</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">total</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">addMany</span><span class="p">(</span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="mi">0</span><span class="p">..</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">_</span><span class="o">|</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">threads</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4</span><span class="p">]</span><span class="n">std</span><span class="p">.</span><span class="n">Thread</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="o">&amp;</span><span class="n">threads</span><span class="p">)</span><span class="w"> </span><span class="o">|*</span><span class="n">t</span><span class="o">|</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Thread</span><span class="p">.</span><span class="n">spawn</span><span class="p">(.{},</span><span class="w"> </span><span class="n">addMany</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="mi">100</span><span class="n">_000</span><span class="p">});</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">threads</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">t</span><span class="o">|</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">join</span><span class="p">();</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"total: {d} (expected 400000)</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">total</span><span class="p">});</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>On my machine, in Debug:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>total: 158222 (expected 400000)</span></code></pre></div>
+<p>and a different wrong number every run. <code>std.Thread.spawn(config, function,
+args)</code> starts <code>addMany(100_000)</code> on a new operating-system thread, and <code>join</code>
+waits for a thread to finish. Four threads each add 100 000, so the answer
+should be 400 000.</p>
+<p>It isn't, because <code>total += 1</code> is three steps: load <code>total</code>, add one, store it.
+When two threads load the same value at the same moment, both store the same
+result, and one increment is lost. That's a <strong>data race</strong>: two threads
+accessing the same memory at the same time, at least one of them writing,
+without synchronization. In Zig, as in C, a data race is undefined behavior.</p>
+<p>Now the worrying part. Built with <code>-O ReleaseFast</code>, the same program prints
+<code>400000</code>, because the optimizer turned each thread's loop into a single <code>total
++= 100000</code>, and four large additions rarely collide. The bug is still there;
+it's just hiding. <strong>A concurrent program that works is not evidence that it's
+correct.</strong> Safe builds don't detect data races either. The only defense is
+design: know which data is shared, and protect all of it.</p>
+<div class="practice">
+<p class="practice-rule">Share as little as possible; give each thread its own data.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">total</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">              </span><span class="c1">// every thread updates it</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">worker</span><span class="p">(</span><span class="n">items</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">items</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">worker</span><span class="p">(</span><span class="n">items</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">result</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kt">u64</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">sum</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">items</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">result</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sum</span><span class="p">;</span><span class="w">              </span><span class="c1">// one write, to memory only this thread uses</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="c1">// after join: add up the per-thread results</span></span></code></pre></div></div>
+<p>Most parallel work can be split so each thread works on its own part and
+writes its own result, with no locks at all. Combine the results after the
+threads have finished. Shared mutable state should be the exception you
+justify, not the default.</p>
+</div>
+<h2 data-number="30.3" id="mutexes"><span class="header-section-number">30.3</span> Mutexes</h2>
+<p>When data really must be shared, protect it with a <strong>mutex</strong> (a lock): only one
+thread can hold it at a time.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Counter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">mutex</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Mutex</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">init</span><span class="p">,</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">value</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="n">addMany</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">Counter</span><span class="p">,</span><span class="w"> </span><span class="n">io</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="mi">0</span><span class="p">..</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">_</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">self</span><span class="p">.</span><span class="n">mutex</span><span class="p">.</span><span class="n">lockUncancelable</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">defer</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">mutex</span><span class="p">.</span><span class="n">unlock</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">self</span><span class="p">.</span><span class="n">value</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="n">init</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">process</span><span class="p">.</span><span class="n">Init</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">counter</span><span class="o">:</span><span class="w"> </span><span class="n">Counter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{};</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">threads</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4</span><span class="p">]</span><span class="n">std</span><span class="p">.</span><span class="n">Thread</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="o">&amp;</span><span class="n">threads</span><span class="p">)</span><span class="w"> </span><span class="o">|*</span><span class="n">t</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">t</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Thread</span><span class="p">.</span><span class="n">spawn</span><span class="p">(.{},</span><span class="w"> </span><span class="n">Counter</span><span class="p">.</span><span class="n">addMany</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="o">&amp;</span><span class="n">counter</span><span class="p">,</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="mi">100</span><span class="n">_000</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">threads</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">t</span><span class="o">|</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">join</span><span class="p">();</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">counter</span><span class="p">.</span><span class="n">value</span><span class="p">});</span></span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>400000</code>, every time.</p>
+<ul>
+<li>The mutex lives <strong>next to the data it protects</strong>, in the same struct. That's
+  the convention, and it makes the rule visible: touch <code>value</code> only while
+  holding <code>mutex</code>.</li>
+<li><code>lock</code> and <code>unlock</code> take the <code>io</code>, because waiting for a lock is a kind of
+  I/O in 0.17's model: the <code>Io</code> implementation decides how to wait.
+  <code>lockUncancelable</code> waits until it gets the lock; <code>lock</code> can also return
+  <code>error.Canceled</code> when the task is cancelled (below).</li>
+<li><code>defer unlock</code> right after <code>lock</code> (chapter 17) means the lock is released on
+  every path out of the block.</li>
+<li><code>Counter.addMany</code> with <code>&amp;counter</code> as the first argument is how you spawn a
+  method: the function and its arguments, <code>self</code> included.</li>
+</ul>
+<div class="watch">
+<p>Older code uses <code>std.Thread.Mutex</code> with <code>lock()</code> and <code>unlock()</code> taking no
+arguments. In 0.17.1 that type is gone; use <code>std.Io.Mutex</code> and pass <code>io</code>.</p>
+</div>
+<h3 data-number="30.3.1" id="deadlock"><span class="header-section-number">30.3.1</span> Deadlock</h3>
+<p>Two threads that each hold one lock and wait for the other's will wait
+forever. The standard prevention is a <strong>lock order</strong>: if code ever needs two
+locks, it always takes them in the same order. And hold a lock for as short a
+time as possible; never do slow I/O, or call code you don't control, while
+holding one.</p>
+<div class="practice">
+<p class="practice-rule">Keep critical sections tiny.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="n">self</span><span class="p">.</span><span class="n">mutex</span><span class="p">.</span><span class="n">lockUncancelable</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">mutex</span><span class="p">.</span><span class="n">unlock</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">formatReport</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">items</span><span class="p">);</span><span class="w">   </span><span class="c1">// slow, allocates, holds the lock</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">writeAll</span><span class="p">(</span><span class="n">line</span><span class="p">);</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="n">self</span><span class="p">.</span><span class="n">mutex</span><span class="p">.</span><span class="n">lockUncancelable</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">snapshot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">self</span><span class="p">.</span><span class="n">stats</span><span class="p">;</span><span class="w">                      </span><span class="c1">// copy what you need</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="n">self</span><span class="p">.</span><span class="n">mutex</span><span class="p">.</span><span class="n">unlock</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">printReport</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">snapshot</span><span class="p">);</span><span class="w">                   </span><span class="c1">// slow work without the lock</span></span></code></pre></div></div>
+<p>Every microsecond a lock is held, other threads queue up behind it. Copy the
+shared data out, release the lock, then do the work.</p>
+</div>
+<h2 data-number="30.4" id="atomics"><span class="header-section-number">30.4</span> Atomics</h2>
+<p>For a single number shared between threads (a counter, a flag), a mutex is
+heavier than necessary. <strong>Atomic</strong> operations update memory in one indivisible
+step:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">count</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">atomic</span><span class="p">.</span><span class="n">Value</span><span class="p">(</span><span class="kt">u64</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">init</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">worker</span><span class="p">(</span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="mi">0</span><span class="p">..</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">_</span><span class="o">|</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">count</span><span class="p">.</span><span class="n">fetchAdd</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">monotonic</span><span class="p">);</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="c1">// after join: count.load(.monotonic) == 400000</span></span></code></pre></div>
+<p><code>std.atomic.Value(T)</code> wraps a value whose every access is atomic: <code>load</code>,
+<code>store</code>, <code>fetchAdd</code>, <code>fetchSub</code>, <code>swap</code>, and <code>cmpxchgWeak</code>/<code>cmpxchgStrong</code> for
+compare-and-swap. The second argument is the <strong>memory ordering</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Ordering</th>
+<th>Guarantees</th>
+<th>Use for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.monotonic</code></td>
+<td>the operation itself is atomic</td>
+<td>counters, statistics</td>
+</tr>
+<tr>
+<td><code>.acquire</code> (loads) / <code>.release</code> (stores)</td>
+<td>everything written before the release is visible after the matching acquire</td>
+<td>a flag that says "data is ready"</td>
+</tr>
+<tr>
+<td><code>.acq_rel</code></td>
+<td>both, for read-modify-write</td>
+<td>locks, reference counts</td>
+</tr>
+<tr>
+<td><code>.seq_cst</code></td>
+<td>one global order of all such operations</td>
+<td>when in doubt</td>
+</tr>
+</tbody>
+</table>
+<p>Orderings are subtle, and getting them wrong produces bugs that appear only on
+some CPUs. Use <code>.monotonic</code> for counters nobody synchronizes on, <code>.release</code>
+and <code>.acquire</code> in pairs for "publish data, then set a flag", and a mutex for
+anything more complicated.</p>
+<h2 data-number="30.5" id="the-io-way-tasks-instead-of-threads"><span class="header-section-number">30.5</span> The <code>Io</code> way: tasks instead of threads</h2>
+<p>Creating a thread per piece of work is expensive and doesn't scale to
+thousands of pieces. Zig 0.17's <code>std.Io</code> offers a higher-level model: you ask
+the <code>Io</code> to run a function <strong>concurrently</strong>, and it decides how, on a thread
+pool (<code>std.Io.Threaded</code>, which is what <code>init.io</code> is in a normal program) or
+some other implementation.</p>
+<h3 data-number="30.5.1" id="io-async-and-await"><span class="header-section-number">30.5.1</span> <code>io.async</code> and <code>await</code></h3>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">sumRange</span><span class="p">(</span><span class="n">lo</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="p">,</span><span class="w"> </span><span class="n">hi</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="p">)</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lo</span><span class="p">;</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">i</span><span class="p">;</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">s</span><span class="p">;</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="n">init</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">process</span><span class="p">.</span><span class="n">Init</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">io</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">io</span><span class="p">;</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">io</span><span class="p">.</span><span class="k">async</span><span class="p">(</span><span class="n">sumRange</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">50</span><span class="n">_000_000</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">second</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">io</span><span class="p">.</span><span class="k">async</span><span class="p">(</span><span class="n">sumRange</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="mi">50</span><span class="n">_000_000</span><span class="p">,</span><span class="w"> </span><span class="mi">100</span><span class="n">_000_000</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">first</span><span class="p">.</span><span class="k">await</span><span class="p">(</span><span class="n">io</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">second</span><span class="p">.</span><span class="k">await</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">total</span><span class="p">});</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>4999999950000000</span></code></pre></div>
+<p><code>io.async(function, args)</code> starts the function and returns a <strong>future</strong>, a
+handle to its result. <code>future.await(io)</code> waits for it and returns what the
+function returned (including errors, if it returns an error union). Between
+the two calls, both halves can run at the same time.</p>
+<p><code>async</code> makes a weak promise: the function <em>may</em> run concurrently, or may run
+right away before <code>async</code> returns, depending on the <code>Io</code> implementation. That
+makes code written with it work everywhere, even in single-threaded builds.
+<code>io.concurrent(...)</code> makes the strong promise (it really runs concurrently, or
+returns <code>error.ConcurrencyUnavailable</code>), for the cases that need it, like a
+producer and consumer that must both make progress.</p>
+<p>Every future must be awaited (or <code>cancel</code>led) before it goes out of scope.</p>
+<h3 data-number="30.5.2" id="groups"><span class="header-section-number">30.5.2</span> Groups</h3>
+<p>For many tasks of the same kind, a <code>std.Io.Group</code> starts them and waits for
+all of them at once:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">group</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Group</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">init</span><span class="p">;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">chunks</span><span class="p">,</span><span class="w"> </span><span class="n">results</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">chunk</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">result</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">group</span><span class="p">.</span><span class="k">async</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="n">processChunk</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">chunk</span><span class="p">,</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">group</span><span class="p">.</span><span class="k">await</span><span class="p">(</span><span class="n">io</span><span class="p">);</span><span class="w">   </span><span class="c1">// every task has finished</span></span></code></pre></div>
+<p>Group tasks don't return values; each writes its result through a pointer to
+memory it alone owns, as in the "share as little as possible" advice above.
+The chapter project uses this shape.</p>
+<h3 data-number="30.5.3" id="queues"><span class="header-section-number">30.5.3</span> Queues</h3>
+<p><code>std.Io.Queue(T)</code> passes values from producers to consumers safely, with a
+fixed buffer you provide:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">buffer</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">64</span><span class="p">]</span><span class="n">Job</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">queue</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Queue</span><span class="p">(</span><span class="n">Job</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">buffer</span><span class="p">);</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="c1">// producer:  try queue.putOne(io, job);  ... then queue.close(io);</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="c1">// consumer:  while (queue.getOne(io)) |job| handle(job) else |_| {}   // ends when closed</span></span></code></pre></div>
+<p><code>putOne</code> waits while the queue is full; <code>getOne</code> waits while it's empty, and
+returns <code>error.Closed</code> once the queue is closed and drained. A queue with a
+fixed buffer gives you backpressure for free: a fast producer can't run
+arbitrarily far ahead of a slow consumer.</p>
+<h3 data-number="30.5.4" id="cancellation"><span class="header-section-number">30.5.4</span> Cancellation</h3>
+<p>A future or a group can be cancelled with <code>cancel(io)</code>. Operations inside the
+cancelled task that take an <code>io</code> (reading, sleeping, <code>mutex.lock</code>) then return
+<code>error.Canceled</code>, and the task should clean up and return. That's why many <code>Io</code>
+functions have <code>Cancelable</code> in their error sets, and why the
+<code>...Uncancelable</code> variants exist for places where you must not stop halfway.</p>
+<h2 data-number="30.6" id="choosing-a-tool"><span class="header-section-number">30.6</span> Choosing a tool</h2>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Split CPU-heavy work into parts</td>
+<td><code>Group</code> with one task per chunk, each writing its own result</td>
+</tr>
+<tr>
+<td>Run two independent operations at once</td>
+<td><code>io.async</code> and <code>await</code></td>
+</tr>
+<tr>
+<td>Pipeline: stages connected by buffers</td>
+<td><code>std.Io.Queue</code></td>
+</tr>
+<tr>
+<td>A long-lived background thread</td>
+<td><code>std.Thread.spawn</code></td>
+</tr>
+<tr>
+<td>A shared counter or flag</td>
+<td><code>std.atomic.Value</code></td>
+</tr>
+<tr>
+<td>Shared structure updated by several tasks</td>
+<td><code>std.Io.Mutex</code> beside the data</td>
+</tr>
+</tbody>
+</table>
+<p><code>threadlocal var x: T = ...;</code> gives each thread its own copy of a global, for
+the rare cases where that's what you need (per-thread caches, for example).</p>
+<div class="std">
+<p>Concurrent Zig code passes <code>io</code> explicitly, prefers <code>Group</code> and <code>io.async</code> to
+raw threads, gives each task its own output, keeps every mutex in the struct
+it protects with <code>defer unlock</code> on the next line, and documents which lock
+protects which fields. Atomics use the weakest ordering that's correct, with a
+comment saying why. Tests for concurrent code run many times, since a passing
+run proves little.</p>
+</div>
+<h2 data-number="30.7" id="summary"><span class="header-section-number">30.7</span> Summary</h2>
+<ul>
+<li>A data race (unsynchronized shared access with a write) is undefined
+  behavior, and a racy program can appear to work, especially in release
+  builds.</li>
+<li>Share as little as possible: give each thread its own data and combine
+  results afterwards.</li>
+<li><code>std.Thread.spawn(.{}, f, args)</code> and <code>join</code> for OS threads.</li>
+<li><code>std.Io.Mutex</code> (<code>.init</code>, <code>lockUncancelable(io)</code>, <code>unlock(io)</code>) protects
+  shared data; keep it beside the data and the critical section short; take
+  multiple locks in a fixed order.</li>
+<li><code>std.atomic.Value(T)</code> for single shared values, with an explicit memory
+  ordering.</li>
+<li><code>io.async</code> returns a future to <code>await</code>; <code>std.Io.Group</code> runs many tasks and
+  waits for all; <code>std.Io.Queue</code> connects producers and consumers; tasks can be
+  cancelled.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Run the racy program five times in Debug and in ReleaseFast. Then fix it with a mutex and with an atomic.</li>
+<li>Spawn a thread that calls a method, passing <code>&amp;self</code> as the first argument.</li>
+<li>Sum two halves of a range with <code>io.async</code> and <code>await</code>.</li>
+<li>Start ten tasks in a <code>Group</code>, each writing its index into its own slot of an array.</li>
+<li>Pass five numbers through a <code>std.Io.Queue</code> with a buffer of 2, and close it.</li>
+<li>Print <code>std.Thread.getCpuCount()</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Parallel sum of a large array: split it into one chunk per CPU, sum each in a <code>Group</code> task, then add the partial sums. Measure the speedup over a single loop for 10⁶, 10⁷ and 10⁸ elements and explain the results.</li>
+<li>Count primes below 10 million in parallel. Splitting the range evenly balances badly (why?); try interleaved chunks and compare.</li>
+<li>A pipeline with two queues: one task reads lines (from a fixed list), a second upper-cases them, a third prints them. Close the queues in order so everything shuts down cleanly.</li>
+<li>A thread-safe <code>Stats</code> struct (count, sum, min, max) with a mutex and an <code>add</code> method, updated from four threads. Then rewrite it with per-thread <code>Stats</code> merged at the end, and compare the speed.</li>
+<li>Deliberately write a deadlock with two mutexes and two threads, observe it hang, and fix it with a lock order.</li>
+</ol>
+<h3 class="project">Project: mandel, a parallel Mandelbrot renderer</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the classic first parallel program, and a benchmark you'll reuse in chapter 31 (SIMD); renders to PPM like the roadmap's image projects.</li>
+<li><strong>Teaches:</strong> splitting CPU-bound work with <code>std.Io.Group</code>, per-task output with no locks, measuring speedup, checking a parallel result against a sequential one.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>mandel W H OUT.ppm</code> renders the Mandelbrot set (for example the region from −2.5 to 1 on the real axis and −1 to 1 on the imaginary axis) at W × H pixels, with a colour gradient by escape time, as a binary PPM file.</li>
+<li>A sequential renderer and a parallel one that splits the image into bands of rows, one <code>Group</code> task per band.</li>
+<li>The two produce <strong>byte-identical</strong> images.</li>
+<li>Prints the time each took and the speedup.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>zig init</code> and a README with the spec and your time estimate. <br/><span class="verify">Check: <code>zig build run</code> works.</span></li>
+<li>Write <code>escapeTime(cr: f64, ci: f64, max_iter: u32) u32</code>. <br/><span class="verify">Check: tests that the point 0 never escapes (returns <code>max_iter</code>) and that 2 + 0i escapes immediately.</span></li>
+<li>Write <code>renderRows(pixels: []u8, width: usize, row_start: usize, row_end: usize, height: usize)</code> filling RGB bytes for its rows only, and a sequential <code>render</code> that calls it for all rows. <br/><span class="verify">Check: a 4 × 4 render has the expected bytes for one known pixel.</span></li>
+<li>Write the PPM output (<code>P6\n{W} {H}\n255\n</code> followed by the bytes) with a buffered file writer. <br/><span class="verify">Check: the image opens in an image viewer and looks like the Mandelbrot set.</span></li>
+<li>Write <code>renderParallel</code>: one <code>Group</code> task per band of rows, each calling <code>renderRows</code> on its own slice of <code>pixels</code> (<code>pixels[row_start * width * 3 .. row_end * width * 3]</code>), then <code>group.await</code>. <br/><span class="verify">Check: a test that the parallel and sequential renders of a 200 × 100 image are byte-identical.</span></li>
+<li>Time both with the clock from <code>std.Io</code> (find it in <code>lib/std/Io.zig</code>; <code>Clock.Timestamp</code>) at 1920 × 1080 with 1000 iterations, in ReleaseFast. <br/><span class="verify">Check: the speedup is printed, and is more than 1.</span></li>
+<li>Try 1, 2, 4, ..., 64 bands. Rows near the set's centre are much slower than rows near the edges, so a few large bands balance badly. <br/><span class="verify">Check: a table of bands versus time in the README, with an explanation of the best value.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Interleave rows (task k renders rows k, k + n, k + 2n...) and compare the balance with contiguous bands.</li>
+<li>Smooth colouring with the fractional escape count.</li>
+<li>Animate a zoom by rendering a sequence of frames, with the frames themselves rendered in parallel.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> sequential and parallel output are byte-identical, the parallel version is measurably faster, there are no locks or shared mutable variables in the renderer, and the README explains the band-count results.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="29-calling-c.html" rel="prev" title="29. Calling C">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="31-simd.html" rel="next" title="31. Vectors and SIMD">Next</a></span></div>
+</body></html>

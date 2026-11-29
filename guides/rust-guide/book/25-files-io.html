@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>25. Files and I/O | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="24-concurrency.html" rel="prev" title="24. Concurrency">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="26-cli-tools.html" rel="next" title="26. Command-Line Tools">Next</a></span></div><hr/>
+<h1 data-number="25" id="files-and-i-o"><span class="header-section-number">25</span> Files and I/O</h1>
+<h2 data-number="25.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">25.1</span> What to expect from this chapter</h2>
+<p>Rust's I/O lives in <code>std::io</code> (the <code>Read</code>, <code>Write</code> and <code>BufRead</code> traits, buffered
+readers and writers, standard streams) and <code>std::fs</code> (files, directories,
+metadata), with <code>std::path</code> for paths. Every operation returns <code>io::Result&lt;T&gt;</code>, so
+the error handling from chapters 13 and 14 applies directly, and files are closed
+by <code>Drop</code>. This chapter covers reading and writing files, buffering, writing
+functions against the I/O traits so they can be tested in memory, inspecting
+errors, directories and paths, and the standard streams, including a surprise
+about pipes.</p>
+<h2 data-number="25.2" id="the-tour"><span class="header-section-number">25.2</span> The tour</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fs</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">File</span><span class="p">};</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">io</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">BufRead</span><span class="p">,</span><span class="w"> </span><span class="n">BufReader</span><span class="p">,</span><span class="w"> </span><span class="n">BufWriter</span><span class="p">,</span><span class="w"> </span><span class="n">ErrorKind</span><span class="p">,</span><span class="w"> </span><span class="n">Read</span><span class="p">,</span><span class="w"> </span><span class="n">Write</span><span class="p">};</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">path</span><span class="p">::{</span><span class="n">Path</span><span class="p">,</span><span class="w"> </span><span class="n">PathBuf</span><span class="p">};</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">count_lines</span><span class="p">(</span><span class="n">reader</span><span class="p">:</span><span class="w"> </span><span class="nc">impl</span><span class="w"> </span><span class="n">BufRead</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">usize</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">reader</span><span class="p">.</span><span class="n">lines</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">line</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(</span><span class="n">n</span><span class="p">)</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">fs</span><span class="p">::</span><span class="n">create_dir_all</span><span class="p">(</span><span class="s">"demo/sub"</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">BufWriter</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">File</span><span class="p">::</span><span class="n">create</span><span class="p">(</span><span class="s">"demo/log.txt"</span><span class="p">)</span><span class="o">?</span><span class="p">);</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">1</span><span class="o">..=</span><span class="mi">3</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">writeln!</span><span class="p">(</span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="s">"entry {i}"</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">w</span><span class="p">.</span><span class="n">flush</span><span class="p">()</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fs</span><span class="p">::</span><span class="n">read_to_string</span><span class="p">(</span><span class="s">"demo/log.txt"</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">print!</span><span class="p">(</span><span class="s">"{text}"</span><span class="p">);</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} lines"</span><span class="p">,</span><span class="w"> </span><span class="n">count_lines</span><span class="p">(</span><span class="n">BufReader</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">File</span><span class="p">::</span><span class="n">open</span><span class="p">(</span><span class="s">"demo/log.txt"</span><span class="p">)</span><span class="o">?</span><span class="p">))</span><span class="o">?</span><span class="p">);</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} lines from memory"</span><span class="p">,</span><span class="w"> </span><span class="n">count_lines</span><span class="p">(</span><span class="n">io</span><span class="p">::</span><span class="n">Cursor</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="s">"a</span><span class="se">\n</span><span class="s">b</span><span class="se">\n</span><span class="s">"</span><span class="p">))</span><span class="o">?</span><span class="p">);</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Vec</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">File</span><span class="p">::</span><span class="n">open</span><span class="p">(</span><span class="s">"demo/log.txt"</span><span class="p">)</span><span class="o">?</span><span class="p">.</span><span class="n">read_to_end</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">bytes</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} bytes, size {}"</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">.</span><span class="n">len</span><span class="p">(),</span><span class="w"> </span><span class="n">fs</span><span class="p">::</span><span class="n">metadata</span><span class="p">(</span><span class="s">"demo/log.txt"</span><span class="p">)</span><span class="o">?</span><span class="p">.</span><span class="n">len</span><span class="p">());</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">File</span><span class="p">::</span><span class="n">open</span><span class="p">(</span><span class="s">"nope.txt"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">kind</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">ErrorKind</span><span class="p">::</span><span class="n">NotFound</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"not found: {e}"</span><span class="p">),</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">),</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(</span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">p</span><span class="p">:</span><span class="w"> </span><span class="nc">PathBuf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Path</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="s">"demo"</span><span class="p">).</span><span class="n">join</span><span class="p">(</span><span class="s">"sub"</span><span class="p">).</span><span class="n">join</span><span class="p">(</span><span class="s">"data.bin"</span><span class="p">);</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">fs</span><span class="p">::</span><span class="n">write</span><span class="p">(</span><span class="o">&amp;</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="k">u8</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">])</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {:?} {:?} {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">display</span><span class="p">(),</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">file_name</span><span class="p">(),</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">extension</span><span class="p">(),</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">parent</span><span class="p">());</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">entries</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="n">_</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fs</span><span class="p">::</span><span class="n">read_dir</span><span class="p">(</span><span class="s">"demo"</span><span class="p">)</span><span class="o">?</span><span class="p">.</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">file_name</span><span class="p">())).</span><span class="n">collect</span><span class="p">::</span><span class="o">&lt;</span><span class="n">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">_</span><span class="o">&gt;&gt;</span><span class="p">()</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">entries</span><span class="p">.</span><span class="n">sort</span><span class="p">();</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{entries:?}"</span><span class="p">);</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">fs</span><span class="p">::</span><span class="n">remove_dir_all</span><span class="p">(</span><span class="s">"demo"</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">stdout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">io</span><span class="p">::</span><span class="n">stdout</span><span class="p">();</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stdout</span><span class="p">.</span><span class="n">lock</span><span class="p">();</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">"locked write"</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>entry 1</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>entry 2</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>entry 3</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>3 lines</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>2 lines from memory</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>24 bytes, size 24</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>not found: No such file or directory (os error 2)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>demo/sub/data.bin Some("data.bin") Some("bin") Some("demo/sub")</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>["log.txt", "sub"]</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>locked write</span></code></pre></div>
+<h2 data-number="25.3" id="whole-files"><span class="header-section-number">25.3</span> Whole files</h2>
+<p>For files that fit in memory, <code>std::fs</code> has one-call functions:</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fs::read_to_string(path)</code></td>
+<td>the whole file as a <code>String</code> (an error if it isn't UTF-8)</td>
+</tr>
+<tr>
+<td><code>fs::read(path)</code></td>
+<td>the whole file as <code>Vec&lt;u8&gt;</code></td>
+</tr>
+<tr>
+<td><code>fs::write(path, contents)</code></td>
+<td>create or truncate, and write</td>
+</tr>
+</tbody>
+</table>
+<p>They open, read or write, and close, returning <code>io::Result</code>. <code>main</code> returning
+<code>io::Result&lt;()&gt;</code> lets <code>?</code> propagate every failure.</p>
+<h2 data-number="25.4" id="file-read-and-write"><span class="header-section-number">25.4</span> <code>File</code>, <code>Read</code> and <code>Write</code></h2>
+<p><code>File::open(path)</code> opens for reading, <code>File::create(path)</code> creates or truncates
+for writing, and <code>OpenOptions</code> covers everything else (<code>append</code>, <code>create_new</code> for
+"fail if it exists", <code>read(true).write(true)</code>). A <code>File</code> is closed when dropped.</p>
+<p>Reading and writing go through traits: <strong><code>Read</code></strong> (<code>read</code>, <code>read_to_end</code>,
+<code>read_to_string</code>, <code>read_exact</code>) and <strong><code>Write</code></strong> (<code>write_all</code>, <code>flush</code>, and the
+<code>write!</code>/<code>writeln!</code> macros, which format like <code>println!</code> into any writer).
+Bring them into scope with <code>use std::io::{Read, Write};</code>.</p>
+<h2 data-number="25.5" id="buffering"><span class="header-section-number">25.5</span> Buffering</h2>
+<p>An unbuffered <code>File</code> makes a system call for every <code>write</code> and <code>read</code>. Wrap it:</p>
+<ul>
+<li><strong><code>BufReader::new(file)</code></strong> reads in large chunks, and provides <strong><code>BufRead</code></strong>:
+  <code>lines()</code> (an iterator of <code>io::Result&lt;String&gt;</code>), <code>read_line</code>, <code>read_until</code>.</li>
+<li><strong><code>BufWriter::new(file)</code></strong> collects writes and writes in large chunks.</li>
+</ul>
+<div class="watch">
+<p><code>BufWriter</code> flushes when it's dropped, but <code>Drop</code> can't report errors (chapter
+23), so a failed final write would be silently lost. Call <code>w.flush()?</code> explicitly
+before the writer goes out of scope, as the example does, whenever the output
+matters. That's the same rule as the Zig book's <code>flush</code>: explicitly, at the end,
+with error handling.</p>
+</div>
+<h2 data-number="25.6" id="write-i-o-code-against-traits"><span class="header-section-number">25.6</span> Write I/O code against traits</h2>
+<p><code>count_lines(reader: impl BufRead)</code> accepts a <code>BufReader&lt;File&gt;</code>, stdin's lock, or
+an in-memory <code>io::Cursor</code>, so the same function is tested without files:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">count_lines</span><span class="p">(</span><span class="n">reader</span><span class="p">:</span><span class="w"> </span><span class="nc">impl</span><span class="w"> </span><span class="n">BufRead</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">usize</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">count_lines</span><span class="p">(</span><span class="n">io</span><span class="p">::</span><span class="n">Cursor</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="s">"a</span><span class="se">\n</span><span class="s">b</span><span class="se">\n</span><span class="s">"</span><span class="p">))</span><span class="o">?</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span><span class="w">   </span><span class="c1">// in a test</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="n">count_lines</span><span class="p">(</span><span class="n">BufReader</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">File</span><span class="p">::</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">?</span><span class="p">))</span><span class="o">?</span><span class="p">;</span><span class="w">           </span><span class="c1">// in the program</span></span></code></pre></div>
+<p>The same goes for output: <code>fn report(out: &amp;mut impl Write, ...)</code> can write to
+stdout, a file, or a <code>Vec&lt;u8&gt;</code> in a test (<code>Vec&lt;u8&gt;</code> implements <code>Write</code>).</p>
+<div class="practice">
+<p class="practice-rule">Take <code>impl Read</code>/<code>impl BufRead</code>/<code>impl Write</code>, not paths or <code>File</code>s.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">parse_config</span><span class="p">(</span><span class="n">path</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">Config</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fs</span><span class="p">::</span><span class="n">read_to_string</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">parse_config</span><span class="p">(</span><span class="n">input</span><span class="p">:</span><span class="w"> </span><span class="nc">impl</span><span class="w"> </span><span class="n">BufRead</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">Config</span><span class="p">,</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// main: parse_config(BufReader::new(File::open(path)?))</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="c1">// tests: parse_config(Cursor::new("port = 80\n"))</span></span></code></pre></div></div>
+<p>Functions that open their own files can only be tested with real files. Functions
+that take readers and writers can be tested with strings and byte vectors, and
+reused on sockets, stdin and compressed streams.</p>
+</div>
+<h2 data-number="25.7" id="errors"><span class="header-section-number">25.7</span> Errors</h2>
+<p>An <code>io::Error</code> has a <strong>kind</strong>, which is what you match on:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">match</span><span class="w"> </span><span class="n">File</span><span class="p">::</span><span class="n">open</span><span class="p">(</span><span class="s">"nope.txt"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">kind</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">ErrorKind</span><span class="p">::</span><span class="n">NotFound</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"not found: {e}"</span><span class="p">),</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">),</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(</span><span class="n">file</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>The common kinds: <code>NotFound</code>, <code>PermissionDenied</code>, <code>AlreadyExists</code>, <code>BrokenPipe</code>,
+<code>UnexpectedEof</code>, <code>InvalidData</code>, <code>Interrupted</code>. <code>io::Error</code>'s <code>Display</code> gives the
+operating system's message but <strong>not the path</strong>, so add it (<code>map_err</code> or
+<code>anyhow</code>'s <code>.with_context(...)</code>, chapter 14): "No such file or directory" alone
+doesn't tell the user which file.</p>
+<h2 data-number="25.8" id="paths-and-directories"><span class="header-section-number">25.8</span> Paths and directories</h2>
+<p><code>Path</code> (borrowed) and <code>PathBuf</code> (owned) are <code>&amp;str</code> and <code>String</code> for file paths,
+holding the OS's bytes without requiring UTF-8:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Path</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="s">"demo"</span><span class="p">).</span><span class="n">join</span><span class="p">(</span><span class="s">"sub"</span><span class="p">).</span><span class="n">join</span><span class="p">(</span><span class="s">"data.bin"</span><span class="p">);</span><span class="w">   </span><span class="c1">// the right separator</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="n">p</span><span class="p">.</span><span class="n">file_name</span><span class="p">()</span><span class="w">     </span><span class="c1">// Some("data.bin")</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="n">p</span><span class="p">.</span><span class="n">extension</span><span class="p">()</span><span class="w">     </span><span class="c1">// Some("bin")</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="n">p</span><span class="p">.</span><span class="n">parent</span><span class="p">()</span><span class="w">        </span><span class="c1">// Some("demo/sub")</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="n">p</span><span class="p">.</span><span class="n">display</span><span class="p">()</span><span class="w">       </span><span class="c1">// for printing (lossy if not UTF-8)</span></span></code></pre></div>
+<p>Directories: <code>fs::create_dir_all</code> (mkdir -p), <code>fs::read_dir</code> (an iterator of
+<code>io::Result&lt;DirEntry&gt;</code>, in unspecified order), <code>fs::remove_file</code>,
+<code>fs::remove_dir_all</code>, <code>fs::rename</code>, <code>fs::copy</code>, <code>fs::metadata</code> (size, type,
+modification time). For recursive walks, the <code>walkdir</code> crate is the standard
+choice; a hand-written recursion over <code>read_dir</code> is a good exercise.</p>
+<h2 data-number="25.9" id="standard-streams-and-a-surprise-about-pipes"><span class="header-section-number">25.9</span> Standard streams, and a surprise about pipes</h2>
+<p><code>io::stdin()</code>, <code>io::stdout()</code> and <code>io::stderr()</code> are shared handles; <code>lock()</code> gives
+exclusive, faster access, and <code>io::stdin().lines()</code> iterates input lines.
+<code>println!</code> locks stdout for each call, and stdout is line-buffered, so a program
+printing millions of lines should write through a <code>BufWriter</code> on a locked stdout.</p>
+<p>Now the surprise. Pipe a Rust program that prints a lot into <code>head</code>:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>$ ./numbers | head -2</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>0</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>1</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>thread 'main' panicked at library/std/src/io/stdio.rs:1209:9:</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>failed printing to stdout: Broken pipe (os error 32)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>$ echo ${PIPESTATUS[0]}</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>101</span></code></pre></div>
+<p>Rust programs ignore the SIGPIPE signal that silently ends C and C++ programs
+(chapter 27 of the C++ book), so writing to a closed pipe returns an
+<code>io::Error</code> of kind <code>BrokenPipe</code>, and <code>println!</code>, which can't return errors,
+<strong>panics</strong>. Writing to a full disk (<code>&gt; /dev/full</code>) panics the same way with "No
+space left on device". The fix for command-line tools is to write with <code>writeln!</code>,
+which returns the error, and treat <code>BrokenPipe</code> as a normal exit:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">io</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">Write</span><span class="p">};</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">io</span><span class="p">::</span><span class="n">BufWriter</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="n">io</span><span class="p">::</span><span class="n">stdout</span><span class="p">().</span><span class="n">lock</span><span class="p">());</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">1_000_000</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">writeln!</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">"{i}"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">kind</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">io</span><span class="p">::</span><span class="n">ErrorKind</span><span class="p">::</span><span class="n">BrokenPipe</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(());</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">}</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">);</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">out</span><span class="p">.</span><span class="n">flush</span><span class="p">()</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Now <code>| head -2</code> exits with status 0, and a full disk is a reported error with a
+non-zero status. Chapter 26 builds this into a tool.</p>
+<div class="std">
+<p>Idiomatic Rust I/O uses <code>fs::read_to_string</code>/<code>fs::write</code> for small files,
+<code>BufReader</code>/<code>BufWriter</code> for streams, functions generic over <code>Read</code>/<code>BufRead</code>/<code>Write</code>,
+explicit <code>flush()?</code> at the end, <code>io::ErrorKind</code> matching, path context on errors,
+<code>Path</code>/<code>PathBuf</code> for file names, locked and buffered stdout for bulk output, and
+<code>writeln!</code> (not <code>println!</code>) in tools that may write to pipes. Crates: <code>walkdir</code>,
+<code>tempfile</code>, <code>memmap2</code>.</p>
+</div>
+<h2 data-number="25.10" id="summary"><span class="header-section-number">25.10</span> Summary</h2>
+<ul>
+<li><code>fs::read_to_string</code>, <code>fs::read</code>, <code>fs::write</code> for whole files; <code>File::open</code>,
+  <code>File::create</code>, <code>OpenOptions</code> for streams; files close on drop.</li>
+<li><code>Read</code>, <code>Write</code>, <code>BufRead</code> traits; <code>BufReader</code>/<code>BufWriter</code> for buffering; <code>flush()?</code>
+  explicitly.</li>
+<li>Write I/O functions against the traits; test with <code>io::Cursor</code> and <code>Vec&lt;u8&gt;</code>.</li>
+<li>Match <code>io::Error::kind()</code>; add the path to messages yourself.</li>
+<li><code>Path</code>/<code>PathBuf</code>, <code>join</code>, <code>read_dir</code>, <code>create_dir_all</code>, <code>metadata</code>.</li>
+<li>Rust ignores SIGPIPE: <code>println!</code> panics on a closed pipe or a full disk; tools use
+  <code>writeln!</code> and treat <code>BrokenPipe</code> as success.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Read a missing file and print the error; then add the path to the message.</li>
+<li>Write 10 lines with a <code>BufWriter</code> and no <code>flush</code>, and check the file.</li>
+<li>Test a <code>count_lines(impl BufRead)</code> with <code>io::Cursor</code>.</li>
+<li>List a directory with <code>read_dir</code>, sorted.</li>
+<li>Print a million numbers with <code>println!</code> piped into <code>head</code>, then with the <code>writeln!</code> version.</li>
+<li>Print <code>p.file_name()</code>, <code>p.extension()</code> and <code>p.parent()</code> for three paths.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>cp SRC DST</code> with <code>io::copy</code>, refusing to overwrite without <code>-f</code> (<code>OpenOptions::create_new</code>).</li>
+<li><code>tree DIR</code> with recursion over <code>read_dir</code>, sorted, directories first.</li>
+<li><code>du DIR</code> summing sizes recursively, reporting unreadable entries without stopping.</li>
+<li><code>fn read_csv(input: impl BufRead) -&gt; io::Result&lt;Vec&lt;Vec&lt;String&gt;&gt;&gt;</code> for simple CSV, tested with <code>Cursor</code>.</li>
+<li><code>fn write_atomic(path: &amp;Path, data: &amp;[u8]) -&gt; io::Result&lt;()&gt;</code>: write <code>path.tmp</code>, <code>sync_all</code>, then <code>fs::rename</code>.</li>
+</ol>
+<h3 class="project">Project: dupfind-rs, find duplicate files</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> #8, the duplicate file finder; compare with your C, Zig and C++ versions.</li>
+<li><strong>Teaches:</strong> recursive directory walking with per-entry error handling, metadata sizes, streaming reads with <code>BufReader</code>, hashing, grouping with <code>HashMap</code>, tests in temporary directories.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>dupfind DIR</code> prints groups of identical files with the wasted space per group and in total.</li>
+<li>Groups by size, then by a streaming hash (<code>std::hash::DefaultHasher</code> fed 64 KiB chunks, or FNV-1a from chapter 5), then confirms with a byte comparison.</li>
+<li>Unreadable entries are reported and skipped; symlinks aren't followed (<code>symlink_metadata</code>).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new dupfind</code> with a library, and a test helper building trees in a temporary directory (chapter 23's <code>TempDir</code>). <br/><span class="verify">Check: the helper works.</span></li>
+<li>Write <code>fn walk(dir: &amp;Path, out: &amp;mut Vec&lt;(PathBuf, u64)&gt;, errors: &amp;mut Vec&lt;io::Error&gt;)</code> recursing over <code>read_dir</code>. <br/><span class="verify">Check: counts and sizes for a test tree; symlinks skipped.</span></li>
+<li>Group by size with the entry API and drop singletons. <br/><span class="verify">Check: two equal files and a same-size different one make one group of three.</span></li>
+<li>Write <code>fn hash_file(path: &amp;Path) -&gt; io::Result&lt;u64&gt;</code> reading with a fixed buffer. <br/><span class="verify">Check: equal contents hash equally.</span></li>
+<li>Subgroup by hash, then confirm byte-by-byte by reading both files in chunks. <br/><span class="verify">Check: exactly the created duplicate groups.</span></li>
+<li>Print groups sorted by wasted space, using a locked, buffered stdout and <code>writeln!</code>. <br/><span class="verify">Check: matches expectations; <code>| head</code> exits cleanly.</span></li>
+<li>Compare with <code>fdupes -r</code> on a real directory. <br/><span class="verify">Check: same groups; timing in the README.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Parallel hashing with rayon (chapter 24).</li>
+<li><code>--delete</code> with confirmation.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> tests pass in temporary directories, errors don't stop the scan, results match an independent tool, and nothing is reported without a byte-by-byte check.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="24-concurrency.html" rel="prev" title="24. Concurrency">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="26-cli-tools.html" rel="next" title="26. Command-Line Tools">Next</a></span></div>
+</body></html>

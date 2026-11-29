@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>3. Variables and Types | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="02-hello-cargo.html" rel="prev" title="2. Hello, Cargo">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="04-testing.html" rel="next" title="4. Testing">Next</a></span></div><hr/>
+<h1 data-number="3" id="variables-and-types"><span class="header-section-number">3</span> Variables and Types</h1>
+<h2 data-number="3.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">3.1</span> What to expect from this chapter</h2>
+<p>Rust variables are immutable unless you say otherwise, must be initialized
+before use, and can be <strong>shadowed</strong>: redeclared with the same name, even with a
+different type. Types are inferred almost everywhere, and every value has
+exactly one type, known at compile time. This chapter covers <code>let</code> and <code>mut</code>,
+initialization, shadowing, the scalar and compound types, constants, and blocks
+as expressions, which Rust uses even more than Zig does.</p>
+<h2 data-number="3.2" id="let-and-mut"><span class="header-section-number">3.2</span> <code>let</code> and <code>mut</code></h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">6</span><span class="p">;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{x}"</span><span class="p">);</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>error[E0384]: cannot assign twice to immutable variable `x`</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a> --&gt; src/main.rs:3:5</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>2 |     let x = 5;</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>  |         - first assignment to `x`</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>3 |     x = 6;</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  |     ^^^^^ cannot assign twice to immutable variable</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>help: consider making this binding mutable</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>2 |     let mut x = 5;</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>  |         +++</span></code></pre></div>
+<p><code>let</code> introduces a variable, and it's immutable by default: the opposite of C,
+and the same default as Zig's <code>const</code>. <code>let mut</code> makes it mutable. The error
+message shows the Rust compiler's style: it points at both places, explains, and
+proposes the exact fix.</p>
+<p>Like Zig, Rust also notices the other direction, as a warning:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>warning: variable does not need to be mutable</span></code></pre></div>
+<p>and warns about unused variables. Prefix a name with <code>_</code> (<code>let _unused = 1;</code>)
+to say "unused on purpose", or use <code>_</code> alone to discard a value.</p>
+<div class="practice">
+<p class="practice-rule">Leave variables immutable unless they must change.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="o">&amp;</span><span class="n">values</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"Ada"</span><span class="p">);</span><span class="w">   </span><span class="c1">// never changed</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">total</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">values</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">sum</span><span class="p">();</span><span class="w">   </span><span class="c1">// no mutable accumulator at all (chapter 21)</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"Ada"</span><span class="p">);</span></span></code></pre></div></div>
+<p>Immutable bindings let readers assume a value never changes. Often a mutable
+accumulator can be replaced by an expression or an iterator.</p>
+</div>
+<h2 data-number="3.3" id="initialization"><span class="header-section-number">3.3</span> Initialization</h2>
+<p>Every variable must be initialized before it's read, and the compiler checks
+every path:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{x}"</span><span class="p">);</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>error[E0381]: used binding `x` isn't initialized</span></code></pre></div>
+<p>Declaring first and assigning later is allowed (<code>let x; if c { x = 1 } else {
+x = 2 }</code>), as long as every path assigns before any read. There's no
+<code>undefined</code> and no uninitialized memory in safe Rust; when you need a buffer to
+fill, you initialize it (<code>[0u8; 4096]</code>), and the optimizer usually removes the
+cost.</p>
+<h2 data-number="3.4" id="type-inference-and-annotations"><span class="header-section-number">3.4</span> Type inference and annotations</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span><span class="w">            </span><span class="c1">// i32: the default integer type</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="k">u8</span><span class="p">;</span><span class="w">          </span><span class="c1">// u8: a suffix on the literal</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">c</span><span class="p">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span><span class="w">       </span><span class="c1">// annotated</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">2.5</span><span class="p">;</span><span class="w">          </span><span class="c1">// f64: the default float type</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">'é'</span><span class="p">;</span><span class="w">          </span><span class="c1">// char: a Unicode scalar value, 4 bytes</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hello"</span><span class="p">;</span><span class="w">      </span><span class="c1">// &amp;str: a string slice (chapter 10)</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span><span class="w">         </span><span class="c1">// bool</span></span></code></pre></div>
+<p>Inference works across the whole function: <code>let mut v = Vec::new();</code> followed by
+<code>v.push(1u8)</code> makes <code>v</code> a <code>Vec&lt;u8&gt;</code>. Annotate when the compiler asks, or when the
+type documents a decision.</p>
+<p>Literals are checked against their type:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>error: literal out of range for `u8`</span></code></pre></div>
+<p>for <code>let x: u8 = 256;</code>. Unlike C, a <code>char</code> is not a byte: it's a Unicode scalar
+value (any code point except surrogates), 4 bytes in memory. Bytes are <code>u8</code>, and
+<code>b'A'</code> is a byte literal.</p>
+<h2 data-number="3.5" id="shadowing"><span class="header-section-number">3.5</span> Shadowing</h2>
+<p>Here's where Rust differs from both Zig (which forbids shadowing) and C (which
+allows it only in inner scopes). In Rust, a new <code>let</code> with the same name in the
+<strong>same</strong> scope is fine, and is idiomatic:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">spaces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"   "</span><span class="p">;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">spaces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">spaces</span><span class="p">.</span><span class="n">len</span><span class="p">();</span><span class="w">   </span><span class="c1">// a new variable, of a different type</span></span></code></pre></div>
+<p>The second <code>spaces</code> is a new variable that hides the first. It's not mutation:
+the first is unchanged, just no longer reachable by name. The common uses are
+transforming a value through steps without inventing names (<code>input</code>,
+<code>input_trimmed</code>, <code>input_parsed</code>), and changing a variable's type, as above.</p>
+<div class="watch">
+<p>Shadowing can hide a bug when a new binding accidentally reuses a name you still
+needed. Keep shadowing for the "same value, transformed" pattern; if the two
+values mean different things, give them different names. Clippy has opt-in
+lints (<code>shadow_unrelated</code>) for codebases that want to restrict it.</p>
+</div>
+<h2 data-number="3.6" id="scalar-types"><span class="header-section-number">3.6</span> Scalar types</h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Types</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>signed integers</td>
+<td><code>i8</code>, <code>i16</code>, <code>i32</code>, <code>i64</code>, <code>i128</code>, <code>isize</code></td>
+</tr>
+<tr>
+<td>unsigned integers</td>
+<td><code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code>, <code>u128</code>, <code>usize</code></td>
+</tr>
+<tr>
+<td>floats</td>
+<td><code>f32</code>, <code>f64</code></td>
+</tr>
+<tr>
+<td>boolean</td>
+<td><code>bool</code> (1 byte; not an integer)</td>
+</tr>
+<tr>
+<td>character</td>
+<td><code>char</code> (4 bytes, a Unicode scalar value)</td>
+</tr>
+</tbody>
+</table>
+<p><code>usize</code> is the type of lengths and indexes. Chapter 5 covers integers, overflow
+and conversions in detail.</p>
+<h2 data-number="3.7" id="compound-types"><span class="header-section-number">3.7</span> Compound types</h2>
+<p><strong>Tuples</strong> group values of different types:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">t</span><span class="p">:</span><span class="w"> </span><span class="p">(</span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mf">2.5</span><span class="p">,</span><span class="w"> </span><span class="sc">'é'</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="mi">0</span><span class="p">;</span><span class="w">                 </span><span class="c1">// fields by position</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">q</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">17</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">17</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">5</span><span class="p">);</span><span class="w">   </span><span class="c1">// destructuring</span></span></code></pre></div>
+<p>The empty tuple <code>()</code> is the "unit" type, Rust's <code>void</code>: what a function returns
+when it returns nothing.</p>
+<p><strong>Arrays</strong> have a fixed length that's part of the type, <code>[T; N]</code>:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">];</span><span class="w">        </span><span class="c1">// [i32; 3]</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">zeros</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">4096</span><span class="p">];</span><span class="w">  </span><span class="c1">// 4096 zero bytes</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">len</span><span class="p">();</span><span class="w">          </span><span class="c1">// 3</span></span></code></pre></div>
+<p>Indexing is bounds-checked (a panic, chapter 2). Growable sequences are <code>Vec&lt;T&gt;</code>
+(chapters 10 and 15).</p>
+<h2 data-number="3.8" id="constants-and-statics"><span class="header-section-number">3.8</span> Constants and statics</h2>
+<div class="sourceCode" id="cb9"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="n">MAX_POINTS</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100_000</span><span class="p">;</span><span class="w">      </span><span class="c1">// inlined wherever it's used; type required</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="k">static</span><span class="w"> </span><span class="n">GREETING</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hello"</span><span class="p">;</span><span class="w">      </span><span class="c1">// one fixed address for the whole program</span></span></code></pre></div>
+<p><code>const</code> is a compile-time constant, like <code>constexpr</code> in C++; its type must be
+written. <code>static</code> is a global with a fixed address. Mutable statics (<code>static mut</code>)
+are <code>unsafe</code> to touch, because any thread could touch them at once (chapter 24
+shows the safe alternatives). Names are <code>SCREAMING_SNAKE_CASE</code>.</p>
+<h2 data-number="3.9" id="blocks-are-expressions"><span class="header-section-number">3.9</span> Blocks are expressions</h2>
+<p>A block <code>{ ... }</code> evaluates to its last expression, if that expression has no
+semicolon:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">7</span><span class="p">;</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">doubled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">doubled</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">10</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s">"big"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s">"small"</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">};</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{label}"</span><span class="p">);</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>big</code>. The block's last line, <code>if ... { "big" } else { "small" }</code>,
+has no semicolon, so it's the block's value, and <code>if</code> is itself an expression.
+This is Zig's labeled block without the label: compute a value in steps, keep
+the result immutable, keep the helpers scoped.</p>
+<p>The semicolon matters: <code>{ 5 }</code> is <code>5</code>, but <code>{ 5; }</code> is <code>()</code>. That's the source
+of a common early error, "expected <code>i32</code>, found <code>()</code>", when a function's last
+line has a stray semicolon (chapter 7).</p>
+<h2 data-number="3.10" id="naming"><span class="header-section-number">3.10</span> Naming</h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Convention</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>variables, functions, modules</td>
+<td><code>snake_case</code></td>
+<td><code>line_count</code>, <code>parse_header</code></td>
+</tr>
+<tr>
+<td>types, traits, enum variants</td>
+<td><code>UpperCamelCase</code></td>
+<td><code>HexView</code>, <code>ParseError</code></td>
+</tr>
+<tr>
+<td>constants, statics</td>
+<td><code>SCREAMING_SNAKE_CASE</code></td>
+<td><code>MAX_LEN</code></td>
+</tr>
+</tbody>
+</table>
+<p>The compiler warns about names that break these conventions, so in practice
+every Rust codebase uses them.</p>
+<div class="std">
+<p>Idiomatic Rust binds with <code>let</code> and adds <code>mut</code> only where needed, relies on
+inference inside functions and annotates at API boundaries, uses shadowing for
+step-by-step transformations, uses blocks and <code>if</code> as expressions to keep
+bindings immutable, and follows the naming conventions the compiler enforces.</p>
+</div>
+<h2 data-number="3.11" id="summary"><span class="header-section-number">3.11</span> Summary</h2>
+<ul>
+<li><code>let</code> is immutable; <code>let mut</code> is mutable; unused and needlessly mutable
+  variables are warned about.</li>
+<li>Every variable must be initialized on every path before it's read.</li>
+<li>Types are inferred (<code>i32</code> and <code>f64</code> by default); literal suffixes and
+  annotations choose others; out-of-range literals are errors.</li>
+<li>Shadowing redeclares a name in the same scope, even with a new type.</li>
+<li>Scalars: sized integers, <code>f32</code>/<code>f64</code>, <code>bool</code>, 4-byte <code>char</code>. Compound: tuples and
+  <code>[T; N]</code> arrays.</li>
+<li><code>const</code> and <code>static</code> for constants and globals.</li>
+<li>Blocks are expressions: the last expression without a semicolon is the value.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Assign to an immutable variable and follow the compiler's suggestion.</li>
+<li>Make a variable <code>mut</code> that never changes and read the warning.</li>
+<li>Read an uninitialized variable; then initialize it on only one branch of an <code>if</code>.</li>
+<li>Shadow a <code>&amp;str</code> with its length, and print both types with a deliberate type error (<code>let () = x;</code>).</li>
+<li>Print <code>std::mem::size_of::&lt;char&gt;()</code> and of a <code>(i32, f64, char)</code> tuple, and explain the padding.</li>
+<li>Put a semicolon after the last expression in a block that initializes a variable, and read the error.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Compute a grade letter from a score with a block expression and <code>if</code>/<code>else if</code> chains, keeping every binding immutable.</li>
+<li>Destructure a tuple returned from a block into three variables.</li>
+<li>Use shadowing to parse a string through three steps (trim, parse to <code>u32</code>, double), one name throughout.</li>
+<li>Declare a <code>const</code> table of five conversion factors as an array and print it.</li>
+<li>Write a program that swaps two variables without a temporary using destructuring: <code>let (a, b) = (b, a);</code>. Why does this work in Rust when it didn't in Zig?</li>
+</ol>
+<h3 class="project">Project: units-rs, a unit converter</h3>
+<ul>
+<li><strong>Time:</strong> 1 session.</li>
+<li><strong>Roadmap:</strong> warm-up; every binding deliberately immutable or mutable.</li>
+<li><strong>Teaches:</strong> <code>let</code> versus <code>let mut</code>, constants, type annotations, tuples, blocks as expressions, parsing arguments.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>units 12 ft m</code> converts between at least six length units; the factors are <code>const</code>s with their sources in comments.</li>
+<li>Results with two decimal places; an unknown unit prints a message to stderr and exits with status 1.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new units</code> with a README (spec, estimate). <br/><span class="verify">Check: <code>cargo run</code> works.</span></li>
+<li>Declare a <code>const UNITS: [(&amp;str, f64); 6]</code> of names and metres per unit. <br/><span class="verify">Check: it compiles with explicit types.</span></li>
+<li>Hard-code a conversion with immutable bindings and print it with <code>{:.2}</code>. <br/><span class="verify">Check: 12 ft is 3.66 m.</span></li>
+<li>Write the lookup as a block expression with a <code>for</code> loop over <code>UNITS</code> that finds the factor (copy the loop shape; chapter 6 covers it), using <code>std::process::exit(1)</code> for unknown units. <br/><span class="verify">Check: an unknown unit exits with 1.</span></li>
+<li>Read the three arguments with <code>std::env::args().collect::&lt;Vec&lt;String&gt;&gt;()</code> and parse the number with <code>.parse::&lt;f64&gt;()</code>. <br/><span class="verify">Check: <code>cargo run -- 1 km mm</code> prints 1000000.00.</span></li>
+<li>Run <code>cargo clippy</code> and review every <code>mut</code>. <br/><span class="verify">Check: at most one <code>mut</code>, and you can say why.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>A second family (mass), selected by which table the units belong to.</li>
+<li>Temperature, which needs an offset: return a tuple <code>(factor, offset)</code> from the lookup.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every conversion is right to two decimals, bad input gives a message, and clippy is clean.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="02-hello-cargo.html" rel="prev" title="2. Hello, Cargo">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="04-testing.html" rel="next" title="4. Testing">Next</a></span></div>
+</body></html>

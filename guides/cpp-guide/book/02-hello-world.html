@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>2. Hello, World and the Toolchain | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="01-foreword.html" rel="prev" title="1. Foreword">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="03-variables.html" rel="next" title="3. Variables, Types and Initialization">Next</a></span></div><hr/>
+<h1 data-number="2" id="hello-world-and-the-toolchain"><span class="header-section-number">2</span> Hello, World and the Toolchain</h1>
+<h2 data-number="2.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">2.1</span> What to expect from this chapter</h2>
+<p>You'll write, build and run the smallest C++ program, then take it apart line
+by line, because almost every line differs from C in a way the rest of the
+book depends on. Then you'll set up the compiler flags you'll use for the rest
+of the book, including the sanitizers that catch C's worst bugs at runtime,
+and see how C++ programs are split across files.</p>
+<h2 data-number="2.2" id="hello-world"><span class="header-section-number">2.2</span> Hello, World!</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"Hello, World!"</span><span class="p">);</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Save it as <code>hello.cpp</code>, then build and run it:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-Wall<span class="w"> </span>-Wextra<span class="w"> </span>-o<span class="w"> </span>hello<span class="w"> </span>hello.cpp</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>./hello</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>Hello,<span class="w"> </span>World!</span></code></pre></div>
+<p><code>g++</code> is GCC's C++ driver (Clang's is <code>clang++</code>). <code>-std=c++23</code> selects the
+language version this book uses. <code>-Wall -Wextra</code> turns on the warnings you
+want; more on flags below.</p>
+<h2 data-number="2.3" id="the-details"><span class="header-section-number">2.3</span> The details</h2>
+<h3 data-number="2.3.1" id="include-print"><span class="header-section-number">2.3.1</span> <code>#include &lt;print&gt;</code></h3>
+<p>The same preprocessor you know from C, but C++ standard headers have no
+<code>.h</code>. <code>&lt;print&gt;</code> is new in C++23 and provides <code>std::print</code> and <code>std::println</code>.
+The C headers are still available, renamed: <code>&lt;stdio.h&gt;</code> becomes <code>&lt;cstdio&gt;</code>,
+<code>&lt;string.h&gt;</code> becomes <code>&lt;cstring&gt;</code>, and so on, with their functions also in
+namespace <code>std</code>.</p>
+<h3 data-number="2.3.2" id="int-main"><span class="header-section-number">2.3.2</span> <code>int main()</code></h3>
+<p>Empty parentheses mean "no parameters" in C++; there's no need for <code>(void)</code>.
+And <code>main</code> is the one function where falling off the end returns 0, so there's
+no <code>return 0;</code>.</p>
+<h3 data-number="2.3.3" id="std-println-hello-world"><span class="header-section-number">2.3.3</span> <code>std::println("Hello, World!");</code></h3>
+<p><code>std::</code> is a <strong>namespace</strong> prefix. C has one global space for names, which is
+why C libraries prefix everything (<code>SDL_Init</code>, <code>png_read_info</code>). C++ makes the
+prefix part of the language: the entire standard library lives in namespace
+<code>std</code>, and <code>::</code> (the scope resolution operator) means "the <code>println</code> that
+belongs to <code>std</code>". Your own code can define namespaces too (below).</p>
+<p><code>std::println</code> prints its arguments and a newline. <code>std::print</code> does the same
+without the newline.</p>
+<h2 data-number="2.4" id="formatting-goodbye-d"><span class="header-section-number">2.4</span> Formatting: goodbye <code>%d</code></h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Beej"</span><span class="p">;</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span><span class="p">;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} has {} items"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">items</span><span class="p">);</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"hex: {:x}, padded: [{:&gt;5}], {:.2f}"</span><span class="p">,</span><span class="w"> </span><span class="mi">255</span><span class="p">,</span><span class="w"> </span><span class="n">items</span><span class="p">,</span><span class="w"> </span><span class="mf">3.14159</span><span class="p">);</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>Beej has 42 items</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>hex: ff, padded: [   42], 3.14</span></code></pre></div>
+<p><code>{}</code> is a placeholder whose formatting is chosen from the argument's type: no
+<code>%d</code> versus <code>%ld</code> versus <code>%zu</code> to get right. After a colon come format options,
+much like <code>printf</code>'s: <code>{:x}</code> for hex, <code>{:&gt;5}</code> to right-align in 5 columns,
+<code>{:.2f}</code> for two decimal places. Chapter 9 covers the full syntax.</p>
+<p>And here's the important part: the format string is <strong>checked at compile
+time</strong>. Get it wrong and the program doesn't build:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource cpp numberLines err"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span><span class="w">   </span><span class="c1">// two placeholders, one argument</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>error: call to consteval function 'std::basic_format_string&lt;char, int&gt;("{} {}")' is not a constant expression</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>...</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>error: call to non-'constexpr' function 'void std::__format::__invalid_arg_id_in_format_string()'</span></code></pre></div>
+<p>C++ compiler errors are long, and this one is typical: the first line says
+<em>where</em> (your <code>println</code> call), and the useful part is buried in a function
+name further down: <code>invalid_arg_id_in_format_string</code>. Learning to scan an error
+for the part that names the actual problem is a C++ skill; you'll get plenty
+of practice. In C, <code>printf("%d %d\n", 1)</code> compiles (with a warning, if you're
+lucky) and prints garbage.</p>
+<h3 data-number="2.4.1" id="stdout-and-stderr"><span class="header-section-number">2.4.1</span> stdout and stderr</h3>
+<p><code>std::println(stderr, "...")</code> writes to standard error. Use it for diagnostics,
+and stdout for the program's real output, exactly as in C.</p>
+<div class="practice">
+<p class="practice-rule">Use <code>std::println</code>, not <code>printf</code> or <code>std::cout</code>, in new code.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="n">printf</span><span class="p">(</span><span class="s">"%s has %zu items</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">.</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="n">items</span><span class="p">.</span><span class="n">size</span><span class="p">());</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" has "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">items</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" items"</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">endl</span><span class="p">;</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} has {} items"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">items</span><span class="p">.</span><span class="n">size</span><span class="p">());</span></span></code></pre></div></div>
+<p><code>printf</code> isn't type-checked against <code>std::string</code> and other C++ types, and a
+mismatched specifier is undefined behavior. <code>std::cout</code>'s <code>&lt;&lt;</code> chains are
+type-safe but verbose, awkward to format, and <code>std::endl</code> flushes on every
+line, which is slow. <code>std::println</code> is type-safe, checked at compile time, and
+reads like the output it produces. You'll still see <code>std::cout</code> everywhere in
+existing code (chapter 26 covers streams).</p>
+</div>
+<h2 data-number="2.5" id="compiler-flags"><span class="header-section-number">2.5</span> Compiler flags</h2>
+<p>Here's the command line this book uses during development:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-Wall<span class="w"> </span>-Wextra<span class="w"> </span>-Wpedantic<span class="w"> </span>-Wconversion<span class="w"> </span>-g<span class="w"> </span>-fsanitize<span class="o">=</span>address,undefined<span class="w"> </span>-o<span class="w"> </span>prog<span class="w"> </span>prog.cpp</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-std=c++23</code></td>
+<td>the language version</td>
+</tr>
+<tr>
+<td><code>-Wall -Wextra</code></td>
+<td>the main warning sets (despite the name, <code>-Wall</code> isn't all)</td>
+</tr>
+<tr>
+<td><code>-Wpedantic</code></td>
+<td>warn about non-standard extensions</td>
+</tr>
+<tr>
+<td><code>-Wconversion</code></td>
+<td>warn about implicit conversions that can lose information (chapter 5)</td>
+</tr>
+<tr>
+<td><code>-g</code></td>
+<td>debug information, for the debugger and readable sanitizer reports</td>
+</tr>
+<tr>
+<td><code>-fsanitize=address,undefined</code></td>
+<td>runtime checks for memory errors and undefined behavior</td>
+</tr>
+<tr>
+<td><code>-O2</code></td>
+<td>optimize (for release builds and benchmarks)</td>
+</tr>
+<tr>
+<td><code>-Werror</code></td>
+<td>treat warnings as errors (common in CI)</td>
+</tr>
+</tbody>
+</table>
+<p>The warnings catch real bugs. Here's one:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// warning: 'x' is used uninitialized [-Wuninitialized]</span></span></code></pre></div>
+<h3 data-number="2.5.1" id="sanitizers"><span class="header-section-number">2.5.1</span> Sanitizers</h3>
+<p>C++ inherits C's undefined behavior, and unlike Zig it has no safe build mode
+that checks it by default. Sanitizers are the closest thing: the compiler adds
+checks to the program, which report the first error with a stack trace and
+stop. Read past the end of an array:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="p">[</span><span class="mi">3</span><span class="p">]{};</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span></span></code></pre></div>
+<p>Built with <code>-fsanitize=address,undefined -g</code> and run:</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>==2364275==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7b7381bf004c ...</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>READ of size 4 at 0x7b7381bf004c thread T0</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    #0 0x563f0ac4d739 in main /home/you/oob.cpp:6</span></code></pre></div>
+<p>Without the sanitizer, the program printed whatever happened to be next on
+the stack, and kept going. With it, you get the bug, the kind of access, and
+the line. Sanitizers slow a program by about 2× and use more memory, so they're
+for development and testing, not release builds. Use them on every test run.</p>
+<div class="practice">
+<p class="practice-rule">Develop with warnings and sanitizers on, always.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="n">g</span><span class="o">++</span><span class="w"> </span><span class="o">-</span><span class="n">o</span><span class="w"> </span><span class="n">prog</span><span class="w"> </span><span class="n">prog</span><span class="p">.</span><span class="n">cpp</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="n">g</span><span class="o">++</span><span class="w"> </span><span class="o">-</span><span class="n">std</span><span class="o">=</span><span class="n">c</span><span class="o">++</span><span class="mi">23</span><span class="w"> </span><span class="o">-</span><span class="n">Wall</span><span class="w"> </span><span class="o">-</span><span class="n">Wextra</span><span class="w"> </span><span class="o">-</span><span class="n">Wpedantic</span><span class="w"> </span><span class="o">-</span><span class="n">Wconversion</span><span class="w"> </span><span class="o">-</span><span class="n">g</span><span class="w"> </span><span class="o">-</span><span class="n">fsanitize</span><span class="o">=</span><span class="n">address</span><span class="p">,</span><span class="n">undefined</span><span class="w"> </span><span class="o">-</span><span class="n">o</span><span class="w"> </span><span class="n">prog</span><span class="w"> </span><span class="n">prog</span><span class="p">.</span><span class="n">cpp</span></span></code></pre></div></div>
+<p>Every C++ program has bugs that only show up as undefined behavior. Warnings
+find some at compile time, sanitizers find most of the rest at runtime, and
+both are free. Put the flags in a Makefile or your playground's template once,
+so you never build without them.</p>
+</div>
+<h2 data-number="2.6" id="debug-and-release-builds"><span class="header-section-number">2.6</span> Debug and release builds</h2>
+<p>The same program built two ways:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-o<span class="w"> </span>hello<span class="w"> </span>hello.cpp<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>ls<span class="w"> </span>-l<span class="w"> </span>hello</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>...<span class="w"> </span><span class="m">269944</span><span class="w"> </span>...<span class="w"> </span>hello</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-O2<span class="w"> </span>-s<span class="w"> </span>-o<span class="w"> </span>hello<span class="w"> </span>hello.cpp<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>ls<span class="w"> </span>-l<span class="w"> </span>hello</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>...<span class="w"> </span><span class="m">133872</span><span class="w"> </span>...<span class="w"> </span>hello</span></code></pre></div>
+<p>(<code>-s</code> strips symbols.) A C++ binary is bigger than the equivalent C one,
+mostly because the formatting library is instantiated into it. You'll build
+with <code>-O0 -g</code> and sanitizers while developing, and <code>-O2</code> (or <code>-O3</code>) for
+release.</p>
+<h2 data-number="2.7" id="several-files"><span class="header-section-number">2.7</span> Several files</h2>
+<p>A C++ program is split into files the same way as a C program: declarations
+in a <strong>header</strong> (<code>.hpp</code> or <code>.h</code>), definitions in a <strong>source file</strong> (<code>.cpp</code>),
+each source file compiled separately and the results linked.</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// greet.hpp</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#pragma once</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="k">namespace</span><span class="w"> </span><span class="nn">greet</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">hello</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">name</span><span class="p">);</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// greet.cpp</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">"greet.hpp"</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="k">namespace</span><span class="w"> </span><span class="nn">greet</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">hello</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">name</span><span class="p">)</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"Hello, {}!"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// main.cpp</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">"greet.hpp"</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">greet</span><span class="o">::</span><span class="n">hello</span><span class="p">(</span><span class="s">"World"</span><span class="p">);</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-c<span class="w"> </span>greet.cpp</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-c<span class="w"> </span>main.cpp</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-o<span class="w"> </span>hello<span class="w"> </span>main.o<span class="w"> </span>greet.o</span></code></pre></div>
+<ul>
+<li><code>#pragma once</code> is the include guard every compiler supports, replacing the
+  <code>#ifndef GREET_H</code> / <code>#define</code> / <code>#endif</code> dance.</li>
+<li><code>namespace greet { ... }</code> puts the function in its own namespace, so it's
+  called <code>greet::hello</code> and can't collide with another library's <code>hello</code>.</li>
+<li><code>std::string_view</code> is a read-only view of a string (chapter 9), the usual
+  parameter type for text.</li>
+</ul>
+<p>C++20 also has <strong>modules</strong> (<code>import std;</code> instead of <code>#include</code>), which fix
+most of the problems with headers. Compiler and build-tool support is still
+uneven, so this book uses headers and introduces modules in chapter 33.</p>
+<h2 data-number="2.8" id="a-makefile-for-every-project"><span class="header-section-number">2.8</span> A Makefile for every project</h2>
+<p>Until chapter 28 introduces CMake, each project in this book uses the same
+small Makefile, so the flags are never forgotten:</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode make"><code class="sourceCode make"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="nv">CXX</span><span class="w">      </span><span class="o">=</span><span class="w"> </span>g++</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="nv">CXXFLAGS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-Wall<span class="w"> </span>-Wextra<span class="w"> </span>-Wpedantic<span class="w"> </span>-Wconversion<span class="w"> </span>-g<span class="w"> </span>-fsanitize<span class="o">=</span>address,undefined</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="nv">LDFLAGS</span><span class="w">  </span><span class="o">=</span><span class="w"> </span>-fsanitize<span class="o">=</span>address,undefined</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="nv">SRCS</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="k">$(</span>wildcard<span class="w"> </span>*.cpp<span class="k">)</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="nv">PROG</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="k">$(</span>notdir<span class="w"> </span><span class="k">$(</span>CURDIR<span class="k">))</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="nf">$(PROG)</span><span class="o">:</span><span class="w"> </span><span class="k">$(</span><span class="nv">SRCS</span><span class="k">)</span> <span class="k">$(</span><span class="nv">wildcard</span> *<span class="nv">.hpp</span><span class="k">)</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">$(</span>CXX<span class="k">)</span><span class="w"> </span><span class="k">$(</span>CXXFLAGS<span class="k">)</span><span class="w"> </span>-o<span class="w"> </span><span class="nv">$@</span><span class="w"> </span><span class="k">$(</span>SRCS<span class="k">)</span><span class="w"> </span><span class="k">$(</span>LDFLAGS<span class="k">)</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a><span class="nf">run</span><span class="o">:</span><span class="w"> </span><span class="k">$(</span><span class="nv">PROG</span><span class="k">)</span></span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span>./<span class="k">$(</span>PROG<span class="k">)</span><span class="w"> </span><span class="k">$(</span>ARGS<span class="k">)</span></span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a><span class="nf">release</span><span class="o">:</span><span class="w"> </span><span class="k">$(</span><span class="nv">SRCS</span><span class="k">)</span></span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">$(</span>CXX<span class="k">)</span><span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-O2<span class="w"> </span>-o<span class="w"> </span><span class="k">$(</span>PROG<span class="k">)</span><span class="w"> </span><span class="k">$(</span>SRCS<span class="k">)</span></span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a><span class="nf">clean</span><span class="o">:</span></span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span>rm<span class="w"> </span>-f<span class="w"> </span><span class="k">$(</span>PROG<span class="k">)</span></span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a><span class="nf">.PHONY</span><span class="o">:</span><span class="w"> </span><span class="n">run</span> <span class="n">release</span> <span class="n">clean</span></span></code></pre></div>
+<p>It builds every <code>.cpp</code> file in the directory into a program named after the
+directory. <code>make run ARGS="3"</code> passes arguments. (The lines under each target
+must start with a tab, as in any Makefile.)</p>
+<div class="std">
+<p>Professional C++ projects compile with a fixed standard version, warnings at
+<code>-Wall -Wextra</code> or stricter with <code>-Werror</code> in CI, and sanitizer builds of the
+test suite. Code is formatted with clang-format (chapter 33). Headers use
+<code>#pragma once</code>, code lives in a project namespace, and <code>using namespace std;</code>
+is never written in a header. Core Guidelines SF.7: "Don't write <code>using
+namespace</code> at global scope in a header file."</p>
+</div>
+<h2 data-number="2.9" id="summary"><span class="header-section-number">2.9</span> Summary</h2>
+<ul>
+<li><code>#include &lt;print&gt;</code> and <code>std::println("{} ...", args)</code> print, with format
+  strings checked at compile time.</li>
+<li>Standard library names live in namespace <code>std</code>; <code>::</code> qualifies a name.</li>
+<li><code>int main()</code> takes no <code>void</code>, and falling off its end returns 0.</li>
+<li>Develop with <code>-std=c++23 -Wall -Wextra -Wpedantic -Wconversion -g
+  -fsanitize=address,undefined</code>; release with <code>-O2</code>.</li>
+<li>Programs split into headers (<code>#pragma once</code>) and source files, compiled
+  separately and linked; namespaces prevent name clashes.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Build hello world with and without <code>-O2 -s</code> and compare the sizes.</li>
+<li>Pass the wrong number of arguments to <code>std::println</code> and find the useful line in the error.</li>
+<li>Print 255 with <code>{}</code>, <code>{:x}</code>, <code>{:#x}</code>, <code>{:b}</code> and <code>{:&gt;8}</code>. Predict each first.</li>
+<li>Read an uninitialized <code>int</code> and compile with and without <code>-Wall</code>.</li>
+<li>Index past the end of an array, run it without sanitizers, then with them, and compare.</li>
+<li>Split hello world into <code>greet.hpp</code>, <code>greet.cpp</code> and <code>main.cpp</code> and build it in three commands.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Print a multiplication table for 1 to 9 with aligned columns.</li>
+<li>Print the sizes of <code>char</code>, <code>short</code>, <code>int</code>, <code>long</code>, <code>long long</code>, <code>float</code>, <code>double</code> and <code>void*</code> with <code>sizeof</code>, in a table. Which ones would differ on Windows?</li>
+<li>Print your name inside a box of <code>*</code> characters whose width fits the name, using <code>name.size()</code>.</li>
+<li>Write <code>Hello</code> to stdout and <code>Goodbye</code> to stderr, run with <code>2&gt;/dev/null</code> and <code>&gt;/dev/null</code>, and explain.</li>
+<li>Compile a program with <code>-fsanitize=undefined</code> that computes <code>INT_MAX + 1</code> with a runtime value, and read the report.</li>
+</ol>
+<h3 class="project">Project: fortune++</h3>
+<ul>
+<li><strong>Time:</strong> 1 session.</li>
+<li><strong>Roadmap:</strong> warm-up; sets up your C++ build-and-run loop and the README habit.</li>
+<li><strong>Teaches:</strong> compiling with the right flags, formatted output, arrays of strings (previewed here, explained in chapters 9 and 10), random numbers, command-line arguments.</li>
+<li><strong>MVP:</strong><ul>
+<li>At least 20 quotes; one at random by default.</li>
+<li><code>fortune N</code> prints quote N; a bad or out-of-range N prints a message to stderr and exits with status 1.</li>
+<li>Quotes are word-wrapped at 60 columns.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create a <code>fortune/</code> directory in your playground with <code>main.cpp</code>, a README with the spec and your time estimate, and the project Makefile from "A Makefile for every project" above. Every later project in this book starts the same way until chapter 28 switches to CMake. <br/><span class="verify">Check: <code>make run</code> builds with no warnings and runs.</span></li>
+<li>Store the quotes in <code>const std::array&lt;std::string_view, 20&gt; quotes{ "...", ... };</code> and print <code>quotes[0]</code>. <br/><span class="verify">Check: the first quote prints.</span></li>
+<li>Pick a random index with <code>std::random_device rd; std::mt19937 gen(rd()); std::uniform_int_distribution&lt;std::size_t&gt; dist(0, quotes.size() - 1);</code>. Use a fixed seed (<code>gen(42)</code>) while testing. <br/><span class="verify">Check: the same quote every run with the fixed seed; different ones with <code>random_device</code>.</span></li>
+<li>Read the argument: <code>int main(int argc, char* argv[])</code>, and convert <code>argv[1]</code> with <code>std::stoi</code> inside a <code>try</code>/<code>catch</code> (chapter 18 explains it; copy the shape). <br/><span class="verify">Check: <code>fortune 3</code> prints quote 3.</span></li>
+<li>Reject out-of-range numbers with a message on stderr and <code>return 1;</code>. <br/><span class="verify">Check: <code>fortune 999; echo $?</code> prints the message and <code>1</code>.</span></li>
+<li>Word-wrap: walk the quote word by word, track the column, and print a newline instead of a space when the next word would pass column 60. <br/><span class="verify">Check: no line longer than 60 (<code>awk '{ print length }'</code>).</span></li>
+<li>Finish the README: build command, what you learned, estimate versus actual. <br/><span class="verify">Check: no placeholder text left.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li><code>--all</code> prints every quote, numbered.</li>
+<li>Load quotes from a file, one per paragraph (after chapter 26).</li>
+<li>A speech bubble around the quote, like <code>cowsay</code>.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> it builds with no warnings under the full flag set, runs clean under the sanitizers for every input you try, and the README is complete.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="01-foreword.html" rel="prev" title="1. Foreword">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="03-variables.html" rel="next" title="3. Variables, Types and Initialization">Next</a></span></div>
+</body></html>

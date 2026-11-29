@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>22. Containers: ArrayList and HashMap | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="21-allocators.html" rel="prev" title="21. Allocators">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="23-comptime.html" rel="next" title="23. comptime">Next</a></span></div><hr/>
+<h1 data-number="22" id="containers-arraylist-and-hashmap"><span class="header-section-number">22</span> Containers: <code>ArrayList</code> and <code>HashMap</code></h1>
+<h2 data-number="22.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">22.1</span> What to expect from this chapter</h2>
+<p>With allocators in hand, you can have the two data structures that most
+programs are built from: a <strong>growable array</strong> and a <strong>hash map</strong>. C has
+neither; every C project writes its own, or pulls in a library. Zig's standard
+library has both, plus a priority queue, a double-ended queue, ordered maps and
+a few more specialized containers.</p>
+<p>They follow the allocator rules from chapter 21, and one rule of their own that
+catches everyone at least once: growing a container can move its contents, so
+pointers into it become invalid. This chapter covers the containers, the
+allocator conventions they use, that rule, and how to own the strings you put
+in a map.</p>
+<h2 data-number="22.2" id="arraylist"><span class="header-section-number">22.2</span> <code>ArrayList</code></h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="n">init</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">process</span><span class="p">.</span><span class="n">Init</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">gpa</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">gpa</span><span class="p">;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">list</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">ArrayList</span><span class="p">(</span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">empty</span><span class="p">;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">deinit</span><span class="p">(</span><span class="n">gpa</span><span class="p">);</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">appendSlice</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">.{</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{any} (len {d})</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">items</span><span class="p">,</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">items</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">last</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">pop</span><span class="p">();</span><span class="w"> </span><span class="c1">// ?u32: null if empty</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"popped {?d}, now {any}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">last</span><span class="p">,</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">items</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>{ 3, 1, 4, 1, 5 } (len 5)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>popped 5, now { 3, 1, 4, 1 }</span></code></pre></div>
+<p><code>std.ArrayList(u32)</code> is a function call that returns a type (chapter 24 explains
+how): a growable list of <code>u32</code>. It's C++'s <code>std::vector</code> or Rust's <code>Vec</code>.</p>
+<ul>
+<li><code>.empty</code> (a decl literal) is an empty list. It allocates nothing yet.</li>
+<li>Every method that might allocate takes the allocator: <code>append(gpa, x)</code>.
+  The list doesn't store one. That's the standard library's convention for
+  containers: the allocator is passed where it's used, so you can see at each
+  call that memory may be allocated.</li>
+<li><code>list.items</code> is a plain slice of the current elements. Read, write, sort,
+  loop over it with all the slice tools from chapter 12.</li>
+<li><code>deinit(gpa)</code> frees the memory, with the same allocator. Write it on the line
+  after the declaration.</li>
+</ul>
+<h3 data-number="22.2.1" id="the-methods-you-ll-use"><span class="header-section-number">22.2.1</span> The methods you'll use</h3>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>append(gpa, x)</code>, <code>appendSlice(gpa, xs)</code></td>
+<td>add to the end</td>
+</tr>
+<tr>
+<td><code>insert(gpa, i, x)</code></td>
+<td>insert at index <code>i</code>, shifting the rest</td>
+</tr>
+<tr>
+<td><code>pop()</code></td>
+<td>remove and return the last (<code>?T</code>)</td>
+</tr>
+<tr>
+<td><code>orderedRemove(i)</code></td>
+<td>remove index <code>i</code>, keeping order (shifts: O(n))</td>
+</tr>
+<tr>
+<td><code>swapRemove(i)</code></td>
+<td>remove index <code>i</code> by moving the last element into it (O(1))</td>
+</tr>
+<tr>
+<td><code>clearRetainingCapacity()</code></td>
+<td>empty it, keep the memory</td>
+</tr>
+<tr>
+<td><code>ensureTotalCapacity(gpa, n)</code></td>
+<td>make room for <code>n</code> elements up front</td>
+</tr>
+<tr>
+<td><code>appendAssumeCapacity(x)</code></td>
+<td>append without allocating (after <code>ensure...</code>)</td>
+</tr>
+<tr>
+<td><code>toOwnedSlice(gpa)</code></td>
+<td>hand the elements to the caller as a <code>[]T</code> they own</td>
+</tr>
+<tr>
+<td><code>print(gpa, fmt, args)</code></td>
+<td>(for <code>ArrayList(u8)</code>) format onto the end</td>
+</tr>
+</tbody>
+</table>
+<p><code>ArrayList(u8)</code> is Zig's string builder:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">describe</span><span class="p">(</span><span class="n">gpa</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">Allocator</span><span class="p">,</span><span class="w"> </span><span class="n">names</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="p">[]</span><span class="kt">u8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">out</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">ArrayList</span><span class="p">(</span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">empty</span><span class="p">;</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">errdefer</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">deinit</span><span class="p">(</span><span class="n">gpa</span><span class="p">);</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">names</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">..)</span><span class="w"> </span><span class="o">|</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">appendSlice</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="s">", "</span><span class="p">);</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">try</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="s">"{d}:{s}"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">toOwnedSlice</span><span class="p">(</span><span class="n">gpa</span><span class="p">);</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"describe"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">describe</span><span class="p">(</span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">allocator</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="p">.{</span><span class="w"> </span><span class="s">"ada"</span><span class="p">,</span><span class="w"> </span><span class="s">"grace"</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">allocator</span><span class="p">.</span><span class="n">free</span><span class="p">(</span><span class="n">s</span><span class="p">);</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqualStrings</span><span class="p">(</span><span class="s">"1:ada, 2:grace"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">);</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>toOwnedSlice</code> returns exactly the elements as a slice the caller frees, and
+leaves the list empty, so <code>deinit</code> afterwards would be harmless. The <code>errdefer</code>
+covers the failure paths (chapter 17's rule: the list's memory leaves the
+function on success).</p>
+<h3 data-number="22.2.2" id="capacity"><span class="header-section-number">22.2.2</span> Capacity</h3>
+<p>An <code>ArrayList</code> keeps spare room (<code>capacity</code>) beyond <code>items.len</code>, and grows it
+by a factor when it runs out, so a long run of <code>append</code>s is fast on average.
+When you know the final size, reserve it first:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">ensureTotalCapacity</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="n">input</span><span class="p">.</span><span class="n">len</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">input</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">appendAssumeCapacity</span><span class="p">(</span><span class="n">transform</span><span class="p">(</span><span class="n">x</span><span class="p">));</span><span class="w">   </span><span class="c1">// can't fail now</span></span></code></pre></div>
+<p>One allocation instead of many, and the loop body can't fail.</p>
+<p>When the maximum size is fixed and small, an <code>ArrayList</code> can work without an
+allocator at all, on a buffer you provide:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">storage</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">16</span><span class="p">]</span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">list</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">ArrayList</span><span class="p">(</span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">initBuffer</span><span class="p">(</span><span class="o">&amp;</span><span class="n">storage</span><span class="p">);</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">appendBounded</span><span class="p">(</span><span class="mi">7</span><span class="p">);</span><span class="w">   </span><span class="c1">// error.OutOfMemory when the buffer is full</span></span></code></pre></div>
+<h2 data-number="22.3" id="growing-moves-things"><span class="header-section-number">22.3</span> Growing moves things</h2>
+<p>This is the rule from the introduction, and it's the most important thing in
+the chapter:</p>
+<div class="watch">
+<p>When an <code>ArrayList</code> grows, it may allocate a new, larger block, copy the
+elements across, and free the old block. <strong>Any pointer or slice into
+<code>list.items</code> from before the growth now points to freed memory.</strong></p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">list</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">ArrayList</span><span class="p">(</span><span class="n">Point</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">empty</span><span class="p">;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">list</span><span class="p">.</span><span class="n">items</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span><span class="w">        </span><span class="c1">// pointer into the list</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">list</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">});</span><span class="w">   </span><span class="c1">// may move everything</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="n">first</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span><span class="w">                        </span><span class="c1">// use after free (if it moved)</span></span></code></pre></div>
+<p>C++ calls this iterator invalidation, and it's just as dangerous in C with
+<code>realloc</code>. In safe builds, <code>init.gpa</code> usually catches the write as a "write
+after free". The fixes: store <strong>indexes</strong> instead of pointers (an index stays
+valid when the list moves), reserve the capacity before taking pointers, or
+take the pointer again after the last append.</p>
+</div>
+<p>A related trap: passing <code>list.items</code> to a function and then changing <code>list</code> in
+the same expression. Printing <code>list.items</code> and <code>list.pop()</code> as two arguments of
+one <code>print</code> call shows the popped slot as <code>0xaaaaaaaa</code>, because the slice was
+taken first and the memory it covers was then marked undefined. Do one thing
+per statement when a container is changing.</p>
+<div class="practice">
+<p class="practice-rule">Refer to elements by index when the container can grow.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">parent</span><span class="o">:</span><span class="w"> </span><span class="o">?*</span><span class="n">Node</span><span class="p">,</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">nodes</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">ArrayList</span><span class="p">(</span><span class="n">Node</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">empty</span><span class="p">;</span><span class="w">   </span><span class="c1">// appending moves every Node</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">parent</span><span class="o">:</span><span class="w"> </span><span class="o">?</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">};</span><span class="w">   </span><span class="c1">// index into nodes.items</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">nodes</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">ArrayList</span><span class="p">(</span><span class="n">Node</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">empty</span><span class="p">;</span></span></code></pre></div></div>
+<p>Indexes survive reallocation, are smaller than pointers (a <code>u32</code> instead of 8
+bytes), and serialize trivially. This "array of structs with index links"
+design is how the Zig compiler itself stores its syntax trees.</p>
+</div>
+<h2 data-number="22.4" id="hash-maps"><span class="header-section-number">22.4</span> Hash maps</h2>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="n">init</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">process</span><span class="p">.</span><span class="n">Init</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">gpa</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">gpa</span><span class="p">;</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">ages</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">StringHashMapUnmanaged</span><span class="p">(</span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">empty</span><span class="p">;</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">deinit</span><span class="p">(</span><span class="n">gpa</span><span class="p">);</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">put</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="s">"ada"</span><span class="p">,</span><span class="w"> </span><span class="mi">36</span><span class="p">);</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">put</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="s">"grace"</span><span class="p">,</span><span class="w"> </span><span class="mi">85</span><span class="p">);</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">put</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="s">"ada"</span><span class="p">,</span><span class="w"> </span><span class="mi">37</span><span class="p">);</span><span class="w"> </span><span class="c1">// replaces the old value</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"ada {?d}, bob {?d}, {d} entries</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"ada"</span><span class="p">),</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"bob"</span><span class="p">),</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">count</span><span class="p">()</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ages</span><span class="p">.</span><span class="n">fetchRemove</span><span class="p">(</span><span class="s">"grace"</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">entry</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"removed {s} ({d})</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">entry</span><span class="p">.</span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="n">entry</span><span class="p">.</span><span class="n">value</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>ada 37, bob null, 2 entries</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>removed grace (85)</span></code></pre></div>
+<p>Choose the map type by the key:</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Keys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std.AutoHashMapUnmanaged(K, V)</code></td>
+<td>integers, enums, pointers, simple structs (hashed by value)</td>
+</tr>
+<tr>
+<td><code>std.StringHashMapUnmanaged(V)</code></td>
+<td><code>[]const u8</code>, hashed and compared by <strong>contents</strong></td>
+</tr>
+<tr>
+<td><code>std.HashMapUnmanaged(K, V, Context, load)</code></td>
+<td>anything, with your own hash and equality</td>
+</tr>
+<tr>
+<td><code>std.array_hash_map.Auto(K, V)</code>, <code>.String(V)</code></td>
+<td>as above, but <strong>remembers insertion order</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Using <code>AutoHashMap</code> with string keys hashes the <em>pointer</em>, not the text, so
+two equal strings at different addresses are different keys. Use
+<code>StringHashMap</code> for strings. (The compiler rejects slices as <code>Auto</code> keys for
+exactly that reason.)</p>
+<p>The "unmanaged" versions take the allocator in each call, like <code>ArrayList</code>.
+Each also has a "managed" twin without the suffix (<code>std.AutoHashMap(K, V)</code>)
+that stores the allocator: <code>.init(gpa)</code>, then <code>put(k, v)</code> and <code>deinit()</code>
+without it. Both are fine; the unmanaged style matches <code>ArrayList</code> and is what
+new standard-library code uses, so this book uses it.</p>
+<h3 data-number="22.4.1" id="the-methods"><span class="header-section-number">22.4.1</span> The methods</h3>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>put(gpa, k, v)</code></td>
+<td>insert or replace</td>
+</tr>
+<tr>
+<td><code>get(k)</code></td>
+<td><code>?V</code>: the value, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>getPtr(k)</code></td>
+<td><code>?*V</code>: a pointer, to update in place</td>
+</tr>
+<tr>
+<td><code>contains(k)</code></td>
+<td><code>bool</code></td>
+</tr>
+<tr>
+<td><code>remove(k)</code></td>
+<td><code>bool</code>: whether it was there</td>
+</tr>
+<tr>
+<td><code>fetchRemove(k)</code></td>
+<td><code>?KV</code>: the removed entry</td>
+</tr>
+<tr>
+<td><code>getOrPut(gpa, k)</code></td>
+<td>find or insert, in one lookup</td>
+</tr>
+<tr>
+<td><code>count()</code></td>
+<td>number of entries</td>
+</tr>
+<tr>
+<td><code>iterator()</code>, <code>keyIterator()</code>, <code>valueIterator()</code></td>
+<td>loop over entries (order unspecified)</td>
+</tr>
+</tbody>
+</table>
+<h3 data-number="22.4.2" id="getorput"><span class="header-section-number">22.4.2</span> <code>getOrPut</code></h3>
+<p>The most common map operation is "update the value for this key, creating it
+if it's new", for counting, grouping or caching. Doing it with <code>get</code> then <code>put</code>
+hashes the key twice. <code>getOrPut</code> does it once:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="n">init</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">process</span><span class="p">.</span><span class="n">Init</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">gpa</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">init</span><span class="p">.</span><span class="n">gpa</span><span class="p">;</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">counts</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">StringHashMapUnmanaged</span><span class="p">(</span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">empty</span><span class="p">;</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">deinit</span><span class="p">(</span><span class="n">gpa</span><span class="p">);</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">words</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">tokenizeScalar</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="s">"the cat saw the other cat"</span><span class="p">,</span><span class="w"> </span><span class="s">' '</span><span class="p">);</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">words</span><span class="p">.</span><span class="n">next</span><span class="p">())</span><span class="w"> </span><span class="o">|</span><span class="n">word</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">const</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">getOrPut</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="n">word</span><span class="p">);</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">entry</span><span class="p">.</span><span class="n">found_existing</span><span class="p">)</span><span class="w"> </span><span class="n">entry</span><span class="p">.</span><span class="n">value_ptr</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">entry</span><span class="p">.</span><span class="n">value_ptr</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"the={?d} cat={?d} saw={?d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"the"</span><span class="p">),</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"cat"</span><span class="p">),</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="s">"saw"</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>the=2 cat=2 saw=1</span></code></pre></div>
+<p><code>getOrPut</code> returns a pointer to the value slot (and to the key), plus whether
+the key was already there. If it's new, the value is undefined, so initialize
+it.</p>
+<p>The same invalidation rule applies to hash maps: <code>value_ptr</code> is valid only
+until the next insertion, which might grow the table.</p>
+<h3 data-number="22.4.3" id="who-owns-the-keys"><span class="header-section-number">22.4.3</span> Who owns the keys?</h3>
+<p>A <code>StringHashMap</code> stores the key <em>slice</em>, not a copy of the text. In the word
+counter above, the keys point into the string literal, which lives forever, so
+that's fine. But if the words came from a buffer that's reused for each line
+of a file, every key would end up pointing at the last line's text.</p>
+<div class="practice">
+<p class="practice-rule">Copy string keys into memory the map's owner controls.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="k">try</span><span class="w"> </span><span class="n">nextLine</span><span class="p">(</span><span class="o">&amp;</span><span class="n">buf</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">line</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">seen</span><span class="p">.</span><span class="n">put</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="p">{});</span><span class="w">    </span><span class="c1">// key points into buf, which is overwritten</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="k">try</span><span class="w"> </span><span class="n">nextLine</span><span class="p">(</span><span class="o">&amp;</span><span class="n">buf</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">line</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">seen</span><span class="p">.</span><span class="n">getOrPut</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">);</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">entry</span><span class="p">.</span><span class="n">found_existing</span><span class="p">)</span><span class="w"> </span><span class="n">entry</span><span class="p">.</span><span class="n">key_ptr</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">arena</span><span class="p">.</span><span class="n">dupe</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">);</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<p>Copy the key only when it's new (<code>getOrPut</code> tells you), and copy it into an
+arena whose lifetime matches the map's, so there's one <code>deinit</code> for all the
+keys. If you copy with <code>gpa</code> instead, you must free every key before
+<code>deinit</code>ing the map.</p>
+</div>
+<h3 data-number="22.4.4" id="iteration-order"><span class="header-section-number">22.4.4</span> Iteration order</h3>
+<p>A hash map's iteration order is unspecified and changes as it grows. When you
+need a predictable order, either sort the entries (copy them into an
+<code>ArrayList</code> first) or use an <strong>array hash map</strong>, which keeps entries in
+insertion order and lets you iterate with <code>keys()</code> and <code>values()</code> as slices:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">settings</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">array_hash_map</span><span class="p">.</span><span class="n">String</span><span class="p">([]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">empty</span><span class="p">;</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">settings</span><span class="p">.</span><span class="n">deinit</span><span class="p">(</span><span class="n">gpa</span><span class="p">);</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">settings</span><span class="p">.</span><span class="n">put</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="s">"name"</span><span class="p">,</span><span class="w"> </span><span class="s">"zig"</span><span class="p">);</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">settings</span><span class="p">.</span><span class="n">put</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="s">"version"</span><span class="p">,</span><span class="w"> </span><span class="s">"0.17.1"</span><span class="p">);</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">settings</span><span class="p">.</span><span class="n">keys</span><span class="p">(),</span><span class="w"> </span><span class="n">settings</span><span class="p">.</span><span class="n">values</span><span class="p">())</span><span class="w"> </span><span class="o">|</span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s}={s}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">});</span></span></code></pre></div>
+<p>Array hash maps iterate faster and keep order; ordinary hash maps remove
+faster. Use the array version when you'll iterate more than you'll remove.</p>
+<h2 data-number="22.5" id="sorting"><span class="header-section-number">22.5</span> Sorting</h2>
+<p><code>std.mem.sort</code> sorts a slice in place. It takes a context and a "less than"
+function:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Score</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">name</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">points</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">byPointsDescending</span><span class="p">(</span><span class="n">_</span><span class="o">:</span><span class="w"> </span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="n">Score</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="n">Score</span><span class="p">)</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">points</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">points</span><span class="p">;</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">scores</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="n">Score</span><span class="p">{</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"ada"</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">70</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"bob"</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">95</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"cy"</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">82</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">};</span></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">sort</span><span class="p">(</span><span class="n">Score</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">scores</span><span class="p">,</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="n">byPointsDescending</span><span class="p">);</span></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">scores</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">s</span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">points</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">nums</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">i32</span><span class="p">{</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">sort</span><span class="p">(</span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">nums</span><span class="p">,</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">sort</span><span class="p">.</span><span class="n">asc</span><span class="p">(</span><span class="kt">i32</span><span class="p">));</span></span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{any}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">nums</span><span class="p">});</span></span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>bob 95</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>cy 82</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>ada 70</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>{ -2, 0, 5, 9 }</span></code></pre></div>
+<p>The context (here <code>{}</code>, the empty value of type <code>void</code>) is passed to every
+comparison, for comparisons that need extra data, like a lookup table.
+<code>std.sort.asc(T)</code> and <code>desc(T)</code> give ready-made comparisons for numbers.
+<code>std.mem.sort</code> is stable (equal elements keep their order); <code>std.mem.sortUnstable</code>
+is a little faster when you don't care.</p>
+<h2 data-number="22.6" id="other-containers"><span class="header-section-number">22.6</span> Other containers</h2>
+<table>
+<thead>
+<tr>
+<th>Container</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std.PriorityQueue(T, Context, compare)</code></td>
+<td>a binary heap: <code>push</code>, <code>pop</code> the smallest</td>
+</tr>
+<tr>
+<td><code>std.Deque(T)</code></td>
+<td>a ring buffer: push and pop at both ends</td>
+</tr>
+<tr>
+<td><code>std.MultiArrayList(T)</code></td>
+<td>a list of structs stored as one array per field (good for cache-friendly loops over one field)</td>
+</tr>
+<tr>
+<td><code>std.SinglyLinkedList</code>, <code>std.DoublyLinkedList</code></td>
+<td>intrusive linked lists (chapter 11)</td>
+</tr>
+<tr>
+<td><code>std.bit_set.Dynamic</code></td>
+<td>a growable bit set</td>
+</tr>
+<tr>
+<td><code>std.BufMap</code>, <code>std.BufSet</code></td>
+<td>string map and set that copy their keys</td>
+</tr>
+</tbody>
+</table>
+<p>The priority queue's comparison returns a <code>std.math.Order</code>:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">lessThan</span><span class="p">(</span><span class="n">_</span><span class="o">:</span><span class="w"> </span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">Order</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">order</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">);</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">queue</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">PriorityQueue</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="p">,</span><span class="w"> </span><span class="n">lessThan</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">empty</span><span class="p">;</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">queue</span><span class="p">.</span><span class="n">deinit</span><span class="p">(</span><span class="n">gpa</span><span class="p">);</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">queue</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">gpa</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">);</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">queue</span><span class="p">.</span><span class="n">pop</span><span class="p">())</span><span class="w"> </span><span class="o">|</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// smallest first</span></span></code></pre></div>
+<div class="std">
+<p>Zig code uses the unmanaged containers with the allocator passed at each
+call, <code>deinit</code> deferred on the line after creation, and <code>toOwnedSlice</code> to hand
+results to callers. Long-lived references into containers are indexes, not
+pointers. String keys are owned explicitly, usually by an arena. When the
+maximum size is small and known, a fixed array or <code>initBuffer</code> replaces the
+heap.</p>
+</div>
+<h2 data-number="22.7" id="summary"><span class="header-section-number">22.7</span> Summary</h2>
+<ul>
+<li><code>std.ArrayList(T)</code>: <code>.empty</code>, <code>append(gpa, x)</code>, <code>items</code> (a slice), <code>pop</code>,
+  <code>deinit(gpa)</code>, <code>toOwnedSlice(gpa)</code>; <code>ArrayList(u8)</code> is a string builder with
+  <code>print</code>.</li>
+<li>Reserve with <code>ensureTotalCapacity</code>; <code>initBuffer</code> for a fixed buffer.</li>
+<li>Growing a container invalidates pointers and slices into it: keep indexes.</li>
+<li><code>std.StringHashMapUnmanaged(V)</code> for string keys, <code>AutoHashMapUnmanaged(K, V)</code>
+  for others; <code>get</code>, <code>put</code>, <code>getOrPut</code>, <code>fetchRemove</code>, iteration.</li>
+<li>The map stores key slices, not copies: own your keys, usually in an arena.</li>
+<li><code>std.array_hash_map.String</code>/<code>Auto</code> keep insertion order.</li>
+<li><code>std.mem.sort(T, slice, context, lessThan)</code> sorts in place, stably.</li>
+<li><code>PriorityQueue</code>, <code>Deque</code> and <code>MultiArrayList</code> cover the other common needs.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Append 100 numbers to an <code>ArrayList</code> and print its <code>capacity</code> after each append. How does it grow?</li>
+<li>Take a pointer to the first element, append until the list grows, then write through the pointer. Read the report.</li>
+<li>Use <code>AutoHashMapUnmanaged</code> with <code>[]const u8</code> keys and read the error.</li>
+<li>Count letters in a string with <code>getOrPut</code>.</li>
+<li>Sort a slice of structs by two keys (points descending, then name ascending).</li>
+<li>Print an <code>array_hash_map.String</code> and a <code>StringHashMapUnmanaged</code> with the same insertions and compare the orders.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first, with <code>std.testing.allocator</code>.</p>
+<ol>
+<li><code>unique(gpa, xs: []const i32) ![]i32</code>, keeping the first occurrence of each value, in order. Use a hash map as a set (<code>void</code> values).</li>
+<li><code>groupByLength(gpa, words: []const []const u8)</code>, returning a map from length to an <code>ArrayList</code> of words. Free everything correctly (that's the exercise).</li>
+<li>A two-sum solver: given numbers and a target, return the indexes of two that add up to it, in one pass with a map.</li>
+<li>An LRU cache of 3 entries with a hash map and a <code>Deque</code> or a linked list, with <code>get</code> and <code>put</code> that evicts the least recently used entry.</li>
+<li>Dijkstra's shortest paths on a small graph stored as <code>ArrayList</code>s of edges, with a <code>PriorityQueue</code>. Test it on a graph whose distances you've worked out by hand.</li>
+</ol>
+<h3 class="project">Project: wordfreq, the classic word counter</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the roadmap's word-frequency project (a coding-challenge classic), ported from C, where you had to write the hash table yourself.</li>
+<li><strong>Teaches:</strong> <code>StringHashMapUnmanaged</code> with <code>getOrPut</code>, key ownership with an arena, sorting entries, <code>ArrayList</code> for results, measuring a real workload.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>wordfreq FILE</code> prints the 20 most frequent words with their counts, most frequent first, ties broken alphabetically.</li>
+<li>Words are runs of letters and apostrophes, compared case-insensitively.</li>
+<li>Until chapter 26, read the file with <code>@embedFile("book.txt")</code> (a public-domain book from Project Gutenberg is ideal), then switch to reading the file named on the command line.</li>
+<li>Options: <code>-n N</code> for the number of words, and <code>--min-length L</code> to skip short words.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=wordfreq KIND=zig</code>, download a book into it, and write a README with the spec and your time estimate. <br/><span class="verify">Check: <code>@embedFile</code> compiles with your book.</span></li>
+<li>Write <code>WordIterator</code> with <code>next() ?[]const u8</code>, returning slices of the text. <br/><span class="verify">Check: tests for punctuation, apostrophes (<code>don't</code> is one word) and an empty text.</span></li>
+<li>Lower-case each word into a fixed buffer, then count with <code>getOrPut</code>. Duplicate new keys into an arena. <br/><span class="verify">Check: a test with a small text and known counts; <code>std.testing.allocator</code> reports no leaks.</span></li>
+<li>Copy the entries into an <code>ArrayList(struct { word: []const u8, count: u32 })</code> and sort them by count descending, then word ascending. <br/><span class="verify">Check: a test with ties.</span></li>
+<li>Print the top N, aligned. <br/><span class="verify">Check: the output for your book looks plausible ("the" near the top), and matches the shell pipeline <code>tr -cs "A-Za-z'" '\n' &lt; book.txt | tr A-Z a-z | sort | uniq -c | sort -rn | head -20</code> closely (explain any differences).</span></li>
+<li>Add the options, parsing arguments with <code>std.fmt.parseInt</code>. <br/><span class="verify">Check: <code>-n 5 --min-length 6</code> gives five long words.</span></li>
+<li>Time it on the whole book in ReleaseFast with <code>time</code>, and compare it with the shell pipeline and your C version. <br/><span class="verify">Check: the timings are in the README.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Use <code>ensureTotalCapacity</code> on the map with an estimate and measure the difference.</li>
+<li>Count bigrams (pairs of consecutive words) as well.</li>
+<li>Read from stdin when no file is given (after chapter 25).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the counts agree with the shell pipeline, there are no leaks, the README has the timing comparison, and it explains who owns each key.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="21-allocators.html" rel="prev" title="21. Allocators">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="23-comptime.html" rel="next" title="23. comptime">Next</a></span></div>
+</body></html>

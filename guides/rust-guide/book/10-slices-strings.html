@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>10. Slices and Strings | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="09-borrowing.html" rel="prev" title="9. Borrowing and References">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="11-structs.html" rel="next" title="11. Structs and Methods">Next</a></span></div><hr/>
+<h1 data-number="10" id="slices-and-strings"><span class="header-section-number">10</span> Slices and Strings</h1>
+<h2 data-number="10.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">10.1</span> What to expect from this chapter</h2>
+<p>A <strong>slice</strong> is a borrowed view of a contiguous sequence: a pointer and a length,
+like Zig's <code>[]T</code> and C++'s <code>std::span</code>, checked by the borrow checker so it can
+never outlive what it views. Rust has two string types built on the same idea:
+<strong><code>String</code></strong>, an owned, growable UTF-8 buffer, and <strong><code>&amp;str</code></strong>, a borrowed slice of
+UTF-8 text. Knowing which to use where is most of what there is to string
+handling in Rust, and the rest is the fact that Rust strings are always valid
+UTF-8, which closes a class of bugs and changes how indexing works.</p>
+<h2 data-number="10.2" id="slices"><span class="header-section-number">10.2</span> Slices</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">sum</span><span class="p">(</span><span class="n">xs</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">i32</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">xs</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">sum</span><span class="p">()</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">arr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">];</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="p">];</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {} {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="o">&amp;</span><span class="n">arr</span><span class="p">),</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="o">&amp;</span><span class="n">arr</span><span class="p">[</span><span class="mi">1</span><span class="o">..</span><span class="mi">3</span><span class="p">]),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">arr</span><span class="p">[</span><span class="mi">3</span><span class="o">..</span><span class="p">]);</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {:?} {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="o">&amp;</span><span class="n">v</span><span class="p">),</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">first</span><span class="p">(),</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="mi">10</span><span class="p">));</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>15 5 [4, 5]</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>60 Some(10) None</span></code></pre></div>
+<ul>
+<li><code>&amp;[i32]</code> is a slice of <code>i32</code>s. <code>&amp;arr</code> (an array) and <code>&amp;v</code> (a <code>Vec</code>) both
+  convert to it, as does any part of either: <code>&amp;arr[1..3]</code> is elements 1 and 2.</li>
+<li>Range syntax: <code>a..b</code>, <code>a..</code>, <code>..b</code>, <code>..</code>; the end is excluded.</li>
+<li>Indexing and slicing are bounds-checked and panic when out of range.</li>
+<li><code>get(i)</code> returns an <code>Option</code> (chapter 13) instead of panicking: <code>None</code> past the
+  end. <code>first()</code>, <code>last()</code>, <code>split_first()</code> and friends do the same.</li>
+<li><code>&amp;mut [T]</code> is a mutable slice: the function can change elements, not the length.</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Take <code>&amp;[T]</code>, not <code>&amp;Vec&lt;T&gt;</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">sum</span><span class="p">(</span><span class="n">xs</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">    </span><span class="c1">// only accepts vectors</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">sum</span><span class="p">(</span><span class="n">xs</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">i32</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">       </span><span class="c1">// arrays, vectors, parts of either</span></span></code></pre></div></div>
+<p>A <code>&amp;Vec&lt;T&gt;</code> parameter can do nothing a <code>&amp;[T]</code> can't (it can't push: it's a shared
+reference), and it rejects arrays and sub-slices. Clippy's <code>ptr_arg</code> lint says so.</p>
+</div>
+<h2 data-number="10.3" id="string-and-str"><span class="header-section-number">10.3</span> <code>String</code> and <code>&amp;str</code></h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"Hello"</span><span class="p">);</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">s</span><span class="p">.</span><span class="n">push_str</span><span class="p">(</span><span class="s">", World"</span><span class="p">);</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">s</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="sc">'!'</span><span class="p">);</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">greeting</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">clone</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">" again"</span><span class="p">;</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{s} | {greeting} | {} | {}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">len</span><span class="p">(),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">s</span><span class="p">[</span><span class="mi">7</span><span class="o">..</span><span class="mi">12</span><span class="p">]);</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">find</span><span class="p">(</span><span class="s">"World"</span><span class="p">),</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">contains</span><span class="p">(</span><span class="s">"lo, W"</span><span class="p">),</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">starts_with</span><span class="p">(</span><span class="s">"Hell"</span><span class="p">));</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>Hello, World! | Hello, World! again | 13 | World</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>Some(7) true true</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>String</code></th>
+<th><code>&amp;str</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>owns its bytes</td>
+<td>yes (heap)</td>
+<td>no: borrows from a <code>String</code>, a literal, a buffer</td>
+</tr>
+<tr>
+<td>can grow</td>
+<td>yes: <code>push</code>, <code>push_str</code>, <code>+=</code></td>
+<td>no</td>
+</tr>
+<tr>
+<td>as a parameter</td>
+<td>when the function keeps it</td>
+<td>when it only reads (almost always)</td>
+</tr>
+<tr>
+<td>string literals</td>
+<td></td>
+<td><code>"hi"</code> is <code>&amp;'static str</code>: borrowed from the program binary</td>
+</tr>
+</tbody>
+</table>
+<p><code>&amp;String</code> converts to <code>&amp;str</code> automatically ("deref coercion"), so a function
+taking <code>&amp;str</code> accepts both. <code>s.to_string()</code>, <code>String::from(s)</code> or <code>s.to_owned()</code>
+go the other way, copying. <code>format!("...")</code> builds a new <code>String</code> with
+<code>println!</code>'s syntax.</p>
+<p><code>+</code> takes ownership of its left operand and appends the right (<code>s1 + &amp;s2</code>); for
+anything beyond two pieces, <code>format!</code> or <code>push_str</code> reads better.</p>
+<h2 data-number="10.4" id="strings-are-utf-8"><span class="header-section-number">10.4</span> Strings are UTF-8</h2>
+<p>A Rust string is always valid UTF-8, and its length is in <strong>bytes</strong>:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"héllo"</span><span class="p">;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} bytes, {} chars"</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">.</span><span class="n">len</span><span class="p">(),</span><span class="w"> </span><span class="n">h</span><span class="p">.</span><span class="n">chars</span><span class="p">().</span><span class="n">count</span><span class="p">());</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">.</span><span class="n">char_indices</span><span class="p">().</span><span class="n">nth</span><span class="p">(</span><span class="mi">2</span><span class="p">));</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="s">"hé"</span><span class="p">.</span><span class="n">bytes</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">print!</span><span class="p">(</span><span class="s">"{b:#x} "</span><span class="p">);</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">();</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>6 bytes, 5 chars</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>Some((3, 'l'))</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>0x68 0xc3 0xa9</span></code></pre></div>
+<p><code>é</code> is two bytes. <code>chars()</code> iterates over Unicode scalar values (<code>char</code>),
+<code>bytes()</code> over raw bytes, and <code>char_indices()</code> gives each char with its byte
+position. That has two consequences that surprise C programmers.</p>
+<p><strong>You can't index a string by integer.</strong> <code>s[0]</code> is an error:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>error[E0277]: the type `str` cannot be indexed by `{integer}`</span></code></pre></div>
+<p>because a byte index can land in the middle of a character, and "the n-th
+character" would need a scan from the start (UTF-8 is variable-length). Use
+<code>s.as_bytes()[0]</code> for a byte, <code>s.chars().next()</code> for the first character.</p>
+<p><strong>Slicing must be on character boundaries.</strong> Byte ranges are allowed, but a range
+that splits a character panics:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>thread 'main' panicked at src/main.rs:29:22:</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>end byte index 2 is not a char boundary; it is inside 'é' (bytes 1..3 of string)</span></code></pre></div>
+<p>Get positions from <code>find</code>, <code>char_indices</code> or <code>split</code>, which always return
+boundaries, rather than computing them by arithmetic. That rule is why Rust
+string slicing can't produce invalid UTF-8, which C and Zig both allow.</p>
+<h2 data-number="10.5" id="working-with-text"><span class="header-section-number">10.5</span> Working with text</h2>
+<p><code>str</code> has the methods you'd expect, and most return slices of the input:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Gives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>len()</code>, <code>is_empty()</code></td>
+<td>length in bytes</td>
+</tr>
+<tr>
+<td><code>find(pat)</code>, <code>rfind(pat)</code></td>
+<td><code>Option&lt;usize&gt;</code> byte position</td>
+</tr>
+<tr>
+<td><code>contains</code>, <code>starts_with</code>, <code>ends_with</code></td>
+<td><code>bool</code></td>
+</tr>
+<tr>
+<td><code>trim()</code>, <code>trim_start()</code>, <code>strip_prefix(p)</code></td>
+<td>sub-slices (<code>strip_prefix</code> returns <code>Option</code>)</td>
+</tr>
+<tr>
+<td><code>split(sep)</code>, <code>split_whitespace()</code>, <code>lines()</code>, <code>split_once(sep)</code></td>
+<td>iterators of sub-slices</td>
+</tr>
+<tr>
+<td><code>to_uppercase()</code>, <code>to_lowercase()</code>, <code>replace(a, b)</code></td>
+<td>new <code>String</code>s</td>
+</tr>
+<tr>
+<td><code>parse::&lt;T&gt;()</code></td>
+<td><code>Result&lt;T, _&gt;</code> (chapter 13)</td>
+</tr>
+<tr>
+<td><code>chars()</code>, <code>bytes()</code>, <code>char_indices()</code></td>
+<td>iterators</td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb8"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">parts</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;&amp;</span><span class="kt">str</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"a,b,,c"</span><span class="p">.</span><span class="n">split</span><span class="p">(</span><span class="sc">','</span><span class="p">).</span><span class="n">collect</span><span class="p">();</span><span class="w">   </span><span class="c1">// ["a", "b", "", "c"]</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="s">"  pad </span><span class="se">\n</span><span class="s">"</span><span class="p">.</span><span class="n">trim</span><span class="p">()</span><span class="w">                                       </span><span class="c1">// "pad"</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"42"</span><span class="p">.</span><span class="n">parse</span><span class="p">().</span><span class="n">unwrap</span><span class="p">();</span><span class="w">                     </span><span class="c1">// 42</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="s">"4x"</span><span class="p">.</span><span class="n">parse</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="p">()</span><span class="w">                                     </span><span class="c1">// Err(ParseIntError { kind: InvalidDigit })</span></span></code></pre></div>
+<p><code>split</code> keeps empty fields; <code>split_whitespace</code> skips runs of whitespace (the
+<code>split</code>/<code>tokenize</code> distinction from the Zig book). <code>.collect()</code> gathers an
+iterator into a collection (chapter 21).</p>
+<h3 data-number="10.5.1" id="returning-slices-of-the-input"><span class="header-section-number">10.5.1</span> Returning slices of the input</h3>
+<div class="sourceCode" id="cb9"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">first_word</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">s</span><span class="p">.</span><span class="n">split_whitespace</span><span class="p">().</span><span class="n">next</span><span class="p">().</span><span class="n">unwrap_or</span><span class="p">(</span><span class="s">""</span><span class="p">)</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>The returned <code>&amp;str</code> borrows from the argument, so it's valid as long as the
+argument is, and the compiler checks that at every call. That's the Zig
+book's "slices don't own memory" rule, enforced.</p>
+<div class="practice">
+<p class="practice-rule">Take <code>&amp;str</code> parameters; return <code>&amp;str</code> slices of inputs or owned <code>String</code>s.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">shout</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nb">String</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">    </span><span class="c1">// rejects literals and slices</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">name</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">name</span><span class="p">.</span><span class="n">clone</span><span class="p">()</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// allocates on every call</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">shout</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">to_uppercase</span><span class="p">()</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">name</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">&amp;</span><span class="bp">self</span><span class="p">.</span><span class="n">name</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p><code>&amp;str</code> accepts every kind of string with no copy. Return a borrowed slice when the
+result is part of an input, and a <code>String</code> when it's newly built.</p>
+</div>
+<h2 data-number="10.6" id="other-string-types"><span class="header-section-number">10.6</span> Other string types</h2>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Vec&lt;u8&gt;</code>, <code>&amp;[u8]</code></td>
+<td>bytes that may not be UTF-8 (<code>b"bytes"</code> literals)</td>
+</tr>
+<tr>
+<td><code>OsString</code>, <code>&amp;OsStr</code></td>
+<td>file names and environment values as the OS gives them</td>
+</tr>
+<tr>
+<td><code>PathBuf</code>, <code>&amp;Path</code></td>
+<td>paths (chapter 25)</td>
+</tr>
+<tr>
+<td><code>CString</code>, <code>&amp;CStr</code></td>
+<td>null-terminated strings for C (chapter 30)</td>
+</tr>
+</tbody>
+</table>
+<p>Each has an owned and a borrowed form, like <code>String</code>/<code>&amp;str</code>, and conversions that
+report invalid UTF-8 instead of assuming it (<code>String::from_utf8</code>,
+<code>str::from_utf8</code>).</p>
+<div class="std">
+<p>Idiomatic Rust takes <code>&amp;str</code> and <code>&amp;[T]</code> parameters, stores <code>String</code> and <code>Vec&lt;T&gt;</code> in
+structs, returns borrowed slices where the result is part of an input, uses
+<code>format!</code> to build strings, iterates with <code>chars()</code> for text and <code>bytes()</code> for
+byte-level parsing, never slices at computed byte offsets, and keeps non-UTF-8 data
+in <code>Vec&lt;u8&gt;</code>, <code>OsString</code> or <code>PathBuf</code>.</p>
+</div>
+<h2 data-number="10.7" id="summary"><span class="header-section-number">10.7</span> Summary</h2>
+<ul>
+<li><code>&amp;[T]</code> is a borrowed view of a sequence; arrays and vectors convert to it;
+  indexing and slicing are bounds-checked; <code>get</code> returns <code>Option</code>.</li>
+<li><code>String</code> owns growable UTF-8 text; <code>&amp;str</code> borrows it; literals are <code>&amp;'static str</code>;
+  <code>&amp;String</code> converts to <code>&amp;str</code>.</li>
+<li>Lengths are in bytes; <code>chars()</code> for characters; no integer indexing; slicing in
+  the middle of a character panics.</li>
+<li><code>str</code> methods (<code>find</code>, <code>split</code>, <code>trim</code>, <code>parse</code>, ...) mostly return slices of the
+  input; <code>format!</code> builds strings.</li>
+<li><code>Vec&lt;u8&gt;</code>, <code>OsString</code>, <code>PathBuf</code> and <code>CString</code> for text that isn't Rust UTF-8.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Pass an array, a vector and a sub-slice to a <code>&amp;[i32]</code> function.</li>
+<li>Index a <code>String</code> with <code>s[0]</code> and read the error; get the first byte and the first char.</li>
+<li>Slice <code>"héllo"[0..2]</code> and read the panic.</li>
+<li>Print <code>len()</code> and <code>chars().count()</code> for an emoji.</li>
+<li><code>split(',')</code> and <code>split_whitespace()</code> the same string and compare.</li>
+<li>Concatenate three strings with <code>+</code>, then with <code>format!</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>fn is_palindrome(s: &amp;str) -&gt; bool</code> ignoring case and non-letters, with <code>chars()</code>.</li>
+<li><code>fn word_count(s: &amp;str) -&gt; usize</code> and <code>fn longest_line(s: &amp;str) -&gt; Option&lt;&amp;str&gt;</code>.</li>
+<li><code>fn capitalize(s: &amp;str) -&gt; String</code> (first letter of each word upper-cased, Unicode-aware).</li>
+<li><code>fn parse_key_value(line: &amp;str) -&gt; Option&lt;(&amp;str, &amp;str)&gt;</code> with <code>split_once('=')</code> and <code>trim</code>.</li>
+<li><code>fn truncate_chars(s: &amp;str, n: usize) -&gt; &amp;str</code> returning at most <code>n</code> characters, never splitting one (<code>char_indices</code>).</li>
+</ol>
+<h3 class="project">Project: csvsplit-rs, a zero-copy CSV parser</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the CSV tools from the roadmap, parsed without copying; the Zig book's csvsplit, with the borrow checker guaranteeing the slices' validity.</li>
+<li><strong>Teaches:</strong> returning <code>&amp;str</code> slices of the input, byte-level scanning with <code>as_bytes()</code>, an iterator struct holding a borrowed string, <code>Cow</code> for "borrowed unless it needed unescaping".</li>
+<li><strong>MVP:</strong><ul>
+<li><code>struct Fields&lt;'a&gt; { line: &amp;'a str, pos: usize, done: bool }</code> with a <code>next_field(&amp;mut self) -&gt; Option&lt;&amp;'a str&gt;</code> method returning fields as slices of the line (RFC 4180: commas, quoted fields with commas, <code>""</code> for a literal quote). (The <code>'a</code> is a lifetime, chapter 19; for now, read it as "borrows from <code>line</code>".)</li>
+<li><code>fn unquote(field: &amp;str) -&gt; std::borrow::Cow&lt;'_, str&gt;</code>: <code>Cow::Borrowed</code> for unquoted fields, <code>Cow::Owned</code> for quoted ones with <code>""</code> collapsed.</li>
+<li>A CLI printing each field of a line, numbered, or the N-th field.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new --lib csvsplit</code> with ten example lines and their fields in the README. <br/><span class="verify">Check: examples include <code>a,,b</code>, <code>""</code>, <code>"a""b"</code> and a trailing comma.</span></li>
+<li>Write <code>next_field</code> for unquoted fields with <code>line[self.pos..].find(',')</code>. <br/><span class="verify">Check: <code>a,b,c</code> and <code>a,,b</code>.</span></li>
+<li>Handle the trailing comma (<code>a,b,</code> has three fields) with the <code>done</code> flag. <br/><span class="verify">Check: tests for <code>a,b,</code> and the empty line.</span></li>
+<li>Handle quoted fields by scanning <code>as_bytes()</code>, treating <code>""</code> as part of the field. <br/><span class="verify">Check: <code>a,"b,c",d</code> gives three fields, the middle one with its quotes.</span></li>
+<li>Write <code>unquote</code> returning <code>Cow</code>. <br/><span class="verify">Check: <code>unquote("abc")</code> is borrowed (<code>matches!(.., Cow::Borrowed(_))</code>); <code>unquote("\"a\"\"b\"")</code> is <code>a"b</code>.</span></li>
+<li>Report malformed lines (unterminated quote, text after a closing quote) through an <code>error: Option&lt;String&gt;</code> field, or make <code>next_field</code> return <code>Result</code> after chapter 13. <br/><span class="verify">Check: both malformed cases detected.</span></li>
+<li>Write the CLI. <br/><span class="verify">Check: every README example prints as documented; clippy is clean.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Implement <code>Iterator for Fields&lt;'a&gt;</code> (chapter 21) so it works in <code>for</code> loops.</li>
+<li>Read lines from stdin with <code>std::io::stdin().lines()</code> (chapter 25).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every example is a passing test, no field is copied unless it needed unescaping, and the README explains why the borrow checker guarantees the returned slices are valid.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="09-borrowing.html" rel="prev" title="9. Borrowing and References">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="11-structs.html" rel="next" title="11. Structs and Methods">Next</a></span></div>
+</body></html>

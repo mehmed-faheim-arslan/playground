@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>14. Optionals | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="13-structs.html" rel="prev" title="13. Structs">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="15-errors.html" rel="next" title="15. Errors">Next</a></span></div><hr/>
+<h1 data-number="14" id="optionals"><span class="header-section-number">14</span> Optionals</h1>
+<h2 data-number="14.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">14.1</span> What to expect from this chapter</h2>
+<p>Many values are sometimes missing. A search might not find anything, a
+configuration setting might not be set, a tree node might have no left child,
+an iterator eventually runs out. C has no way to say "maybe a value" in a
+type, so it uses conventions: return <code>-1</code>, return <code>NULL</code>, return <code>EOF</code>, set a
+flag. Each convention works until someone forgets to check it, or until <code>-1</code>
+turns out to be a legitimate value.</p>
+<p>Zig puts "maybe" in the type. A <code>?u32</code> is either a <code>u32</code> or <code>null</code>, and the
+compiler won't let you use it as a <code>u32</code> until you've checked which. You've
+seen glimpses since chapter 7 (<code>if (x) |v|</code>, <code>orelse</code>, <code>.?</code>, <code>while
+(it.next()) |item|</code>); this chapter covers the whole feature. It's small, and
+you'll use it in nearly every function you write.</p>
+<h2 data-number="14.2" id="t"><span class="header-section-number">14.2</span> <code>?T</code></h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">find</span><span class="p">(</span><span class="n">xs</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="kt">usize</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">xs</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">..)</span><span class="w"> </span><span class="o">|</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">i</span><span class="p">;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">i32</span><span class="p">{</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="mi">16</span><span class="p">,</span><span class="w"> </span><span class="mi">23</span><span class="p">,</span><span class="w"> </span><span class="mi">42</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">find</span><span class="p">(</span><span class="o">&amp;</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="mi">15</span><span class="p">);</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">find</span><span class="p">(</span><span class="o">&amp;</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="mi">99</span><span class="p">);</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{?d} {?d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>2 null</span></code></pre></div>
+<p><code>?usize</code> is an <strong>optional</strong> <code>usize</code>: a value of this type holds either a
+<code>usize</code> or <code>null</code>. Inside <code>find</code>, <code>return i</code> returns a <code>usize</code> (it's converted
+to <code>?usize</code> automatically, because a value is always a valid "maybe a value"),
+and <code>return null</code> returns the missing case. The <code>{?d}</code> format prints the
+number or the word <code>null</code>.</p>
+<p>Look at what <code>find</code> doesn't have to do: pick a value that means "not found".
+C's version would return <code>-1</code>, which forces a signed return type for a value
+that's never negative, and every caller must remember that <code>-1</code> is special. A
+<code>?usize</code> has a real "not found" that can't be mistaken for an index.</p>
+<h3 data-number="14.2.1" id="you-must-check-before-using"><span class="header-section-number">14.2.1</span> You must check before using</h3>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">maybe</span><span class="o">:</span><span class="w"> </span><span class="o">?</span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">maybe</span><span class="p">;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">maybe</span><span class="p">;</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>error: expected type 'u32', found '?u32'</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>note: cannot convert optional to payload type</span></code></pre></div>
+<p><code>maybe + 1</code> fails too, and so does <code>if (maybe)</code> (an optional isn't a <code>bool</code>).
+The only ways to get the value out are the ones below, and every one of them
+makes you say what happens when it's <code>null</code>. The value inside an optional is
+called its <strong>payload</strong>.</p>
+<h2 data-number="14.3" id="unwrapping"><span class="header-section-number">14.3</span> Unwrapping</h2>
+<p>There are four ways to get the payload out, and choosing between them is most
+of what there is to know about optionals.</p>
+<h3 data-number="14.3.1" id="if-with-a-capture"><span class="header-section-number">14.3.1</span> <code>if</code> with a capture</h3>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">port_setting</span><span class="o">:</span><span class="w"> </span><span class="o">?</span><span class="kt">u16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">port_setting</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">port</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"using port {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">port</span><span class="p">});</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"no port set</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>if (opt) |name|</code> runs the first branch when <code>opt</code> holds a value, with <code>name</code>
+bound to the payload, a plain <code>u16</code> here. The <code>else</code> branch handles <code>null</code>.
+Inside the first branch, the payload is just a value; there's nothing more to
+check.</p>
+<p>Use this form when the two cases do different things.</p>
+<h3 data-number="14.3.2" id="orelse-a-default-or-an-exit"><span class="header-section-number">14.3.2</span> <code>orelse</code>: a default, or an exit</h3>
+<p><code>a orelse b</code> gives the payload of <code>a</code>, or <code>b</code> if <code>a</code> is <code>null</code>:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">port_setting</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="mi">8080</span><span class="p">;</span><span class="w">              </span><span class="c1">// a default value</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">find</span><span class="p">(</span><span class="o">&amp;</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="mi">42</span><span class="p">)</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">        </span><span class="c1">// leave the function</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lookup</span><span class="p">(</span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">UnknownUser</span><span class="p">;</span><span class="w">   </span><span class="c1">// turn it into an error</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">it</span><span class="p">.</span><span class="n">next</span><span class="p">()</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="k">break</span><span class="p">;</span><span class="w">               </span><span class="c1">// leave the loop</span></span></code></pre></div>
+<p>The right-hand side can be any expression of the payload's type, <em>or</em> any
+<code>noreturn</code> expression (chapter 9): <code>return</code>, <code>break</code>, <code>continue</code>, a call to a
+function that exits. That makes <code>orelse</code> the tool for the most common shape in
+real code: "get the value, or bail out", in one line, with the rest of the
+function working on a plain value.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">parsePair</span><span class="p">(</span><span class="n">line</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">eq</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">findScalar</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="s">'='</span><span class="p">)</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">line</span><span class="p">[</span><span class="mi">0</span><span class="p">..</span><span class="n">eq</span><span class="p">],</span><span class="w"> </span><span class="n">line</span><span class="p">[</span><span class="n">eq</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">..]</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parsePair</span><span class="p">(</span><span class="s">"colour=blue"</span><span class="p">)</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"not a pair</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="p">;</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">};</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s} is {s}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>colour is blue</span></code></pre></div>
+<p>Notice the block after <code>orelse</code>: a block that ends in <code>return</code> is <code>noreturn</code>,
+so it can print a message first.</p>
+<div class="practice">
+<p class="practice-rule">Use <code>orelse</code> to exit early and keep the main path flat.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">find</span><span class="p">(</span><span class="n">names</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="n">i</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ages</span><span class="p">[</span><span class="n">i</span><span class="p">])</span><span class="w"> </span><span class="o">|</span><span class="n">age</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="c1">// the real work, two levels deep</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">NoAge</span><span class="p">;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">NotFound</span><span class="p">;</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">find</span><span class="p">(</span><span class="n">names</span><span class="p">,</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">NotFound</span><span class="p">;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">age</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ages</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">NoAge</span><span class="p">;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="c1">// the real work, at the top level</span></span></code></pre></div></div>
+<p>Each <code>orelse</code> handles one missing case where it occurs, and after it the code
+works with plain values. The nested version pushes the real work deeper with
+every check.</p>
+</div>
+<h3 data-number="14.3.3" id="assert-it-s-there"><span class="header-section-number">14.3.3</span> <code>.?</code>: assert it's there</h3>
+<p><code>opt.?</code> is the payload, and if <code>opt</code> is <code>null</code>, that's a bug:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">c</span><span class="o">:</span><span class="w"> </span><span class="o">?</span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">c</span><span class="p">.</span><span class="o">?</span><span class="p">});</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="c1">// panic: attempt to use null value</span></span></code></pre></div>
+<p><code>.?</code> is shorthand for <code>opt orelse unreachable</code>, with everything that means
+(chapter 8): a panic in safe builds, undefined behavior in ReleaseFast. Use it
+only when your program's logic guarantees a value, and preferably with a
+comment saying why:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">eq</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">findScalar</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="s">'='</span><span class="p">).</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="c1">// validate() already checked for '='</span></span></code></pre></div>
+<div class="watch">
+<p><code>.?</code> on data from outside the program (files, arguments, the network) is a
+crash waiting for an unusual input. If you can't write the comment explaining
+why the value must be present, use <code>orelse</code> and handle <code>null</code>.</p>
+</div>
+<h3 data-number="14.3.4" id="while-with-a-capture"><span class="header-section-number">14.3.4</span> <code>while</code> with a capture</h3>
+<p><code>while (opt) |x|</code> loops as long as the expression produces a value, binding
+it each time. With an expression that changes each time it's evaluated, like
+an iterator's <code>next()</code>, it's the standard iteration loop:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">words</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">tokenizeScalar</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">text</span><span class="p">,</span><span class="w"> </span><span class="s">' '</span><span class="p">);</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">words</span><span class="p">.</span><span class="n">next</span><span class="p">())</span><span class="w"> </span><span class="o">|</span><span class="n">word</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// runs once per word; stops when next() returns null</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>That's the pattern behind every iterator in the standard library, and behind
+linked-list traversal: <code>while (node) |n| : (node = n.next) { ... }</code>.</p>
+<h2 data-number="14.4" id="comparing-with-null"><span class="header-section-number">14.4</span> Comparing with <code>null</code></h2>
+<p>You can test an optional without unwrapping it:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">cache_entry</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="n">refill</span><span class="p">();</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">parent</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="n">depth</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span></code></pre></div>
+<p>That's fine when you only need to know whether a value is there. If you then
+need the value, use a capture instead of testing and then writing <code>.?</code>: the
+capture does both at once and can't get out of sync with the test.</p>
+<h2 data-number="14.5" id="changing-the-payload-in-place"><span class="header-section-number">14.5</span> Changing the payload in place</h2>
+<p>Capture a pointer with <code>|*p|</code> to modify the value inside an optional:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">hits</span><span class="o">:</span><span class="w"> </span><span class="o">?</span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">hits</span><span class="p">)</span><span class="w"> </span><span class="o">|*</span><span class="n">h</span><span class="o">|</span><span class="w"> </span><span class="n">h</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{?d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">hits</span><span class="p">});</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>6</code>. It's the same <code>|*x|</code> capture as in <code>for</code> loops (chapter 7).</p>
+<h2 data-number="14.6" id="what-optionals-cost"><span class="header-section-number">14.6</span> What optionals cost</h2>
+<div class="sourceCode" id="cb15"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"?u8: {d}, ?u32: {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="nb">@sizeOf</span><span class="p">(</span><span class="o">?</span><span class="kt">u8</span><span class="p">),</span><span class="w"> </span><span class="nb">@sizeOf</span><span class="p">(</span><span class="o">?</span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"?*u32: {d}, ?[]u8: {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="nb">@sizeOf</span><span class="p">(</span><span class="o">?*</span><span class="kt">u32</span><span class="p">),</span><span class="w"> </span><span class="nb">@sizeOf</span><span class="p">(</span><span class="o">?</span><span class="p">[]</span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb21"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>?u8: 2, ?u32: 8</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>?*u32: 8, ?[]u8: 16</span></code></pre></div>
+<p>An optional integer needs somewhere to record "is this null?", so it's the
+integer plus a flag, rounded up for alignment: a <code>?u32</code> is 8 bytes. Optional
+pointers and slices cost nothing extra, because a pointer can't be 0 (chapter
+11), so address 0 is used to mean <code>null</code>. A <code>?*Node</code> is exactly a C pointer
+that's allowed to be NULL.</p>
+<p>That has one practical consequence: a large array of <code>?u32</code> is twice the size
+of an array of <code>u32</code>. If memory matters, a sentinel value (like <code>maxInt(u32)</code>
+for "empty") can still be the right design; just wrap it in functions so the
+rest of the code sees an optional.</p>
+<h2 data-number="14.7" id="optionals-and-errors"><span class="header-section-number">14.7</span> Optionals and errors</h2>
+<p>An optional says "maybe there's no value". It doesn't say <em>why</em>. When the
+reason matters, because the caller would handle "file not found" differently
+from "permission denied", you want an <strong>error union</strong> instead, which is the
+next chapter. A rough guide:</p>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Absence is a normal answer (not found, end of iteration, unset)</td>
+<td><code>?T</code></td>
+</tr>
+<tr>
+<td>Something went wrong and the caller may want to know what</td>
+<td><code>!T</code> (chapter 15)</td>
+</tr>
+<tr>
+<td>Both: an operation that can fail, and whose successful answer can be "nothing"</td>
+<td><code>!?T</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>!?T</code> sounds exotic, but you'll meet it: a function that reads the next line
+from a file returns an error if reading fails, <code>null</code> at the end of the file,
+and a line otherwise.</p>
+<div class="practice">
+<p class="practice-rule">Don't use <code>null</code> to mean "an error happened".</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">parsePort</span><span class="p">(</span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="kt">u16</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">parseInt</span><span class="p">(</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span><span class="w">   </span><span class="c1">// why did it fail?</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">parsePort</span><span class="p">(</span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">u16</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">parseInt</span><span class="p">(</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">);</span><span class="w">   </span><span class="c1">// error.Overflow, error.InvalidCharacter</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<p>Converting errors to <code>null</code> throws away the reason, and the caller can only
+print "invalid port" without knowing whether it was too big or not a number.
+Keep optionals for genuine absence.</p>
+</div>
+<h2 data-number="14.8" id="optionals-in-structs"><span class="header-section-number">14.8</span> Optionals in structs</h2>
+<p>Optional fields are how a struct says a value may be unset, and they pair
+naturally with defaults:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">output_path</span><span class="o">:</span><span class="w"> </span><span class="o">?</span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w">  </span><span class="c1">// null: write to stdout</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">max_lines</span><span class="o">:</span><span class="w"> </span><span class="o">?</span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w">         </span><span class="c1">// null: no limit</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p>And optional pointers are how data structures say a link may be missing:</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">value</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">left</span><span class="o">:</span><span class="w"> </span><span class="o">?*</span><span class="n">Node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">right</span><span class="o">:</span><span class="w"> </span><span class="o">?*</span><span class="n">Node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p>This is exactly how chapter 11's pool-list worked. There's no separate "null
+pointer" concept to learn; it's an optional like any other.</p>
+<div class="std">
+<p>Standard-library and idiomatic Zig APIs return <code>?T</code> from lookups (<code>get</code>,
+<code>find</code>, <code>next</code>) and <code>!T</code> from operations that can fail. <code>.?</code> appears only with
+an invariant that makes <code>null</code> impossible, usually stated in a comment, and
+<code>orelse unreachable</code> is written out where the reason deserves more emphasis.
+<code>orelse return ...</code> at the top of a function is the idiomatic early exit.</p>
+</div>
+<h2 data-number="14.9" id="summary"><span class="header-section-number">14.9</span> Summary</h2>
+<ul>
+<li><code>?T</code> is a <code>T</code> or <code>null</code>. Values convert to <code>?T</code> automatically; <code>?T</code> never
+  converts to <code>T</code> without unwrapping.</li>
+<li><code>if (opt) |x| { ... } else { ... }</code>: handle both cases.</li>
+<li><code>opt orelse default</code> or <code>opt orelse return/break/continue</code>: a value or an
+  exit, in one expression.</li>
+<li><code>opt.?</code>: assert it's present; panics in safe builds.</li>
+<li><code>while (it.next()) |x|</code>: iterate until <code>null</code>.</li>
+<li><code>opt == null</code> tests without unwrapping; <code>|*p|</code> modifies in place.</li>
+<li>Optional pointers and slices cost nothing; optional integers add a flag.</li>
+<li>Use <code>?T</code> for absence and <code>!T</code> for failure; <code>!?T</code> for both.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Add 1 to a <code>?u32</code> directly and read the error. Then do it with <code>orelse</code>, with <code>.?</code> and with an <code>if</code> capture.</li>
+<li>Unwrap a <code>null</code> with <code>.?</code> in Debug and read the panic.</li>
+<li>Print <code>@sizeOf</code> of <code>?u8</code>, <code>?u64</code>, <code>?*u8</code>, <code>?[]u8</code> and <code>?bool</code>. Explain each.</li>
+<li>Write a function that uses <code>orelse return null</code> to pass a missing value up.</li>
+<li>Iterate over <code>tokenizeScalar</code> with <code>while</code> and a capture, then rewrite it with <code>while (true)</code> and <code>orelse break</code>.</li>
+<li>Modify the payload of a <code>?u32</code> with <code>|*p|</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>findLast(xs: []const i32, target: i32) ?usize</code>. Test an empty slice, a single match and several matches.</li>
+<li><code>maxOf(xs: []const i32) ?i32</code>, returning <code>null</code> for an empty slice. Then <code>secondLargest(xs) ?i32</code> (what about <code>{5, 5}</code>?).</li>
+<li><code>getEnv(vars: []const []const u8, name: []const u8) ?[]const u8</code>, looking through strings of the form <code>"NAME=value"</code>. Use <code>orelse</code> to give a default when the caller doesn't find the variable.</li>
+<li>Redo chapter 6's <code>quadratic</code> to return <code>?struct { f64, f64 }</code>, and test the no-real-roots case without NaNs.</li>
+<li>Write a binary search tree using a pool of nodes (as in chapter 11's pool-list) with <code>left: ?*Node</code> and <code>right: ?*Node</code>. Implement <code>insert</code>, <code>contains</code>, <code>min</code> (returning <code>?i32</code>) and an in-order walk that fills a caller's buffer.</li>
+<li><code>nextPrime(n: u32) ?u32</code>, returning <code>null</code> when the next prime doesn't fit in a <code>u32</code>. Test with <code>maxInt(u32) - 4</code>.</li>
+</ol>
+<h3 class="project">Project: maze, a shortest-path solver</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> Zig ladder step 4; breadth-first search is a roadmap §15 foundation, and this is the grid version used in every game.</li>
+<li><strong>Teaches:</strong> optional results (<code>?Pos</code> for "not found", "no parent", "no neighbour"), <code>orelse</code> for early exits, a fixed-capacity queue, path reconstruction by following optional links.</li>
+<li><strong>MVP:</strong><ul>
+<li>A maze given as a multi-line string literal (<code>\\</code> lines) of <code>#</code> walls, <code>.</code> paths, an <code>S</code> and an <code>E</code>, up to 40 × 80.</li>
+<li><code>findChar(maze, 'S') ?Pos</code>, <code>neighbours(maze, p)</code> returning up to four open positions, and <code>solve(maze) ?Path</code> using breadth-first search.</li>
+<li>Prints the maze with the shortest path drawn as <code>*</code>, and its length; prints "no path" when <code>E</code> can't be reached.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=maze KIND=zig</code> and a README with the spec and your time estimate. Put three mazes in the code as string literals: one easy, one with no path, one with several routes of different lengths. <br/><span class="verify">Check: you've worked out each shortest length by hand.</span></li>
+<li>Parse a maze into <code>Grid = struct { cells: [40][80]u8, rows: usize, cols: usize }</code> by splitting the string on <code>\n</code>. <br/><span class="verify">Check: a test that the easy maze's <code>rows</code> and <code>cols</code> are right.</span></li>
+<li>Write <code>find(grid: *const Grid, c: u8) ?Pos</code>. <br/><span class="verify">Check: tests that <code>S</code> is found at its position and <code>'X'</code> returns <code>null</code>.</span></li>
+<li>Write <code>step(grid: *const Grid, p: Pos, dir: Dir) ?Pos</code>, returning the neighbouring position in a direction, or <code>null</code> for a wall or the edge. <br/><span class="verify">Check: tests at a corner and next to a wall.</span></li>
+<li>Write breadth-first search with a queue in a fixed array (<code>[40 * 80]Pos</code> plus head and tail indexes) and <code>parent: [40][80]?Pos</code>, initialized to <code>null</code>. Stop when you reach <code>E</code>. <br/><span class="verify">Check: the easy maze's <code>E</code> gets a parent; in the no-path maze, the queue empties and <code>solve</code> returns <code>null</code>.</span></li>
+<li>Reconstruct the path by following parents from <code>E</code> back to <code>S</code> with <code>while (parent[p.r][p.c]) |prev| : (p = prev)</code>. Mark each cell with <code>*</code> in a copy of the grid. <br/><span class="verify">Check: the path lengths match your hand counts for all three mazes.</span></li>
+<li>Print the result, and use <code>orelse</code> in <code>main</code> for each missing case (no <code>S</code>, no <code>E</code>, no path) with a different message for each. <br/><span class="verify">Check: removing the <code>S</code> from a maze gives the "no start" message, not a panic.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Read the maze from a file (after chapter 26).</li>
+<li>Generate random mazes with recursive backtracking and solve them.</li>
+<li>Animate the search, drawing the frontier as it spreads.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the shortest path is correct for every test maze, missing <code>S</code>, <code>E</code> and path are all reported without a panic, there's no <code>.?</code> without a comment, and the README explains why breadth-first search finds the shortest path.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="13-structs.html" rel="prev" title="13. Structs">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="15-errors.html" rel="next" title="15. Errors">Next</a></span></div>
+</body></html>
