@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>33. Professional C++ | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="32-undefined-behavior-tools.html" rel="prev" title="32. Undefined Behavior, Sanitizers and Tools">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="34-capstone-chip8.html" rel="next" title="34. Capstone: a CHIP-8 Emulator">Next</a></span></div><hr/>
+<h1 data-number="33" id="professional-c"><span class="header-section-number">33</span> Professional C++</h1>
+<h2 data-number="33.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">33.1</span> What to expect from this chapter</h2>
+<p>You can write modern C++ now. This chapter is about writing it the way teams
+do: following the C++ Core Guidelines, formatting automatically, documenting
+APIs, managing dependencies with a package manager, organizing code with
+modules, keeping a stable interface, and continuous integration. It collects the
+"Industry standard" notes from earlier chapters and adds the pieces that only
+matter once code is shared. The project takes <code>hexview++</code> to a 1.0 release.</p>
+<h2 data-number="33.2" id="the-c-core-guidelines"><span class="header-section-number">33.2</span> The C++ Core Guidelines</h2>
+<p>The Core Guidelines (isocpp.github.io/CppCoreGuidelines) are a few hundred rules
+in sections: P (philosophy), I (interfaces), F (functions), C (classes), R
+(resources), ES (expressions), Per (performance), CP (concurrency), E (errors),
+T (templates), SL (standard library), and more. You've met dozens by number in
+this book. The ten that matter most, in this book's words:</p>
+<ol>
+<li><strong>P.1, P.3</strong>: express ideas and intent directly in code.</li>
+<li><strong>R.1, R.11</strong>: manage resources with RAII; no naked <code>new</code>/<code>delete</code>.</li>
+<li><strong>C.20, C.21</strong>: rule of zero; otherwise rule of five.</li>
+<li><strong>F.15–F.17, F.20</strong>: pass cheap values by value, expensive inputs by
+   <code>const&amp;</code>; return results instead of output parameters.</li>
+<li><strong>ES.20, ES.23</strong>: always initialize, prefer <code>{}</code>.</li>
+<li><strong>Con.1, Con.4</strong>: <code>const</code> by default, <code>constexpr</code> where possible.</li>
+<li><strong>I.4, I.11</strong>: precisely typed interfaces; never transfer ownership by raw pointer.</li>
+<li><strong>E.2, E.6</strong>: report errors that can't be handled locally by exceptions or
+   <code>expected</code>; RAII everywhere so they don't leak.</li>
+<li><strong>T.10</strong>: constrain templates with concepts.</li>
+<li><strong>CP.1, CP.3</strong>: assume code will run concurrently; minimize shared writable data.</li>
+</ol>
+<p>The Guidelines also define a small support library, the GSL (<code>gsl::not_null</code>,
+<code>gsl::narrow</code>, <code>gsl::finally</code>), and many clang-tidy checks implement rules
+directly (<code>cppcoreguidelines-*</code>).</p>
+<h2 data-number="33.3" id="formatting-clang-format"><span class="header-section-number">33.3</span> Formatting: clang-format</h2>
+<p>Like <code>zig fmt</code>, <strong>clang-format</strong> reformats code to a style, so nobody argues
+about braces. Unlike <code>zig fmt</code>, it's configurable, from a <code>.clang-format</code> file in
+the project root:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="nt">BasedOnStyle</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LLVM</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="nt">IndentWidth</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="nt">ColumnLimit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="nt">BreakBeforeBraces</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Custom</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="nt">BraceWrapping</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> AfterFunction</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="w"> </span><span class="p p-Indicator">}</span></span></code></pre></div>
+<p>Pick a base style (LLVM, Google, Mozilla, WebKit), change as little as
+possible, run it on save and check it in CI (<code>clang-format --dry-run --Werror</code>).
+It's part of the LLVM tools, with clang-tidy (chapter 32).</p>
+<h2 data-number="33.4" id="naming-and-layout-conventions"><span class="header-section-number">33.4</span> Naming and layout conventions</h2>
+<p>C++ has no single naming standard; the common ones are the standard library's
+(<code>snake_case</code> for everything), Google's (<code>PascalCase</code> types and functions,
+<code>snake_case</code> variables, <code>kConstants</code>) and Qt-style (<code>camelCase</code> functions).
+Choose one per project, write it down, and enforce it with clang-tidy's
+<code>readability-identifier-naming</code>. Layout conventions most projects share:</p>
+<ul>
+<li>one class per header/source pair, named after the class;</li>
+<li>public headers under <code>include/&lt;project&gt;/</code>, implementation in <code>src/</code>;</li>
+<li>everything in a project namespace, <code>detail</code> sub-namespaces for internals;</li>
+<li><code>#pragma once</code>, includes ordered (own header first, then project, then
+  third-party, then standard), and include-what-you-use.</li>
+</ul>
+<h2 data-number="33.5" id="documentation-doxygen"><span class="header-section-number">33.5</span> Documentation: Doxygen</h2>
+<p>API documentation in C++ is usually generated by <strong>Doxygen</strong> from comments:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="c1">/// Formats one line of a hex dump.</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="c1">///</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="c1">/// @param offset  The byte offset shown at the start of the line.</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="c1">/// @param bytes   Up to 16 bytes to show; shorter spans are padded.</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="c1">/// @return The formatted line, without a trailing newline.</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">format_line</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">offset</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">bytes</span><span class="p">);</span></span></code></pre></div>
+<p><code>///</code> (or <code>/** */</code>) comments before a declaration are documentation; Doxygen
+generates HTML from them. As with Zig's doc comments, say what's returned, what
+the caller must guarantee, what can be thrown or returned as an error, and who
+owns what. A <code>README.md</code> with a quick-start example matters as much as the
+reference.</p>
+<h2 data-number="33.6" id="dependencies-vcpkg-and-conan"><span class="header-section-number">33.6</span> Dependencies: vcpkg and Conan</h2>
+<p>C++ has no standard package manager, but two have become common:</p>
+<ul>
+<li><strong>vcpkg</strong> (Microsoft): a <code>vcpkg.json</code> manifest in the project lists
+  dependencies, and the vcpkg CMake toolchain makes <code>find_package</code> find them:</li>
+</ul>
+<p><code>json
+  {
+    "name": "hexview",
+    "version": "1.0.0",
+    "dependencies": ["gtest", "cli11"]
+  }</code></p>
+<p>Configure with <code>-DCMAKE_TOOLCHAIN_FILE=$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake</code>
+  (usually in a preset).
+- <strong>Conan</strong>: a <code>conanfile.txt</code> or <code>conanfile.py</code>, with pre-built binaries and
+  more control over build configurations.</p>
+<p>Both pin versions so builds are reproducible. For one or two small dependencies,
+CMake's <code>FetchContent</code> (chapter 28) is enough.</p>
+<h2 data-number="33.7" id="modules"><span class="header-section-number">33.7</span> Modules</h2>
+<p>C++20 modules replace textual <code>#include</code> with compiled interfaces: faster
+builds, no macro leakage, no include-order problems. GCC 16 supports them,
+including the standard library as a module:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-fmodules<span class="w"> </span>-fsearch-include-path<span class="w"> </span>bits/std.cc<span class="w"> </span>-c<span class="w">   </span><span class="c1"># build the std module once</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// greet.cppm: a module interface</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">export</span><span class="w"> </span><span class="k">module</span><span class="w"> </span><span class="n">greet</span><span class="p">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="k">import</span><span class="w"> </span><span class="n">std</span><span class="p">;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="k">export</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">greet</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">hello</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">format</span><span class="p">(</span><span class="s">"Hello, {}!"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// main.cpp</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="k">import</span><span class="w"> </span><span class="n">greet</span><span class="p">;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="k">import</span><span class="w"> </span><span class="n">std</span><span class="p">;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">greet</span><span class="o">::</span><span class="n">hello</span><span class="p">(</span><span class="s">"modules"</span><span class="p">));</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-fmodules<span class="w"> </span>-c<span class="w"> </span>-x<span class="w"> </span>c++<span class="w"> </span>greet.cppm</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-fmodules<span class="w"> </span>main.cpp<span class="w"> </span>greet.o<span class="w"> </span>-o<span class="w"> </span>hello<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./hello</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>Hello,<span class="w"> </span>modules!</span></code></pre></div>
+<p><code>export module greet;</code> declares the module; <code>export</code> marks what importers can
+see, and everything else stays private, which headers can't do. CMake supports
+modules (3.28+, with Ninja) through <code>target_sources(... FILE_SET CXX_MODULES
+FILES greet.cppm)</code>. Tooling support (IDEs, clang-tidy, some build systems) is
+still catching up, which is why most code, and this book, still uses headers.
+New projects with a modern toolchain can reasonably start with modules.</p>
+<h2 data-number="33.8" id="stable-interfaces-and-abi"><span class="header-section-number">33.8</span> Stable interfaces and ABI</h2>
+<p>Once other code depends on your library, changes have costs. Two kinds of
+compatibility matter:</p>
+<ul>
+<li><strong>API</strong>: does code that compiled against version 1.0 still compile against 1.1?
+  Removing or changing a public function breaks it.</li>
+<li><strong>ABI</strong>: does a program <em>built</em> against 1.0 still work with the 1.1 shared
+  library, without recompiling? Changing a class's members, its size, or a
+  virtual function list breaks it, silently.</li>
+</ul>
+<p>Libraries that ship shared binaries keep their ABI stable with the <strong>pimpl</strong>
+idiom (a public class holding a <code>std::unique_ptr</code> to a private implementation
+struct, so the public layout never changes) or with a C API (chapter 29). Use
+semantic versioning: incompatible changes bump the major version.</p>
+<h2 data-number="33.9" id="continuous-integration"><span class="header-section-number">33.9</span> Continuous integration</h2>
+<p>A professional C++ project's CI runs, on every push:</p>
+<ol>
+<li>a formatting check (<code>clang-format --dry-run --Werror</code>);</li>
+<li>a build with <code>-Werror</code> on each supported compiler (GCC and Clang at least,
+   MSVC if you support Windows);</li>
+<li>the tests under ASan+UBSan and under TSan (chapter 32);</li>
+<li>clang-tidy;</li>
+<li>fuzzers for input-handling code, for a fixed time.</li>
+</ol>
+<p>That's slow, and it's supposed to be: it's the machine doing the review that
+catches what humans miss.</p>
+<div class="practice">
+<p class="practice-rule">Agree on tools, then let them enforce the rules.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// style debated in code review; warnings vary per developer; sanitizers "when needed"</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// .clang-format, .clang-tidy, CMakePresets.json and CI committed to the repository;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// review discusses design, not formatting</span></span></code></pre></div></div>
+<p>Every rule a tool can check should be checked by the tool, on every change.
+Human review is for what tools can't judge. Core Guidelines P.12 and NR (the
+"non-rules and myths" section, worth reading for what not to enforce).</p>
+</div>
+<div class="std">
+<p>A professional C++ project has: a pinned standard (C++20 or 23), CMake with
+presets, a package manifest (vcpkg or Conan) or pinned <code>FetchContent</code>,
+<code>.clang-format</code> and <code>.clang-tidy</code>, Doxygen comments on public API, GoogleTest or
+Catch2 tests run under sanitizers in CI on several compilers, semantic
+versioning with a changelog, and a README with build instructions. It follows
+the Core Guidelines, citing rule numbers in review.</p>
+</div>
+<h2 data-number="33.10" id="summary"><span class="header-section-number">33.10</span> Summary</h2>
+<ul>
+<li>The C++ Core Guidelines are the shared rulebook; cite them by number; clang-tidy
+  checks many.</li>
+<li>clang-format formats from a committed <code>.clang-format</code>; naming conventions are
+  per project and enforced by clang-tidy.</li>
+<li>Doxygen generates API docs from <code>///</code> comments that state returns, errors and
+  ownership.</li>
+<li>vcpkg and Conan manage dependencies with manifests and pinned versions.</li>
+<li>Modules (<code>export module</code>, <code>import std;</code>) work in GCC 16 and CMake 3.28+; tooling is
+  still catching up.</li>
+<li>API and ABI compatibility: semantic versioning, pimpl or a C API for stable
+  binaries.</li>
+<li>CI runs formatting, warnings-as-errors builds on several compilers, sanitizer
+  tests, clang-tidy and fuzzers.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Write a <code>.clang-format</code> based on LLVM style and run clang-format on one of your projects (install the LLVM tools if needed).</li>
+<li>Build the module example above, including the std module step.</li>
+<li>Write Doxygen comments for three functions and generate the HTML (<code>doxygen -g</code>, then <code>doxygen</code>).</li>
+<li>Read the Core Guidelines "In: Introduction" and the "P: Philosophy" section.</li>
+<li>Change a public struct's member order in a shared library and explain what happens to an already-built program that uses it.</li>
+<li>Write a <code>vcpkg.json</code> for one of your projects.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Convert a small project of yours to modules, with a module interface per former header, and compare full and incremental build times.</li>
+<li>Implement the pimpl idiom for a class with private members, and show that changing the implementation doesn't change <code>sizeof</code> of the public class.</li>
+<li>Set up vcpkg with a manifest and a preset, and add <code>fmt</code> or <code>CLI11</code> as a dependency.</li>
+<li>Write a CI workflow (GitHub Actions or another forge) that builds with GCC and Clang, runs tests under ASan+UBSan, and checks formatting.</li>
+<li>Review one of your earlier projects against the ten Core Guidelines listed in this chapter, and fix every violation.</li>
+</ol>
+<h3 class="project">Project: hexview++ 1.0</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the roadmap's definition of finished (rule #3), applied to <code>hexview++</code> from chapters 27 and 28: works, handles errors, tested, documented, shipped.</li>
+<li><strong>Teaches:</strong> the tooling and process that turn working code into a releasable project.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>.clang-format</code> and <code>.clang-tidy</code> committed, with the code clean under both.</li>
+<li>Doxygen comments on every public declaration, and a <code>docs</code> CMake target.</li>
+<li>Presets for debug+asan+ubsan, tsan and release+hardened, all passing.</li>
+<li>CI running format checks, two compilers if available, sanitizer tests and clang-tidy.</li>
+<li>Version 1.0.0 in <code>project(...)</code>, a <code>CHANGELOG.md</code>, a <code>LICENSE</code>, a README with build, install and usage, and a git tag.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Add <code>.clang-format</code>, format everything, and add a CMake <code>format-check</code> target. <br/><span class="verify">Check: <code>cmake --build --preset debug --target format-check</code> passes.</span></li>
+<li>Add <code>.clang-tidy</code> with <code>bugprone-*</code>, <code>cppcoreguidelines-*</code>, <code>modernize-*</code>, <code>performance-*</code> and <code>readability-identifier-naming</code>, and fix or suppress (with a comment) every finding. <br/><span class="verify">Check: clang-tidy reports nothing.</span></li>
+<li>Document the public API and add a <code>docs</code> target (<code>find_package(Doxygen)</code> and <code>doxygen_add_docs</code>). <br/><span class="verify">Check: the generated pages describe every public function.</span></li>
+<li>Add the TSan and hardened presets (chapter 32). <br/><span class="verify">Check: every preset builds and passes the tests.</span></li>
+<li>Write the CI workflow and push. <br/><span class="verify">Check: a green run on a clean clone.</span></li>
+<li>Write the README, CHANGELOG and LICENSE, set the version, and tag <code>v1.0.0</code>. <br/><span class="verify">Check: a friend can build, install and use it from the README alone.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>A vcpkg port (or Conan recipe) for <code>hexview</code>, so another project can depend on it.</li>
+<li>Convert the library to a module, keeping the CLI unchanged.</li>
+<li>Add a libFuzzer target for the argument parser and run it in CI for a minute.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> a stranger can build, test, install and depend on <code>hexview++</code> with no help, CI is green across every configuration, and the release is tagged.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="32-undefined-behavior-tools.html" rel="prev" title="32. Undefined Behavior, Sanitizers and Tools">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="34-capstone-chip8.html" rel="next" title="34. Capstone: a CHIP-8 Emulator">Next</a></span></div>
+</body></html>

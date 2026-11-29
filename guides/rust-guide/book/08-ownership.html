@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>8. Ownership | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="07-functions.html" rel="prev" title="7. Functions">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="09-borrowing.html" rel="next" title="9. Borrowing and References">Next</a></span></div><hr/>
+<h1 data-number="8" id="ownership"><span class="header-section-number">8</span> Ownership</h1>
+<h2 data-number="8.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">8.1</span> What to expect from this chapter</h2>
+<p>Every C programmer has written comments like <code>/* caller must free */</code> and
+<code>/* takes ownership of buf */</code>. Those comments describe <strong>ownership</strong>: which
+part of the program is responsible for releasing a resource. Rust makes
+ownership part of the language and checks it at compile time, and that single
+idea is what lets Rust free memory automatically, exactly once, without a
+garbage collector and without the use-after-free and double-free bugs of C.</p>
+<p>This chapter covers the ownership rules, moves, the <code>Copy</code> types that are
+duplicated instead of moved, <code>clone</code> for explicit deep copies, <code>Drop</code> and the
+order in which values are released, and how ownership flows into and out of
+functions. Chapter 9 adds borrowing, the way to use a value without taking it.</p>
+<h2 data-number="8.2" id="the-rules"><span class="header-section-number">8.2</span> The rules</h2>
+<ol>
+<li>Every value has exactly one <strong>owner</strong>: a variable, a struct field, a slot in
+   a vector.</li>
+<li>When the owner goes out of scope, the value is <strong>dropped</strong>: its destructor
+   runs and its memory is released. Automatically, deterministically, once.</li>
+<li>Ownership can be <strong>moved</strong> to a new owner, and then the old owner can't be
+   used.</li>
+</ol>
+<p>Rule 2 is C++'s RAII (destructors, chapter 12 of the C++ book), applied to
+every type. Rule 3 is where Rust differs from everything before it.</p>
+<h2 data-number="8.3" id="moves"><span class="header-section-number">8.3</span> Moves</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"hello"</span><span class="p">);</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{a} {b}"</span><span class="p">);</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>error[E0382]: borrow of moved value: `a`</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a> --&gt; src/main.rs:4:16</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>2 |     let a = String::from("hello");</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  |         - move occurs because `a` has type `String`, which does not implement the `Copy` trait</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>3 |     let b = a;</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>  |             - value moved here</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>4 |     println!("{a} {b}");</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>  |                ^ value borrowed here after move</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>help: consider cloning the value if the performance cost is acceptable</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>3 |     let b = a.clone();</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>  |              ++++++++</span></code></pre></div>
+<p>What does <code>let b = a;</code> do in memory? A <code>String</code> is three words (a pointer to a
+heap buffer, a length and a capacity), and the assignment copies those three
+words into <code>b</code>. That's the same shallow copy as <code>struct str b = a;</code> in C, and in
+C you'd now have two structs pointing at one buffer and a double free waiting
+to happen. Rust's answer: after the move, <strong><code>a</code> is no longer valid</strong>. The
+compiler refuses any use of it, and won't drop it either. One owner, one free.</p>
+<p>C++ has moves too, but a moved-from C++ object still exists in a "valid but
+unspecified" state and using it is a silent runtime bug (chapter 13 of the C++
+book). In Rust it's a compile error, <code>E0382</code>, one you'll see often and that
+<code>rustc --explain E0382</code> describes in full.</p>
+<h3 data-number="8.3.1" id="moving-into-and-out-of-functions"><span class="header-section-number">8.3.1</span> Moving into and out of functions</h3>
+<p>Passing a value to a function moves it, and returning a value moves it out:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">take</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">s</span><span class="p">.</span><span class="n">len</span><span class="p">()</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w"> </span><span class="c1">// s is dropped here</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"hi"</span><span class="p">);</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">take</span><span class="p">(</span><span class="n">s</span><span class="p">);</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{s}"</span><span class="p">);</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>error[E0382]: borrow of moved value: `s`</span></code></pre></div>
+<p><code>take</code> received ownership, and dropped the string when it returned. To use a
+value after a call, either pass a reference (chapter 9: by far the usual
+answer), or have the function return the value, or clone it.</p>
+<p>A function that creates a value and returns it transfers ownership to the
+caller, with no copy of the heap data:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">make</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"made"</span><span class="p">)</span><span class="w">   </span><span class="c1">// moved out to the caller; nothing is freed</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<h2 data-number="8.4" id="copy-types"><span class="header-section-number">8.4</span> <code>Copy</code> types</h2>
+<p>Some types are copied instead of moved:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w">          </span><span class="c1">// a copy: x is still usable</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="fm">println!</span><span class="p">(</span><span class="s">"{x} {y}"</span><span class="p">);</span></span></code></pre></div>
+<p>Types that are cheap to copy bit for bit and own no resources implement the
+<strong><code>Copy</code></strong> trait: all integers, floats, <code>bool</code>, <code>char</code>, shared references
+(<code>&amp;T</code>), and tuples and arrays made only of <code>Copy</code> types. For these, assignment
+and passing copy, and the original stays valid. <code>String</code>, <code>Vec</code>, <code>Box</code> and
+anything else that owns heap memory or another resource is <strong>not</strong> <code>Copy</code>,
+because a bitwise copy would mean two owners. Your own structs can be <code>Copy</code> if
+all their fields are (<code>#[derive(Clone, Copy)]</code>, chapter 11).</p>
+<h2 data-number="8.5" id="clone"><span class="header-section-number">8.5</span> <code>clone</code></h2>
+<p>When you want a real, independent duplicate of a non-<code>Copy</code> value, ask for it:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">s1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"hi"</span><span class="p">);</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">s2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s1</span><span class="p">.</span><span class="n">clone</span><span class="p">();</span><span class="w">   </span><span class="c1">// a new heap buffer with the same contents</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="fm">println!</span><span class="p">(</span><span class="s">"{s1} {s2}"</span><span class="p">);</span><span class="w">  </span><span class="c1">// both valid</span></span></code></pre></div>
+<p><code>clone()</code> is explicit on purpose: it may be expensive (copying a large vector),
+so Rust makes you write it where it happens, instead of hiding it in an
+assignment as C++'s copy constructors do.</p>
+<div class="practice">
+<p class="practice-rule">Clone deliberately, not to silence the borrow checker.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">total_len</span><span class="p">(</span><span class="n">words</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">total_len</span><span class="p">(</span><span class="n">words</span><span class="p">.</span><span class="n">clone</span><span class="p">());</span><span class="w">   </span><span class="c1">// copies every string to call a function that only reads</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">total_len</span><span class="p">(</span><span class="n">words</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="nb">String</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">total_len</span><span class="p">(</span><span class="o">&amp;</span><span class="n">words</span><span class="p">);</span><span class="w">          </span><span class="c1">// borrows: no copies at all (chapter 9)</span></span></code></pre></div></div>
+<p><code>clone()</code> is the quick fix the compiler suggests for <code>E0382</code>, and it's right when
+you genuinely need two independent values. When a function only reads, change it
+to borrow. Clippy's <code>redundant_clone</code> lint finds clones that aren't needed.</p>
+</div>
+<h2 data-number="8.6" id="you-can-t-move-out-of-a-borrowed-collection"><span class="header-section-number">8.6</span> You can't move out of a borrowed collection</h2>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"a"</span><span class="p">)];</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{s}"</span><span class="p">);</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>error[E0507]: cannot move out of index of `Vec&lt;String&gt;`</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a> --&gt; src/main.rs:3:13</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>3 |     let s = v[0];</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>  |             ^^^^ move occurs because value has type `String`, which does not implement the `Copy` trait</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>help: consider borrowing here</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>3 |     let s = &amp;v[0];</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>  |             +</span></code></pre></div>
+<p>Moving the string out would leave a hole in the vector, which the vector would
+later try to drop. Borrow it (<code>&amp;v[0]</code>), clone it, or take it out properly with
+<code>v.remove(0)</code>, <code>v.pop()</code> or <code>std::mem::take(&amp;mut v[0])</code> (which leaves an empty
+string in its place).</p>
+<h2 data-number="8.7" id="drop-order"><span class="header-section-number">8.7</span> Drop order</h2>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Noisy</span><span class="p">(</span><span class="o">&amp;'</span><span class="nb">static</span><span class="w"> </span><span class="kt">str</span><span class="p">);</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="nb">Drop</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Noisy</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">drop</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"drop {}"</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="mi">0</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">make</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"made"</span><span class="p">)</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">consume</span><span class="p">(</span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="nc">Noisy</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"consume {}"</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">.</span><span class="mi">0</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Noisy</span><span class="p">(</span><span class="s">"a"</span><span class="p">);</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Noisy</span><span class="p">(</span><span class="s">"b"</span><span class="p">);</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">_inner</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Noisy</span><span class="p">(</span><span class="s">"inner"</span><span class="p">);</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">consume</span><span class="p">(</span><span class="n">b</span><span class="p">);</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">s1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"hi"</span><span class="p">);</span></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">s2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s1</span><span class="p">.</span><span class="n">clone</span><span class="p">();</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">s3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">make</span><span class="p">();</span></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{x} {y} {s1} {s2} {s3}"</span><span class="p">);</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"a"</span><span class="p">),</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"b"</span><span class="p">)];</span></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span></span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">owned</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="mi">1</span><span class="p">].</span><span class="n">clone</span><span class="p">();</span></span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{first} {owned} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="mi">0</span><span class="p">);</span></span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">drop</span><span class="p">(</span><span class="n">a</span><span class="p">);</span></span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"end of main"</span><span class="p">);</span></span>
+<span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>drop inner</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>consume b</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>drop b</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>5 5 hi hi made</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>a b a</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>drop a</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>end of main</span></code></pre></div>
+<p><code>impl Drop for Noisy</code> gives the type a destructor (chapter 23 covers <code>Drop</code>
+fully). Reading the output against the code:</p>
+<ul>
+<li><code>_inner</code> is dropped at the end of its block.</li>
+<li><code>b</code> is moved into <code>consume</code>, so it's dropped when <code>consume</code> returns, not at the
+  end of <code>main</code>.</li>
+<li><code>drop(a)</code> drops <code>a</code> early. (<code>std::mem::drop</code> is just a function that takes
+  ownership and does nothing: the value is dropped when the function returns.
+  After that, <code>a</code> is moved and can't be used.)</li>
+<li>Values still owned at the end of a scope are dropped in reverse order of
+  declaration, as in C++ and Zig's <code>defer</code>.</li>
+</ul>
+<p>Drop is how files close, locks release and memory is freed in Rust. There's no
+<code>free</code>, and you can't forget it, call it twice or call it too early.</p>
+<h2 data-number="8.8" id="ownership-is-a-design-tool"><span class="header-section-number">8.8</span> Ownership is a design tool</h2>
+<p>Ownership isn't only a memory-safety mechanism; it makes interfaces say who's
+responsible for what. A function signature tells you:</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>s: String</code></td>
+<td>the function takes ownership: the caller gives it away</td>
+</tr>
+<tr>
+<td><code>s: &amp;String</code> or <code>s: &amp;str</code></td>
+<td>the function borrows to read (chapter 9)</td>
+</tr>
+<tr>
+<td><code>s: &amp;mut String</code></td>
+<td>the function borrows to modify</td>
+</tr>
+<tr>
+<td><code>-&gt; String</code></td>
+<td>the caller receives ownership of a new value</td>
+</tr>
+</tbody>
+</table>
+<p>In C, the same information lives in comments, or nowhere.</p>
+<div class="practice">
+<p class="practice-rule">Take ownership only when the function keeps the value.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">print_report</span><span class="p">(</span><span class="n">report</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{report}"</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// consumes the caller's String</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">print_report</span><span class="p">(</span><span class="n">report</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{report}"</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Logger</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">lines</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">Logger</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">log</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">lines</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">line</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// keeps it: takes ownership</span></span></code></pre></div></div>
+<p>A function that only reads should borrow; one that stores the value (in a
+struct, a collection, another thread) should take ownership, and the caller
+decides whether to give it away or clone. The Rust API Guidelines' C-CALLER-CONTROL
+says the same.</p>
+</div>
+<div class="std">
+<p>Idiomatic Rust passes borrowed references by default, takes ownership for values
+that are stored or consumed, returns owned values from constructors and
+transformations, clones only where an independent copy is genuinely needed, and
+relies on <code>Drop</code> for every cleanup. <code>E0382</code> and <code>E0507</code> are the first borrow-checker
+errors every Rust programmer learns to read, and the fixes are almost always
+"borrow instead" or "restructure", rarely "clone".</p>
+</div>
+<h2 data-number="8.9" id="summary"><span class="header-section-number">8.9</span> Summary</h2>
+<ul>
+<li>One owner per value; the value is dropped when its owner goes out of scope.</li>
+<li>Assignment, passing and returning <strong>move</strong> non-<code>Copy</code> values; the source can't be
+  used afterwards (<code>E0382</code>).</li>
+<li><code>Copy</code> types (numbers, <code>bool</code>, <code>char</code>, <code>&amp;T</code>, tuples and arrays of them) are copied
+  instead.</li>
+<li><code>clone()</code> makes an explicit deep copy; use it when you need two values, not to
+  silence errors.</li>
+<li>You can't move out of a vector by indexing (<code>E0507</code>); borrow, clone or remove.</li>
+<li>Values are dropped in reverse declaration order, or when moved into a function
+  that returns; <code>drop(x)</code> drops early.</li>
+<li>Signatures state ownership: <code>T</code> takes it, <code>&amp;T</code> and <code>&amp;mut T</code> borrow, <code>-&gt; T</code> gives it.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Move a <code>String</code> into another variable and print the first; read the error and its help.</li>
+<li>Pass a <code>Vec</code> to a function by value and use it afterwards.</li>
+<li>Do the same with an <code>i32</code> and explain why it works.</li>
+<li><code>clone()</code> a vector, modify the clone, and print both.</li>
+<li>Move an element out of a vector by indexing; fix it three ways.</li>
+<li>Add <code>Drop</code> printing to a struct and predict the output of a function with three of them, one moved into a function.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write <code>fn longest(a: String, b: String) -&gt; String</code> returning the longer string, and call it so that you can still print both inputs afterwards (you'll need clones; then read ahead to chapter 9 for the better version).</li>
+<li>Write a struct with a <code>Drop</code> that prints, and a function that creates five of them in a <code>Vec</code>, removes the third, and returns the vector. Predict the output.</li>
+<li>Explain, for each line of a 20-line program of yours (C or Rust), who owns each heap allocation.</li>
+<li>Use <code>std::mem::take</code> and <code>std::mem::replace</code> to move values out of a <code>Vec&lt;String&gt;</code> while leaving it valid.</li>
+<li>Write a function that takes ownership of a <code>Vec&lt;String&gt;</code> and returns a <code>Vec&lt;String&gt;</code> with each string upper-cased, without cloning any string (<code>into_iter</code>, <code>map</code>, <code>collect</code>, chapter 21).</li>
+</ol>
+<h3 class="project">Project: stack-rs, an owned linked stack</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> #5, the data-structures lab's linked list, the ownership way; the classic Rust exercise (see "Learning Rust With Entirely Too Many Linked Lists" when you're done).</li>
+<li><strong>Teaches:</strong> ownership through a recursive structure, <code>Option&lt;Box&lt;Node&gt;&gt;</code>, <code>std::mem::take</code>/<code>replace</code>, <code>Drop</code> (including iterative drop to avoid stack overflow).</li>
+<li><strong>MVP:</strong><ul>
+<li><code>pub struct Stack { head: Option&lt;Box&lt;Node&gt;&gt;, len: usize }</code> with <code>struct Node { value: String, next: Option&lt;Box&lt;Node&gt;&gt; }</code>. (<code>Box&lt;T&gt;</code> owns a value on the heap; chapter 22 explains it fully. <code>Option</code> is chapter 13: <code>Some(x)</code> or <code>None</code>.)</li>
+<li><code>push(&amp;mut self, value: String)</code>, <code>pop(&amp;mut self) -&gt; Option&lt;String&gt;</code>, <code>peek(&amp;self) -&gt; Option&lt;&amp;str&gt;</code>, <code>len</code>, <code>is_empty</code>.</li>
+<li>An iterative <code>Drop</code> so that dropping a stack of 1 000 000 nodes doesn't overflow the stack.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new --lib stack</code> with tests. <br/><span class="verify">Check: <code>cargo test</code> runs.</span></li>
+<li>Write <code>push</code> with <code>self.head.take()</code> (which moves the old head out and leaves <code>None</code>) and <code>Box::new(Node { value, next: old_head })</code>. <br/><span class="verify">Check: after three pushes, <code>len()</code> is 3.</span></li>
+<li>Write <code>pop</code> with <code>self.head.take()</code> and <code>map</code> (or <code>match</code>), moving the value out of the box. <br/><span class="verify">Check: push 1, 2, 3 then pop returns 3, 2, 1, then <code>None</code>.</span></li>
+<li>Write <code>peek</code> returning <code>self.head.as_ref().map(|n| n.value.as_str())</code>. <br/><span class="verify">Check: <code>peek</code> doesn't change the length; on an empty stack it's <code>None</code>.</span></li>
+<li>Push 1 000 000 nodes and let the stack drop. <br/><span class="verify">Check: it overflows the stack with the default recursive drop.</span></li>
+<li>Implement <code>Drop</code> with a loop: <code>let mut cur = self.head.take(); while let Some(mut node) = cur { cur = node.next.take(); }</code>. <br/><span class="verify">Check: the 1 000 000-node test now passes.</span></li>
+<li>Add a test that values are dropped exactly once: push structs with a <code>Drop</code> that increments a counter in an <code>Rc&lt;Cell&lt;usize&gt;&gt;</code> (chapter 22 preview; copy the pattern). <br/><span class="verify">Check: after dropping the stack, the counter equals the number of pushes minus pops.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Make it generic over the element type, <code>Stack&lt;T&gt;</code> (chapter 18).</li>
+<li><code>into_iter</code>, <code>iter</code> and <code>iter_mut</code> (chapter 21).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> push, pop and peek are tested, a million-node stack drops without overflowing, every value is dropped exactly once, and the README explains who owns each node.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="07-functions.html" rel="prev" title="7. Functions">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="09-borrowing.html" rel="next" title="9. Borrowing and References">Next</a></span></div>
+</body></html>

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>27. Command-Line Tools | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="26-files.html" rel="prev" title="26. Streams, Files and std::filesystem">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="28-cmake-testing.html" rel="next" title="28. CMake and Testing Frameworks">Next</a></span></div><hr/>
+<h1 data-number="27" id="command-line-tools"><span class="header-section-number">27</span> Command-Line Tools</h1>
+<h2 data-number="27.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">27.1</span> What to expect from this chapter</h2>
+<p>You have the pieces of a command-line tool: arguments, files, formatted output,
+errors. This chapter puts them together the way users expect a Unix tool to
+behave: options with <code>-</code> and <code>--</code>, <code>--help</code>, standard input when no file is
+given, exit statuses that scripts can rely on, sensible behavior when output
+goes to a closed pipe or a full disk, and colors only for humans. Most of the
+advice is the same as in the Zig book's chapter 27; the C++ specifics are
+<code>main</code>'s parameters, how <code>std::print</code> reports write errors, and the signal that
+usually beats it to it. The project is <code>hexview++</code>, the port of the C guide's
+hex viewer, which chapter 28 packages with CMake.</p>
+<h2 data-number="27.2" id="main-s-arguments"><span class="header-section-number">27.2</span> <code>main</code>'s arguments</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">argv</span><span class="p">[])</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">args</span><span class="p">{</span><span class="n">argv</span><span class="p">,</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">argc</span><span class="p">)};</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"program: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]);</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">arg</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">subspan</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"arg: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">arg</span><span class="p">);</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>argc</code> and <code>argv</code> are C's. Wrap them in a <code>std::span</code> once, at the top, and work
+with <code>std::string_view</code> arguments from then on: a bounds-checked view instead of
+pointer arithmetic, and no <code>strcmp</code>. <code>args[0]</code> is the program name.</p>
+<h2 data-number="27.3" id="parsing-options-into-a-struct"><span class="header-section-number">27.3</span> Parsing options into a struct</h2>
+<p>There's no option parser in the standard library. Small tools parse by hand;
+larger ones use a library (CLI11 and cxxopts are popular, chapter 33). Either
+way, parse into a struct, and keep parsing separate from running:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Options</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">length</span><span class="p">;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">skip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">path</span><span class="p">;</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">UsageError</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">help_requested</span><span class="p">,</span><span class="w"> </span><span class="n">missing_value</span><span class="p">,</span><span class="w"> </span><span class="n">bad_number</span><span class="p">,</span><span class="w"> </span><span class="n">unknown_option</span><span class="p">,</span><span class="w"> </span><span class="n">too_many_arguments</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="n">Options</span><span class="p">,</span><span class="w"> </span><span class="n">UsageError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parse_args</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="o">&gt;</span><span class="w"> </span><span class="n">args</span><span class="p">)</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Options</span><span class="w"> </span><span class="n">opts</span><span class="p">;</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">only_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">arg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">];</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">only_paths</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">arg</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">arg</span><span class="p">.</span><span class="n">starts_with</span><span class="p">(</span><span class="sc">'-'</span><span class="p">))</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">arg</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"--"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="n">only_paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">arg</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"-h"</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">arg</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"--help"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">UsageError</span><span class="o">::</span><span class="n">help_requested</span><span class="p">};</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">arg</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"-n"</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">arg</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"--length"</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">arg</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"-s"</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">arg</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"--skip"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">++</span><span class="n">i</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">size</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">UsageError</span><span class="o">::</span><span class="n">missing_value</span><span class="p">};</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">auto</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_u64</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span><span class="w">       </span><span class="c1">// std::from_chars, base 0 handled by hand</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">UsageError</span><span class="o">::</span><span class="n">bad_number</span><span class="p">};</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">arg</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"-n"</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">arg</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"--length"</span><span class="p">)</span><span class="w"> </span><span class="n">opts</span><span class="p">.</span><span class="n">length</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">opts</span><span class="p">.</span><span class="n">skip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="n">n</span><span class="p">;</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">arg</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"--color"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="n">opts</span><span class="p">.</span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">UsageError</span><span class="o">::</span><span class="n">unknown_option</span><span class="p">};</span></span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">}</span></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">opts</span><span class="p">.</span><span class="n">path</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">UsageError</span><span class="o">::</span><span class="n">too_many_arguments</span><span class="p">};</span></span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">opts</span><span class="p">.</span><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">{</span><span class="n">arg</span><span class="p">};</span></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">opts</span><span class="p">;</span></span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>It takes a span of <code>std::string_view</code>, not <code>argv</code>, so tests can call it with
+<code>std::array&lt;std::string_view, 3&gt;{"-n", "16", "file"}</code>. The conventions it
+implements:</p>
+<ul>
+<li>short options (<code>-n 16</code>) and long ones (<code>--length 16</code>);</li>
+<li><code>--</code> ends options, so a file named <code>-weird</code> can be passed;</li>
+<li><code>-h</code>/<code>--help</code> prints usage to <strong>stdout</strong> and exits with status 0;</li>
+<li>usage errors print a short message and the usage line to <strong>stderr</strong> and exit
+  with status <strong>2</strong>.</li>
+</ul>
+<h2 data-number="27.4" id="input-a-file-or-stdin"><span class="header-section-number">27.4</span> Input: a file or stdin</h2>
+<p>Write the processing against <code>std::istream&amp;</code> (chapter 26), and choose the
+source in one place:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Options</span><span class="o">&amp;</span><span class="w"> </span><span class="n">opts</span><span class="p">)</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">opts</span><span class="p">.</span><span class="n">path</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">*</span><span class="n">opts</span><span class="p">.</span><span class="n">path</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"-"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">dump</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">cin</span><span class="p">,</span><span class="w"> </span><span class="n">opts</span><span class="p">);</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">ifstream</span><span class="w"> </span><span class="n">file</span><span class="p">{</span><span class="o">*</span><span class="n">opts</span><span class="p">.</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">ios</span><span class="o">::</span><span class="n">binary</span><span class="p">};</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">file</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"hexview: {}: {}"</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">opts</span><span class="p">.</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">strerror</span><span class="p">(</span><span class="n">errno</span><span class="p">));</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">dump</span><span class="p">(</span><span class="n">file</span><span class="p">,</span><span class="w"> </span><span class="n">opts</span><span class="p">);</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>std::cin</code> is opened in text mode, which on POSIX systems is the same as binary.
+Error messages follow the Unix convention <code>program: file: reason</code>.</p>
+<h2 data-number="27.5" id="output-pipes-and-full-disks"><span class="header-section-number">27.5</span> Output, pipes and full disks</h2>
+<p>Two things can go wrong with output, and C++'s defaults handle them very
+differently.</p>
+<p><strong>A closed pipe.</strong> Run a program that prints a lot through <code>head</code>:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>./numbers<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-2</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="m">0</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="m">1</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="si">${</span><span class="nv">PIPESTATUS</span><span class="p">[0]</span><span class="si">}</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="m">141</span></span></code></pre></div>
+<p>When <code>head</code> exits, the next write raises the <strong>SIGPIPE</strong> signal, whose default
+action terminates the process silently. 141 is 128 + 13 (SIGPIPE's number).
+That's the traditional Unix behavior and usually exactly right for a filter:
+the reader is gone, so stop.</p>
+<p>If a program ignores SIGPIPE (servers usually do, so a closed connection doesn't
+kill them), the write fails instead, and <code>std::println</code> reports failures by
+<strong>throwing</strong>:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>terminate called after throwing an instance of 'std::system_error'</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  what():  Broken pipe</span></code></pre></div>
+<p><strong>A full disk.</strong> Output to a full device fails the same way: <code>./numbers &gt;
+/dev/full</code> ends with <code>what(): No space left on device</code>. That one must not be
+silent: the output file is incomplete, and a script needs a failure status.</p>
+<p>So the robust shape for a tool's <code>main</code> is a <code>try</code>/<code>catch</code> that turns exceptions
+into a message and status 1, and leaves SIGPIPE at its default:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">argv</span><span class="p">[])</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">real_main</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="p">{</span><span class="n">argv</span><span class="p">,</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">argc</span><span class="p">)});</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">exception</span><span class="o">&amp;</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="n">stderr</span><span class="p">,</span><span class="w"> </span><span class="s">"hexview: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">());</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="watch">
+<p><code>std::cout &lt;&lt; ...</code> behaves differently from <code>std::println</code>: streams don't throw
+by default, they set <code>badbit</code> and carry on, so a program writing with <code>&lt;&lt;</code> to a
+full disk can finish "successfully". If you use streams for output, check
+<code>std::cout</code> (or call <code>std::cout.flush()</code> and test it) before returning 0.</p>
+</div>
+<h2 data-number="27.6" id="exit-statuses"><span class="header-section-number">27.6</span> Exit statuses</h2>
+<p>0 for success, 1 for failure, 2 for usage errors, documented in <code>--help</code>, as in
+the Zig book. Return them from <code>main</code> (or call <code>std::exit</code>, which skips the
+destructors of local objects in <code>main</code>, so prefer <code>return</code>).</p>
+<h2 data-number="27.7" id="help-text"><span class="header-section-number">27.7</span> Help text</h2>
+<p>A raw string literal keeps help text readable:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">usage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sa">R</span><span class="s">"</span><span class="dl">(</span><span class="s">Usage: hexview [OPTIONS] [FILE]</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="s">Show FILE (or standard input) as hexadecimal and ASCII.</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="s">Options:</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="s">  -n, --length N   show at most N bytes</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="s">  -s, --skip N     start N bytes into the input</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="s">      --color      color bytes by kind (default on a terminal, unless NO_COLOR is set)</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="s">  -h, --help       show this help and exit</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="s">Exit status: 0 on success, 1 on error, 2 on bad usage.</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="dl">)</span><span class="s">"</span><span class="p">;</span></span></code></pre></div>
+<p><code>R"(...)"</code> is a <strong>raw string literal</strong>: no escapes are processed, and newlines
+are kept, which is ideal for help text, regular expressions and embedded data.</p>
+<h2 data-number="27.8" id="colors"><span class="header-section-number">27.8</span> Colors</h2>
+<p>Color terminal output with ANSI escape codes (<code>\x1b[31m</code> red, <code>\x1b[0m</code>
+reset), but only when stdout is a terminal (<code>isatty(STDOUT_FILENO)</code> from
+<code>&lt;unistd.h&gt;</code>) and the <code>NO_COLOR</code> environment variable isn't set
+(<code>std::getenv("NO_COLOR") == nullptr</code>), with an option to force it.</p>
+<div class="practice">
+<p class="practice-rule">Behave like a Unix tool.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// prints errors to stdout, exits 0 after failures, writes escape codes into</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// files, crashes with an uncaught exception on bad input, uses cin &gt;&gt; for options</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// options parsed into a tested struct; errors as "prog: message" on stderr;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// statuses 0/1/2; stdin when no file; colors only on a terminal; a top-level</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="c1">// catch in main; SIGPIPE left at its default</span></span></code></pre></div></div>
+<p>A tool that follows the conventions can be used in pipelines, scripts and
+Makefiles without anyone reading its source.</p>
+</div>
+<div class="std">
+<p>C++ command-line tools wrap <code>argv</code> in a <code>std::span</code> of <code>std::string_view</code>, parse
+into an options struct (by hand, or with CLI11, cxxopts or Boost.Program_options),
+process <code>std::istream&amp;</code>/output through <code>std::print</code>, catch exceptions in <code>main</code>,
+and follow POSIX exit-status and message conventions. The work lives in a
+library target so it can be tested without the CLI (chapter 28).</p>
+</div>
+<h2 data-number="27.9" id="summary"><span class="header-section-number">27.9</span> Summary</h2>
+<ul>
+<li>Wrap <code>argv</code> in <code>std::span&lt;char*&gt;</code> and use <code>std::string_view</code> arguments.</li>
+<li>Parse options into a struct with a function that takes a span of views and
+  returns <code>std::expected</code>, and test it.</li>
+<li>Process <code>std::istream&amp;</code>, choosing a file or <code>std::cin</code> in one place.</li>
+<li>A closed pipe sends SIGPIPE (silent exit, status 141); with SIGPIPE ignored,
+  or on a full disk, <code>std::println</code> throws <code>std::system_error</code>. Catch exceptions in
+  <code>main</code>; streams don't throw, so check them.</li>
+<li>Exit statuses 0, 1, 2; help to stdout on request, usage errors to stderr.</li>
+<li>Raw string literals for help text; colors only on a terminal without <code>NO_COLOR</code>.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Print every argument through a <code>std::span&lt;char*&gt;</code>.</li>
+<li>Pipe a program that prints a million lines into <code>head -1</code> and print <code>${PIPESTATUS[0]}</code>; then ignore SIGPIPE and try again.</li>
+<li>Write to <code>/dev/full</code> with <code>std::println</code> and with <code>std::cout &lt;&lt;</code>, and compare the exit statuses.</li>
+<li>Print a raw string literal containing quotes and backslashes.</li>
+<li>Print a red word only when stdout is a terminal.</li>
+<li>Call <code>std::exit(3)</code> from <code>main</code> with a <code>Tracer</code> (chapter 12) in scope, and see whether its destructor runs.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>seq FIRST STEP LAST</code> matching GNU <code>seq</code> for integers.</li>
+<li><code>rev</code> reversing each line of the named files, or stdin.</li>
+<li>Extend <code>parse_args</code> with <code>--length=N</code> and combined short flags (<code>-vc</code>).</li>
+<li><code>yes [STRING]</code> that exits cleanly when piped into <code>head</code>.</li>
+<li>A <code>--version</code> option, and a test that <code>--help</code> mentions every option the parser accepts.</li>
+</ol>
+<h3 class="project">Project: hexview++</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> #2/#15, the hex viewer, ported from C; the "C vs C++" section of your port journal (chapter 1) is written here. Chapter 28 packages it with CMake.</li>
+<li><strong>Teaches:</strong> a complete Unix tool in C++: options into a struct, <code>std::istream&amp;</code> processing, <code>std::format</code> for fixed-width output, error statuses, pipes and full disks, colors.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>hexview [-n N] [-s N] [--color] [FILE]</code> prints 16 bytes per line like <code>hexdump -C</code>: an 8-digit hex offset, two groups of 8 hex bytes, and an ASCII column with <code>.</code> for unprintable bytes.</li>
+<li>Reads FILE or stdin in chunks (<code>in.read(buf, 16)</code> and <code>in.gcount()</code>), so memory use is constant.</li>
+<li>Errors as <code>hexview: message</code> on stderr; statuses 0, 1 and 2; help on <code>-h</code>; quiet on a closed pipe; failure on a full disk.</li>
+<li>Colors for NUL, printable, whitespace and other bytes, when enabled.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>hexview/</code> as in chapter 2 with tests, and paste the target format (a few lines of <code>hexdump -C</code> output) into the README. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write <code>std::string format_line(std::uint64_t offset, std::span&lt;const unsigned char&gt; bytes)</code> with <code>std::format("{:08x}", ...)</code>, padding short lines so the ASCII column aligns. <br/><span class="verify">Check: tests for a full line, a 3-byte line, and bytes 0x00, 0x7f and 0xff.</span></li>
+<li>Write <code>void dump(std::istream&amp; in, std::ostream&amp; out, const Options&amp;)</code>, honoring skip (<code>in.ignore(n)</code>) and length. <br/><span class="verify">Check: a test with a <code>std::istringstream</code> of 40 bytes gives three lines at offsets 0, 0x10 and 0x20.</span></li>
+<li>Write <code>parse_args</code> as in this chapter, test-first. <br/><span class="verify">Check: tests for every option, <code>--</code>, and each error.</span></li>
+<li>Write <code>main</code> with the span, the top-level <code>catch</code>, and the exit statuses. <br/><span class="verify">Check: <code>hexview nope.bin; echo $?</code> prints <code>hexview: nope.bin: No such file or directory</code> and 1; <code>hexview -x; echo $?</code> prints usage and 2.</span></li>
+<li>Add colors. <br/><span class="verify">Check: <code>hexview --color f | cat -v</code> shows escape codes; <code>hexview f | cat -v</code> doesn't.</span></li>
+<li>Compare with <code>hexdump -C</code> on several files (empty, not a multiple of 16), check <code>hexview /dev/urandom | head -3</code> exits immediately, and <code>hexview big.bin &gt; /dev/full; echo $?</code> is non-zero. <br/><span class="verify">Check: all three, recorded in the README.</span></li>
+<li>Write the port journal's "C vs C++" comparison. <br/><span class="verify">Check: at least five concrete differences (memory, errors, formatting, testing, length).</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li><code>-r</code> to reverse a dump back into bytes, with a round-trip test.</li>
+<li>Memory-map the input (<code>mmap</code>, wrapped in RAII) and compare speed on a large file.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> output matches <code>hexdump -C</code> (or differences are documented), memory use is constant, pipes and full disks behave correctly, and the C-vs-C++ section is written.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="26-files.html" rel="prev" title="26. Streams, Files and std::filesystem">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="28-cmake-testing.html" rel="next" title="28. CMake and Testing Frameworks">Next</a></span></div>
+</body></html>

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>21. constexpr and Compile-Time Programming | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="20-concepts.html" rel="prev" title="20. Concepts">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="22-containers.html" rel="next" title="22. Containers">Next</a></span></div><hr/>
+<h1 data-number="21" id="constexpr-and-compile-time-programming"><span class="header-section-number">21</span> <code>constexpr</code> and Compile-Time Programming</h1>
+<h2 data-number="21.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">21.1</span> What to expect from this chapter</h2>
+<p>C does work at compile time with the preprocessor, a separate language that
+knows nothing about types. Zig does it with <code>comptime</code>: ordinary code run by
+the compiler. Modern C++ is close to Zig here. A <code>constexpr</code> function is
+ordinary C++ that the compiler <em>can</em> run while compiling, and since C++20 that
+includes loops, <code>std::vector</code>, <code>std::string</code> and most of the language. Add
+<code>consteval</code> (must run at compile time), <code>constinit</code> (must be initialized at
+compile time), <code>if constexpr</code> (choose code at compile time) and type traits
+(ask questions about types), and you can build lookup tables, validate
+constants, and generate specialized code without a single macro.</p>
+<h2 data-number="21.2" id="computing-at-compile-time"><span class="header-section-number">21.2</span> Computing at compile time</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;type_traits&gt;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;</span><span class="w"> </span><span class="n">make_crc_table</span><span class="p">()</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="o">&gt;</span><span class="w"> </span><span class="n">table</span><span class="p">{};</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">256</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="p">;</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">8</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">k</span><span class="p">)</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mh">0xEDB88320u</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">table</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">;</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">table</span><span class="p">;</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">crc_table</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">make_crc_table</span><span class="p">();</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="nf">crc32</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">data</span><span class="p">)</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0xFFFFFFFFu</span><span class="p">;</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">data</span><span class="p">)</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">crc_table</span><span class="p">[(</span><span class="n">c</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xFFu</span><span class="p">]</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">8</span><span class="p">);</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="mh">0xFFFFFFFFu</span><span class="p">;</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">crc32</span><span class="p">(</span><span class="s">"123456789"</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0xCBF43926u</span><span class="p">);</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="k">consteval</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">square</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">count_primes_below</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">sieve</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">n</span><span class="p">),</span><span class="w"> </span><span class="nb">true</span><span class="p">);</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">sieve</span><span class="p">[</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">i</span><span class="p">)])</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="o">++</span><span class="n">count</span><span class="p">;</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">i</span><span class="p">;</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">sieve</span><span class="p">[</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">j</span><span class="p">)]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">count</span><span class="p">;</span></span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">count_primes_below</span><span class="p">(</span><span class="mi">100</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">25</span><span class="p">);</span></span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">describe</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">x</span><span class="p">)</span></span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">is_integral_v</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">" (integer)"</span><span class="p">;</span></span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">is_floating_point_v</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">" (float)"</span><span class="p">;</span></span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">else</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">{</span><span class="n">x</span><span class="p">}</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">" (text)"</span><span class="p">;</span></span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a><span class="k">constinit</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">counter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">square</span><span class="p">(</span><span class="mi">4</span><span class="p">);</span></span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{:#x} {:#x}"</span><span class="p">,</span><span class="w"> </span><span class="n">crc32</span><span class="p">(</span><span class="s">"hello"</span><span class="p">),</span><span class="w"> </span><span class="n">crc_table</span><span class="p">[</span><span class="mi">1</span><span class="p">]);</span></span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">square</span><span class="p">(</span><span class="mi">12</span><span class="p">),</span><span class="w"> </span><span class="n">counter</span><span class="p">);</span></span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} | {} | {}"</span><span class="p">,</span><span class="w"> </span><span class="n">describe</span><span class="p">(</span><span class="mi">42</span><span class="p">),</span><span class="w"> </span><span class="n">describe</span><span class="p">(</span><span class="mf">2.5</span><span class="p">),</span><span class="w"> </span><span class="n">describe</span><span class="p">(</span><span class="s">"hi"</span><span class="p">));</span></span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">count_primes_below</span><span class="p">(</span><span class="mi">1000</span><span class="p">));</span></span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>0x3610a686 0x77073096</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>144 16</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>42 (integer) | 2.500000 (float) | hi (text)</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>168</span></code></pre></div>
+<p>The CRC-32 table (the same one the Zig book built with <code>comptime</code>) is computed
+by <code>make_crc_table()</code>, an ordinary function with loops, marked <code>constexpr</code>.
+Because <code>crc_table</code> is a <code>constexpr</code> variable, the compiler must evaluate the
+call while compiling, and the program contains the 256 numbers, not the code
+that computed them. <code>static_assert(crc32("123456789") == 0xCBF43926u);</code> then
+runs the checksum itself in the compiler, against the standard check value: a
+test that costs nothing at runtime.</p>
+<h2 data-number="21.3" id="constexpr-consteval-and-constinit"><span class="header-section-number">21.3</span> <code>constexpr</code>, <code>consteval</code> and <code>constinit</code></h2>
+<table>
+<thead>
+<tr>
+<th>Keyword</th>
+<th>On</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>constexpr</code></td>
+<td>a variable</td>
+<td>must be computed at compile time; it's <code>const</code></td>
+</tr>
+<tr>
+<td><code>constexpr</code></td>
+<td>a function</td>
+<td><em>may</em> run at compile time, when called in a constant context with constant arguments; otherwise runs normally</td>
+</tr>
+<tr>
+<td><code>consteval</code></td>
+<td>a function</td>
+<td><em>must</em> run at compile time ("immediate function")</td>
+</tr>
+<tr>
+<td><code>constinit</code></td>
+<td>a variable</td>
+<td>must be initialized at compile time, but may change later</td>
+</tr>
+</tbody>
+</table>
+<p>A <code>constexpr</code> function is used both ways: <code>crc32("hello")</code> in <code>main</code> runs at
+runtime (or is folded by the optimizer), <code>crc32("123456789")</code> in a
+<code>static_assert</code> runs in the compiler. One function, no duplication.</p>
+<p>A <code>consteval</code> function can only be called with constant arguments:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource cpp numberLines err"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">consteval</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">square</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="o">**</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">square</span><span class="p">(</span><span class="n">argc</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>error: call to consteval function 'square(argc)' is not a constant expression</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>error: 'argc' is not a constant expression</span></code></pre></div>
+<p>Use it when computing at runtime would be a mistake, for example a function
+that validates a format string (that's how <code>std::format</code>'s compile-time checks
+work: <code>std::format_string</code>'s constructor is <code>consteval</code>).</p>
+<p><code>constinit</code> solves an old C++ problem: global variables initialized by running
+code at startup, in an unspecified order across files (the "static
+initialization order fiasco"). A <code>constinit</code> global is guaranteed to be
+initialized before the program starts, or the build fails.</p>
+<h2 data-number="21.4" id="undefined-behavior-is-an-error-at-compile-time"><span class="header-section-number">21.4</span> Undefined behavior is an error at compile time</h2>
+<p>Code evaluated at compile time is checked for undefined behavior, and any is a
+compile error:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource cpp numberLines err"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="p">[</span><span class="mi">3</span><span class="p">]{};</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="p">[</span><span class="n">n</span><span class="p">];</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">f</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>error: non-constant condition for static assertion</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>error: array subscript value '3' is outside the bounds of array 'a' of type 'int [3]'</span></code></pre></div>
+<p>Out-of-bounds access, signed overflow (chapter 7's <code>factorial(25)</code>), reading an
+uninitialized variable, all become errors. That makes <code>static_assert</code> tests of
+<code>constexpr</code> functions surprisingly strong: they run your code in a checker that
+catches what sanitizers catch at runtime.</p>
+<h2 data-number="21.5" id="allocation-at-compile-time"><span class="header-section-number">21.5</span> Allocation at compile time</h2>
+<p>Since C++20, <code>constexpr</code> functions can use <code>std::vector</code> and <code>std::string</code>, as
+<code>count_primes_below</code> does with its sieve. The rule is that compile-time
+allocations must be freed before the evaluation finishes ("transient
+allocation"). So this doesn't compile:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">};</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// error: ... is not a constant expression because it refers to a result of 'operator new'</span></span></code></pre></div>
+<p>Compute with a vector inside the function, and return a <code>std::array</code> (fixed size)
+or a single value.</p>
+<h2 data-number="21.6" id="if-constexpr"><span class="header-section-number">21.6</span> <code>if constexpr</code></h2>
+<p><code>if constexpr (condition)</code> chooses a branch at compile time, and the branch not
+taken isn't compiled for that instantiation:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">describe</span><span class="p">(</span><span class="n">T</span><span class="w"> </span><span class="n">x</span><span class="p">)</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">is_integral_v</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">" (integer)"</span><span class="p">;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">is_floating_point_v</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">" (float)"</span><span class="p">;</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">else</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">{</span><span class="n">x</span><span class="p">}</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">" (text)"</span><span class="p">;</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>For <code>describe("hi")</code>, the <code>std::to_string(x)</code> branches would not compile (there's
+no <code>to_string</code> for <code>const char*</code>), and they don't need to: they're discarded.
+With a plain <code>if</code>, every branch must compile for every <code>T</code>. That's the same as
+Zig's comptime <code>if</code> on a type, and it's one of the two main tools (with concept
+overloading, chapter 20) for generic code that differs by type.</p>
+<h2 data-number="21.7" id="type-traits"><span class="header-section-number">21.7</span> Type traits</h2>
+<p><code>&lt;type_traits&gt;</code> answers questions about types at compile time:</p>
+<table>
+<thead>
+<tr>
+<th>Trait</th>
+<th>Question</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std::is_integral_v&lt;T&gt;</code>, <code>std::is_floating_point_v&lt;T&gt;</code></td>
+<td>what kind of number?</td>
+</tr>
+<tr>
+<td><code>std::is_same_v&lt;T, U&gt;</code></td>
+<td>the same type?</td>
+</tr>
+<tr>
+<td><code>std::is_trivially_copyable_v&lt;T&gt;</code></td>
+<td>can it be copied with <code>memcpy</code>?</td>
+</tr>
+<tr>
+<td><code>std::is_nothrow_move_constructible_v&lt;T&gt;</code></td>
+<td>is moving <code>noexcept</code>? (chapter 13)</td>
+</tr>
+<tr>
+<td><code>std::remove_cvref_t&lt;T&gt;</code></td>
+<td><code>T</code> without <code>const</code>, <code>volatile</code> and <code>&amp;</code></td>
+</tr>
+<tr>
+<td><code>std::underlying_type_t&lt;E&gt;</code></td>
+<td>an enum's integer type</td>
+</tr>
+<tr>
+<td><code>std::conditional_t&lt;cond, A, B&gt;</code></td>
+<td><code>A</code> if <code>cond</code>, else <code>B</code></td>
+</tr>
+</tbody>
+</table>
+<p>The <code>_v</code> versions are <code>bool</code> constants and the <code>_t</code> versions are types. Most of
+what used to need traits is now clearer with concepts (<code>std::integral&lt;T&gt;</code> is
+<code>std::is_integral_v&lt;T&gt;</code> as a concept), but traits are what <code>if constexpr</code> and
+<code>static_assert</code> usually test.</p>
+<div class="practice">
+<p class="practice-rule">Replace macros and runtime initialization with <code>constexpr</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#define KB(n) ((n) * 1024)</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">crc_table</span><span class="p">[</span><span class="mi">256</span><span class="p">];</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">init_crc_table</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// must be called before first use, once</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">kb</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">crc_table</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">make_crc_table</span><span class="p">();</span><span class="w">   </span><span class="c1">// computed by the compiler</span></span></code></pre></div></div>
+<p>A <code>constexpr</code> function is type-checked, scoped, debuggable and testable with
+<code>static_assert</code>. A <code>constexpr</code> table can't be used before it's initialized,
+because it's initialized before the program exists. Core Guidelines Con.5 ("Use
+<code>constexpr</code> for values that can be computed at compile time"), F.4, ES.31.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Test <code>constexpr</code> functions with <code>static_assert</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// tests only at runtime, so UB in the function shows only under a sanitizer</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">crc32</span><span class="p">(</span><span class="s">""</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">crc32</span><span class="p">(</span><span class="s">"123456789"</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0xCBF43926u</span><span class="p">);</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">count_primes_below</span><span class="p">(</span><span class="mi">100</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">25</span><span class="p">);</span></span></code></pre></div></div>
+<p>Compile-time tests run on every build, can't be skipped, and run in an
+evaluator that rejects undefined behavior. Keep runtime tests too, for the
+values only known at runtime. Core Guidelines P.5: "Prefer compile-time
+checking to run-time checking."</p>
+</div>
+<div class="watch">
+<p>As with Zig's comptime, it's possible to move too much to compile time. A
+256-entry table is a good trade; generating megabytes of data at compile time
+makes builds slow and binaries big, and compile-time evaluation has limits
+(GCC's are set with <code>-fconstexpr-ops-limit</code> and <code>-fconstexpr-loop-limit</code>; the
+GCC manual lists the defaults). Compute what
+must be known at compile time, and small tables.</p>
+</div>
+<div class="std">
+<p>Modern C++ uses <code>constexpr</code> for constants and pure functions wherever possible,
+<code>consteval</code> for functions that must not run at runtime, <code>constinit</code> for globals
+that must not be dynamically initialized, <code>if constexpr</code> and concepts instead of
+SFINAE tricks, and <code>static_assert</code> tests alongside runtime tests. Lookup tables
+are <code>constexpr</code> arrays built by <code>constexpr</code> functions.</p>
+</div>
+<h2 data-number="21.8" id="summary"><span class="header-section-number">21.8</span> Summary</h2>
+<ul>
+<li><code>constexpr</code> functions are ordinary code the compiler can run; <code>constexpr</code>
+  variables force it.</li>
+<li><code>consteval</code>: must run at compile time. <code>constinit</code>: initialized at compile
+  time, mutable afterwards.</li>
+<li>Undefined behavior during constant evaluation is a compile error, which makes
+  <code>static_assert</code> tests strong.</li>
+<li>Compile-time code can use <code>std::vector</code> and <code>std::string</code>, but allocations
+  must be freed before the evaluation ends.</li>
+<li><code>if constexpr</code> discards the untaken branch per instantiation; type traits
+  (<code>std::is_integral_v</code>, ...) ask questions about types.</li>
+<li>Build lookup tables at compile time; replace function-like macros with
+  <code>constexpr</code> functions.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Call a <code>consteval</code> function with a runtime value and read the error.</li>
+<li>Index out of bounds in a <code>constexpr</code> function under <code>static_assert</code>.</li>
+<li>Make <code>count_primes_below(1'000'000)</code> a <code>static_assert</code> and see whether your compiler hits a limit.</li>
+<li>Return a <code>std::vector</code> from a <code>constexpr</code> function into a <code>constexpr</code> variable.</li>
+<li>Write a template with <code>if constexpr</code> and the same template with a plain <code>if</code>, and call it with a <code>const char*</code>.</li>
+<li>Print <code>std::is_trivially_copyable_v</code> for <code>int</code>, <code>std::string</code> and a struct of two ints.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>A <code>constexpr</code> function <code>fibonacci(int)</code> with <code>static_assert</code> tests, and a <code>constexpr std::array</code> of the first 90 Fibonacci numbers.</li>
+<li>A <code>consteval</code> function that validates a hexadecimal colour string like <code>"#ff8800"</code> and returns an <code>std::uint32_t</code>, so that <code>color("#zz0000")</code> is a compile error.</li>
+<li>A <code>constexpr</code> <code>popcount_table</code> (<code>std::array&lt;std::uint8_t, 256&gt;</code>) and a <code>popcount32</code> using it, tested against <code>std::popcount</code> with <code>static_assert</code> for a few values and at runtime for many.</li>
+<li>A function template <code>to_bytes(const T&amp; value)</code> returning <code>std::array&lt;std::byte, sizeof(T)&gt;</code>, constrained with <code>std::is_trivially_copyable_v</code> (use <code>std::bit_cast</code>).</li>
+<li>A <code>constexpr</code> sorting function for <code>std::array</code> (insertion sort), and a <code>static_assert</code> that sorting <code>{3, 1, 2}</code> gives <code>{1, 2, 3}</code>.</li>
+</ol>
+<h3 class="project">Project: units, dimensional analysis at compile time</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> the "compile-time units" project from the C++ ladder; the kind of type-level checking the roadmap's simulation projects benefit from (mixing up metres and seconds becomes a compile error).</li>
+<li><strong>Teaches:</strong> non-type template parameters, <code>constexpr</code> arithmetic on types, operators on templates, <code>if constexpr</code>, <code>static_assert</code> as the test suite, formatters for templates.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>template &lt;int M, int L, int T&gt; struct Quantity { double value; };</code> with dimensions mass, length and time as exponents; aliases <code>Mass</code>, <code>Length</code>, <code>Time</code>, <code>Velocity = Quantity&lt;0, 1, -1&gt;</code>, <code>Acceleration</code>, <code>Force</code>, <code>Energy</code>, and <code>Scalar = Quantity&lt;0, 0, 0&gt;</code>.</li>
+<li><code>+</code> and <code>-</code> only between identical dimensions (a compile error otherwise), <code>*</code> and <code>/</code> that add and subtract exponents, and comparisons.</li>
+<li>Unit constructors <code>meters(5)</code>, <code>kilograms(2)</code>, <code>seconds(3)</code>, and user-defined literals <code>5.0_m</code>, <code>3.0_s</code>, <code>2.0_kg</code>.</li>
+<li>A <code>std::formatter</code> that prints <code>9.81 m·s^-2</code> from the exponents.</li>
+<li>The test suite is mostly <code>static_assert</code>: correct results, and (with a <code>requires</code> expression) that invalid combinations don't compile.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>units/</code> as in chapter 2 with tests, everything in <code>units.hpp</code>. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write <code>Quantity</code> and <code>+</code>/<code>-</code> for matching dimensions. <br/><span class="verify">Check: <code>static_assert((meters(1) + meters(2)).value == 3)</code>; adding metres and seconds is a compile error (confirm by hand, then encode it with a concept: <code>template &lt;typename A, typename B&gt; concept Addable = requires(A a, B b) { a + b; };</code> and <code>static_assert(!Addable&lt;Length, Time&gt;);</code>).</span></li>
+<li>Write <code>*</code> and <code>/</code> returning <code>Quantity&lt;M1 + M2, L1 + L2, T1 + T2&gt;</code>. <br/><span class="verify">Check: <code>meters(10) / seconds(2)</code> has type <code>Velocity</code> (<code>static_assert(std::is_same_v&lt;...&gt;)</code>).</span></li>
+<li>Make everything <code>constexpr</code> and add the user-defined literals (<code>constexpr Length operator""_m(long double v)</code>). <br/><span class="verify">Check: <code>static_assert((2.0_kg * 9.81_m / (1.0_s * 1.0_s)).value &gt; 19)</code>.</span></li>
+<li>Write <code>std::formatter&lt;Quantity&lt;M, L, T&gt;&gt;</code> (a partial specialization) building the unit string from the exponents with <code>if constexpr</code> or loops. <br/><span class="verify">Check: <code>std::println("{}", 2.0_kg * 9.81_m / (1.0_s * 1.0_s))</code> prints <code>19.62 kg·m·s^-2</code>.</span></li>
+<li>Write a small physics program (a falling object's position and energy over time) using only <code>Quantity</code> types. <br/><span class="verify">Check: it compiles; deliberately swapping two variables in a formula fails to compile.</span></li>
+<li>Check zero overhead: compile a function adding two <code>Length</code>s and a function adding two <code>double</code>s with <code>-O2 -S</code>, and compare the assembly. <br/><span class="verify">Check: identical; note it in the README.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Add more dimensions (current, temperature) and derived units (newton, joule) with their own formatting.</li>
+<li>Compare with <code>std::chrono::duration</code>, which does the same for time, and with the <code>mp-units</code> library.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> physics formulas with the wrong units fail to compile, the arithmetic has zero runtime overhead (assembly compared), and most tests are <code>static_assert</code>s.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="20-concepts.html" rel="prev" title="20. Concepts">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="22-containers.html" rel="next" title="22. Containers">Next</a></span></div>
+</body></html>

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>25. Inheritance and Polymorphism | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="24-iterators.html" rel="prev" title="24. Iterators and Your Own Containers">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="26-files.html" rel="next" title="26. Streams, Files and std::filesystem">Next</a></span></div><hr/>
+<h1 data-number="25" id="inheritance-and-polymorphism"><span class="header-section-number">25</span> Inheritance and Polymorphism</h1>
+<h2 data-number="25.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">25.1</span> What to expect from this chapter</h2>
+<p>Chapter 16 modelled "one of several kinds" with <code>std::variant</code>, where the set of
+kinds is fixed and every operation switches over it. The other classic approach
+is <strong>runtime polymorphism</strong>: a base class declares operations as <code>virtual</code>
+functions, each kind is a derived class that overrides them, and code that holds
+a base-class reference calls the right override without knowing the concrete
+type. That's what C programmers build by hand with a struct of function
+pointers (a "vtable"), and what the Zig book's interfaces did explicitly.</p>
+<p>This chapter covers inheritance, virtual functions, <code>override</code> and <code>final</code>,
+abstract classes, the rule about virtual destructors, slicing, <code>dynamic_cast</code>,
+and how to choose between inheritance, variants and templates. It also covers
+when <em>not</em> to use inheritance, which is more often than older C++ books
+suggest.</p>
+<h2 data-number="25.2" id="a-class-hierarchy"><span class="header-section-number">25.2</span> A class hierarchy</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;numbers&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Shape</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="o">~</span><span class="n">Shape</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="nf">area</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">name</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"shape"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Circle</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">Shape</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">explicit</span><span class="w"> </span><span class="n">Circle</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">r_</span><span class="p">{</span><span class="n">r</span><span class="p">}</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">area</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numbers</span><span class="o">::</span><span class="n">pi</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">r_</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">r_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"circle"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">r_</span><span class="p">;</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Square</span><span class="w"> </span><span class="k">final</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">Shape</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">explicit</span><span class="w"> </span><span class="n">Square</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">s_</span><span class="p">{</span><span class="n">s</span><span class="p">}</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">area</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">s_</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">s_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">s_</span><span class="p">;</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">report</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Shape</span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {:.2f}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">name</span><span class="p">(),</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">area</span><span class="p">());</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">Shape</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">shapes</span><span class="p">;</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">shapes</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">Circle</span><span class="o">&gt;</span><span class="p">(</span><span class="mf">1.0</span><span class="p">));</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">shapes</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">Square</span><span class="o">&gt;</span><span class="p">(</span><span class="mf">2.0</span><span class="p">));</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">shapes</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">report</span><span class="p">(</span><span class="o">*</span><span class="n">s</span><span class="p">);</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">s</span><span class="o">-&gt;</span><span class="n">area</span><span class="p">();</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"total {:.2f}"</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="p">);</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">dynamic_cast</span><span class="o">&lt;</span><span class="n">Circle</span><span class="o">*&gt;</span><span class="p">(</span><span class="n">shapes</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">get</span><span class="p">()))</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"first is a {}"</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">name</span><span class="p">());</span></span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Circle</span><span class="p">),</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">double</span><span class="p">));</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>circle 3.14</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>shape 4.00</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>total 7.14</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>first is a circle</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>16 8</span></code></pre></div>
+<ul>
+<li><code>class Circle : public Shape</code> makes <code>Circle</code> a <strong>derived class</strong> of <code>Shape</code>:
+  it has everything <code>Shape</code> has, and a <code>Circle</code> can be used wherever a <code>Shape&amp;</code>
+  or <code>Shape*</code> is expected. (<code>public</code> inheritance means "is a"; always write it.)</li>
+<li><code>virtual double area() const = 0;</code> declares a <strong>pure virtual</strong> function: no
+  implementation in <code>Shape</code>, and every concrete derived class must provide one.
+  A class with a pure virtual function is <strong>abstract</strong>: you can't create a
+  <code>Shape</code> itself (<code>cannot declare variable 'b' to be of abstract type 'B'</code>).</li>
+<li><code>virtual std::string name() const</code> has a default implementation that derived
+  classes may override; <code>Square</code> doesn't, so it reports <code>shape</code>.</li>
+<li><code>override</code> on a derived function says "this overrides a virtual function", and
+  the compiler checks it. Get the signature slightly wrong (forget <code>const</code>) and
+  it's an error instead of a new, unrelated function:</li>
+</ul>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>error: 'double D::area()' marked 'override', but does not override</span></code></pre></div>
+<ul>
+<li><code>final</code> on a class forbids further derivation (and lets the compiler call its
+  virtual functions directly).</li>
+<li><code>report(const Shape&amp; s)</code> calls <code>s.area()</code>, and at runtime the call goes to
+  <code>Circle::area</code> or <code>Square::area</code> depending on the actual object: <strong>dynamic
+  dispatch</strong>.</li>
+</ul>
+<h3 data-number="25.2.1" id="how-it-works-and-what-it-costs"><span class="header-section-number">25.2.1</span> How it works, and what it costs</h3>
+<p>Each class with virtual functions has a table of function pointers (the
+<strong>vtable</strong>), and each object carries a hidden pointer to its class's table.
+<code>sizeof(Circle)</code> is 16: the <code>double</code> plus the vtable pointer. A virtual call
+loads the pointer and calls through the table, an indirect call that usually
+can't be inlined. That's cheap for coarse operations (drawing a shape, handling
+a request) and noticeable in tight inner loops, where variants or templates are
+faster.</p>
+<p>Polymorphic objects are usually held through pointers or references, and owned
+by <code>std::unique_ptr&lt;Base&gt;</code> (chapter 14), as in the vector above: the vector
+holds pointers of one type to objects of different types and sizes.</p>
+<h2 data-number="25.3" id="virtual-destructors"><span class="header-section-number">25.3</span> Virtual destructors</h2>
+<p>If an object is ever deleted through a pointer to its base class, the base
+class <strong>must</strong> have a virtual destructor. Otherwise only the base part is
+destroyed:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Base</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">f</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">};</span><span class="w">             </span><span class="c1">// no virtual destructor</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Derived</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">Base</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="p">[</span><span class="mi">100</span><span class="p">];</span><span class="w"> </span><span class="o">~</span><span class="n">Derived</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">delete</span><span class="p">[]</span><span class="w"> </span><span class="n">p</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="n">Base</span><span class="o">*</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Derived</span><span class="p">;</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="k">delete</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w">   </span><span class="c1">// undefined behavior: ~Derived never runs</span></span></code></pre></div>
+<p>GCC warns (<code>deleting object of polymorphic class type 'Base' which has
+non-virtual destructor might cause undefined behavior</code>), and AddressSanitizer
+reports <code>new-delete-type-mismatch</code>. <code>std::unique_ptr&lt;Base&gt;</code> deletes through a
+<code>Base*</code>, so it has the same requirement.</p>
+<div class="practice">
+<p class="practice-rule">Give every polymorphic base class a public virtual destructor.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Shape</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">area</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Shape</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="o">~</span><span class="n">Shape</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="nf">area</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<p>One line prevents a class of undefined behavior. Core Guidelines C.35: "A base
+class destructor should be either public and virtual, or protected and
+non-virtual."</p>
+</div>
+<h2 data-number="25.4" id="slicing"><span class="header-section-number">25.4</span> Slicing</h2>
+<p>Copying a derived object into a base-class <em>value</em> copies only the base part:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Animal</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">virtual</span><span class="w"> </span><span class="o">~</span><span class="n">Animal</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span><span class="w"> </span><span class="k">virtual</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">speak</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"..."</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Dog</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">Animal</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">speak</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"woof"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">by_value</span><span class="p">(</span><span class="n">Animal</span><span class="w"> </span><span class="n">a</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"by value: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">speak</span><span class="p">());</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">by_ref</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Animal</span><span class="o">&amp;</span><span class="w"> </span><span class="n">a</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"by ref: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">speak</span><span class="p">());</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Dog</span><span class="w"> </span><span class="n">d</span><span class="p">;</span><span class="w"> </span><span class="n">by_value</span><span class="p">(</span><span class="n">d</span><span class="p">);</span><span class="w"> </span><span class="n">by_ref</span><span class="p">(</span><span class="n">d</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>by value: ...</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>by ref: woof</span></code></pre></div>
+<p><code>by_value</code> receives an <code>Animal</code>, a new object built from the <code>Animal</code> part of
+the <code>Dog</code>, so its <code>speak</code> is <code>Animal::speak</code>. That's <strong>slicing</strong>. Pass
+polymorphic objects by reference or pointer, never by value, and consider
+deleting the base class's copy operations so slicing can't compile (Core
+Guidelines C.67: "A polymorphic class should suppress public copy/move").</p>
+<h2 data-number="25.5" id="dynamic-cast"><span class="header-section-number">25.5</span> <code>dynamic_cast</code></h2>
+<p><code>dynamic_cast&lt;Derived*&gt;(base_ptr)</code> checks at runtime whether the object really
+is a <code>Derived</code>, returning <code>nullptr</code> if not (for references, it throws
+<code>std::bad_cast</code>). It's occasionally necessary, but every <code>dynamic_cast</code> is a
+sign that an operation belongs in the base class as a virtual function, or that
+the hierarchy should be a variant. Code that <code>dynamic_cast</code>s to each derived
+type in turn is a <code>switch</code> on type, done slowly.</p>
+<h2 data-number="25.6" id="protected-and-constructors"><span class="header-section-number">25.6</span> <code>protected</code> and constructors</h2>
+<p>Members marked <code>protected</code> are accessible to derived classes but not to the
+outside. Derived classes call base constructors in their member initializer
+list: <code>Circle(double r) : Shape{"circle"}, r_{r} {}</code>. Base classes are
+constructed before derived members, and destroyed after them.</p>
+<h2 data-number="25.7" id="choosing-inheritance-variant-or-templates"><span class="header-section-number">25.7</span> Choosing: inheritance, variant or templates</h2>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A closed set of kinds, operations added often</td>
+<td><code>std::variant</code> + <code>std::visit</code> (chapter 16)</td>
+</tr>
+<tr>
+<td>An open set: new kinds added by other code, plugins</td>
+<td>a virtual interface</td>
+</tr>
+<tr>
+<td>The concrete type is known at compile time; performance matters</td>
+<td>templates and concepts (chapters 19–20)</td>
+</tr>
+<tr>
+<td>Store "anything callable with this signature"</td>
+<td><code>std::function</code> / <code>std::move_only_function</code></td>
+</tr>
+<tr>
+<td>Reuse an implementation</td>
+<td>composition (a member), not inheritance</td>
+</tr>
+</tbody>
+</table>
+<div class="practice">
+<p class="practice-rule">Prefer composition to inheritance for reusing code.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Logger</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">};</span><span class="w">   </span><span class="c1">// "is a vector"? callers can push_back directly</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Logger</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="n">log</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">msg</span><span class="p">);</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">lines_</span><span class="p">;</span><span class="w">                      </span><span class="c1">// "has a vector"</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<p>Public inheritance exposes the whole base interface and ties your class to it
+forever. Use it for "is a" relationships with virtual functions; use a member
+for everything else. Core Guidelines C.120 ("Use class hierarchies to represent
+concepts with inherent hierarchical structure (only)") and C.129.</p>
+</div>
+<h3 data-number="25.7.1" id="type-erasure"><span class="header-section-number">25.7.1</span> Type erasure</h3>
+<p><code>std::function</code> is an example of <strong>type erasure</strong>: a value type that holds any
+object with a certain interface, using virtual functions inside but exposing
+none of it. Writing your own type-erased wrapper (a <code>Shape</code> value class that
+holds any type with <code>area()</code>, without inheritance) is an advanced technique
+worth reading about once you're comfortable; Sean Parent's talk "Inheritance Is
+the Base Class of Evil" is the classic introduction.</p>
+<div class="std">
+<p>Modern C++ uses inheritance mainly for interfaces: an abstract base class with
+pure virtual functions and a virtual destructor, implemented by <code>final</code> classes
+that mark every override with <code>override</code>, owned by <code>std::unique_ptr&lt;Base&gt;</code>.
+Deep hierarchies, implementation inheritance and <code>dynamic_cast</code> chains are code
+smells. Closed sets use variants; compile-time polymorphism uses concepts. Core
+Guidelines C.120–C.153.</p>
+</div>
+<h2 data-number="25.8" id="summary"><span class="header-section-number">25.8</span> Summary</h2>
+<ul>
+<li><code>class D : public B</code> derives <code>D</code> from <code>B</code>; <code>virtual</code> functions dispatch at
+  runtime through a vtable; <code>= 0</code> makes them pure and the class abstract.</li>
+<li><code>override</code> makes the compiler check overriding; <code>final</code> stops further
+  derivation.</li>
+<li>Polymorphic base classes need a public virtual destructor, or deletion through
+  a base pointer is undefined behavior.</li>
+<li>Passing by value slices; pass by reference or pointer, own with
+  <code>std::unique_ptr&lt;Base&gt;</code>.</li>
+<li><code>dynamic_cast</code> checks the runtime type; frequent use means the design should
+  change.</li>
+<li>Use inheritance for open sets of kinds, variants for closed sets, templates for
+  compile-time polymorphism, composition for reuse.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Remove <code>const</code> from an override that's marked <code>override</code> and read the error; then remove <code>override</code> too and see the warning.</li>
+<li>Instantiate an abstract class.</li>
+<li>Delete a derived object through a base pointer without a virtual destructor, under ASan.</li>
+<li>Pass a derived object to a function taking the base by value, and print from inside.</li>
+<li>Print <code>sizeof</code> of a class with and without one virtual function.</li>
+<li><code>dynamic_cast</code> a base pointer to the wrong derived type and check for <code>nullptr</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>A <code>Logger</code> interface with <code>ConsoleLogger</code>, <code>FileLogger</code> and <code>MemoryLogger</code> (for tests), selected at runtime from a command-line option.</li>
+<li>Rewrite chapter 16's shapes with inheritance, then add a <code>perimeter</code> operation and a <code>Triangle</code> kind. Count which code you had to change in each design.</li>
+<li>Make a polymorphic base non-copyable (delete copy operations) and add a virtual <code>clone()</code> returning <code>std::unique_ptr&lt;Base&gt;</code> for deliberate copies.</li>
+<li>Benchmark summing areas over a million shapes with virtual calls versus <code>std::variant</code> and <code>std::visit</code>, with <code>-O2</code>.</li>
+<li>Write a tiny type-erased <code>AnyShape</code> value class (a <code>unique_ptr</code> to an internal abstract <code>Concept</code> with a templated <code>Model&lt;T&gt;</code>) holding any type with <code>area()</code>.</li>
+</ol>
+<h3 class="project">Project: exprlang, an expression interpreter</h3>
+<ul>
+<li><strong>Time:</strong> 3 sessions.</li>
+<li><strong>Roadmap:</strong> the C++ ladder's expression interpreter, the core of the roadmap's interpreter projects (clox, #12); an AST of polymorphic nodes.</li>
+<li><strong>Teaches:</strong> an abstract base class with virtual <code>eval</code> and <code>print</code>, <code>final</code> derived classes, <code>std::unique_ptr</code> ownership of a tree, a recursive-descent parser building it, errors with <code>std::expected</code> or exceptions, an environment of variables.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>class Expr</code> with <code>virtual double eval(Env&amp;) const = 0;</code>, <code>virtual std::string to_string() const = 0;</code> and a virtual destructor; <code>final</code> subclasses <code>Number</code>, <code>Variable</code>, <code>Unary</code>, <code>Binary</code> (<code>+ - * / ^</code>), <code>Assign</code> and <code>Call</code> (built-ins <code>sin</code>, <code>cos</code>, <code>sqrt</code>, <code>max</code>).</li>
+<li>A tokenizer and recursive-descent parser producing <code>std::unique_ptr&lt;Expr&gt;</code>, with errors that report the column.</li>
+<li>A REPL: <code>x = 3</code>, <code>y = x * 2 + 1</code>, <code>sqrt(y)</code>; <code>to_string()</code> prints the parsed tree fully parenthesized.</li>
+<li>Errors for unknown variables, unknown functions, wrong argument counts and division by zero.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>exprlang/</code> as in chapter 2 with tests. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write <code>Expr</code>, <code>Number</code> and <code>Binary</code>, and build <code>(1 + 2) * 3</code> by hand with <code>std::make_unique</code>. <br/><span class="verify">Check: it evaluates to 9 and prints <code>((1 + 2) * 3)</code>.</span></li>
+<li>Write the tokenizer (chapter 9's string tools, a <code>std::vector&lt;Token&gt;</code>). <br/><span class="verify">Check: tests for numbers, names, operators and an invalid character with its column.</span></li>
+<li>Write the parser with precedence (expression, term, factor, power, unary, primary), returning <code>std::unique_ptr&lt;Expr&gt;</code> and reporting errors. <br/><span class="verify">Check: precedence and associativity tests (<code>2 ^ 3 ^ 2</code> is right-associative: 512).</span></li>
+<li>Add <code>Variable</code> and <code>Assign</code> with an <code>Env</code> (<code>std::unordered_map&lt;std::string, double&gt;</code>). <br/><span class="verify">Check: <code>x = 3</code> then <code>x * x</code> gives 9; an unknown variable is an error naming it.</span></li>
+<li>Add <code>Call</code> with a table of built-ins (<code>std::unordered_map&lt;std::string, std::function&lt;double(std::span&lt;const double&gt;)&gt;&gt;</code>) and argument-count checks. <br/><span class="verify">Check: <code>max(1, 5, 3)</code> is 5; <code>sqrt(1, 2)</code> is an error.</span></li>
+<li>Write the REPL with <code>std::getline</code>, printing results or errors, and run a session under ASan. <br/><span class="verify">Check: no leaks after building and discarding hundreds of trees.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Rewrite the AST with <code>std::variant</code> instead of inheritance and compare the code and the speed.</li>
+<li>User-defined functions: <code>def f(x) = x * x + 1</code>.</li>
+<li>Constant folding as a separate pass that returns a new tree.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> precedence and associativity are tested, every error reports its location or name, ASan is clean, and the README compares the inheritance AST with the variant alternative.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="24-iterators.html" rel="prev" title="24. Iterators and Your Own Containers">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="26-files.html" rel="next" title="26. Streams, Files and std::filesystem">Next</a></span></div>
+</body></html>

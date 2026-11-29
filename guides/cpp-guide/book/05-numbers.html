@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>5. Numbers and Conversions | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="04-testing.html" rel="prev" title="4. Testing">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="06-control-flow.html" rel="next" title="6. Control Flow">Next</a></span></div><hr/>
+<h1 data-number="5" id="numbers-and-conversions"><span class="header-section-number">5</span> Numbers and Conversions</h1>
+<h2 data-number="5.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">5.1</span> What to expect from this chapter</h2>
+<p>C++'s arithmetic types are C's, with C's rules: integer promotion, the usual
+arithmetic conversions, unsigned wraparound, and undefined behavior on signed
+overflow. If you've read the Zig book, this is the chapter where C++ is least
+like Zig: nothing is checked by default, and conversions happen silently.</p>
+<p>What C++ adds is a set of tools for doing it right: fixed-width types,
+<code>std::numeric_limits</code> instead of <code>INT_MAX</code>, <code>static_cast</code> for conversions you
+mean, <code>std::cmp_less</code> and <code>std::in_range</code> for mixed-sign comparisons, <code>&lt;bit&gt;</code>
+for bit manipulation, and warnings and sanitizers that catch the rest. This
+chapter covers the traps and the tools.</p>
+<h2 data-number="5.2" id="the-types"><span class="header-section-number">5.2</span> The types</h2>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Size (typical 64-bit Linux)</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bool</code></td>
+<td>1</td>
+<td><code>true</code>/<code>false</code>; converts to and from integers (unlike Zig)</td>
+</tr>
+<tr>
+<td><code>char</code></td>
+<td>1</td>
+<td>may be signed or unsigned, depending on the platform</td>
+</tr>
+<tr>
+<td><code>short</code>, <code>int</code>, <code>long</code>, <code>long long</code></td>
+<td>2, 4, 8, 8</td>
+<td><code>long</code> is 4 bytes on Windows</td>
+</tr>
+<tr>
+<td><code>float</code>, <code>double</code>, <code>long double</code></td>
+<td>4, 8, 16</td>
+<td>IEEE 754 in practice</td>
+</tr>
+<tr>
+<td><code>std::int8_t</code> ... <code>std::int64_t</code>, <code>std::uint8_t</code> ... <code>std::uint64_t</code></td>
+<td>exact</td>
+<td>from <code>&lt;cstdint&gt;</code></td>
+</tr>
+<tr>
+<td><code>std::size_t</code></td>
+<td>8</td>
+<td>the type of <code>sizeof</code> and container sizes</td>
+</tr>
+<tr>
+<td><code>std::ptrdiff_t</code></td>
+<td>8</td>
+<td>the difference of two pointers</td>
+</tr>
+<tr>
+<td><code>std::byte</code></td>
+<td>1</td>
+<td>a byte as raw memory, not a number (chapter 31)</td>
+</tr>
+</tbody>
+</table>
+<p>Use <code>int</code> for ordinary counting and arithmetic, the fixed-width types where
+the size is part of the meaning (file formats, protocols, hardware), and
+<code>std::size_t</code> for sizes and indexes, which is what the standard library uses.</p>
+<p>Limits come from <code>std::numeric_limits</code>, a template that works for every
+arithmetic type (instead of C's <code>INT_MAX</code>, <code>UINT8_MAX</code>, <code>DBL_EPSILON</code>, ...):</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">());</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">());</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;::</span><span class="n">epsilon</span><span class="p">());</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>2147483647</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>255</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>2.220446049250313e-16</span></code></pre></div>
+<h2 data-number="5.3" id="overflow"><span class="header-section-number">5.3</span> Overflow</h2>
+<p><strong>Unsigned</strong> arithmetic wraps around, as defined behavior:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kt">unsigned</span><span class="w"> </span><span class="n">u</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="n">u</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">   </span><span class="c1">// 4294967295, by definition</span></span></code></pre></div>
+<p><strong>Signed</strong> overflow is undefined behavior, as in C. The compiler is allowed to
+assume it never happens, and optimizers use that assumption. Here's an
+overflow with UBSan:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>-2147483648</span></code></pre></div>
+<p>Without the sanitizer, the program printed <code>-2147483648</code> too, and that's the
+danger: it <em>looks</em> like wrapping, so the bug goes unnoticed until the
+optimizer, assuming overflow can't happen, removes a check that depended on it.
+That's why <code>-fsanitize=undefined</code> is in every development build.</p>
+<p>When overflow is a possibility you must handle, check for it. GCC and Clang
+provide builtins that compute the wrapped result and report overflow:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">result</span><span class="p">;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">__builtin_add_overflow</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">result</span><span class="p">))</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// overflowed: handle it</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>C++26 standardizes the same thing as <code>ckd_add</code>, <code>ckd_sub</code> and <code>ckd_mul</code> from
+<code>&lt;stdckdint.h&gt;</code> (GCC 16 already provides it with <code>-std=c++26</code>). Until you can
+use C++26, the builtins are the portable-enough choice for GCC and Clang.</p>
+<div class="practice">
+<p class="practice-rule">Use unsigned types for bits and wraparound, not to mean "never negative".</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kt">unsigned</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">items</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">skipped</span><span class="p">;</span><span class="w">   </span><span class="c1">// wraps to 4 billion if skipped &gt; size</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="o">--</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span><span class="w">   </span><span class="c1">// i &gt;= 0 is always true: an infinite loop</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">items</span><span class="p">.</span><span class="n">size</span><span class="p">())</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">skipped</span><span class="p">;</span><span class="w">   </span><span class="c1">// can go negative, visibly</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="o">--</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span></span></code></pre></div></div>
+<p>Unlike Zig, where <code>0 - 1</code> on an unsigned type is a caught error, C++ wraps
+silently, so <code>unsigned</code> doesn't protect you from negative values; it hides
+them. Core Guidelines ES.101 and ES.106: use unsigned for bit manipulation, not
+to try to avoid negative values.</p>
+</div>
+<h2 data-number="5.4" id="conversions"><span class="header-section-number">5.4</span> Conversions</h2>
+<h3 data-number="5.4.1" id="integer-promotion"><span class="header-section-number">5.4.1</span> Integer promotion</h3>
+<p>Arithmetic on types smaller than <code>int</code> first converts them to <code>int</code>:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">200</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span><span class="p">;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">c</span><span class="p">;</span><span class="w">   </span><span class="c1">// s is an int: 300, and sizeof(s) is 4</span></span></code></pre></div>
+<p>That's C's <strong>integer promotion</strong>, and it surprises people in both directions:
+it prevents overflow in small types (good), and it means <code>b + c</code> assigned back
+to a <code>std::uint8_t</code> silently truncates (bad). <code>-Wconversion</code> warns about the
+second.</p>
+<h3 data-number="5.4.2" id="mixed-signs"><span class="header-section-number">5.4.2</span> Mixed signs</h3>
+<p>Comparing a signed and an unsigned value converts the signed one to unsigned:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">neg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="n">one</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">neg</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">one</span><span class="p">);</span><span class="w">               </span><span class="c1">// -1 becomes 4294967295</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">cmp_less</span><span class="p">(</span><span class="n">neg</span><span class="p">,</span><span class="w"> </span><span class="n">one</span><span class="p">));</span><span class="w"> </span><span class="c1">// compares the real values</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>false</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>true</span></code></pre></div>
+<p><code>-1 &lt; 1u</code> is <code>false</code> in C and C++, and the compiler warns
+(<code>comparison of integer expressions of different signedness</code>). The C++20
+functions <code>std::cmp_equal</code>, <code>std::cmp_less</code>, <code>std::cmp_greater</code> and friends
+compare the mathematical values, like Zig's comparisons. <code>std::in_range&lt;T&gt;(x)</code>
+asks whether <code>x</code> fits in <code>T</code>:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">in_range</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">300</span><span class="p">)</span><span class="w">   </span><span class="c1">// false</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">in_range</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">200</span><span class="p">)</span><span class="w">   </span><span class="c1">// true</span></span></code></pre></div>
+<h3 data-number="5.4.3" id="explicit-conversions"><span class="header-section-number">5.4.3</span> Explicit conversions</h3>
+<p>C has one cast syntax, <code>(int)x</code>, for every kind of conversion, from harmless
+to dangerous. C++ splits them into named casts that say what you mean:</p>
+<table>
+<thead>
+<tr>
+<th>Cast</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>static_cast&lt;T&gt;(x)</code></td>
+<td>ordinary conversions: <code>double</code> to <code>int</code>, <code>int</code> to <code>enum</code>, widening or narrowing</td>
+</tr>
+<tr>
+<td><code>std::bit_cast&lt;T&gt;(x)</code></td>
+<td>reinterpret the same bits as another type of the same size</td>
+</tr>
+<tr>
+<td><code>const_cast&lt;T&gt;(x)</code></td>
+<td>remove <code>const</code> (a sign something's wrong)</td>
+</tr>
+<tr>
+<td><code>reinterpret_cast&lt;T&gt;(x)</code></td>
+<td>between unrelated pointer types (chapter 31)</td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb12"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;bit&gt;</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">3.99</span><span class="p">;</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">d</span><span class="p">),</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="o">-</span><span class="n">d</span><span class="p">));</span><span class="w"> </span><span class="c1">// truncates toward zero</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{:#x}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">bit_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="mf">1.0f</span><span class="p">));</span><span class="w">        </span><span class="c1">// the float's bits</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>3 -3</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>0x3f800000</span></code></pre></div>
+<p>Converting a floating-point value that doesn't fit into an integer is
+undefined behavior. Check the range before <code>static_cast</code>.</p>
+<div class="practice">
+<p class="practice-rule">Use named casts, never C casts.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="n">v</span><span class="p">.</span><span class="n">size</span><span class="p">();</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">Header</span><span class="o">*</span><span class="p">)</span><span class="n">buffer</span><span class="p">;</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">v</span><span class="p">.</span><span class="n">size</span><span class="p">());</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="n">Header</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">bit_cast</span><span class="o">&lt;</span><span class="n">Header</span><span class="o">&gt;</span><span class="p">(</span><span class="n">bytes</span><span class="p">);</span><span class="w">   </span><span class="c1">// when sizes match and Header is trivially copyable</span></span></code></pre></div></div>
+<p>A C cast will do a <code>static_cast</code>, a <code>const_cast</code> or a <code>reinterpret_cast</code>,
+whichever compiles, so it can silently do something more dangerous than you
+meant. Named casts are greppable and say which conversion you intended. Core
+Guidelines ES.48 and ES.49: avoid casts; if you must, use a named cast.</p>
+</div>
+<h2 data-number="5.5" id="division-and-remainder"><span class="header-section-number">5.5</span> Division and remainder</h2>
+<p>Integer division truncates toward zero, and the remainder takes the sign of the
+dividend. Since C++11 that's defined, not implementation-defined:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="mi">-7</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="w">   </span><span class="c1">// -3</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="mi">-7</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="w">   </span><span class="c1">// -1</span></span></code></pre></div>
+<p>Division by zero is undefined behavior (UBSan reports it). For a remainder that
+is always non-negative, as for wrapping an index, write
+<code>((a % n) + n) % n</code>.</p>
+<p><code>std::midpoint(a, b)</code> (in <code>&lt;numeric&gt;</code>) computes the average of two integers
+without overflow, which <code>(a + b) / 2</code> doesn't:
+<code>std::midpoint(2'000'000'000, 2'100'000'000)</code> is <code>2050000000</code>.</p>
+<h2 data-number="5.6" id="shifts-and-bits"><span class="header-section-number">5.6</span> Shifts and bits</h2>
+<p>Shifting by the width of the type or more, or by a negative amount, is
+undefined behavior:</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>runtime error: shift exponent 32 is too large for 32-bit type 'int'</span></code></pre></div>
+<p>Shifting a negative value left was undefined before C++20 and is now defined
+(two's complement). Still, do bit manipulation on unsigned types.</p>
+<p>The <code>&lt;bit&gt;</code> header (C++20) has the operations C programmers write by hand or
+with compiler intrinsics:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;bit&gt;</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mb">0b1100'1010</span><span class="p">;</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"popcount {}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">popcount</span><span class="p">(</span><span class="n">x</span><span class="p">));</span><span class="w">      </span><span class="c1">// 4</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"leading zeros {}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">countl_zero</span><span class="p">(</span><span class="n">x</span><span class="p">));</span><span class="w"> </span><span class="c1">// 24</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"trailing zeros {}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">countr_zero</span><span class="p">(</span><span class="n">x</span><span class="p">));</span><span class="w"> </span><span class="c1">// 1</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{:#x}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">byteswap</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">{</span><span class="mh">0x11223344</span><span class="p">}));</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{:#x}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">rotl</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="p">{</span><span class="mh">0x81</span><span class="p">},</span><span class="w"> </span><span class="mi">1</span><span class="p">));</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>popcount 4</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>leading zeros 24</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>trailing zeros 1</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>0x44332211</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>0x3</span></code></pre></div>
+<p>Also: <code>std::has_single_bit</code> (is it a power of two?), <code>std::bit_ceil</code> and
+<code>std::bit_floor</code> (round to a power of two), <code>std::bit_width</code>, and
+<code>std::endian::native</code> for the machine's byte order. They take unsigned types
+only, which is the compiler enforcing the advice above. <code>'</code> is a digit separator
+in any number literal: <code>0b1100'1010</code>, <code>1'000'000</code>.</p>
+<h2 data-number="5.7" id="floating-point"><span class="header-section-number">5.7</span> Floating point</h2>
+<p><code>float</code> and <code>double</code> are IEEE 754, and everything in the Zig book's floats
+chapter applies: <code>0.1 + 0.2 == 0.3</code> is <code>false</code>, compare with a tolerance,
+keep money in integers. Two C++ specifics: <code>std::numeric_limits&lt;double&gt;</code>
+gives <code>epsilon()</code>, <code>infinity()</code> and <code>quiet_NaN()</code>, and <code>&lt;cmath&gt;</code> has
+<code>std::isnan</code>, <code>std::isfinite</code>, <code>std::fma</code> and the usual functions, all in
+namespace <code>std</code>.</p>
+<div class="std">
+<p>Professional C++ compiles with <code>-Wconversion -Wsign-conversion</code> (or at least
+<code>-Wsign-compare</code>), uses <code>std::size_t</code> for sizes, fixed-width types for
+external formats, named casts only, <code>std::cmp_*</code> and <code>std::in_range</code> for mixed
+comparisons, and <code>&lt;bit&gt;</code> instead of hand-rolled bit tricks. Signed overflow is
+tested for with sanitizers, and checked explicitly where input can cause it.</p>
+</div>
+<h2 data-number="5.8" id="summary"><span class="header-section-number">5.8</span> Summary</h2>
+<ul>
+<li>C's types and rules: <code>&lt;cstdint&gt;</code> for fixed widths, <code>std::size_t</code> for sizes,
+  <code>std::numeric_limits&lt;T&gt;</code> for limits.</li>
+<li>Unsigned arithmetic wraps; signed overflow is undefined behavior. Catch it
+  with <code>-fsanitize=undefined</code>; check it with <code>__builtin_add_overflow</code> (or C++26
+  <code>ckd_add</code>).</li>
+<li>Small types promote to <code>int</code>; mixed-sign comparisons convert to unsigned.
+  Use <code>std::cmp_less</code> and friends, <code>std::in_range</code>, and <code>-Wconversion</code>.</li>
+<li><code>static_cast</code> for value conversions, <code>std::bit_cast</code> for bits, never C casts.</li>
+<li>Division truncates toward zero; division by zero and oversized shifts are
+  undefined.</li>
+<li><code>&lt;bit&gt;</code> has <code>popcount</code>, <code>countl_zero</code>, <code>byteswap</code>, <code>rotl</code> and more.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Overflow an <code>int</code> at runtime with and without <code>-fsanitize=undefined</code>.</li>
+<li>Print <code>-1 &lt; 1u</code> and <code>std::cmp_less(-1, 1u)</code>, and read the warning.</li>
+<li>Add two <code>std::uint8_t</code> values of 200 and print the result and its <code>sizeof</code>.</li>
+<li>Print <code>-7 / 2</code>, <code>-7 % 2</code>, <code>7 / -2</code> and <code>7 % -2</code>. Predict them first.</li>
+<li>Shift <code>1</code> by 32 under UBSan.</li>
+<li>Print <code>std::popcount</code>, <code>std::countl_zero</code> and <code>std::bit_width</code> for 1, 128 and 255 as <code>unsigned</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first with <code>check.hpp</code>.</p>
+<ol>
+<li><code>bool checked_add(int a, int b, int&amp; out)</code> with <code>__builtin_add_overflow</code>, tested at both ends of <code>int</code>.</li>
+<li><code>std::uint32_t fnv1a(std::string_view s)</code>, the 32-bit FNV-1a hash (wrapping is the algorithm: use <code>std::uint32_t</code>). Check the test vectors (<code>""</code> is <code>0x811c9dc5</code>, <code>"a"</code> is <code>0xe40c292c</code>).</li>
+<li><code>int wrap_index(int i, int n)</code> that maps any <code>i</code> (including negative) into <code>0..n-1</code>.</li>
+<li><code>bool is_power_of_two(std::uint64_t x)</code> with <code>x &amp; (x - 1)</code>, then with <code>std::has_single_bit</code>. Test 0.</li>
+<li>Print every fixed-width integer type's minimum and maximum, from <code>std::int8_t</code> to <code>std::uint64_t</code>, using <code>std::numeric_limits</code>. Then print an <code>std::int8_t</code> holding 65 with <code>std::println</code> and with <code>std::cout &lt;&lt;</code>: one prints <code>65</code>, the other <code>A</code>, because <code>std::int8_t</code> is a <code>char</code> type underneath.</li>
+</ol>
+<h3 class="project">Project: baseconv++</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> #1, the base converter, ported from C; compare its overflow handling with the C and Zig versions.</li>
+<li><strong>Teaches:</strong> choosing integer types, digit arithmetic, overflow detection, <code>static_cast</code>, <code>std::in_range</code>, formatted output in several bases.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>baseconv 255 10 2</code> converts 255 from base 10 to base 2. Bases 2 to 36, digits <code>0–9a–z</code> in either case.</li>
+<li>Your own <code>parse</code> and <code>format</code> (not <code>std::from_chars</code>), tested against <code>std::from_chars</code> and <code>std::format</code>.</li>
+<li>Values up to <code>std::uint64_t</code>'s maximum; larger input is rejected with a message, never wrapped.</li>
+<li>Invalid digits and bases give messages on stderr and exit status 1.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>baseconv/</code> as in chapter 2, with a README holding the spec and estimate. <br/><span class="verify">Check: <code>make run</code> builds cleanly with <code>-Wconversion</code>.</span></li>
+<li>Write <code>int digit_value(char c)</code> returning 0–35 or -1. Test it first: <code>'0'</code>, <code>'9'</code>, <code>'a'</code>, <code>'Z'</code>, <code>'!'</code>. <br/><span class="verify">Check: tests pass.</span></li>
+<li>Write <code>bool parse(std::string_view text, int base, std::uint64_t&amp; out)</code>, using <code>__builtin_mul_overflow</code> and <code>__builtin_add_overflow</code>. <br/><span class="verify">Check: tests for <code>"ff"</code>/16, <code>"777"</code>/8, <code>"19"</code>/8 (invalid) and <code>"18446744073709551616"</code>/10 (overflow).</span></li>
+<li>Compare with <code>std::from_chars(text.data(), text.data() + text.size(), value, base)</code> on a dozen inputs. <br/><span class="verify">Check: they agree on every valid input.</span></li>
+<li>Write <code>std::string format(std::uint64_t value, int base)</code>. <br/><span class="verify">Check: <code>format(0, 2) == "0"</code> and <code>format(255, 16) == "ff"</code>.</span></li>
+<li>Round-trip test for many values and every base from 2 to 36. <br/><span class="verify">Check: passes, including the maximum <code>std::uint64_t</code>.</span></li>
+<li>Write <code>main</code> with argument checking and exit statuses. <br/><span class="verify">Check: <code>baseconv ff 16 10</code> prints 255; <code>baseconv 12 99 10; echo $?</code> prints a message and 1; the whole test suite runs clean under the sanitizers.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Signed input with <code>std::int64_t</code>, including the most negative value (whose absolute value doesn't fit).</li>
+<li>Accept <code>0x</code>, <code>0o</code> and <code>0b</code> prefixes when the base is <code>0</code>.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the round-trip tests pass, no input causes undefined behavior (UBSan is silent), and the README compares overflow handling across your C, Zig and C++ versions.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="04-testing.html" rel="prev" title="4. Testing">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="06-control-flow.html" rel="next" title="6. Control Flow">Next</a></span></div>
+</body></html>

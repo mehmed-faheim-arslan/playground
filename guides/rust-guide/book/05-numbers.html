@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>5. Numbers and Overflow | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="04-testing.html" rel="prev" title="4. Testing">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="06-control-flow.html" rel="next" title="6. Control Flow and Expressions">Next</a></span></div><hr/>
+<h1 data-number="5" id="numbers-and-overflow"><span class="header-section-number">5</span> Numbers and Overflow</h1>
+<h2 data-number="5.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">5.1</span> What to expect from this chapter</h2>
+<p>Rust's numeric types look like C's <code>&lt;stdint.h&gt;</code> with short names, and the
+arithmetic is the same machine arithmetic. The differences are in the edges.
+Overflow is never undefined: it panics in debug builds and wraps in release
+builds, and when you want something specific you say so with a method:
+<code>checked_add</code>, <code>wrapping_add</code>, <code>saturating_add</code>, <code>overflowing_add</code>. Types never
+mix implicitly, not even <code>u32</code> with <code>u64</code>. And conversions come in two kinds:
+<code>as</code>, which always succeeds (and may truncate), and <code>From</code>/<code>TryFrom</code>, which
+either can't lose information or tell you when they would.</p>
+<h2 data-number="5.2" id="the-types"><span class="header-section-number">5.2</span> The types</h2>
+<table>
+<thead>
+<tr>
+<th>Signed</th>
+<th>Unsigned</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>i8</code></td>
+<td><code>u8</code></td>
+<td>1 byte</td>
+</tr>
+<tr>
+<td><code>i16</code></td>
+<td><code>u16</code></td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>i32</code></td>
+<td><code>u32</code></td>
+<td>4</td>
+</tr>
+<tr>
+<td><code>i64</code></td>
+<td><code>u64</code></td>
+<td>8</td>
+</tr>
+<tr>
+<td><code>i128</code></td>
+<td><code>u128</code></td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>isize</code></td>
+<td><code>usize</code></td>
+<td>pointer-sized</td>
+</tr>
+</tbody>
+</table>
+<p><code>i32</code> is the default for integer literals, <code>usize</code> is the type of every length
+and index, and <code>f64</code> the default float. Limits are associated constants:
+<code>i32::MAX</code>, <code>u64::MAX</code>, <code>i8::MIN</code>. Literals take suffixes (<code>255u8</code>, <code>1_000_000i64</code>)
+and prefixes (<code>0xff</code>, <code>0o17</code>, <code>0b1010</code>), with <code>_</code> as a digit separator.</p>
+<h2 data-number="5.3" id="overflow"><span class="header-section-number">5.3</span> Overflow</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">env</span><span class="p">::</span><span class="n">args</span><span class="p">().</span><span class="n">count</span><span class="p">()</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">254</span><span class="p">;</span><span class="w"> </span><span class="c1">// 255 at runtime</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{y}"</span><span class="p">);</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Run in a debug build:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>thread 'main' (2577996) panicked at src/main.rs:3:13:</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>attempt to add with overflow</span></code></pre></div>
+<p>and in a release build (<code>cargo run --release</code>) it prints <code>9</code>: 265 wrapped to 9.
+That's Rust's rule: integer overflow is a <strong>bug</strong>, checked in debug builds, and
+in release builds the check is removed for speed and the result wraps. Unlike C
+and Zig's release modes, it's never undefined behavior; the worst case is a
+wrong number. (Projects that want the check in release too set
+<code>overflow-checks = true</code> in <code>[profile.release]</code>.)</p>
+<p>Overflow the compiler can see at compile time is an error:
+<code>let x: u8 = 255 + 1;</code> fails with <code>this arithmetic operation will overflow</code>.</p>
+<h3 data-number="5.3.1" id="saying-what-you-mean"><span class="header-section-number">5.3.1</span> Saying what you mean</h3>
+<p>Every integer type has methods for each kind of overflow behavior:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">250</span><span class="p">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">checked_add</span><span class="p">(</span><span class="mi">10</span><span class="p">));</span><span class="w">     </span><span class="c1">// None: overflow is a normal outcome</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">wrapping_add</span><span class="p">(</span><span class="mi">10</span><span class="p">));</span><span class="w">      </span><span class="c1">// 4: modular arithmetic on purpose</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">saturating_add</span><span class="p">(</span><span class="mi">10</span><span class="p">));</span><span class="w">    </span><span class="c1">// 255: clamp at the limit</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">overflowing_add</span><span class="p">(</span><span class="mi">10</span><span class="p">));</span><span class="w"> </span><span class="c1">// (4, true): result and flag</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>None</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>4</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>255</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>(4, true)</span></code></pre></div>
+<p><code>checked_*</code> returns an <code>Option</code> (chapter 13): <code>Some(result)</code> or <code>None</code>. That's the
+one to use for input-driven arithmetic. <code>wrapping_*</code> is for hashes, checksums and
+emulators. The same families exist for <code>sub</code>, <code>mul</code>, <code>div</code>, <code>pow</code>, <code>neg</code>, <code>shl</code>
+and <code>shr</code>. <code>std::num::Wrapping&lt;T&gt;</code> is a wrapper type whose <code>+</code> always wraps.</p>
+<div class="practice">
+<p class="practice-rule">Choose the overflow behavior explicitly wherever input can reach the arithmetic.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">price</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">quantity</span><span class="p">;</span><span class="w">          </span><span class="c1">// panics in debug, wrong in release</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="n">hash</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hash</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">31</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">byte</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u32</span><span class="p">;</span><span class="w">        </span><span class="c1">// panics in debug on real data</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">price</span><span class="p">.</span><span class="n">checked_mul</span><span class="p">(</span><span class="n">quantity</span><span class="p">).</span><span class="n">ok_or</span><span class="p">(</span><span class="n">OrderError</span><span class="p">::</span><span class="n">TooLarge</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="n">hash</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hash</span><span class="p">.</span><span class="n">wrapping_mul</span><span class="p">(</span><span class="mi">31</span><span class="p">).</span><span class="n">wrapping_add</span><span class="p">(</span><span class="kt">u32</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="n">byte</span><span class="p">));</span></span></code></pre></div></div>
+<p>Plain operators mean "this can't overflow". For values from outside the program,
+make overflow an error with <code>checked_*</code>; for algorithms defined modulo 2ⁿ, use
+<code>wrapping_*</code> so the intent is visible and debug builds don't panic.</p>
+</div>
+<h2 data-number="5.4" id="no-implicit-conversions"><span class="header-section-number">5.4</span> No implicit conversions</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>error[E0308]: mismatched types</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a> --&gt; src/main.rs:4:17</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>4 |     let c = a + b;</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>  |                 ^ expected `u32`, found `i32`</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>error[E0277]: cannot add `i32` to `u32`</span></code></pre></div>
+<p>Not even widening is implicit: <code>u32 + u64</code> is an error too. That's stricter than
+Zig, which widens silently when it's safe. It's verbose at first, and it
+eliminates C's whole category of promotion and sign-conversion bugs.</p>
+<h3 data-number="5.4.1" id="from-into-and-tryfrom"><span class="header-section-number">5.4.1</span> <code>From</code>, <code>Into</code> and <code>TryFrom</code></h3>
+<p>Conversions that can't lose information are <code>From</code> implementations:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">250</span><span class="p">;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">wide</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">u64</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="n">x</span><span class="p">);</span><span class="w">   </span><span class="c1">// always fits</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">i64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="n">into</span><span class="p">();</span><span class="w">     </span><span class="c1">// the same conversion, target type from the annotation</span></span></code></pre></div>
+<p>Conversions that might not fit are <code>TryFrom</code>, returning a <code>Result</code> (chapter 13):</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">big</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">300</span><span class="p">;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="kt">u8</span><span class="p">::</span><span class="n">try_from</span><span class="p">(</span><span class="n">big</span><span class="p">)</span><span class="w">          </span><span class="c1">// Err(TryFromIntError(PosOverflow))</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kt">u8</span><span class="p">::</span><span class="n">try_from</span><span class="p">(</span><span class="mi">200</span><span class="k">i32</span><span class="p">)</span><span class="w">       </span><span class="c1">// Ok(200)</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">small</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">big</span><span class="p">.</span><span class="n">try_into</span><span class="p">()</span><span class="o">?</span><span class="p">;</span><span class="w">   </span><span class="c1">// with ? in a function returning Result</span></span></code></pre></div>
+<h3 data-number="5.4.2" id="as"><span class="header-section-number">5.4.2</span> <code>as</code></h3>
+<p><code>as</code> converts between any numeric types and always succeeds:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">big</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">300</span><span class="p">;</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">big</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="k">i32</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="mf">3.99</span><span class="k">f64</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">i32</span><span class="p">);</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="mf">1e20</span><span class="k">f64</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="kt">f64</span><span class="p">::</span><span class="n">NAN</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">5.0</span><span class="k">f64</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u8</span><span class="p">);</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>44 4294967295 3</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>2147483647 0 0</span></code></pre></div>
+<p>Integer-to-integer <code>as</code> truncates or reinterprets bits, like a C cast.
+Float-to-integer <code>as</code> <strong>saturates</strong>: out-of-range values clamp to the limits and
+NaN becomes 0, a defined result rather than C's undefined behavior. <code>as</code> is
+right for deliberate truncation and bit reinterpretation; everywhere else, use
+<code>From</code> or <code>TryFrom</code> so a lossy conversion can't hide.</p>
+<div class="practice">
+<p class="practice-rule">Prefer <code>From</code>/<code>TryFrom</code> to <code>as</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">usize</span><span class="p">;</span><span class="w">      </span><span class="c1">// a negative i64 silently becomes huge</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">byte</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u8</span><span class="p">;</span><span class="w">           </span><span class="c1">// silently keeps the low 8 bits</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">usize</span><span class="p">::</span><span class="n">try_from</span><span class="p">(</span><span class="n">offset</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w">   </span><span class="c1">// an error if negative or too large</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">byte</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">u8</span><span class="p">::</span><span class="n">try_from</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">wide</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">u64</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="n">small</span><span class="p">);</span><span class="w">            </span><span class="c1">// can't fail, says so</span></span></code></pre></div></div>
+<p><code>as</code> never fails, which is exactly the problem: it can't tell you when a value
+didn't fit. Clippy's <code>cast_possible_truncation</code>, <code>cast_sign_loss</code> and
+<code>cast_lossless</code> lints (in the <code>pedantic</code> group) flag risky <code>as</code> casts.</p>
+</div>
+<h2 data-number="5.5" id="division-and-remainder"><span class="header-section-number">5.5</span> Division and remainder</h2>
+<p><code>/</code> truncates toward zero and <code>%</code> takes the dividend's sign, as in C (<code>-7 / 2</code> is
+<code>-3</code>, <code>-7 % 2</code> is <code>-1</code>). For the always-non-negative remainder you want for
+wrapping indexes, use <code>rem_euclid</code> (<code>(-7).rem_euclid(2)</code> is <code>1</code>) and
+<code>div_euclid</code>. Division by zero panics, in every build, and so does <code>i32::MIN / -1</code>.</p>
+<h2 data-number="5.6" id="bits"><span class="header-section-number">5.6</span> Bits</h2>
+<p>Integers have methods for bit operations, compiled to single instructions where
+the CPU has them:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mb">0b1100_1010</span><span class="p">;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">count_ones</span><span class="p">(),</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">leading_zeros</span><span class="p">(),</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">trailing_zeros</span><span class="p">());</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:#x}"</span><span class="p">,</span><span class="w"> </span><span class="mh">0x1122_3344</span><span class="k">u32</span><span class="p">.</span><span class="n">swap_bytes</span><span class="p">());</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?} {}"</span><span class="p">,</span><span class="w"> </span><span class="mh">0x1234</span><span class="k">u16</span><span class="p">.</span><span class="n">to_be_bytes</span><span class="p">(),</span><span class="w"> </span><span class="kt">u16</span><span class="p">::</span><span class="n">from_le_bytes</span><span class="p">([</span><span class="mh">0x34</span><span class="p">,</span><span class="w"> </span><span class="mh">0x12</span><span class="p">]));</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>4 24 1</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>0x44332211</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>[18, 52] 4660</span></code></pre></div>
+<p><code>to_be_bytes</code>/<code>to_le_bytes</code> and <code>from_be_bytes</code>/<code>from_le_bytes</code> convert between
+integers and byte arrays in a stated byte order, the Rust version of the Zig
+book's <code>readInt</code>/<code>writeInt</code>, used throughout chapter 31. Also: <code>rotate_left</code>,
+<code>reverse_bits</code>, <code>is_power_of_two</code>, <code>next_power_of_two</code>, <code>pow</code>, <code>ilog2</code>, <code>abs_diff</code>.</p>
+<p>Shifting by the type's width or more panics in debug builds (and is masked in
+release); use <code>checked_shl</code> or <code>wrapping_shl</code> when the amount comes from input.</p>
+<h2 data-number="5.7" id="floats"><span class="header-section-number">5.7</span> Floats</h2>
+<p><code>f32</code> and <code>f64</code> are IEEE 754, with everything that implies: <code>0.1 + 0.2 == 0.3</code> is
+<code>false</code>, compare with a tolerance, keep money in integers. <code>f64::EPSILON</code>,
+<code>f64::NAN</code>, <code>f64::INFINITY</code> and methods like <code>is_nan</code>, <code>sqrt</code>, <code>powi</code>, <code>mul_add</code>,
+<code>total_cmp</code> (a total order including NaN, for sorting) cover the usual needs.
+Floats implement <code>PartialOrd</code> but not <code>Ord</code>, because NaN isn't comparable, which
+is why <code>v.sort()</code> doesn't compile for a <code>Vec&lt;f64&gt;</code> (use
+<code>v.sort_by(f64::total_cmp)</code>).</p>
+<div class="std">
+<p>Idiomatic Rust uses <code>usize</code> for indexes and sizes, fixed-width types for
+external data, <code>checked_*</code> arithmetic on untrusted input, <code>wrapping_*</code> where
+wrapping is the algorithm, <code>From</code>/<code>TryFrom</code> instead of <code>as</code>, and <code>to_*_bytes</code> /
+<code>from_*_bytes</code> for byte order. CI often runs Clippy's pedantic cast lints, and
+some projects enable <code>overflow-checks</code> in release.</p>
+</div>
+<h2 data-number="5.8" id="summary"><span class="header-section-number">5.8</span> Summary</h2>
+<ul>
+<li><code>i8</code>–<code>i128</code>, <code>u8</code>–<code>u128</code>, <code>isize</code>/<code>usize</code>, <code>f32</code>/<code>f64</code>; limits as <code>T::MAX</code>/<code>T::MIN</code>.</li>
+<li>Overflow panics in debug builds and wraps in release; never undefined.
+  <code>checked_*</code> (<code>Option</code>), <code>wrapping_*</code>, <code>saturating_*</code>, <code>overflowing_*</code> say what
+  you mean.</li>
+<li>No implicit conversions, even widening. <code>From</code>/<code>into</code> for lossless,
+  <code>TryFrom</code>/<code>try_into</code> for fallible, <code>as</code> for deliberate truncation (and
+  saturating float-to-int).</li>
+<li><code>/</code> and <code>%</code> truncate; <code>rem_euclid</code>/<code>div_euclid</code> for mathematical remainders;
+  division by zero panics.</li>
+<li>Bit methods and <code>to_be_bytes</code>/<code>from_le_bytes</code> for byte order.</li>
+<li>Floats are <code>PartialOrd</code> only; sort with <code>total_cmp</code>.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Overflow a <code>u8</code> at runtime in debug and release builds.</li>
+<li>Print <code>checked_</code>, <code>wrapping_</code>, <code>saturating_</code> and <code>overflowing_</code> results of <code>200u8 * 2</code>.</li>
+<li>Add a <code>u32</code> and a <code>u64</code> and read both errors; fix it with <code>u64::from</code>.</li>
+<li>Print <code>300i32 as u8</code>, <code>u8::try_from(300i32)</code> and <code>-1i8 as u8</code>.</li>
+<li>Print <code>(-7i32) % 3</code> and <code>(-7i32).rem_euclid(3)</code>.</li>
+<li>Sort a <code>Vec&lt;f64&gt;</code> with <code>sort()</code> and read the error; then use <code>sort_by(f64::total_cmp)</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>fn checked_factorial(n: u32) -&gt; Option&lt;u64&gt;</code> with <code>checked_mul</code>; test 20 and 21.</li>
+<li>A 32-bit FNV-1a hash with <code>wrapping_mul</code>, checked against the published vectors (<code>""</code> is <code>0x811c9dc5</code>, <code>"a"</code> is <code>0xe40c292c</code>).</li>
+<li><code>fn wrap_index(i: i64, len: usize) -&gt; usize</code> with <code>rem_euclid</code> and <code>TryFrom</code>.</li>
+<li><code>fn mean(values: &amp;[i64]) -&gt; Option&lt;f64&gt;</code> that sums in <code>i128</code> to avoid overflow, returning <code>None</code> for an empty slice.</li>
+<li>Print every integer type's <code>MIN</code> and <code>MAX</code> with a macro or a repeated pattern, and compare the sizes with <code>std::mem::size_of</code>.</li>
+</ol>
+<h3 class="project">Project: baseconv-rs</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> #1, the base converter, ported to Rust; compare its overflow handling with your C, Zig and C++ versions.</li>
+<li><strong>Teaches:</strong> <code>checked_*</code> arithmetic, <code>char::to_digit</code>, <code>TryFrom</code>, <code>u64::from_str_radix</code>, formatting in bases.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>baseconv 255 10 2</code> converts 255 from base 10 to base 2; bases 2 to 36, digits in either case.</li>
+<li>Your own <code>parse(text, base) -&gt; Option&lt;u64&gt;</code> (or <code>Result</code>, after chapter 13) with <code>checked_mul</code>/<code>checked_add</code>, tested against <code>u64::from_str_radix</code>.</li>
+<li>Your own <code>format(value, base) -&gt; String</code>, tested against <code>format!("{:x}")</code> and <code>{:b}</code> for bases 16 and 2.</li>
+<li>Invalid digits, bases and overflow give messages and exit status 1.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new baseconv</code> with a README. <br/><span class="verify">Check: <code>cargo run</code> works.</span></li>
+<li>Test-first <code>fn digit_value(c: char) -&gt; Option&lt;u32&gt;</code> (compare with <code>c.to_digit(36)</code>). <br/><span class="verify">Check: <code>'0'</code>, <code>'9'</code>, <code>'a'</code>, <code>'Z'</code>, <code>'!'</code>.</span></li>
+<li>Write <code>parse</code> with checked arithmetic. <br/><span class="verify">Check: <code>"ff"</code>/16, <code>"777"</code>/8, <code>"19"</code>/8 fails, <code>"18446744073709551616"</code>/10 fails.</span></li>
+<li>Compare with <code>u64::from_str_radix</code> on a dozen inputs. <br/><span class="verify">Check: they agree on every valid input.</span></li>
+<li>Write <code>format</code>, building digits in a <code>Vec&lt;u8&gt;</code> and reversing. <br/><span class="verify">Check: 0 → "0", 255 → "ff".</span></li>
+<li>Round-trip test for many values and every base. <br/><span class="verify">Check: passes, including <code>u64::MAX</code>.</span></li>
+<li>Write <code>main</code> with argument handling. <br/><span class="verify">Check: <code>cargo run -- ff 16 10</code> prints 255; <code>cargo run -- 12 99 10; echo $?</code> prints a message and 1; clippy is clean.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Signed input with <code>i64</code>, handling <code>i64::MIN</code>.</li>
+<li><code>u128</code> support with a generic function (after chapter 18).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> round trips pass for every base, no input panics in debug or release, and the README compares the four languages' overflow behavior.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="04-testing.html" rel="prev" title="4. Testing">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="06-control-flow.html" rel="next" title="6. Control Flow and Expressions">Next</a></span></div>
+</body></html>

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>7. Functions | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="06-control-flow.html" rel="prev" title="6. Control Flow">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="08-references-pointers.html" rel="next" title="8. References and Pointers">Next</a></span></div><hr/>
+<h1 data-number="7" id="functions"><span class="header-section-number">7</span> Functions</h1>
+<h2 data-number="7.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">7.1</span> What to expect from this chapter</h2>
+<p>Functions in C++ start as C functions and gain several features: overloading
+(several functions with one name), default arguments, returning several values
+as a struct with structured bindings, <code>[[nodiscard]]</code> to stop results being
+ignored, <code>auto</code> return types, and <code>constexpr</code> functions that can run at compile
+time. This chapter covers each, and how to choose a parameter type, which in
+C++ is a real decision with three common answers.</p>
+<h2 data-number="7.2" id="declaring-and-defining"><span class="header-section-number">7.2</span> Declaring and defining</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="nf">area</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">radius</span><span class="p">);</span><span class="w">              </span><span class="c1">// declaration (usually in a header)</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="nf">area</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">radius</span><span class="p">)</span><span class="w">               </span><span class="c1">// definition</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mf">3.14159</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">radius</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">radius</span><span class="p">;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>As in C, a function must be declared before it's called, which is what headers
+are for. Unlike Zig, the order of definitions in a file matters.</p>
+<h3 data-number="7.2.1" id="every-path-should-return"><span class="header-section-number">7.2.1</span> Every path should return</h3>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">sign</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w">   </span><span class="c1">// warning: control reaches end of non-void function [-Wreturn-type]</span></span></code></pre></div>
+<p>Falling off the end of a non-<code>void</code> function and using the result is undefined
+behavior. It's a warning in GCC (<code>-Wall</code>), so treat it as the error it should be.</p>
+<h2 data-number="7.3" id="overloading"><span class="header-section-number">7.3</span> Overloading</h2>
+<p>Several functions can share a name if their parameter lists differ:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="nf">area</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">radius</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mf">3.14159</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">radius</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">radius</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="nf">area</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">width</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">height</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">width</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">height</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="n">area</span><span class="p">(</span><span class="mf">1.0</span><span class="p">);</span><span class="w">        </span><span class="c1">// the first</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="n">area</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span><span class="w"> </span><span class="mf">3.0</span><span class="p">);</span><span class="w">   </span><span class="c1">// the second</span></span></code></pre></div>
+<p>The compiler picks the best match for the arguments (<strong>overload resolution</strong>).
+It's how <code>std::println</code> accepts any number of arguments and how <code>std::abs</code>
+works for <code>int</code>, <code>long</code> and <code>double</code> without C's <code>abs</code>/<code>labs</code>/<code>fabs</code> names.</p>
+<p>When no overload is a clearly better match, it's an error:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource cpp numberLines err"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="kt">long</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="kt">double</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">f</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span><span class="w">   </span><span class="c1">// int converts equally well to long and to double</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>error: call of overloaded 'f(int)' is ambiguous</span></code></pre></div>
+<div class="practice">
+<p class="practice-rule">Overload only when the functions do the same thing.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">process</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">path</span><span class="p">);</span><span class="w">   </span><span class="c1">// reads a file</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">process</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">);</span><span class="w">                    </span><span class="c1">// writes a socket</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">load_file</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">path</span><span class="p">);</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">send_to</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">);</span></span></code></pre></div></div>
+<p>Overloads should be interchangeable from the reader's point of view, differing
+only in the argument types: <code>area</code> of a circle and of a rectangle. When the
+behavior differs, different names are clearer. Core Guidelines C.162:
+"Overload operations that are roughly equivalent."</p>
+</div>
+<h2 data-number="7.4" id="default-arguments"><span class="header-section-number">7.4</span> Default arguments</h2>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">greet</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">greeting</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Hello"</span><span class="p">)</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">greeting</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">", "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"!"</span><span class="p">;</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="n">greet</span><span class="p">(</span><span class="s">"Ada"</span><span class="p">);</span><span class="w">           </span><span class="c1">// "Hello, Ada!"</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="n">greet</span><span class="p">(</span><span class="s">"Grace"</span><span class="p">,</span><span class="w"> </span><span class="s">"Hi"</span><span class="p">);</span><span class="w">   </span><span class="c1">// "Hi, Grace!"</span></span></code></pre></div>
+<p>Defaults go at the end of the parameter list (<code>default argument missing for
+parameter 2</code> otherwise), and belong on the declaration in the header, not
+repeated on the definition. For more than one or two optional settings, an
+options struct with default member values (chapter 11) is clearer than a row of
+defaults.</p>
+<h2 data-number="7.5" id="choosing-parameter-types"><span class="header-section-number">7.5</span> Choosing parameter types</h2>
+<p>C passes everything by value, and uses pointers for "large" and "modify".
+C++ adds references (chapter 8), and the rules of thumb (Core Guidelines F.15
+to F.17) are:</p>
+<table>
+<thead>
+<tr>
+<th>The function...</th>
+<th>Parameter type</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>reads a cheap value (numbers, small structs, views)</td>
+<td>by value</td>
+<td><code>int n</code>, <code>std::string_view s</code></td>
+</tr>
+<tr>
+<td>reads an expensive value</td>
+<td><code>const T&amp;</code></td>
+<td><code>const std::vector&lt;int&gt;&amp; v</code></td>
+</tr>
+<tr>
+<td>modifies the caller's object</td>
+<td><code>T&amp;</code></td>
+<td><code>std::vector&lt;int&gt;&amp; out</code></td>
+</tr>
+<tr>
+<td>keeps a copy of the argument</td>
+<td>by value, then move (chapter 13)</td>
+<td><code>std::string name</code></td>
+</tr>
+</tbody>
+</table>
+<div class="sourceCode" id="cb10"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">sum</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">values</span><span class="p">);</span><span class="w">   </span><span class="c1">// reads: no copy, can't modify</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">normalize</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">values</span><span class="p">);</span><span class="w"> </span><span class="c1">// modifies the caller's vector</span></span></code></pre></div>
+<p>"Cheap" means roughly two or three machine words or less. <code>const T&amp;</code> avoids
+copying a whole vector to read it, and the <code>const</code> promises the function won't
+change it; the compiler enforces that.</p>
+<h2 data-number="7.6" id="returning-several-values"><span class="header-section-number">7.6</span> Returning several values</h2>
+<p>Return a struct, and unpack it at the call site with a structured binding:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">DivResult</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">quotient</span><span class="p">;</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">remainder</span><span class="p">;</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="n">DivResult</span><span class="w"> </span><span class="nf">divide</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">b</span><span class="p">)</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">a</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">b</span><span class="p">};</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">min_max</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">c</span><span class="p">)</span></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">min</span><span class="p">({</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">}),</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">max</span><span class="p">({</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">})};</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="p">[</span><span class="n">q</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">divide</span><span class="p">(</span><span class="mi">17</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">);</span></span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="p">[</span><span class="n">lo</span><span class="p">,</span><span class="w"> </span><span class="n">hi</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">min_max</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">-2</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">);</span></span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">q</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="n">lo</span><span class="p">,</span><span class="w"> </span><span class="n">hi</span><span class="p">);</span></span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>3 2 -2 9</span></code></pre></div>
+<p><code>return {a / b, a % b};</code> builds the return value from a brace list, using the
+declared return type. A named struct (<code>DivResult</code>) documents what each value
+is, and is better than <code>std::pair</code> or <code>std::tuple</code> (whose members are
+<code>.first</code>, <code>.second</code>, or <code>std::get&lt;0&gt;</code>) for anything that's part of an API.
+Core Guidelines F.21: "To return multiple 'out' values, prefer returning a
+struct."</p>
+<h2 data-number="7.7" id="nodiscard"><span class="header-section-number">7.7</span> <code>[[nodiscard]]</code></h2>
+<div class="sourceCode" id="cb12"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">text</span><span class="p">);</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="n">parse</span><span class="p">(</span><span class="s">"42"</span><span class="p">);</span><span class="w">   </span><span class="c1">// warning: ignoring return value of 'int parse(const char*)', declared with attribute 'nodiscard'</span></span></code></pre></div>
+<p><code>[[nodiscard]]</code> on a function makes ignoring its result a warning. Put it on
+any function whose only purpose is its result (<code>parse</code>, <code>size</code>, <code>empty</code>,
+<code>find</code>) and on any function returning an error that must be checked. The
+standard library uses it heavily: calling <code>v.empty();</code> when you meant
+<code>v.clear();</code> gets you a warning.</p>
+<div class="practice">
+<p class="practice-rule">Mark functions whose result matters <code>[[nodiscard]]</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">save</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Document</span><span class="o">&amp;</span><span class="w"> </span><span class="n">doc</span><span class="p">);</span><span class="w">   </span><span class="c1">// callers can silently ignore a failed save</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">save</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Document</span><span class="o">&amp;</span><span class="w"> </span><span class="n">doc</span><span class="p">);</span></span></code></pre></div></div>
+<p>It turns a forgotten check, C's most common error-handling bug, into a
+warning, at no cost. Chapter 17's <code>std::expected</code> and chapter 18's exceptions
+are stronger tools for errors, but <code>[[nodiscard]]</code> belongs on them too.</p>
+</div>
+<h2 data-number="7.8" id="auto-return-types"><span class="header-section-number">7.8</span> <code>auto</code> return types</h2>
+<div class="sourceCode" id="cb13"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">twice</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// returns int</span></span></code></pre></div>
+<p>The return type is deduced from the <code>return</code> statements. It's handy for short
+functions and essential in templates (chapter 19), but for public API, write
+the type: it's documentation, and the reader shouldn't have to read the body to
+learn what a function returns.</p>
+<h2 data-number="7.9" id="constexpr-functions"><span class="header-section-number">7.9</span> <code>constexpr</code> functions</h2>
+<p>A <code>constexpr</code> function can run at compile time when its arguments are
+constants, and at runtime otherwise:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="nf">factorial</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">factorial</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="k">static_assert</span><span class="p">(</span><span class="n">factorial</span><span class="p">(</span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">3'628'800</span><span class="p">);</span><span class="w"> </span><span class="c1">// checked by the compiler</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">factorial</span><span class="p">(</span><span class="mi">20</span><span class="p">));</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>2432902008176640000</code>. The <code>static_assert</code> is a test that runs
+during compilation (chapter 4). Compile-time evaluation is also checked for
+undefined behavior: <code>factorial(25)</code> overflows <code>long long</code>, and in a
+<code>static_assert</code> that's a compile error rather than a silent wrong answer.
+Chapter 21 goes further.</p>
+<h2 data-number="7.10" id="functions-as-values"><span class="header-section-number">7.10</span> Functions as values</h2>
+<p>A function's name converts to a pointer to it, as in C:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">square</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">apply</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">f</span><span class="p">)(</span><span class="kt">int</span><span class="p">),</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">f</span><span class="p">(</span><span class="n">x</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="n">apply</span><span class="p">(</span><span class="n">square</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">);</span><span class="w">   </span><span class="c1">// 49</span></span></code></pre></div>
+<p>C++ has better tools for passing behavior around: lambdas (chapter 23), which
+can capture local variables, and <code>std::function</code>, which can hold any callable.
+Function pointers remain the right type for C interop (chapter 29).</p>
+<h2 data-number="7.11" id="inline-and-the-one-definition-rule"><span class="header-section-number">7.11</span> <code>inline</code> and the one-definition rule</h2>
+<p>A function defined in a header and included in several <code>.cpp</code> files would be
+defined several times, which the linker rejects. Marking it <code>inline</code> says
+"identical definitions in several files are fine; keep one". It has nothing to
+do with inlining calls any more (the optimizer decides that). Functions defined
+inside a class body, templates and <code>constexpr</code> functions are implicitly
+<code>inline</code>.</p>
+<div class="std">
+<p>Professional C++ follows the Core Guidelines' function rules: small functions
+with one purpose (F.2, F.3), <code>const T&amp;</code> for expensive inputs and by-value for
+cheap ones (F.16), return values instead of output parameters (F.20), structs for
+several results (F.21), <code>[[nodiscard]]</code> on functions whose result must be used,
+and <code>constexpr</code> where a function can be evaluated at compile time (F.4).</p>
+</div>
+<h2 data-number="7.12" id="summary"><span class="header-section-number">7.12</span> Summary</h2>
+<ul>
+<li>Declare before use; falling off a non-<code>void</code> function is undefined behavior
+  (<code>-Wreturn-type</code> warns).</li>
+<li>Overloads share a name with different parameters; ambiguous calls are errors.
+  Overload only equivalent operations.</li>
+<li>Default arguments go at the end, on the declaration.</li>
+<li>Parameters: cheap values by value, expensive inputs by <code>const T&amp;</code>, outputs as
+  return values, <code>T&amp;</code> only to modify the caller's object.</li>
+<li>Return several values as a struct; unpack with <code>auto [a, b] = f();</code>.</li>
+<li><code>[[nodiscard]]</code> warns when a result is ignored.</li>
+<li><code>constexpr</code> functions run at compile time when they can; <code>inline</code> allows a
+  definition in a header.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Write two overloads that make a call ambiguous, then fix it with a cast.</li>
+<li>Ignore the result of a <code>[[nodiscard]]</code> function and read the warning.</li>
+<li>Write a function that doesn't return on one path, with and without <code>-Wall</code>.</li>
+<li>Put a default argument before a parameter without one.</li>
+<li><code>static_assert</code> a <code>constexpr</code> function's result; then make it overflow at compile time.</li>
+<li>Pass a function to another through a function pointer.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first with <code>check.hpp</code>.</p>
+<ol>
+<li><code>int gcd(int a, int b)</code> recursively and iteratively; test they agree on a thousand pairs.</li>
+<li>Overloads <code>double average(const std::vector&lt;int&gt;&amp;)</code> and <code>double average(const std::vector&lt;double&gt;&amp;)</code>. Decide what an empty vector returns, and test it.</li>
+<li><code>struct Roots { int count; double x1; double x2; }; Roots solve_quadratic(double a, double b, double c);</code> with tests for zero, one and two real roots.</li>
+<li>A <code>constexpr</code> function <code>bool is_prime(int)</code> with <code>static_assert</code> tests, and the same function called at runtime on user input.</li>
+<li>Find a C function of yours with output parameters and rewrite it to return a struct.</li>
+</ol>
+<h3 class="project">Project: stats, a small statistics library</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> Zig ladder's "statlib" step, in C++; a library with a tested API, used by later projects (chapter 23's search engine reports with it).</li>
+<li><strong>Teaches:</strong> function design, parameter types, overloading, returning structs, <code>[[nodiscard]]</code>, <code>constexpr</code>, tests for edge cases.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>stats.hpp</code> and <code>stats.cpp</code> with <code>mean</code>, <code>median</code>, <code>mode</code>, <code>variance</code>, <code>stddev</code>, <code>percentile(p)</code>, and <code>summary</code>, which returns a struct with count, min, max, mean and stddev.</li>
+<li>All take <code>const std::vector&lt;double&gt;&amp;</code>; <code>mean</code> and <code>summary</code> are also overloaded for <code>std::vector&lt;int&gt;</code>.</li>
+<li>Every function is <code>[[nodiscard]]</code>; behavior on empty input is documented and tested.</li>
+<li>A small CLI reads numbers from the command line and prints the summary.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>stats/</code> as in chapter 2, with <code>stats.hpp</code>, <code>stats.cpp</code>, <code>main.cpp</code>, <code>tests/stats_test.cpp</code> and the <code>test</code> target from chapter 4. <br/><span class="verify">Check: <code>make test</code> runs an empty test file successfully.</span></li>
+<li>Write <code>mean</code> test-first, including the empty-vector decision (return NaN, or 0, or document a precondition and <code>assert</code>; choose and justify it). <br/><span class="verify">Check: tests pass.</span></li>
+<li>Write <code>median</code> (sort a copy: the parameter is <code>const&amp;</code>, so take a copy inside) and <code>mode</code> (which value if there's a tie? decide and test). <br/><span class="verify">Check: odd and even lengths, and ties.</span></li>
+<li>Write <code>variance</code> and <code>stddev</code> (population or sample? support both with a parameter that has a default). <br/><span class="verify">Check: compare against hand-calculated values with <code>check::near</code> (or your chapter 4 extension).</span></li>
+<li>Write <code>percentile(values, p)</code> with linear interpolation. <br/><span class="verify">Check: <code>p = 0</code>, <code>50</code> and <code>100</code> agree with <code>min</code>, <code>median</code> and <code>max</code>.</span></li>
+<li>Write <code>summary</code> returning a named struct, and the <code>int</code> overloads. <br/><span class="verify">Check: a structured binding unpacks the summary at the call site.</span></li>
+<li>Write the CLI with <code>std::stod</code> on each argument. <br/><span class="verify">Check: <code>stats 1 2 3 4</code> prints a summary; the test suite is clean under the sanitizers.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Read numbers from stdin, one per line (<code>std::getline</code>, chapter 9).</li>
+<li>A histogram printed with <code>#</code> bars.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every function has edge-case tests, the empty-input behavior is consistent and documented, and the library is used, unchanged, by the CLI.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="06-control-flow.html" rel="prev" title="6. Control Flow">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="08-references-pointers.html" rel="next" title="8. References and Pointers">Next</a></span></div>
+</body></html>

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>23. Drop and Resource Management | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="22-smart-pointers.html" rel="prev" title="22. Smart Pointers and Interior Mutability">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="24-concurrency.html" rel="next" title="24. Concurrency">Next</a></span></div><hr/>
+<h1 data-number="23" id="drop-and-resource-management"><span class="header-section-number">23</span> Drop and Resource Management</h1>
+<h2 data-number="23.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">23.1</span> What to expect from this chapter</h2>
+<p>Every value in Rust is dropped exactly once, when its owner goes away (chapter
+8), and a type can run code at that moment by implementing the <strong><code>Drop</code></strong> trait.
+That's how <code>String</code> frees its buffer, <code>File</code> closes its descriptor and
+<code>MutexGuard</code> unlocks its mutex: C++'s RAII, applied uniformly and checked by the
+ownership rules, so a resource can't be released twice or used after release.
+This chapter covers implementing <code>Drop</code>, the exact drop order, guards, scope
+guards for one-off cleanup, what happens during a panic, and the escape hatches
+(<code>mem::forget</code>, <code>ManuallyDrop</code>) and why leaking is safe.</p>
+<h2 data-number="23.2" id="drop-in-action"><span class="header-section-number">23.2</span> <code>Drop</code> in action</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Noisy</span><span class="p">(</span><span class="o">&amp;'</span><span class="nb">static</span><span class="w"> </span><span class="kt">str</span><span class="p">);</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="nb">Drop</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Noisy</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">drop</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"drop {}"</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="mi">0</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Pair</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">first</span><span class="p">:</span><span class="w"> </span><span class="nc">Noisy</span><span class="p">,</span><span class="w"> </span><span class="n">second</span><span class="p">:</span><span class="w"> </span><span class="nc">Noisy</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="nb">Drop</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Pair</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">drop</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"drop Pair (fields next)"</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Guard</span><span class="o">&lt;</span><span class="n">F</span><span class="p">:</span><span class="w"> </span><span class="nb">FnMut</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">on_exit</span><span class="p">:</span><span class="w"> </span><span class="nc">F</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="o">&lt;</span><span class="n">F</span><span class="p">:</span><span class="w"> </span><span class="nb">FnMut</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="nb">Drop</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Guard</span><span class="o">&lt;</span><span class="n">F</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">drop</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">on_exit</span><span class="p">)();</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">work</span><span class="p">(</span><span class="n">fail</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">String</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">_g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Guard</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">on_exit</span><span class="p">:</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"cleanup runs"</span><span class="p">)</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">_a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Noisy</span><span class="p">(</span><span class="s">"a"</span><span class="p">);</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">fail</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="s">"failed"</span><span class="p">.</span><span class="n">into</span><span class="p">());</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"work done"</span><span class="p">);</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">_p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Pair</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">first</span><span class="p">:</span><span class="w"> </span><span class="nc">Noisy</span><span class="p">(</span><span class="s">"first"</span><span class="p">),</span><span class="w"> </span><span class="n">second</span><span class="p">:</span><span class="w"> </span><span class="nc">Noisy</span><span class="p">(</span><span class="s">"second"</span><span class="p">)</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">_x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Noisy</span><span class="p">(</span><span class="s">"x"</span><span class="p">);</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">work</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">work</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="n">Noisy</span><span class="p">(</span><span class="s">"v0"</span><span class="p">),</span><span class="w"> </span><span class="n">Noisy</span><span class="p">(</span><span class="s">"v1"</span><span class="p">)];</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">drop</span><span class="p">(</span><span class="n">v</span><span class="p">);</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">leaked</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Noisy</span><span class="p">(</span><span class="s">"never dropped"</span><span class="p">);</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">::</span><span class="n">mem</span><span class="p">::</span><span class="n">forget</span><span class="p">(</span><span class="n">leaked</span><span class="p">);</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">panic</span><span class="p">::</span><span class="n">catch_unwind</span><span class="p">(</span><span class="o">||</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="n">_n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Noisy</span><span class="p">(</span><span class="s">"during panic"</span><span class="p">);</span><span class="w"> </span><span class="fm">panic!</span><span class="p">(</span><span class="s">"boom"</span><span class="p">);</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"caught: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">is_err</span><span class="p">());</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>drop x</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>drop Pair (fields next)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>drop first</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>drop second</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>work done</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>drop a</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>cleanup runs</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>drop a</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>cleanup runs</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>drop v0</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>drop v1</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>thread 'main' (2657150) panicked at src/main.rs:25:75:</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>boom</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>drop during panic</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>caught: true</span></code></pre></div>
+<p><code>impl Drop for Noisy { fn drop(&amp;mut self) { ... } }</code> runs when a <code>Noisy</code> is
+dropped. Reading the output against the code:</p>
+<h2 data-number="23.3" id="drop-order"><span class="header-section-number">23.3</span> Drop order</h2>
+<ul>
+<li><strong>Local variables</strong> are dropped in <strong>reverse</strong> order of declaration: <code>_x</code> before
+  <code>_p</code> (as in C++ and Zig's <code>defer</code>).</li>
+<li><strong>A struct</strong> runs its own <code>drop</code> first, then drops its <strong>fields in declaration
+  order</strong>: <code>Pair</code>, then <code>first</code>, then <code>second</code>. (Not reversed: that's a difference
+  from C++, where members are destroyed in reverse.)</li>
+<li><strong>Collections</strong> drop their elements in order: <code>v0</code>, then <code>v1</code>.</li>
+<li><strong>Moved values</strong> are dropped by their new owner; a value moved into a function is
+  dropped when that function's parameter goes out of scope.</li>
+<li><strong>Temporaries</strong> are dropped at the end of the statement that created them.</li>
+</ul>
+<p>Drop order matters when one resource depends on another (a statement handle and
+its database connection): declare fields so that the one that must die first comes
+first.</p>
+<h2 data-number="23.4" id="every-exit-runs-drop"><span class="header-section-number">23.4</span> Every exit runs <code>Drop</code></h2>
+<p><code>work</code> returns early on failure, and both its locals are still dropped, in
+reverse order, on both paths. That includes <code>?</code> (which is an early return), and
+panics: a panic <strong>unwinds</strong> the stack, dropping every live value on the way (<code>drop
+during panic</code> in the output), unless the program is built with <code>panic = "abort"</code>.
+<code>std::panic::catch_unwind</code> stops the unwinding here only to show that; normally a
+panic ends the thread.</p>
+<p>That's why Rust code has no <code>goto cleanup</code>, no <code>defer</code>, and no <code>finally</code>: the
+cleanup is in the type.</p>
+<h2 data-number="23.5" id="explicit-and-early-drops"><span class="header-section-number">23.5</span> Explicit and early drops</h2>
+<p>You can't call <code>drop</code> as a method:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>error[E0040]: explicit use of destructor method</span></code></pre></div>
+<p>because the value would then be dropped again at the end of its scope. To drop
+early, call <strong><code>std::mem::drop(value)</code></strong> (in the prelude as <code>drop</code>), which takes
+ownership and lets the value go out of scope at once. The classic use is releasing
+a lock before a slow operation: <code>drop(guard);</code>.</p>
+<p>A type that implements <code>Drop</code> can't be <code>Copy</code>:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>error[E0184]: the trait `Copy` cannot be implemented for this type; the type has a destructor</span></code></pre></div>
+<p>since copies would each run the destructor.</p>
+<h2 data-number="23.6" id="guards"><span class="header-section-number">23.6</span> Guards</h2>
+<p>A <strong>guard</strong> is a value whose <code>Drop</code> undoes something done at its creation. The
+standard library is full of them: <code>MutexGuard</code> unlocks (chapter 24), <code>RefCell</code>'s
+<code>Ref</code>/<code>RefMut</code> release the borrow (chapter 22), and many APIs return guards for
+"until this value is dropped". The scope guard in the program,</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Guard</span><span class="o">&lt;</span><span class="n">F</span><span class="p">:</span><span class="w"> </span><span class="nb">FnMut</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">on_exit</span><span class="p">:</span><span class="w"> </span><span class="nc">F</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="o">&lt;</span><span class="n">F</span><span class="p">:</span><span class="w"> </span><span class="nb">FnMut</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="nb">Drop</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">Guard</span><span class="o">&lt;</span><span class="n">F</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">drop</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">on_exit</span><span class="p">)();</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">_g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Guard</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">on_exit</span><span class="p">:</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"cleanup runs"</span><span class="p">)</span><span class="w"> </span><span class="p">};</span></span></code></pre></div>
+<p>is the generic version: Zig's <code>defer</code>, as a value. Crates like <code>scopeguard</code> provide
+polished versions, including one that runs only on unwinding (Zig's <code>errdefer</code>).</p>
+<div class="watch">
+<p><code>let _ = Guard { ... };</code> drops the guard <strong>immediately</strong>: <code>_</code> isn't a variable, it
+discards the value. Use a named binding, conventionally starting with an underscore
+(<code>let _guard = ...</code>, <code>let _g = ...</code>), so the guard lives to the end of the scope.
+The same mistake with a <code>MutexGuard</code> releases the lock at once.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Put cleanup in a type's <code>Drop</code>, not at each exit.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">process</span><span class="p">(</span><span class="n">path</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">Path</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">lock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">acquire_lock</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">step1</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">release_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lock</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">step2</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">release_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lock</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">release_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lock</span><span class="p">);</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">process</span><span class="p">(</span><span class="n">path</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">Path</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">_lock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LockFile</span><span class="p">::</span><span class="n">acquire</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w">   </span><span class="c1">// released by Drop on every path</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">step1</span><span class="p">()</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">step2</span><span class="p">()</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<p>With the release in <code>Drop</code>, <code>?</code> and panics are automatically safe, and there's no
+exit path to forget. That's the C++ book's RAII advice, and Rust makes it the
+default.</p>
+</div>
+<h2 data-number="23.7" id="leaks-are-safe"><span class="header-section-number">23.7</span> Leaks are safe</h2>
+<p><code>std::mem::forget(value)</code> takes ownership and never runs the destructor: <code>"never
+dropped"</code> never printed. It's safe, because Rust's guarantees are about memory
+<strong>safety</strong>, and a leak doesn't make any memory invalid. Reference cycles of <code>Rc</code>
+(chapter 22) and <code>Box::leak</code> (which deliberately leaks to get a <code>&amp;'static mut T</code>)
+also leak safely. The consequence is that <code>unsafe</code> code can't rely on <code>Drop</code> running
+for safety. <code>std::mem::ManuallyDrop&lt;T&gt;</code> is the controlled version: a wrapper that
+doesn't drop its contents unless you say so, used inside unsafe code and FFI
+(chapter 30).</p>
+<h2 data-number="23.8" id="drop-must-not-fail"><span class="header-section-number">23.8</span> <code>Drop</code> must not fail</h2>
+<p><code>drop</code> returns nothing and shouldn't panic (a panic while already unwinding aborts
+the process). If releasing a resource can fail and the caller should know (flushing
+a buffered file, committing a transaction), provide an explicit method that returns
+a <code>Result</code> (<code>BufWriter::flush</code>, <code>File::sync_all</code>, <code>tx.commit()</code>), and let <code>Drop</code> do a
+best-effort release that ignores errors. <code>BufWriter</code>, for example, flushes in
+<code>Drop</code> but discards any error; call <code>flush()?</code> yourself when it matters (chapter 25).</p>
+<div class="std">
+<p>Idiomatic Rust wraps every resource in a type with <code>Drop</code> (or uses the standard
+library's), uses guards for scoped state (<code>MutexGuard</code>, scope guards), names guard
+bindings <code>_guard</code> rather than <code>_</code>, calls <code>drop(x)</code> for early release, provides
+fallible <code>close</code>/<code>flush</code>/<code>commit</code> methods next to an infallible <code>Drop</code>, and orders
+struct fields deliberately when drop order matters.</p>
+</div>
+<h2 data-number="23.9" id="summary"><span class="header-section-number">23.9</span> Summary</h2>
+<ul>
+<li><code>impl Drop for T { fn drop(&amp;mut self) { ... } }</code> runs when a value is dropped:
+  exactly once, on every path, including <code>?</code> and panics (unwinding).</li>
+<li>Locals drop in reverse declaration order; a struct's <code>drop</code> runs before its fields,
+  which drop in declaration order; elements drop in order.</li>
+<li><code>drop(x)</code> drops early; <code>x.drop()</code> is an error (<code>E0040</code>); <code>Drop</code> types can't be
+  <code>Copy</code> (<code>E0184</code>).</li>
+<li>Guards undo things in <code>Drop</code>; <code>let _ = guard</code> drops immediately, <code>let _guard</code>
+  keeps it.</li>
+<li>Leaks (<code>mem::forget</code>, <code>Rc</code> cycles, <code>Box::leak</code>) are safe; <code>ManuallyDrop</code> controls
+  dropping in unsafe code.</li>
+<li><code>Drop</code> can't report errors; offer an explicit fallible method too.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Predict the output of a function with three <code>Noisy</code> locals and a <code>Noisy</code> struct field, then run it.</li>
+<li>Write <code>let _ = Guard { ... }</code> and <code>let _g = Guard { ... }</code> and compare when they run.</li>
+<li>Call <code>.drop()</code> on a value and read the error.</li>
+<li>Derive <code>Copy</code> on a type with <code>Drop</code>.</li>
+<li><code>mem::forget</code> a <code>Noisy</code>, and leak one with <code>Box::leak</code>.</li>
+<li>Panic inside a function with a <code>Noisy</code> local and watch it drop during unwinding.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>A <code>Timer</code> that prints the elapsed time of its scope when dropped (<code>std::time::Instant</code>).</li>
+<li>An <code>Indent</code> guard that increments a thread-local indentation level on creation and decrements it on drop, used for nested logging.</li>
+<li>A <code>ChangeDir</code> guard that changes the current directory and restores it on drop, tested with an early <code>?</code> return.</li>
+<li>A <code>Transaction</code> struct over a <code>Vec&lt;i32&gt;</code> that records changes and undoes them in <code>Drop</code> unless <code>commit()</code> was called.</li>
+<li>Rewrite a C function of yours with a <code>goto cleanup</code> chain as Rust with <code>Drop</code> types.</li>
+</ol>
+<h3 class="project">Project: guardkit, resource guards</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> the resource-management layer for later systems projects; compare with the C++ book's <code>raii-kit</code> and the Zig book's <code>defer</code>.</li>
+<li><strong>Teaches:</strong> implementing <code>Drop</code>, guards with closures, drop order, fallible close methods beside infallible drops, tests that resources are released on every path.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>TempDir</code> (creates a unique directory under <code>std::env::temp_dir()</code>, removes it recursively on drop; <code>path()</code>; <code>close() -&gt; io::Result&lt;()&gt;</code> to remove explicitly and see errors).</li>
+<li><code>LockFile</code> (creates a file with <code>OpenOptions::create_new</code> so a second lock fails; removes it on drop).</li>
+<li><code>Timer</code> and <code>ScopeGuard&lt;F&gt;</code> (with a <code>defuse()</code> method that cancels the callback).</li>
+<li>Tests that each resource is released on normal exit, on <code>?</code> early return and on panic (<code>catch_unwind</code>).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new --lib guardkit</code>. <br/><span class="verify">Check: tests run.</span></li>
+<li>Write <code>TempDir</code> with a unique name (process id plus a counter). <br/><span class="verify">Check: the directory exists inside the scope and is gone after, even when a test function returns early with <code>?</code>.</span></li>
+<li>Write <code>LockFile</code>. <br/><span class="verify">Check: a second <code>acquire</code> on the same path fails while the first is alive and succeeds after it's dropped.</span></li>
+<li>Write <code>ScopeGuard</code> with <code>defuse</code>. <br/><span class="verify">Check: runs once normally; not at all after <code>defuse</code>.</span></li>
+<li>Test panic safety with <code>std::panic::catch_unwind</code> for each type. <br/><span class="verify">Check: resources released during unwinding.</span></li>
+<li>Write <code>close()</code> for <code>TempDir</code> returning the error, and make <code>Drop</code> skip removal if <code>close</code> already ran. <br/><span class="verify">Check: closing twice is impossible (<code>close</code> takes <code>self</code>).</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li><code>ScopeGuard::on_unwind</code> that runs only during a panic (<code>std::thread::panicking()</code>).</li>
+<li>A <code>TerminalRawMode</code> guard using the <code>libc</code> crate's <code>tcgetattr</code>/<code>tcsetattr</code> (chapter 30), restoring the terminal even on panic.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every guard releases its resource on normal exit, early return and panic, tests prove it, and the README explains the drop order in each type.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="22-smart-pointers.html" rel="prev" title="22. Smart Pointers and Interior Mutability">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="24-concurrency.html" rel="next" title="24. Concurrency">Next</a></span></div>
+</body></html>

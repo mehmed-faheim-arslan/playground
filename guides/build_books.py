@@ -22,6 +22,7 @@ Run:  python3 build_books.py            (all books)
 """
 import html
 import pathlib
+import os
 import re
 import sys
 
@@ -230,7 +231,8 @@ def load_chapters(src):
 def build(key):
     book = BOOKS[key]
     base = ROOT / book["dir"]
-    src, out = base / "src", base / "book"
+    # BOOK_SRC / BOOK_OUT (directory names inside the guide) build a rewrite in progress
+    src, out = base / os.environ.get("BOOK_SRC", "src"), base / os.environ.get("BOOK_OUT", "book")
     out.mkdir(exist_ok=True)
     chapters = load_chapters(src)
 

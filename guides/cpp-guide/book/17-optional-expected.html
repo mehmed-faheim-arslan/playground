@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>17. std::optional and std::expected | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="16-enums-variant.html" rel="prev" title="16. enum class and std::variant">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="18-exceptions.html" rel="next" title="18. Exceptions and Exception Safety">Next</a></span></div><hr/>
+<h1 data-number="17" id="std-optional-and-std-expected"><span class="header-section-number">17</span> <code>std::optional</code> and <code>std::expected</code></h1>
+<h2 data-number="17.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">17.1</span> What to expect from this chapter</h2>
+<p>C signals "no value" and "failure" with conventions: return <code>-1</code>, return
+<code>NULL</code>, set <code>errno</code>, fill an output parameter and return a status code. Every
+convention can be ignored, and the "special" return value is a real value of
+the same type, so the compiler can't tell when you've forgotten to check.</p>
+<p>C++ has three better tools. <code>std::optional&lt;T&gt;</code> (C++17) holds a <code>T</code> or nothing:
+Zig's <code>?T</code>. <code>std::expected&lt;T, E&gt;</code> (C++23) holds a <code>T</code> or an error of type <code>E</code>:
+Zig's error unions, with the error carrying any data you like. And exceptions,
+next chapter, for errors that should travel far. This chapter covers the first
+two, which are values: cheap, explicit, and visible in every signature.</p>
+<h2 data-number="17.2" id="std-optional"><span class="header-section-number">17.2</span> <code>std::optional</code></h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">find_index</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">target</span><span class="p">)</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">i</span><span class="p">;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>A <code>std::optional&lt;std::size_t&gt;</code> holds either a <code>std::size_t</code> or nothing
+(<code>std::nullopt</code>). Returning <code>i</code> wraps it automatically. The caller can't use
+the result as a number without asking:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>if (opt)</code>, <code>opt.has_value()</code></td>
+<td>is there a value?</td>
+</tr>
+<tr>
+<td><code>*opt</code>, <code>opt-&gt;member</code></td>
+<td>the value (undefined behavior if empty)</td>
+</tr>
+<tr>
+<td><code>opt.value()</code></td>
+<td>the value, or throws <code>std::bad_optional_access</code></td>
+</tr>
+<tr>
+<td><code>opt.value_or(fallback)</code></td>
+<td>the value, or <code>fallback</code></td>
+</tr>
+<tr>
+<td><code>opt.transform(f)</code></td>
+<td><code>f(value)</code> wrapped in an optional, or empty (C++23)</td>
+</tr>
+<tr>
+<td><code>opt.and_then(f)</code></td>
+<td><code>f(value)</code> where <code>f</code> returns an optional, or empty (C++23)</td>
+</tr>
+<tr>
+<td><code>opt.or_else(f)</code></td>
+<td>itself if non-empty, otherwise <code>f()</code> (C++23)</td>
+</tr>
+<tr>
+<td><code>opt = std::nullopt;</code>, <code>opt.reset()</code></td>
+<td>make it empty</td>
+</tr>
+</tbody>
+</table>
+<p>The usual shape is an <code>if</code> with an initializer:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">find_index</span><span class="p">(</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">))</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"found at {}"</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">i</span><span class="p">);</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>*opt</code> on an empty optional is undefined behavior, like dereferencing null.
+Under hardened mode (<code>-D_GLIBCXX_ASSERTIONS</code>, chapter 10) it's caught:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>.../optional:1251: ... std::optional&lt;_Tp&gt;::operator*() ...: Assertion 'this-&gt;_M_is_engaged()' failed.</span></code></pre></div>
+<p>A <code>std::optional&lt;T&gt;</code> stores the <code>T</code> inside itself plus a flag, with no heap
+allocation: <code>sizeof(std::optional&lt;int&gt;)</code> is 8.</p>
+<div class="practice">
+<p class="practice-rule">Return <code>std::optional</code> instead of a sentinel value.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">find_index</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">target</span><span class="p">);</span><span class="w">   </span><span class="c1">// returns -1 if not found</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">find_index</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">target</span><span class="p">);</span></span></code></pre></div></div>
+<p>A sentinel forces a signed type for a value that's never negative, and nothing
+stops a caller from indexing with <code>-1</code>. An optional makes "not found" a
+different kind of value that must be checked. Core Guidelines F.20 and the
+general advice to make interfaces precisely typed (I.4).</p>
+</div>
+<p><code>std::optional</code> is for a value that may be absent. Don't use it for "a pointer
+that may be null" (a <code>T*</code> already says that) or for parameters, where an
+overload or a default is usually clearer.</p>
+<h2 data-number="17.3" id="std-expected"><span class="header-section-number">17.3</span> <code>std::expected</code></h2>
+<p><code>std::optional</code> says "nothing". When the caller needs to know <em>why</em>, use
+<code>std::expected&lt;T, E&gt;</code>: a <code>T</code> on success, or an <code>E</code> describing the failure.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;charconv&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;expected&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">find_index</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">target</span><span class="p">)</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">i</span><span class="p">;</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">;</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">ParseError</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">empty</span><span class="p">,</span><span class="w"> </span><span class="n">bad_digit</span><span class="p">,</span><span class="w"> </span><span class="n">too_big</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="nf">describe</span><span class="p">(</span><span class="n">ParseError</span><span class="w"> </span><span class="n">e</span><span class="p">)</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="no">ParseError</span><span class="o">::</span><span class="no">empty</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"empty input"</span><span class="p">;</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="no">ParseError</span><span class="o">::</span><span class="no">bad_digit</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"not a number"</span><span class="p">;</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="no">ParseError</span><span class="o">::</span><span class="no">too_big</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"number too big"</span><span class="p">;</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="s">"?"</span><span class="p">;</span></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">ParseError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parse_int</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">s</span><span class="p">)</span></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">ParseError</span><span class="o">::</span><span class="n">empty</span><span class="p">};</span></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">value</span><span class="p">{};</span></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="p">[</span><span class="n">end</span><span class="p">,</span><span class="w"> </span><span class="n">ec</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">from_chars</span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="n">value</span><span class="p">);</span></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ec</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">errc</span><span class="o">::</span><span class="n">result_out_of_range</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">ParseError</span><span class="o">::</span><span class="n">too_big</span><span class="p">};</span></span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ec</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">errc</span><span class="p">{}</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">size</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">ParseError</span><span class="o">::</span><span class="n">bad_digit</span><span class="p">};</span></span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">value</span><span class="p">;</span></span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">ParseError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">check_port</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span></span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">65535</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">ParseError</span><span class="o">::</span><span class="n">too_big</span><span class="p">};</span></span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">n</span><span class="p">;</span></span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">ParseError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parse_port</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">s</span><span class="p">)</span></span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_int</span><span class="p">(</span><span class="n">s</span><span class="p">);</span></span>
+<span id="cb7-40"><a href="#cb7-40" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">n</span><span class="p">.</span><span class="n">error</span><span class="p">()};</span></span>
+<span id="cb7-41"><a href="#cb7-41" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">check_port</span><span class="p">(</span><span class="o">*</span><span class="n">n</span><span class="p">);</span></span>
+<span id="cb7-42"><a href="#cb7-42" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-43"><a href="#cb7-43" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span></span>
+<span id="cb7-44"><a href="#cb7-44" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-45"><a href="#cb7-45" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">{</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">15</span><span class="p">};</span></span>
+<span id="cb7-46"><a href="#cb7-46" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">find_index</span><span class="p">(</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">);</span></span>
+<span id="cb7-47"><a href="#cb7-47" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">find_index</span><span class="p">(</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="mi">99</span><span class="p">);</span></span>
+<span id="cb7-48"><a href="#cb7-48" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">has_value</span><span class="p">(),</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">value_or</span><span class="p">(</span><span class="mi">0</span><span class="p">));</span></span>
+<span id="cb7-49"><a href="#cb7-49" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">transform</span><span class="p">([](</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span><span class="w"> </span><span class="p">}).</span><span class="n">value_or</span><span class="p">(</span><span class="mi">0</span><span class="p">));</span></span>
+<span id="cb7-50"><a href="#cb7-50" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="s">"42"</span><span class="p">,</span><span class="w"> </span><span class="s">""</span><span class="p">,</span><span class="w"> </span><span class="s">"4x2"</span><span class="p">,</span><span class="w"> </span><span class="s">"99999999999"</span><span class="p">,</span><span class="w"> </span><span class="s">"70000"</span><span class="p">})</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-51"><a href="#cb7-51" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">auto</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_port</span><span class="p">(</span><span class="n">s</span><span class="p">);</span></span>
+<span id="cb7-52"><a href="#cb7-52" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"'{}' -&gt; {}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">r</span><span class="p">);</span></span>
+<span id="cb7-53"><a href="#cb7-53" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">else</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"'{}' -&gt; error: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="n">describe</span><span class="p">(</span><span class="n">r</span><span class="p">.</span><span class="n">error</span><span class="p">()));</span></span>
+<span id="cb7-54"><a href="#cb7-54" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-55"><a href="#cb7-55" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">doubled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_int</span><span class="p">(</span><span class="s">"21"</span><span class="p">).</span><span class="n">transform</span><span class="p">([](</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb7-56"><a href="#cb7-56" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">doubled</span><span class="p">);</span></span>
+<span id="cb7-57"><a href="#cb7-57" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">chained</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_int</span><span class="p">(</span><span class="s">"8080"</span><span class="p">).</span><span class="n">and_then</span><span class="p">(</span><span class="n">check_port</span><span class="p">);</span></span>
+<span id="cb7-58"><a href="#cb7-58" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">chained</span><span class="p">.</span><span class="n">value</span><span class="p">());</span></span>
+<span id="cb7-59"><a href="#cb7-59" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">parse_int</span><span class="p">(</span><span class="s">"x"</span><span class="p">).</span><span class="n">value</span><span class="p">();</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">bad_expected_access</span><span class="o">&lt;</span><span class="n">ParseError</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"caught: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">());</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-60"><a href="#cb7-60" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">),</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">ParseError</span><span class="o">&gt;</span><span class="p">));</span></span>
+<span id="cb7-61"><a href="#cb7-61" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>1 false 0</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>10</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>'42' -&gt; 42</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>'' -&gt; error: empty input</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>'4x2' -&gt; error: not a number</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>'99999999999' -&gt; error: number too big</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>'70000' -&gt; error: number too big</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>42</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>8080</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>caught: bad access to std::expected without expected value</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>8 8</span></code></pre></div>
+<h3 data-number="17.3.1" id="building-results"><span class="header-section-number">17.3.1</span> Building results</h3>
+<ul>
+<li><code>return value;</code> returns success; it converts to <code>std::expected&lt;T, E&gt;</code>
+  automatically.</li>
+<li><code>return std::unexpected{error};</code> returns failure. <code>std::unexpected</code> marks the
+  value as an error, so an <code>expected&lt;int, int&gt;</code> can't confuse the two.</li>
+</ul>
+<h3 data-number="17.3.2" id="using-results"><span class="header-section-number">17.3.2</span> Using results</h3>
+<p>The interface mirrors <code>std::optional</code>: <code>if (r)</code> tests for success, <code>*r</code> is the
+value, <code>r.error()</code> is the error, <code>r.value()</code> throws
+<code>std::bad_expected_access&lt;E&gt;</code> on failure, and <code>r.value_or(x)</code> substitutes.</p>
+<p>The error type is your choice. An <code>enum class</code> is the cheapest (here
+<code>sizeof(std::expected&lt;int, ParseError&gt;)</code> is 8) and works with exhaustive
+switches. A struct can carry details: a position, a file name, a message.
+<code>std::error_code</code> is the standard type for operating-system errors.</p>
+<h3 data-number="17.3.3" id="passing-errors-up"><span class="header-section-number">17.3.3</span> Passing errors up</h3>
+<p>The C++ equivalent of Zig's <code>try</code> is three lines:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_int</span><span class="p">(</span><span class="n">s</span><span class="p">);</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unexpected</span><span class="p">{</span><span class="n">n</span><span class="p">.</span><span class="n">error</span><span class="p">()};</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="k">return</span><span class="w"> </span><span class="n">check_port</span><span class="p">(</span><span class="o">*</span><span class="n">n</span><span class="p">);</span></span></code></pre></div>
+<p>It's more typing than <code>try</code> (C++ has no operator for it), but it's explicit,
+and the error passes through every layer that can't handle it. For chains of
+steps, the monadic functions (C++23) remove the boilerplate:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_int</span><span class="p">(</span><span class="n">text</span><span class="p">).</span><span class="n">and_then</span><span class="p">(</span><span class="n">check_port</span><span class="p">);</span><span class="w">              </span><span class="c1">// stops at the first error</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">doubled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_int</span><span class="p">(</span><span class="n">text</span><span class="p">).</span><span class="n">transform</span><span class="p">([](</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="p">});</span><span class="w">   </span><span class="c1">// maps the value</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">fixed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_int</span><span class="p">(</span><span class="n">text</span><span class="p">).</span><span class="n">or_else</span><span class="p">([](</span><span class="n">ParseError</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">ParseError</span><span class="o">&gt;</span><span class="p">{</span><span class="mi">80</span><span class="p">};</span><span class="w"> </span><span class="p">});</span></span></code></pre></div>
+<p><code>and_then(f)</code> calls <code>f</code> with the value if there is one, and <code>f</code> must itself
+return an <code>expected</code> with the same error type; on failure, the error passes
+through untouched. <code>transform</code> maps the value with a function that can't fail.
+<code>transform_error</code> maps the error type, which is how a lower layer's errors are
+translated into a higher layer's (chapter 16 of the Zig book: translate at
+boundaries).</p>
+<div class="practice">
+<p class="practice-rule">Return <code>std::expected</code> for failures the caller should handle.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">parse_port</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="o">&amp;</span><span class="w"> </span><span class="n">out</span><span class="p">);</span><span class="w">   </span><span class="c1">// which failure? out unset on error?</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">parse_port</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">s</span><span class="p">);</span><span class="w">              </span><span class="c1">// returns -1 on error, like C</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">ParseError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parse_port</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">s</span><span class="p">);</span></span></code></pre></div></div>
+<p>The signature says it can fail and how, the value and the error can't be
+confused, and <code>[[nodiscard]]</code> (which <code>std::expected</code> itself doesn't impose, so add
+it to your functions) makes ignoring it a warning.</p>
+</div>
+<h2 data-number="17.4" id="optional-expected-or-exception"><span class="header-section-number">17.4</span> Optional, expected, or exception?</h2>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Absence is a normal answer (lookup, search, "next")</td>
+<td><code>std::optional&lt;T&gt;</code></td>
+</tr>
+<tr>
+<td>A failure the immediate caller will usually handle (parsing, validation)</td>
+<td><code>std::expected&lt;T, E&gt;</code></td>
+</tr>
+<tr>
+<td>A failure far from where it can be handled, or in a constructor</td>
+<td>an exception (chapter 18)</td>
+</tr>
+<tr>
+<td>A bug (broken invariant)</td>
+<td><code>assert</code>, or terminate</td>
+</tr>
+</tbody>
+</table>
+<p>Error codes in <code>expected</code> are local and visible; exceptions are long-range and
+invisible. Both have their place, and many codebases use both: <code>expected</code> in
+parsers and low-level code, exceptions for "the configuration file is missing,
+abort this whole operation". Chapter 18 discusses the trade-off.</p>
+<div class="std">
+<p>Modern C++ APIs return <code>std::optional</code> for lookups and <code>std::expected</code> (or
+<code>tl::expected</code> / <code>boost::outcome</code> before C++23) for recoverable failures, with an
+<code>enum class</code> or small struct as the error type and <code>std::error_code</code> for system
+errors. Functions returning them are <code>[[nodiscard]]</code>. Sentinel values and
+<code>bool</code>-plus-output-parameter APIs are legacy.</p>
+</div>
+<h2 data-number="17.5" id="summary"><span class="header-section-number">17.5</span> Summary</h2>
+<ul>
+<li><code>std::optional&lt;T&gt;</code>: a <code>T</code> or <code>std::nullopt</code>; test with <code>if (opt)</code>, read with
+  <code>*opt</code> (undefined if empty), <code>value()</code> (throws), <code>value_or</code>.</li>
+<li><code>std::expected&lt;T, E&gt;</code>: a <code>T</code> or an <code>E</code>; return <code>value</code> or
+  <code>std::unexpected{error}</code>; read <code>*r</code> or <code>r.error()</code>.</li>
+<li>Pass errors up with <code>if (!r) return std::unexpected{r.error()};</code>, or chain with
+  <code>and_then</code>, <code>transform</code>, <code>or_else</code> and <code>transform_error</code>.</li>
+<li>Both store their contents inline, with no allocation.</li>
+<li>Optional for absence, expected for local recoverable failure, exceptions for
+  long-range failure.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Dereference an empty optional with and without <code>-D_GLIBCXX_ASSERTIONS</code>.</li>
+<li>Call <code>.value()</code> on an empty optional and on a failed expected, and catch each exception.</li>
+<li>Print <code>sizeof</code> of <code>optional&lt;char&gt;</code>, <code>optional&lt;int&gt;</code>, <code>optional&lt;std::string&gt;</code> and <code>expected&lt;int, std::string&gt;</code>.</li>
+<li>Chain three <code>transform</code>s on an optional.</li>
+<li>Return <code>std::unexpected</code> from a function whose error type is <code>int</code>, and see why <code>std::unexpected</code> is needed.</li>
+<li>Use <code>transform_error</code> to turn a <code>ParseError</code> into a <code>std::string</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first, testing every error.</p>
+<ol>
+<li><code>std::optional&lt;int&gt; max_of(std::span&lt;const int&gt;)</code> (empty input returns <code>nullopt</code>).</li>
+<li><code>std::expected&lt;std::pair&lt;int, int&gt;, std::string&gt; parse_time(std::string_view)</code> for <code>HH:MM</code>, with a message naming the problem.</li>
+<li><code>std::expected&lt;Date, DateError&gt; Date::try_parse(std::string_view)</code> for chapter 11's <code>Date</code>, replacing the throwing <code>parse</code>; then make <code>parse</code> call it.</li>
+<li>A configuration lookup: <code>std::optional&lt;std::string_view&gt; get(std::string_view key)</code> over <code>key=value</code> lines, and <code>get_int</code> returning <code>std::expected&lt;int, ConfigError&gt;</code> distinguishing "missing" from "not a number".</li>
+<li>Rewrite chapter 5's <code>baseconv++</code> <code>parse</code> to return <code>std::expected&lt;std::uint64_t, ParseError&gt;</code>.</li>
+</ol>
+<h3 class="project">Project: jsonparse, a JSON parser</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> #10, the JSON parser, completing chapter 16's <code>jsonvalue</code>.</li>
+<li><strong>Teaches:</strong> a recursive-descent parser returning <code>std::expected</code>, error values that carry a position and a message, passing errors up through every level, a depth limit, round-trip testing.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>std::expected&lt;Json, ParseError&gt; parse(std::string_view text)</code>, where <code>ParseError</code> holds a <code>line</code>, a <code>column</code> and a <code>message</code>.</li>
+<li>The full JSON grammar: <code>null</code>, <code>true</code>, <code>false</code>, numbers (with <code>std::from_chars</code> for <code>double</code>), strings with all escapes including <code>\uXXXX</code> (and surrogate pairs) encoded to UTF-8, arrays and objects, whitespace.</li>
+<li>A nesting limit (say 256) reported as an error, not a stack overflow.</li>
+<li><code>jsonparse FILE</code> (or stdin) prints the document pretty-printed, or the error with its line and column and the offending line with a caret.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Add a <code>parser.hpp</code>/<code>parser.cpp</code> to the <code>jsonvalue</code> project. Define <code>ParseError</code> and a <code>Parser</code> class holding the text and a position. <br/><span class="verify">Check: <code>parse("")</code> returns an error "unexpected end of input" at line 1, column 1.</span></li>
+<li>Write <code>parse_value</code> dispatching on the next character, with <code>null</code>, <code>true</code> and <code>false</code>. <br/><span class="verify">Check: those three parse; <code>nul</code> and <code>tru</code> give errors at the right column.</span></li>
+<li>Write numbers with <code>std::from_chars</code>, enforcing JSON's grammar (no leading zeros, no <code>+</code>, no trailing <code>.</code>). <br/><span class="verify">Check: a table of valid and invalid numbers.</span></li>
+<li>Write strings with escapes, decoding <code>\uXXXX</code> and surrogate pairs into UTF-8. <br/><span class="verify">Check: <code>"é"</code> becomes the two bytes of <code>é</code>, and <code>"😀"</code> becomes the four-byte emoji.</span></li>
+<li>Write arrays and objects, recursing through <code>parse_value</code>, with the depth counter. Every recursive call checks its result: <code>if (!v) return std::unexpected{v.error()};</code>. <br/><span class="verify">Check: nested documents parse; <code>[1,]</code> and <code>{"a" 1}</code> give errors with correct positions; 1000 nested <code>[</code> give the depth error.</span></li>
+<li>Write the CLI with the caret display (as in the Zig book's chapter 16). <br/><span class="verify">Check: a broken file shows the right line and column.</span></li>
+<li>Round-trip: for several real JSON files (package manifests, API responses), <code>parse(to_string(parse(text)))</code> equals <code>parse(text)</code>. <br/><span class="verify">Check: the round trip holds; <code>python3 -m json.tool</code> accepts your output.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Run the JSONTestSuite (github.com/nst/JSONTestSuite) <code>y_</code> and <code>n_</code> files and record how many you pass.</li>
+<li>Measure parsing speed on a large file against Python's <code>json</code> module.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every error carries a correct line and column, the depth limit works, real-world files round-trip, and no exception is thrown anywhere in the parser.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="16-enums-variant.html" rel="prev" title="16. enum class and std::variant">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="18-exceptions.html" rel="next" title="18. Exceptions and Exception Safety">Next</a></span></div>
+</body></html>

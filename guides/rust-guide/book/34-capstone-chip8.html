@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>34. Capstone: a CHIP-8 Emulator | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="33-professional-rust.html" rel="prev" title="33. Professional Rust">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="projects.html" rel="next" title="Project catalog">Next</a></span></div><hr/>
+<h1 data-number="34" id="capstone-a-chip-8-emulator"><span class="header-section-number">34</span> Capstone: a CHIP-8 Emulator</h1>
+<h2 data-number="34.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">34.1</span> What to expect from this chapter</h2>
+<p>This chapter is a project with enough explanation to start it well. You'll build
+an emulator for CHIP-8, the small 1970s virtual machine the Zig and C++ books
+ended with: 4 KiB of memory, sixteen 8-bit registers, a 64 × 32 monochrome
+display, a 16-key keypad, two timers and 35 instructions. If you built it in Zig or
+C++, this is the third port, and comparing them is half the value. If not, it's a
+complete, well-specified system that uses most of this book:</p>
+<table>
+<thead>
+<tr>
+<th>Part of the emulator</th>
+<th>Chapters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fixed-size registers and memory (<code>[u8; 4096]</code>), wrapping and overflowing arithmetic</td>
+<td>5, 10</td>
+</tr>
+<tr>
+<td>instructions as an <code>enum Instr</code>, decoded from big-endian 16-bit words</td>
+<td>12, 31</td>
+</tr>
+<tr>
+<td>faults in ROMs as a <code>Result&lt;_, Fault&gt;</code> with a typed error</td>
+<td>13, 14</td>
+</tr>
+<tr>
+<td>an exhaustive <code>match</code> on the decoded instruction</td>
+<td>12</td>
+</tr>
+<tr>
+<td>a <code>Chip8</code> struct with private memory and no I/O inside</td>
+<td>11, 16</td>
+</tr>
+<tr>
+<td>loading ROM files, command-line options with clap</td>
+<td>25, 26</td>
+</tr>
+<tr>
+<td>a terminal or window front end in a separate crate of a workspace</td>
+<td>16, 23</td>
+</tr>
+<tr>
+<td>tests, docs, lints, CI and a release</td>
+<td>4, 33</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="34.2" id="the-machine"><span class="header-section-number">34.2</span> The machine</h2>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Size</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>memory</td>
+<td>4096 bytes</td>
+<td>programs load at <code>0x200</code>; the built-in font usually at <code>0x50</code></td>
+</tr>
+<tr>
+<td><code>V0</code>–<code>VF</code></td>
+<td>16 × <code>u8</code></td>
+<td><code>VF</code> doubles as the carry/borrow/collision flag</td>
+</tr>
+<tr>
+<td><code>I</code></td>
+<td>12 bits used</td>
+<td>address register</td>
+</tr>
+<tr>
+<td><code>PC</code></td>
+<td>12 bits used</td>
+<td>starts at <code>0x200</code></td>
+</tr>
+<tr>
+<td>stack</td>
+<td>16 return addresses</td>
+<td>for <code>CALL</code>/<code>RET</code></td>
+</tr>
+<tr>
+<td>delay and sound timers</td>
+<td><code>u8</code></td>
+<td>count down at 60 Hz</td>
+</tr>
+<tr>
+<td>display</td>
+<td>64 × 32 bits</td>
+<td>sprites are XORed on</td>
+</tr>
+</tbody>
+</table>
+<p>Instructions are 16 bits, big-endian, and decoding works on nibbles: <code>0xDXYN</code> draws
+an N-row sprite at <code>(VX, VY)</code> from address <code>I</code>.</p>
+<h2 data-number="34.3" id="a-starting-core"><span class="header-section-number">34.3</span> A starting core</h2>
+<p>Here's a core with eleven instructions, written as the full program will be:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">W</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">64</span><span class="p">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">H</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="n">FONT</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">10</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mh">0xF0</span><span class="p">,</span><span class="w"> </span><span class="mh">0x90</span><span class="p">,</span><span class="w"> </span><span class="mh">0x90</span><span class="p">,</span><span class="w"> </span><span class="mh">0x90</span><span class="p">,</span><span class="w"> </span><span class="mh">0xF0</span><span class="p">,</span><span class="w"> </span><span class="mh">0x20</span><span class="p">,</span><span class="w"> </span><span class="mh">0x60</span><span class="p">,</span><span class="w"> </span><span class="mh">0x20</span><span class="p">,</span><span class="w"> </span><span class="mh">0x20</span><span class="p">,</span><span class="w"> </span><span class="mh">0x70</span><span class="p">];</span><span class="w"> </span><span class="c1">// 0 and 1</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#[derive(Debug, PartialEq)]</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">Fault</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">UnknownOpcode</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">pc</span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">op</span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="n">StackOverflow</span><span class="p">,</span><span class="w"> </span><span class="n">StackUnderflow</span><span class="p">,</span><span class="w"> </span><span class="n">PcOutOfRange</span><span class="p">(</span><span class="kt">u16</span><span class="p">)</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">Chip8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">v</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">16</span><span class="p">],</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">i</span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">pc</span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">mem</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">4096</span><span class="p">],</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">stack</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">u16</span><span class="o">&gt;</span><span class="p">,</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="n">screen</span><span class="p">:</span><span class="w"> </span><span class="p">[[</span><span class="kt">bool</span><span class="p">;</span><span class="w"> </span><span class="n">W</span><span class="p">];</span><span class="w"> </span><span class="n">H</span><span class="p">],</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">Chip8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">new</span><span class="p">(</span><span class="n">rom</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="bp">Self</span><span class="p">,</span><span class="w"> </span><span class="nb">String</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">rom</span><span class="p">.</span><span class="n">len</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">4096</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mh">0x200</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="fm">format!</span><span class="p">(</span><span class="s">"ROM too large: {} bytes"</span><span class="p">,</span><span class="w"> </span><span class="n">rom</span><span class="p">.</span><span class="n">len</span><span class="p">()));</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">mem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="k">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">4096</span><span class="p">];</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">mem</span><span class="p">[</span><span class="mh">0x50</span><span class="o">..</span><span class="mh">0x50</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">FONT</span><span class="p">.</span><span class="n">len</span><span class="p">()].</span><span class="n">copy_from_slice</span><span class="p">(</span><span class="o">&amp;</span><span class="n">FONT</span><span class="p">);</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">mem</span><span class="p">[</span><span class="mh">0x200</span><span class="o">..</span><span class="mh">0x200</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">rom</span><span class="p">.</span><span class="n">len</span><span class="p">()].</span><span class="n">copy_from_slice</span><span class="p">(</span><span class="n">rom</span><span class="p">);</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(</span><span class="n">Chip8</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">v</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="mi">16</span><span class="p">],</span><span class="w"> </span><span class="n">i</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">pc</span><span class="p">:</span><span class="w"> </span><span class="mh">0x200</span><span class="p">,</span><span class="w"> </span><span class="n">mem</span><span class="p">,</span><span class="w"> </span><span class="n">stack</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="p">::</span><span class="n">with_capacity</span><span class="p">(</span><span class="mi">16</span><span class="p">),</span><span class="w"> </span><span class="n">screen</span><span class="p">:</span><span class="w"> </span><span class="p">[[</span><span class="kc">false</span><span class="p">;</span><span class="w"> </span><span class="n">W</span><span class="p">];</span><span class="w"> </span><span class="n">H</span><span class="p">]</span><span class="w"> </span><span class="p">})</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">step</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">Fault</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">pc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">pc</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">usize</span><span class="p">;</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">pc</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">len</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">Fault</span><span class="p">::</span><span class="n">PcOutOfRange</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">pc</span><span class="p">));</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">op</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">u16</span><span class="p">::</span><span class="n">from_be_bytes</span><span class="p">([</span><span class="bp">self</span><span class="p">.</span><span class="n">mem</span><span class="p">[</span><span class="n">pc</span><span class="p">],</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">mem</span><span class="p">[</span><span class="n">pc</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">]]);</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">pc</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="n">op</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">8</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xF</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">usize</span><span class="p">;</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="n">op</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">4</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xF</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">usize</span><span class="p">;</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">op</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xF</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u8</span><span class="p">;</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">nn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">op</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xFF</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u8</span><span class="p">;</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">nnn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">op</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0x0FFF</span><span class="p">;</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">match</span><span class="w"> </span><span class="p">(</span><span class="n">op</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">12</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">(</span><span class="mh">0x0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mh">0xE</span><span class="p">,</span><span class="w"> </span><span class="mh">0x0</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">screen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[[</span><span class="kc">false</span><span class="p">;</span><span class="w"> </span><span class="n">W</span><span class="p">];</span><span class="w"> </span><span class="n">H</span><span class="p">],</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">(</span><span class="mh">0x0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mh">0xE</span><span class="p">,</span><span class="w"> </span><span class="mh">0xE</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">pc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">stack</span><span class="p">.</span><span class="n">pop</span><span class="p">().</span><span class="n">ok_or</span><span class="p">(</span><span class="n">Fault</span><span class="p">::</span><span class="n">StackUnderflow</span><span class="p">)</span><span class="o">?</span><span class="p">,</span></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">(</span><span class="mh">0x1</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">pc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nnn</span><span class="p">,</span></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">(</span><span class="mh">0x2</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">stack</span><span class="p">.</span><span class="n">len</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">16</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">Fault</span><span class="p">::</span><span class="n">StackOverflow</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="bp">self</span><span class="p">.</span><span class="n">stack</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">pc</span><span class="p">);</span></span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="bp">self</span><span class="p">.</span><span class="n">pc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nnn</span><span class="p">;</span></span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">}</span></span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">(</span><span class="mh">0x3</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">nn</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">pc</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">(</span><span class="mh">0x6</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nn</span><span class="p">,</span></span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">(</span><span class="mh">0x7</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="n">x</span><span class="p">].</span><span class="n">wrapping_add</span><span class="p">(</span><span class="n">nn</span><span class="p">),</span></span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">(</span><span class="mh">0x8</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mh">0x4</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">sum</span><span class="p">,</span><span class="w"> </span><span class="n">carry</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="n">x</span><span class="p">].</span><span class="n">overflowing_add</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="n">y</span><span class="p">]);</span></span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sum</span><span class="p">;</span></span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="mh">0xF</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">carry</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u8</span><span class="p">;</span></span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">}</span></span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">(</span><span class="mh">0xA</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nnn</span><span class="p">,</span></span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">(</span><span class="mh">0xD</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">draw</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">),</span></span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">(</span><span class="mh">0xF</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="mh">0x2</span><span class="p">,</span><span class="w"> </span><span class="mh">0x9</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x50</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="kt">u16</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xF</span><span class="p">),</span></span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">Fault</span><span class="p">::</span><span class="n">UnknownOpcode</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">pc</span><span class="p">:</span><span class="w"> </span><span class="nc">pc</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">op</span><span class="w"> </span><span class="p">}),</span></span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span></span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">draw</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="n">rows</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">x0</span><span class="p">,</span><span class="w"> </span><span class="n">y0</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="n">x</span><span class="p">]</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">W</span><span class="p">,</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="n">y</span><span class="p">]</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">H</span><span class="p">);</span></span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="mh">0xF</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="n">rows</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="n">bits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">mem</span><span class="p">[(</span><span class="bp">self</span><span class="p">.</span><span class="n">i</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">row</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">4096</span><span class="p">];</span></span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="n">col</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">px</span><span class="p">,</span><span class="w"> </span><span class="n">py</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">x0</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">col</span><span class="p">,</span><span class="w"> </span><span class="n">y0</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">row</span><span class="p">);</span></span>
+<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="n">px</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">W</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">py</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">H</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">bits</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="p">(</span><span class="mh">0x80</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">col</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">screen</span><span class="p">[</span><span class="n">py</span><span class="p">][</span><span class="n">px</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="mh">0xF</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="bp">self</span><span class="p">.</span><span class="n">screen</span><span class="p">[</span><span class="n">py</span><span class="p">][</span><span class="n">px</span><span class="p">]</span><span class="w"> </span><span class="o">^=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span></span>
+<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">}</span></span>
+<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-75"><a href="#cb3-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-77"><a href="#cb3-77" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">rom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span></span>
+<span id="cb3-78"><a href="#cb3-78" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="mh">0x60</span><span class="p">,</span><span class="w"> </span><span class="mh">0x01</span><span class="p">,</span><span class="w"> </span><span class="mh">0x61</span><span class="p">,</span><span class="w"> </span><span class="mh">0x02</span><span class="p">,</span><span class="w"> </span><span class="mh">0xF0</span><span class="p">,</span><span class="w"> </span><span class="mh">0x29</span><span class="p">,</span><span class="w"> </span><span class="mh">0xD1</span><span class="p">,</span><span class="w"> </span><span class="mh">0x15</span><span class="p">,</span><span class="w"> </span><span class="c1">// V0=1, V1=2, I=font(1), draw at (V1,V1)</span></span>
+<span id="cb3-79"><a href="#cb3-79" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="mh">0x62</span><span class="p">,</span><span class="w"> </span><span class="mh">0xFF</span><span class="p">,</span><span class="w"> </span><span class="mh">0x63</span><span class="p">,</span><span class="w"> </span><span class="mh">0x02</span><span class="p">,</span><span class="w"> </span><span class="mh">0x82</span><span class="p">,</span><span class="w"> </span><span class="mh">0x34</span><span class="p">,</span><span class="w">             </span><span class="c1">// V2=255, V3=2, V2+=V3 (carry)</span></span>
+<span id="cb3-80"><a href="#cb3-80" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="mh">0x22</span><span class="p">,</span><span class="w"> </span><span class="mh">0x12</span><span class="p">,</span><span class="w"> </span><span class="mh">0x12</span><span class="p">,</span><span class="w"> </span><span class="mh">0x10</span><span class="p">,</span><span class="w">                         </span><span class="c1">// 0x20E: call 0x212; 0x210: jump to itself</span></span>
+<span id="cb3-81"><a href="#cb3-81" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="mh">0x70</span><span class="p">,</span><span class="w"> </span><span class="mh">0x05</span><span class="p">,</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="mh">0xEE</span><span class="p">,</span><span class="w">                         </span><span class="c1">// 0x212: V0 += 5; return</span></span>
+<span id="cb3-82"><a href="#cb3-82" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">];</span></span>
+<span id="cb3-83"><a href="#cb3-83" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">cpu</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Chip8</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">rom</span><span class="p">).</span><span class="n">unwrap</span><span class="p">();</span></span>
+<span id="cb3-84"><a href="#cb3-84" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">12</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">cpu</span><span class="p">.</span><span class="n">step</span><span class="p">().</span><span class="n">unwrap</span><span class="p">();</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-85"><a href="#cb3-85" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="o">&amp;</span><span class="n">cpu</span><span class="p">.</span><span class="n">screen</span><span class="p">[</span><span class="mi">2</span><span class="o">..</span><span class="mi">7</span><span class="p">]</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-86"><a href="#cb3-86" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="o">..</span><span class="mi">8</span><span class="p">].</span><span class="n">iter</span><span class="p">().</span><span class="n">map</span><span class="p">(</span><span class="o">|&amp;</span><span class="n">p</span><span class="o">|</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="sc">'#'</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="sc">'.'</span><span class="w"> </span><span class="p">}).</span><span class="n">collect</span><span class="p">::</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;</span><span class="p">());</span></span>
+<span id="cb3-87"><a href="#cb3-87" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-88"><a href="#cb3-88" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"V0={} V2={} VF={} pc={:#05x}"</span><span class="p">,</span><span class="w"> </span><span class="n">cpu</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="w"> </span><span class="n">cpu</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span><span class="w"> </span><span class="n">cpu</span><span class="p">.</span><span class="n">v</span><span class="p">[</span><span class="mh">0xF</span><span class="p">],</span><span class="w"> </span><span class="n">cpu</span><span class="p">.</span><span class="n">pc</span><span class="p">);</span></span>
+<span id="cb3-89"><a href="#cb3-89" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">bad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Chip8</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="p">[</span><span class="mh">0xFF</span><span class="p">,</span><span class="w"> </span><span class="mh">0xFF</span><span class="p">]).</span><span class="n">unwrap</span><span class="p">();</span></span>
+<span id="cb3-90"><a href="#cb3-90" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">bad</span><span class="p">.</span><span class="n">step</span><span class="p">());</span></span>
+<span id="cb3-91"><a href="#cb3-91" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">Chip8</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="p">[</span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="mi">4000</span><span class="p">]).</span><span class="n">err</span><span class="p">());</span></span>
+<span id="cb3-92"><a href="#cb3-92" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>....#...</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>...##...</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>....#...</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>....#...</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>...###..</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>V0=6 V2=1 VF=1 pc=0x210</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>Err(UnknownOpcode { pc: 512, op: 65535 })</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>Some("ROM too large: 4000 bytes")</span></code></pre></div>
+<p>The test program sets registers, points <code>I</code> at the font's digit 1 with <code>FX29</code>,
+draws it at (2, 2), adds 255 + 2 to get 1 with the carry in <code>VF</code>, calls a subroutine
+that adds 5 to <code>V0</code>, and settles into a jump-to-self loop at <code>0x210</code>. What to notice:</p>
+<ul>
+<li><strong>Decoding is a <code>match</code> on a tuple of nibbles.</strong> <code>(op &gt;&gt; 12, x, y, n)</code> with
+  patterns like <code>(0x8, _, _, 0x4)</code> reads like the instruction table. In the full
+  emulator, split this into <code>fn decode(op: u16) -&gt; Result&lt;Instr, Fault&gt;</code> returning an
+  <code>enum Instr { Cls, Ret, Jp(u16), Call(u16), Se(u8, u8), Ld(u8, u8), Add(u8, u8),
+  AddReg(u8, u8), ... }</code> and <code>fn execute(&amp;mut self, instr: Instr)</code>. The enum gives you
+  a disassembler for free (<code>impl Display for Instr</code>) and an exhaustive <code>match</code> in
+  <code>execute</code> that fails to compile when you add an instruction and forget it.</li>
+<li><strong>Arithmetic says what it means.</strong> <code>wrapping_add</code> for <code>7XNN</code> (which has no carry),
+  <code>overflowing_add</code> for <code>8XY4</code> (which sets <code>VF</code>): chapter 5's explicit overflow
+  methods, no silent wrap.</li>
+<li><strong>Faults are values.</strong> A bad opcode, a stack overflow or underflow, or a PC
+  running off memory return <code>Err(Fault)</code> with the address. A malformed ROM can't
+  crash the emulator or index out of bounds; the worst it does is return an error.</li>
+<li><strong>No I/O in the core.</strong> <code>Chip8</code> doesn't print, sleep or read keys, so it can be
+  tested headlessly and given any front end.</li>
+</ul>
+<h2 data-number="34.4" id="drawing-timing-and-input"><span class="header-section-number">34.4</span> Drawing, timing and input</h2>
+<p><strong>Drawing</strong> (<code>DXYN</code>) XORs each sprite byte onto the display; <code>VF</code> becomes 1 if any
+lit pixel was turned off (a collision). Storing each row as a <code>u64</code> makes a sprite
+row one shift and one XOR, as in the C++ version. Implementations differ on whether
+sprites wrap or clip at the edges (see quirks).</p>
+<p><strong>Timing</strong>: run a frame loop at 60 Hz, executing about 10 instructions per frame
+(around 600 per second), decrementing the timers once per frame, and drawing.
+Compute each frame's deadline from <code>std::time::Instant</code> and sleep until it
+(<code>thread::sleep(deadline.saturating_duration_since(Instant::now()))</code>), so the loop
+doesn't drift.</p>
+<p><strong>Rendering</strong> in a terminal: two pixel rows per text row with half-block characters
+(<code>▀</code>, <code>▄</code>, <code>█</code>), cursor home (<code>\x1b[H</code>) each frame, one buffered write per frame
+(chapter 25). Or use a crate for a real window: <code>minifb</code> (a pixel buffer and key
+state, minimal) or <code>macroquad</code>; <code>pixels</code> with <code>winit</code> for more control.</p>
+<p><strong>Input</strong> in a terminal needs raw mode, restored on exit even after a panic: the
+<code>crossterm</code> crate does both portably (<code>enable_raw_mode</code>, key events with
+<code>event::poll</code>), and a guard struct whose <code>Drop</code> calls <code>disable_raw_mode</code> (chapter
+23) makes restoration automatic. Map the keypad to <code>1234</code>/<code>qwer</code>/<code>asdf</code>/<code>zxcv</code>.</p>
+<h2 data-number="34.5" id="quirks"><span class="header-section-number">34.5</span> Quirks</h2>
+<p>Implementations disagree on a few instructions, and test ROMs check them:</p>
+<table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>COSMAC VIP</th>
+<th>CHIP-48 / SUPER-CHIP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>8XY6</code>, <code>8XYE</code></td>
+<td>shift <code>VY</code> into <code>VX</code></td>
+<td>shift <code>VX</code></td>
+</tr>
+<tr>
+<td><code>FX55</code>, <code>FX65</code></td>
+<td><code>I</code> incremented</td>
+<td><code>I</code> unchanged</td>
+</tr>
+<tr>
+<td><code>BNNN</code></td>
+<td><code>NNN + V0</code></td>
+<td><code>XNN + VX</code></td>
+</tr>
+<tr>
+<td><code>8XY1/2/3</code></td>
+<td>reset <code>VF</code></td>
+<td>leave <code>VF</code></td>
+</tr>
+<tr>
+<td>sprites at the edge</td>
+<td>clip</td>
+<td>clip (wrapping is a common emulator choice)</td>
+</tr>
+</tbody>
+</table>
+<p>Make them fields of a <code>Quirks</code> struct with a <code>Default</code> and named presets
+(<code>Quirks::cosmac_vip()</code>), passed to <code>Chip8::new</code>, with tests for both settings.</p>
+<div class="practice">
+<p class="practice-rule">Validate against test ROMs, not only your own tests.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// Pong runs, ship it</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// a #[test] per instruction, plus the community test suite (flags, quirks,</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// keypad, display) run headlessly in CI by comparing the final screen;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="c1">// each failure becomes a unit test first</span></span></code></pre></div></div>
+<p>Games exercise a fraction of the instruction set and tolerate bugs. The community
+test ROMs (the Timendus CHIP-8 test suite is the usual one) check every instruction
+and quirk, and because the core has no I/O, CI can run them and compare the screen
+against a stored snapshot.</p>
+</div>
+<h2 data-number="34.6" id="the-project"><span class="header-section-number">34.6</span> The project</h2>
+<h3 class="project">Project: chip8-rs, the emulator</h3>
+<ul>
+<li><strong>Time:</strong> 4–6 sessions.</li>
+<li><strong>Roadmap:</strong> #11, the CHIP-8 emulator, the capstone of the Rust book; compare with your Zig and C++ versions, and write the port journal's last section.</li>
+<li><strong>Teaches:</strong> everything in the table at the top of this chapter, in one workspace with a clean core/front-end split.</li>
+<li><strong>MVP:</strong><ul>
+<li>All 35 standard instructions as <code>Instr</code> variants, decoded by <code>decode</code> and executed by an exhaustive <code>match</code>, with <code>Display</code> as a disassembler.</li>
+<li>The font at <code>0x50</code>, ROM loading with errors naming the file, and every malformed-program condition reported as a <code>Fault</code> with the PC.</li>
+<li>A workspace (chapter 16) with <code>chip8-core</code> (a library, <code>#![forbid(unsafe_code)]</code>, no I/O) and <code>chip8</code> (a binary with a 60 Hz frame loop, terminal rendering and raw keyboard input restored by a <code>Drop</code> guard).</li>
+<li>A <code>Quirks</code> struct selectable from the command line.</li>
+<li>Tests for every instruction; Clippy pedantic and rustfmt clean.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the workspace with both crates and the <code>[lints]</code> from chapter 33. <br/><span class="verify">Check: <code>cargo test --workspace</code> and <code>cargo clippy --workspace -- -D warnings</code> pass on an empty project.</span></li>
+<li>Move this chapter's core into <code>chip8-core</code>, and its <code>main</code> checks into <code>#[test]</code>s. <br/><span class="verify">Check: tests pass.</span></li>
+<li>Introduce <code>enum Instr</code>, <code>decode</code> and <code>execute</code>, and a <code>Display</code> impl. <br/><span class="verify">Check: <code>decode(0x8234)</code> displays as <code>ADD V2, V3</code>, and every existing test still passes.</span></li>
+<li>Add the remaining arithmetic, logic, jump and skip instructions, one test ROM (a byte array) per instruction, test first. <br/><span class="verify">Check: removing any arm from <code>execute</code> fails to compile.</span></li>
+<li>Add the display, <code>DXYN</code> with collisions, <code>FX33</code> (BCD), <code>FX55</code> and <code>FX65</code>, the full font. <br/><span class="verify">Check: a ROM drawing the digit 7 leaves the right bits on the screen.</span></li>
+<li>Add timers (<code>FX07</code>, <code>FX15</code>, <code>FX18</code>), <code>tick()</code>, and keys (<code>EX9E</code>, <code>EXA1</code>, <code>FX0A</code>, which waits without advancing the PC). <br/><span class="verify">Check: tests with keys set directly.</span></li>
+<li>Write the front end: ROM loading with path context (chapter 25), clap options (chapter 26), the frame loop, rendering, and raw mode in a <code>Drop</code> guard. <br/><span class="verify">Check: the IBM logo ROM displays; quitting, and a panic, both restore the terminal.</span></li>
+<li>Add <code>Quirks</code> and their options. <br/><span class="verify">Check: the quirks test ROM passes with the right settings.</span></li>
+<li>Run the community test suite headlessly in a test that compares the final screen with a stored snapshot, and fix every failure with a unit test first. <br/><span class="verify">Check: every test ROM shows its pass screen.</span></li>
+<li>Release as in chapter 33: docs, CI, a changelog, a tag, <code>cargo install --path chip8</code>. <br/><span class="verify">Check: a friend can install it and play a game from the README.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>A window front end with <code>minifb</code> or <code>macroquad</code>, as a second binary on the same core.</li>
+<li>Compile the core to WebAssembly (<code>wasm32-unknown-unknown</code> with <code>wasm-bindgen</code>) and run it in a browser canvas.</li>
+<li>A debugger mode: pause, step, registers, stack and disassembly around the PC.</li>
+<li>SUPER-CHIP: 128 × 64 mode, scrolling and the extra instructions.</li>
+<li>Save states with <code>serde</code>.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every instruction is unit-tested, the community test ROMs pass in CI, several games are playable, the core has no I/O and no <code>unsafe</code>, malformed ROMs produce <code>Fault</code>s instead of panics, and the port journal compares the Zig, C++ and Rust versions.</li>
+</ul>
+<h2 data-number="34.7" id="where-to-go-from-here"><span class="header-section-number">34.7</span> Where to go from here</h2>
+<p>You've worked through Rust from <code>cargo new</code> to ownership, traits, concurrency,
+unsafe code and async, and with the other books, four ways of writing the same
+systems. Some directions:</p>
+<ul>
+<li><strong>The roadmap's next projects</strong> in <code>projects.html</code>: Redis-lite (#16, start from
+  chapter 27's kvserver), a Bitcask storage engine (#17), a NATS-lite broker (#18,
+  async), a Game Boy emulator (#14a), a ray tracer (#14b, with chapter 17's vector
+  types).</li>
+<li><strong>Read good Rust</strong> (roadmap §16): tokio's <code>mini-redis</code> for idiomatic async,
+  ripgrep for a fast, well-structured CLI, the standard library's <code>Vec</code> and
+  <code>HashMap</code> source for unsafe code done carefully, and <code>serde</code> for traits and
+  macros at scale.</li>
+<li><strong>Books.</strong> <em>Rust for Rustaceans</em> by Jon Gjengset for the depth after this book;
+  <em>Rust Atomics and Locks</em> by Mara Bos for concurrency down to the hardware; the
+  Rustonomicon for unsafe code; <em>Zero To Production in Rust</em> for a real web service.</li>
+<li><strong>Contribute.</strong> Pick a crate you've used, read its issues labelled "good first
+  issue", and send a pull request: the Rust community's tooling (chapter 33) makes
+  that easier than in any other language in this series.</li>
+</ul>
+<hr/><div style="text-align:center"><span><a href="33-professional-rust.html" rel="prev" title="33. Professional Rust">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="projects.html" rel="next" title="Project catalog">Next</a></span></div>
+</body></html>

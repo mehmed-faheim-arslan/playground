@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>20. Closures | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="19-lifetimes.html" rel="prev" title="19. Lifetimes">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="21-iterators.html" rel="next" title="21. Iterators">Next</a></span></div><hr/>
+<h1 data-number="20" id="closures"><span class="header-section-number">20</span> Closures</h1>
+<h2 data-number="20.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">20.1</span> What to expect from this chapter</h2>
+<p>A <strong>closure</strong> is an anonymous function that can capture variables from where it's
+defined: <code>|x| x &gt; threshold</code>. Closures are how Rust passes behavior around:
+comparison functions for sorting, predicates for <code>filter</code>, callbacks, thread
+bodies, lazy defaults. They're C++'s lambdas, with one difference that matters a
+great deal: the borrow checker tracks what each closure captures and how, so a
+closure can't outlive what it borrows or mutate something someone else is
+reading. This chapter covers capture modes, the three closure traits <code>Fn</code>,
+<code>FnMut</code> and <code>FnOnce</code>, <code>move</code> closures, and passing, returning and storing
+closures.</p>
+<h2 data-number="20.2" id="the-whole-picture"><span class="header-section-number">20.2</span> The whole picture</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">apply</span><span class="o">&lt;</span><span class="n">F</span><span class="p">:</span><span class="w"> </span><span class="nb">Fn</span><span class="p">(</span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="o">&gt;</span><span class="p">(</span><span class="n">f</span><span class="p">:</span><span class="w"> </span><span class="nc">F</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">f</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">call_twice</span><span class="o">&lt;</span><span class="n">F</span><span class="p">:</span><span class="w"> </span><span class="nb">FnMut</span><span class="p">()</span><span class="o">&gt;</span><span class="p">(</span><span class="k">mut</span><span class="w"> </span><span class="n">f</span><span class="p">:</span><span class="w"> </span><span class="nc">F</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">f</span><span class="p">();</span><span class="w"> </span><span class="n">f</span><span class="p">();</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">consume</span><span class="o">&lt;</span><span class="n">F</span><span class="p">:</span><span class="w"> </span><span class="nb">FnOnce</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="o">&gt;</span><span class="p">(</span><span class="n">f</span><span class="p">:</span><span class="w"> </span><span class="nc">F</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">f</span><span class="p">()</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">make_adder</span><span class="p">(</span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">impl</span><span class="w"> </span><span class="nb">Fn</span><span class="p">(</span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">move</span><span class="w"> </span><span class="o">|</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">make_op</span><span class="p">(</span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Box</span><span class="o">&lt;</span><span class="k">dyn</span><span class="w"> </span><span class="nb">Fn</span><span class="p">(</span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s">"add"</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nb">Box</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">|</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">|</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">),</span><span class="w"> </span><span class="s">"mul"</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nb">Box</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">|</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">|</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">b</span><span class="p">),</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nb">Box</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">|</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="o">|</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Button</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">label</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span><span class="w"> </span><span class="n">on_click</span><span class="p">:</span><span class="w"> </span><span class="nb">Box</span><span class="o">&lt;</span><span class="k">dyn</span><span class="w"> </span><span class="nb">Fn</span><span class="p">(</span><span class="o">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">is_big</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">|</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">i32</span><span class="o">|</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">threshold</span><span class="p">;</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">];</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">filter</span><span class="p">(</span><span class="o">|</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="n">is_big</span><span class="p">(</span><span class="n">x</span><span class="p">)).</span><span class="n">count</span><span class="p">());</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">call_twice</span><span class="p">(</span><span class="o">||</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{count}"</span><span class="p">);</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"Ferris"</span><span class="p">);</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">greet</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">move</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">"hello {name}"</span><span class="p">);</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">consume</span><span class="p">(</span><span class="n">greet</span><span class="p">));</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">add5</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">make_adder</span><span class="p">(</span><span class="mi">5</span><span class="p">);</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">add5</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span><span class="w"> </span><span class="n">apply</span><span class="p">(</span><span class="o">&amp;</span><span class="n">add5</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">),</span><span class="w"> </span><span class="n">apply</span><span class="p">(</span><span class="o">|</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">));</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">make_op</span><span class="p">(</span><span class="s">"add"</span><span class="p">)(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">),</span><span class="w"> </span><span class="n">make_op</span><span class="p">(</span><span class="s">"mul"</span><span class="p">)(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">));</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Button</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">label</span><span class="p">:</span><span class="w"> </span><span class="s">"ok"</span><span class="p">.</span><span class="n">into</span><span class="p">(),</span><span class="w"> </span><span class="n">on_click</span><span class="p">:</span><span class="w"> </span><span class="nb">Box</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">|</span><span class="n">l</span><span class="o">|</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"clicked {l}"</span><span class="p">))</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="n">on_click</span><span class="p">)(</span><span class="o">&amp;</span><span class="n">b</span><span class="p">.</span><span class="n">label</span><span class="p">);</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">names</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="s">"grace"</span><span class="p">,</span><span class="w"> </span><span class="s">"ada"</span><span class="p">,</span><span class="w"> </span><span class="s">"alan"</span><span class="p">];</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">names</span><span class="p">.</span><span class="n">sort_by_key</span><span class="p">(</span><span class="o">|</span><span class="n">n</span><span class="o">|</span><span class="w"> </span><span class="n">n</span><span class="p">.</span><span class="n">len</span><span class="p">());</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{names:?} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">mem</span><span class="p">::</span><span class="n">size_of_val</span><span class="p">(</span><span class="o">&amp;</span><span class="n">add5</span><span class="p">));</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>2</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>2</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>hello Ferris</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>6 15 49</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>5 6</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>clicked ok</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>["ada", "alan", "grace"] 4</span></code></pre></div>
+<h2 data-number="20.3" id="syntax-and-capturing"><span class="header-section-number">20.3</span> Syntax and capturing</h2>
+<p><code>|x: &amp;i32| *x &gt; threshold</code> is a closure taking one parameter. Parameter and
+return types are usually inferred; the body can be a single expression or a block
+(<code>|a, b| { ...; a + b }</code>); <code>||</code> takes no parameters.</p>
+<p>A closure captures the variables it uses from the surrounding scope, in the least
+demanding way that works:</p>
+<ul>
+<li><strong>by shared reference</strong> if it only reads them (<code>is_big</code> reads <code>threshold</code>);</li>
+<li><strong>by mutable reference</strong> if it modifies them (<code>|| count += 1</code>);</li>
+<li><strong>by value</strong> if it moves them out (a closure that returns or drops a captured
+  <code>String</code>).</li>
+</ul>
+<p>The borrow checker treats those captures like any other borrow: while
+<code>|| count += 1</code> exists and might be called, nothing else can use <code>count</code>.</p>
+<h2 data-number="20.4" id="fn-fnmut-and-fnonce"><span class="header-section-number">20.4</span> <code>Fn</code>, <code>FnMut</code> and <code>FnOnce</code></h2>
+<p>Every closure implements one or more of three traits, depending on what it does
+with its captures:</p>
+<table>
+<thead>
+<tr>
+<th>Trait</th>
+<th>The closure</th>
+<th>Can be called</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Fn</code></td>
+<td>only reads its captures</td>
+<td>any number of times, even concurrently</td>
+</tr>
+<tr>
+<td><code>FnMut</code></td>
+<td>modifies its captures</td>
+<td>any number of times, one call at a time (needs <code>mut</code>)</td>
+</tr>
+<tr>
+<td><code>FnOnce</code></td>
+<td>moves captured values out</td>
+<td>once</td>
+</tr>
+</tbody>
+</table>
+<p>Every <code>Fn</code> is also <code>FnMut</code>, and every <code>FnMut</code> is also <code>FnOnce</code>. A function that
+takes a closure states what it needs:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">apply</span><span class="o">&lt;</span><span class="n">F</span><span class="p">:</span><span class="w"> </span><span class="nb">Fn</span><span class="p">(</span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="o">&gt;</span><span class="p">(</span><span class="n">f</span><span class="p">:</span><span class="w"> </span><span class="nc">F</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">f</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">       </span><span class="c1">// calls it, maybe many times</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">call_twice</span><span class="o">&lt;</span><span class="n">F</span><span class="p">:</span><span class="w"> </span><span class="nb">FnMut</span><span class="p">()</span><span class="o">&gt;</span><span class="p">(</span><span class="k">mut</span><span class="w"> </span><span class="n">f</span><span class="p">:</span><span class="w"> </span><span class="nc">F</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">f</span><span class="p">();</span><span class="w"> </span><span class="n">f</span><span class="p">();</span><span class="w"> </span><span class="p">}</span><span class="w">               </span><span class="c1">// closure may mutate its state</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">consume</span><span class="o">&lt;</span><span class="n">F</span><span class="p">:</span><span class="w"> </span><span class="nb">FnOnce</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="o">&gt;</span><span class="p">(</span><span class="n">f</span><span class="p">:</span><span class="w"> </span><span class="nc">F</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">f</span><span class="p">()</span><span class="w"> </span><span class="p">}</span><span class="w">       </span><span class="c1">// calls it exactly once</span></span></code></pre></div>
+<p>Choose the <strong>least restrictive</strong> bound that works for your function: <code>FnOnce</code>
+accepts every closure, <code>FnMut</code> most, <code>Fn</code> only non-mutating ones. Passing a closure
+that doesn't fit is an error that says why:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>error[E0507]: cannot move out of `s`, a captured variable in an `Fn` closure</span></code></pre></div>
+<p>(a closure that drops its captured <code>s</code> can only be called once, but <code>call_twice</code>
+asked for <code>Fn</code>.)</p>
+<p>Plain functions and function pointers implement all three traits, so <code>apply(double,
+3)</code> works with a named function too.</p>
+<h2 data-number="20.5" id="move-closures"><span class="header-section-number">20.5</span> <code>move</code> closures</h2>
+<p><code>move |x| x + n</code> captures everything <strong>by value</strong>, moving (or copying) the
+captured variables into the closure. You need it when the closure outlives the
+current scope: returned from a function, or run on another thread:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">thread</span><span class="p">;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">];</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">thread</span><span class="p">::</span><span class="n">spawn</span><span class="p">(</span><span class="o">||</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{data:?}"</span><span class="p">));</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">h</span><span class="p">.</span><span class="n">join</span><span class="p">().</span><span class="n">unwrap</span><span class="p">();</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>error[E0373]: closure may outlive the current function, but it borrows `data`, which is owned by the current function</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a> --&gt; src/main.rs:5:27</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>5 |     let h = thread::spawn(|| println!("{data:?}"));</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>  |                           ^^            ---- `data` is borrowed here</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>  |                           |</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>  |                           may outlive borrowed value `data`</span></code></pre></div>
+<p>The thread might run after <code>main</code>'s stack frame is gone, so borrowing <code>data</code> is
+unsafe, and the compiler suggests <code>move</code>: then the vector belongs to the
+closure. This is chapter 23's lambda-capture-by-reference bug from the C++ book,
+which there compiled and failed under ASan; here it doesn't compile.</p>
+<h2 data-number="20.6" id="passing-returning-and-storing-closures"><span class="header-section-number">20.6</span> Passing, returning and storing closures</h2>
+<p>Every closure has its own unnamed type, so there are three ways to accept or hold
+one:</p>
+<table>
+<thead>
+<tr>
+<th>Form</th>
+<th>Use for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>impl Fn(i32) -&gt; i32</code> / <code>F: Fn(i32) -&gt; i32</code></td>
+<td>parameters and return values: static dispatch, no allocation</td>
+</tr>
+<tr>
+<td><code>Box&lt;dyn Fn(i32) -&gt; i32&gt;</code></td>
+<td>storing closures of different types (a <code>Vec</code> of callbacks, a struct field, a map of handlers)</td>
+</tr>
+<tr>
+<td><code>fn(i32) -&gt; i32</code></td>
+<td>function pointers: closures without captures convert to them</td>
+</tr>
+</tbody>
+</table>
+<p><code>make_adder</code> returns <code>impl Fn(i32) -&gt; i32</code>: one concrete closure type, hidden. When
+different branches return different closures, they have different types, so
+<code>make_op</code> returns <code>Box&lt;dyn Fn(i32, i32) -&gt; i32&gt;</code> (chapter 18's trait objects). A
+struct field holding a callback, like <code>Button::on_click</code>, is usually a <code>Box&lt;dyn
+Fn&gt;</code> too; call it as <code>(b.on_click)(...)</code>, with parentheses so it isn't parsed as a
+method call.</p>
+<p><code>size_of_val(&amp;add5)</code> is 4: the closure is a struct holding the captured <code>n</code>, no
+more. Closures are as cheap as the data they capture, and calls through
+<code>impl Fn</code> are inlined like ordinary function calls.</p>
+<div class="practice">
+<p class="practice-rule">Take <code>impl Fn</code> (or a generic bound) in parameters; box only when storing mixed closures.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">retry</span><span class="p">(</span><span class="n">times</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">op</span><span class="p">:</span><span class="w"> </span><span class="nb">Box</span><span class="o">&lt;</span><span class="k">dyn</span><span class="w"> </span><span class="nb">Fn</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">bool</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// forces callers to allocate</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">retry</span><span class="p">(</span><span class="n">times</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">op</span><span class="p">:</span><span class="w"> </span><span class="nc">impl</span><span class="w"> </span><span class="nb">FnMut</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">(</span><span class="mi">0</span><span class="o">..</span><span class="n">times</span><span class="p">).</span><span class="n">any</span><span class="p">(</span><span class="o">|</span><span class="n">_</span><span class="o">|</span><span class="w"> </span><span class="n">op</span><span class="p">())</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<p>Generic closure parameters cost nothing and accept every closure type, including
+ones that capture by reference. <code>Box&lt;dyn Fn&gt;</code> is for heterogeneous storage, where
+its allocation and indirect call are the price of flexibility.</p>
+</div>
+<div class="std">
+<p>Idiomatic Rust passes closures as <code>impl FnOnce</code>/<code>FnMut</code>/<code>Fn</code> (the least
+restrictive that works), uses <code>move</code> for threads and returned closures, stores
+callbacks as <code>Box&lt;dyn Fn...&gt;</code> (adding <code>+ Send</code> for threads, chapter 24), and keeps
+closures short: a closure longer than a few lines usually reads better as a named
+function. Clippy's <code>redundant_closure</code> suggests passing a function directly
+(<code>map(str::len)</code> instead of <code>map(|s| s.len())</code>).</p>
+</div>
+<h2 data-number="20.7" id="summary"><span class="header-section-number">20.7</span> Summary</h2>
+<ul>
+<li><code>|params| body</code> is a closure; it captures used variables by reference, mutable
+  reference or value, as needed.</li>
+<li><code>Fn</code> (reads), <code>FnMut</code> (mutates), <code>FnOnce</code> (consumes captures): bounds state what a
+  function needs; prefer the least restrictive.</li>
+<li><code>move</code> makes a closure own its captures; required when it outlives the scope
+  (threads, returned closures; <code>E0373</code> otherwise).</li>
+<li>Accept closures as <code>impl Fn...</code>/generic bounds; return <code>impl Fn...</code>; store mixed
+  closures as <code>Box&lt;dyn Fn...&gt;</code>.</li>
+<li>Closures are small structs of their captures; calls through generics are inlined.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Write a closure that mutates a captured counter and call it twice; try to read the counter in between.</li>
+<li>Pass a closure that moves a captured <code>String</code> out to a function taking <code>Fn</code>.</li>
+<li>Spawn a thread with a borrowing closure, read <code>E0373</code>, and add <code>move</code>.</li>
+<li>Return a closure from a function with <code>impl Fn</code>; then try returning two different closures from an <code>if</code>.</li>
+<li>Store three different closures in a <code>Vec&lt;Box&lt;dyn Fn(i32) -&gt; i32&gt;&gt;</code> and apply each.</li>
+<li>Replace <code>.map(|s| s.len())</code> with <code>.map(str::len)</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>fn compose&lt;A, B, C&gt;(f: impl Fn(A) -&gt; B, g: impl Fn(B) -&gt; C) -&gt; impl Fn(A) -&gt; C</code>.</li>
+<li><code>fn memoize(f: impl Fn(u64) -&gt; u64) -&gt; impl FnMut(u64) -&gt; u64</code> caching results in a <code>HashMap</code> captured by the returned closure.</li>
+<li><code>fn retry&lt;T, E&gt;(times: u32, op: impl FnMut() -&gt; Result&lt;T, E&gt;) -&gt; Result&lt;T, E&gt;</code> returning the last error.</li>
+<li>A <code>Counter</code> built from a closure: <code>fn counter() -&gt; impl FnMut() -&gt; u32</code>.</li>
+<li>Sort a <code>Vec</code> of structs three ways with <code>sort_by_key</code> and <code>sort_by</code> closures, and with a <code>fn</code> comparator.</li>
+</ol>
+<h3 class="project">Project: eventbus-rs</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> callbacks and observers, the pattern behind GUI toolkits and game engines; preparation for chapter 24's threaded version.</li>
+<li><strong>Teaches:</strong> storing closures as <code>Box&lt;dyn FnMut&gt;</code>, <code>move</code> captures, closures that share state through <code>Rc&lt;RefCell&lt;...&gt;&gt;</code> (chapter 22 preview), unsubscribing by id.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>struct Bus&lt;E&gt; { handlers: Vec&lt;(u64, Box&lt;dyn FnMut(&amp;E)&gt;)&gt;, next_id: u64 }</code> with <code>subscribe(&amp;mut self, f: impl FnMut(&amp;E) + 'static) -&gt; u64</code>, <code>unsubscribe(id)</code> and <code>emit(&amp;mut self, event: &amp;E)</code>.</li>
+<li>A demo with an <code>enum Event { Key(char), Click { x: i32, y: i32 }, Quit }</code> and several subscribers: a logger, a counter, a filter that only reacts to clicks.</li>
+<li>Handlers run in subscription order; unsubscribing during iteration is handled (decide and document how).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new --lib eventbus</code>. <br/><span class="verify">Check: tests run.</span></li>
+<li>Write <code>Bus</code> with <code>subscribe</code> and <code>emit</code>. <br/><span class="verify">Check: a test that a subscribed closure pushing into a captured <code>Rc&lt;RefCell&lt;Vec&lt;_&gt;&gt;&gt;</code> receives every event.</span></li>
+<li>Write <code>unsubscribe</code> with <code>retain</code>. <br/><span class="verify">Check: after unsubscribing, the handler gets nothing.</span></li>
+<li>Add the demo event enum and three subscribers. <br/><span class="verify">Check: the counter counts clicks only; the logger sees everything.</span></li>
+<li>Decide what happens when a handler wants to unsubscribe itself during <code>emit</code> (queue it, apply after the loop). <br/><span class="verify">Check: a test of self-unsubscription.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Priorities for handlers.</li>
+<li>A thread-safe version with <code>Arc&lt;Mutex&lt;...&gt;&gt;</code> and <code>Box&lt;dyn FnMut(&amp;E) + Send&gt;</code> (chapter 24).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> subscription, emission and unsubscription are tested (including during emission), and the README explains why the handlers need <code>'static</code> and <code>Box&lt;dyn FnMut&gt;</code>.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="19-lifetimes.html" rel="prev" title="19. Lifetimes">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="21-iterators.html" rel="next" title="21. Iterators">Next</a></span></div>
+</body></html>

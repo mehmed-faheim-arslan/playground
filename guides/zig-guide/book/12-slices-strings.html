@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>12. Slices and Strings | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="11-pointers.html" rel="prev" title="11. Pointers">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="13-structs.html" rel="next" title="13. Structs">Next</a></span></div><hr/>
+<h1 data-number="12" id="slices-and-strings"><span class="header-section-number">12</span> Slices and Strings</h1>
+<h2 data-number="12.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">12.1</span> What to expect from this chapter</h2>
+<p>Here's the type you'll use more than any other in Zig: the <strong>slice</strong>, a
+pointer and a length bundled together. It's what C programmers write as two
+parameters, <code>char *buf, size_t len</code>, made into one value that can't get out
+of sync, with indexing that checks the length.</p>
+<p>Zig has no string type. A string is a slice of bytes, <code>[]const u8</code>, and every
+string operation is a function over slices in <code>std.mem</code>. That sounds spartan,
+and in a way it is, but it means everything you learn about slices applies to
+strings, and the other way round. By the end of the chapter you'll be able to
+slice, search, split, compare, copy and format text, and you'll know the one
+rule that keeps slices safe: a slice doesn't own its memory.</p>
+<h2 data-number="12.2" id="what-a-slice-is"><span class="header-section-number">12.2</span> What a slice is</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">arr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">u8</span><span class="p">{</span><span class="w"> </span><span class="s">'h'</span><span class="p">,</span><span class="w"> </span><span class="s">'e'</span><span class="p">,</span><span class="w"> </span><span class="s">'l'</span><span class="p">,</span><span class="w"> </span><span class="s">'l'</span><span class="p">,</span><span class="w"> </span><span class="s">'o'</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">start</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">start</span><span class="p">;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">part</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">arr</span><span class="p">[</span><span class="n">start</span><span class="p">..</span><span class="mi">4</span><span class="p">];</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s} len {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">part</span><span class="p">,</span><span class="w"> </span><span class="n">part</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">part</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">'E'</span><span class="p">;</span><span class="w"> </span><span class="c1">// writes into arr</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="o">&amp;</span><span class="n">arr</span><span class="p">});</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>ell len 3</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>hEllo</span></code></pre></div>
+<p><code>arr[start..4]</code> makes a slice of elements 1, 2 and 3 (the end is excluded, as
+in <code>for</code> ranges). Its type is <code>[]u8</code>: no number between the brackets, because
+the length is a runtime value stored in the slice. In memory, a slice is two
+words:</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>part:  ┌──────────┬─────┐</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>       │ .ptr     │ .len│</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>       └────┬─────┴──3──┘</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>            │</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>arr:   [ h ][ e ][ l ][ l ][ o ]</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>            ↑ part[0]</span></code></pre></div>
+<p><code>part.ptr</code> is a <code>[*]u8</code> pointing at <code>arr[1]</code>, and <code>part.len</code> is 3. Nothing was
+copied: writing <code>part[0]</code> changes <code>arr[1]</code>. A slice is a <em>view</em> onto memory
+that belongs to something else.</p>
+<p>The forms of slicing:</p>
+<table>
+<thead>
+<tr>
+<th>Expression</th>
+<th>Gives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a[i..j]</code></td>
+<td>elements <code>i</code> to <code>j - 1</code></td>
+</tr>
+<tr>
+<td><code>a[i..]</code></td>
+<td>from <code>i</code> to the end</td>
+</tr>
+<tr>
+<td><code>a[0..]</code>, <code>&amp;a</code></td>
+<td>the whole array (<code>&amp;a</code> converts to a slice automatically)</td>
+</tr>
+<tr>
+<td><code>s[i..][0..n]</code></td>
+<td><code>n</code> elements starting at <code>i</code> (a common idiom)</td>
+</tr>
+</tbody>
+</table>
+<p>Slicing is bounds-checked: an end past the length panics with <code>index out of
+bounds</code>, and a start after the end with <code>start index 3 is larger than end
+index 2</code>. So is indexing a slice, which is exactly what makes slices safe
+where C's pointer-and-length pairs aren't. The length travels with the
+pointer, and every access is checked against it.</p>
+<div class="tip">
+<p>When both bounds are known at compile time, slicing gives a pointer to an
+<em>array</em> instead of a slice: <code>arr[1..3]</code> is a <code>*[2]u8</code>, with the length in the
+type. It converts automatically to a <code>[]u8</code> wherever one is expected, so you
+usually won't notice. It's why <code>@TypeOf</code> sometimes surprises you.</p>
+</div>
+<h3 data-number="12.2.1" id="t-versus-const-t"><span class="header-section-number">12.2.1</span> <code>[]T</code> versus <code>[]const T</code></h3>
+<p>Like pointers, slices can be read-only. <code>[]const u8</code> is a view you can read
+through but not write. A <code>[]u8</code> converts to a <code>[]const u8</code> automatically; the
+reverse needs a mutable source.</p>
+<p>That gives slice parameters the same meaning as pointer parameters in chapter
+11. <code>fn count(text: []const u8)</code> promises to only read; <code>fn upcase(text:
+[]u8)</code> will change the bytes. Since chapter 10 recommended slices for array
+parameters, this is the pattern for nearly every function that takes a
+sequence.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="n">xs</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="kt">i64</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">total</span><span class="o">:</span><span class="w"> </span><span class="kt">i64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">xs</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">total</span><span class="p">;</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">zeroNegatives</span><span class="p">(</span><span class="n">xs</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">xs</span><span class="p">)</span><span class="w"> </span><span class="o">|*</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">i32</span><span class="p">{</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">sum</span><span class="p">(</span><span class="o">&amp;</span><span class="n">data</span><span class="p">)});</span><span class="w"> </span><span class="c1">// the whole array</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">sum</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="mi">1</span><span class="p">..</span><span class="mi">3</span><span class="p">])});</span><span class="w"> </span><span class="c1">// part of it</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">zeroNegatives</span><span class="p">(</span><span class="o">&amp;</span><span class="n">data</span><span class="p">);</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{any}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">data</span><span class="p">});</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>11</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>5</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>{ 4, 0, 7, 0, 3 }</span></code></pre></div>
+<p>One function handles arrays of any length, parts of arrays and (later) memory
+from an allocator, because all of them can be viewed as a slice.</p>
+<h2 data-number="12.3" id="strings-are-const-u8"><span class="header-section-number">12.3</span> Strings are <code>[]const u8</code></h2>
+<p>A string literal is a pointer to a constant, null-terminated byte array:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">lit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"héllo"</span><span class="p">;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lit</span><span class="p">;</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="nb">@TypeOf</span><span class="p">(</span><span class="n">lit</span><span class="p">)});</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s} has {d} bytes</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"first byte {d}, as a char {c}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">s</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="w"> </span><span class="n">s</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>*const [6:0]u8</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>héllo has 6 bytes</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>first byte 104, as a char h</span></code></pre></div>
+<p>Three facts to take from this.</p>
+<p><strong>The length is in bytes.</strong> "héllo" has five characters but six bytes,
+because <code>é</code> takes two bytes in UTF-8. Zig source files are UTF-8, so string
+literals are UTF-8, but a <code>[]const u8</code> is just bytes, and <code>.len</code> counts bytes.
+That's usually what you want (buffer sizes, file offsets, network lengths are
+all in bytes). When you need characters, see "Unicode" below.</p>
+<p><strong><code>.len</code> is free.</strong> No <code>strlen</code>, no scanning for a terminator. The length is
+stored in the slice.</p>
+<p><strong>String literals are constant.</strong> <code>"hi"[0] = 'H'</code> doesn't compile, and neither
+does <code>const s: []u8 = "hi";</code> (<code>cast discards const qualifier</code>). In C,
+modifying a string literal compiles and then crashes, because the literal is in
+read-only memory. To get a string you can change, copy it into an array:
+<code>var buf = "hi".*;</code> copies the bytes into a <code>[2:0]u8</code> on the stack.</p>
+<h3 data-number="12.3.1" id="strings-in-std-debug-print"><span class="header-section-number">12.3.1</span> Strings in <code>std.debug.print</code></h3>
+<p><code>{s}</code> prints a slice of bytes as text, <code>{c}</code> one byte as a character, and
+<code>{any}</code> a slice as numbers. Width and alignment work with <code>{s}</code> too:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"[{s:&lt;6}] [{s:&gt;6}] [{s:^6}]</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="s">"ab"</span><span class="p">,</span><span class="w"> </span><span class="s">"ab"</span><span class="p">,</span><span class="w"> </span><span class="s">"ab"</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// [ab    ] [    ab] [  ab  ]</span></span></code></pre></div>
+<h2 data-number="12.4" id="working-with-strings-std-mem"><span class="header-section-number">12.4</span> Working with strings: <code>std.mem</code></h2>
+<p>There are no string methods. Instead, <code>std.mem</code> has functions that take the
+element type and slices. The ones you'll use constantly:</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std.mem.eql(u8, a, b)</code></td>
+<td>equal contents? (<code>==</code> doesn't work on slices)</td>
+</tr>
+<tr>
+<td><code>std.mem.order(u8, a, b)</code></td>
+<td><code>.lt</code>, <code>.eq</code> or <code>.gt</code>, like <code>strcmp</code></td>
+</tr>
+<tr>
+<td><code>std.mem.startsWith(u8, s, prefix)</code></td>
+<td>prefix test</td>
+</tr>
+<tr>
+<td><code>std.mem.endsWith(u8, s, suffix)</code></td>
+<td>suffix test</td>
+</tr>
+<tr>
+<td><code>std.mem.find(u8, s, needle)</code></td>
+<td>position of a substring, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>std.mem.findScalar(u8, s, c)</code></td>
+<td>position of a byte, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>std.mem.findLast(u8, s, needle)</code></td>
+<td>last position, or <code>null</code></td>
+</tr>
+<tr>
+<td><code>std.mem.count(u8, s, needle)</code></td>
+<td>number of non-overlapping occurrences</td>
+</tr>
+<tr>
+<td><code>std.mem.trim(u8, s, " \t\n")</code></td>
+<td><code>s</code> without those bytes at either end</td>
+</tr>
+<tr>
+<td><code>std.mem.splitScalar(u8, s, ',')</code></td>
+<td>iterator over the parts between commas</td>
+</tr>
+<tr>
+<td><code>std.mem.tokenizeAny(u8, s, " \t")</code></td>
+<td>iterator over the words, skipping runs of separators</td>
+</tr>
+<tr>
+<td><code>std.mem.reverse(u8, s)</code></td>
+<td>reverse in place</td>
+</tr>
+</tbody>
+</table>
+<div class="watch">
+<p>The search functions were renamed recently: <code>indexOf</code> became <code>find</code>,
+<code>indexOfScalar</code> became <code>findScalar</code>, <code>lastIndexOf</code> became <code>findLast</code>, and so
+on. The old names still work in 0.17.1 but are marked deprecated,
+so code you find online may use either. Write the new names.</p>
+</div>
+<p>And from <code>std.ascii</code>: <code>isDigit</code>, <code>isAlphabetic</code>, <code>isWhitespace</code>, <code>toUpper</code>,
+<code>toLower</code>, <code>eqlIgnoreCase</code>, <code>upperString(dest, src)</code>.</p>
+<p>The functions that return part of a string (<code>trim</code>, the iterators) return
+<strong>slices of the input</strong>. Nothing is copied or allocated:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"  name = Ada Lovelace  "</span><span class="p">;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">eq</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">findScalar</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="s">'='</span><span class="p">).</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">trim</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">[</span><span class="mi">0</span><span class="p">..</span><span class="n">eq</span><span class="p">],</span><span class="w"> </span><span class="s">" "</span><span class="p">);</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">trim</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">[</span><span class="n">eq</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">..],</span><span class="w"> </span><span class="s">" "</span><span class="p">);</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"[{s}] [{s}]</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">eql</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="s">"name"</span><span class="p">)});</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>[name] [Ada Lovelace]</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>true</span></code></pre></div>
+<p><code>key</code> and <code>value</code> are slices pointing into <code>line</code>. (The <code>.?</code> after
+<code>findScalar</code> means "this can't be null; panic if it is", chapter 14. With
+real input you'd handle the missing-<code>=</code> case instead.)</p>
+<h3 data-number="12.4.1" id="splitting"><span class="header-section-number">12.4.1</span> Splitting</h3>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">parts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">splitScalar</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="s">"a,b,,c"</span><span class="p">,</span><span class="w"> </span><span class="s">','</span><span class="p">);</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">parts</span><span class="p">.</span><span class="n">next</span><span class="p">())</span><span class="w"> </span><span class="o">|</span><span class="n">part</span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"[{s}]"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">part</span><span class="p">});</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">words</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">tokenizeAny</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="s">"  one  two</span><span class="se">\t</span><span class="s">three "</span><span class="p">,</span><span class="w"> </span><span class="s">" </span><span class="se">\t</span><span class="s">"</span><span class="p">);</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">words</span><span class="p">.</span><span class="n">next</span><span class="p">())</span><span class="w"> </span><span class="o">|</span><span class="n">word</span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"&lt;{s}&gt;"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">word</span><span class="p">});</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb21"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>[a][b][][c]</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>&lt;one&gt;&lt;two&gt;&lt;three&gt;</span></code></pre></div>
+<p>The two differ in how they treat repeated separators, and choosing the wrong
+one is a common bug. <strong><code>split</code></strong> keeps empty fields: <code>a,b,,c</code> has four fields,
+one of them empty, which is right for CSV-like data where position matters.
+<strong><code>tokenize</code></strong> skips runs of separators, which is right for words separated by
+any amount of whitespace. Each has <code>Scalar</code> (one separator byte), <code>Any</code> (any of
+several bytes) and <code>Sequence</code> (a multi-byte separator like <code>"::"</code>) versions.</p>
+<p>The <code>while (parts.next()) |part|</code> loop is the standard iterator pattern in
+Zig: <code>next()</code> returns the next item, or <code>null</code> when there are no more, and the
+loop runs while it isn't <code>null</code> (chapter 14).</p>
+<div class="practice">
+<p class="practice-rule">Return slices of the input instead of copying.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">firstWord</span><span class="p">(</span><span class="n">line</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// copies the word into out, returns its length</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">firstWord</span><span class="p">(</span><span class="n">line</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">words</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">tokenizeScalar</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="s">' '</span><span class="p">);</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">words</span><span class="p">.</span><span class="n">next</span><span class="p">()</span><span class="w"> </span><span class="k">orelse</span><span class="w"> </span><span class="s">""</span><span class="p">;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<p>A slice into the input costs nothing, needs no buffer, and can't overflow
+anything. It's valid as long as the input is, which is usually exactly as long
+as you need it. Copy only when the result must outlive the input.</p>
+</div>
+<h2 data-number="12.5" id="copying-and-filling"><span class="header-section-number">12.5</span> Copying and filling</h2>
+<p>Since slices don't own memory, "copy a string" means copying bytes into some
+memory you have:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">name</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">5</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">@memcpy</span><span class="p">(</span><span class="o">&amp;</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="s">"abcde"</span><span class="p">);</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">@memset</span><span class="p">(</span><span class="n">name</span><span class="p">[</span><span class="mi">0</span><span class="p">..</span><span class="mi">2</span><span class="p">],</span><span class="w"> </span><span class="s">'z'</span><span class="p">);</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="o">&amp;</span><span class="n">name</span><span class="p">});</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>zzcde</code>. <code>@memcpy(dest, source)</code> copies, and the lengths must be
+equal (safe builds check). <code>@memset(dest, value)</code> fills. Both are builtins and
+compile to the same code as C's <code>memcpy</code> and <code>memset</code>.</p>
+<p>There's a C trap that Zig checks for: <code>@memcpy</code> requires that source and
+destination don't overlap. In C, overlapping <code>memcpy</code> is undefined behavior
+that usually works until it doesn't. In Zig's safe builds it panics:</p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>panic: @memcpy arguments alias</span></code></pre></div>
+<p>For overlapping copies, use <code>std.mem.copyForwards</code> (when the destination is
+before the source) or <code>std.mem.copyBackwards</code> (when it's after), C's
+<code>memmove</code>.</p>
+<h2 data-number="12.6" id="building-strings"><span class="header-section-number">12.6</span> Building strings</h2>
+<p>Joining strings at compile time is <code>++</code> (chapter 10). At runtime you need
+somewhere to put the result. The simplest place is a buffer you provide, and
+<code>std.fmt.bufPrint</code> formats into it, exactly like <code>std.debug.print</code>:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">buf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">64</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"ada"</span><span class="p">;</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">id</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span><span class="p">;</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">msg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">bufPrint</span><span class="p">(</span><span class="o">&amp;</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="s">"{s}-{d:0&gt;4}"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">user</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s} ({d} bytes)</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">msg</span><span class="p">,</span><span class="w"> </span><span class="n">msg</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb23"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>ada-0042 (8 bytes)</span></code></pre></div>
+<p><code>bufPrint</code> returns the slice of <code>buf</code> it filled, or <code>error.NoSpaceLeft</code> if the
+result doesn't fit. The <code>try</code> passes that error up, which is why <code>main</code> now
+returns <code>!void</code>. It's <code>snprintf</code> with a real error instead of a truncated
+string and a return value nobody checks.</p>
+<p>When you can't choose a maximum size in advance, you need an allocator, and
+<code>std.fmt.allocPrint</code> (chapter 21) or a growing <code>std.ArrayList(u8)</code> (chapter 22).</p>
+<h2 data-number="12.7" id="sentinel-terminated-slices"><span class="header-section-number">12.7</span> Sentinel-terminated slices</h2>
+<p>Some APIs, mostly C ones, need a terminating zero. The type for that is
+<code>[:0]const u8</code>, a slice whose element at index <code>len</code> is guaranteed to be 0:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">z</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="o">:</span><span class="mi">0</span><span class="p">]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"zt"</span><span class="p">;</span><span class="w">   </span><span class="c1">// string literals convert to this</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// z.len is 2, and z[2] is 0</span></span></code></pre></div>
+<p>You'll pass <code>[:0]const u8</code> (or its <code>.ptr</code>, a <code>[*:0]const u8</code>) to C functions
+in chapter 29. A <code>[:0]const u8</code> converts automatically to a plain <code>[]const u8</code>,
+so you can use every <code>std.mem</code> function on it. Going the other way needs a
+copy with a terminator added, because an arbitrary slice of a string usually
+has no zero after it.</p>
+<h2 data-number="12.8" id="unicode"><span class="header-section-number">12.8</span> Unicode</h2>
+<p>A <code>[]const u8</code> is bytes, and most text processing (searching, splitting on
+ASCII separators, comparing) works correctly on UTF-8 bytes without knowing
+anything about Unicode. That's one of UTF-8's design goals. When you do need
+code points, iterate with <code>std.unicode</code>:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"héllo, wörld"</span><span class="p">;</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">view</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">unicode</span><span class="p">.</span><span class="n">Utf8View</span><span class="p">.</span><span class="n">init</span><span class="p">(</span><span class="n">text</span><span class="p">);</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">view</span><span class="p">.</span><span class="n">iterator</span><span class="p">();</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">count</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">it</span><span class="p">.</span><span class="n">nextCodepoint</span><span class="p">())</span><span class="w"> </span><span class="o">|</span><span class="n">cp</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">cp</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">127</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"non-ASCII U+{X:0&gt;4}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">cp</span><span class="p">});</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">count</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} bytes, {d} code points</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb24"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>non-ASCII U+00E9</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>non-ASCII U+00F6</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>14 bytes, 12 code points</span></code></pre></div>
+<p><code>Utf8View.init</code> checks that the bytes are valid UTF-8 and returns an error if
+they aren't. A code point is a <code>u21</code>. Note that code points aren't the same as
+what a reader sees as characters (an emoji with a skin-tone modifier is two
+code points), and handling that needs a Unicode library; the standard library
+stops at code points.</p>
+<div class="watch">
+<p>Byte indexes and character positions only agree for ASCII. <code>text[0..2]</code> on
+"héllo" is <code>h</code> plus <em>half</em> of <code>é</code>, an invalid UTF-8 sequence. When you slice
+text at positions you computed by counting characters, you'll cut multi-byte
+characters in half. Find positions with byte-level searches (<code>std.mem.find</code>) or by
+iterating code points, and slice at those.</p>
+</div>
+<h2 data-number="12.9" id="slices-don-t-own-memory"><span class="header-section-number">12.9</span> Slices don't own memory</h2>
+<p>Every slice in this chapter pointed into something else: an array, a string
+literal, a buffer. That's the rule to keep in your head: <strong>a slice is only
+valid as long as the memory it views.</strong> Chapter 11's dangling-pointer warning
+applies unchanged:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">broken</span><span class="p">()</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">buf</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">16</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">bufPrint</span><span class="p">(</span><span class="o">&amp;</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="s">"{d}"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="mi">42</span><span class="p">})</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="k">unreachable</span><span class="p">;</span><span class="w">   </span><span class="c1">// compiles, dangles</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Functions that produce strings in Zig therefore come in three shapes, and
+you'll see all three in the standard library:</p>
+<ol>
+<li><strong>Return a slice of an input</strong> (<code>trim</code>, iterators): valid as long as the
+   input.</li>
+<li><strong>Fill a buffer the caller passes</strong> (<code>bufPrint</code>): valid as long as the
+   caller's buffer.</li>
+<li><strong>Allocate with an allocator the caller passes</strong> (<code>allocPrint</code>, chapter
+   21): valid until the caller frees it.</li>
+</ol>
+<div class="practice">
+<p class="practice-rule">Make ownership obvious from the signature.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">describe</span><span class="p">(</span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="n">Item</span><span class="p">)</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w">   </span><span class="c1">// where does the memory come from?</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">name</span><span class="p">(</span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kr">const</span><span class="w"> </span><span class="n">Item</span><span class="p">)</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w">                              </span><span class="c1">// a view into x</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">describe</span><span class="p">(</span><span class="n">buf</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="n">Item</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w">                      </span><span class="c1">// fills buf</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">describeAlloc</span><span class="p">(</span><span class="n">gpa</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">Allocator</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="n">Item</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="p">[]</span><span class="kt">u8</span><span class="w">          </span><span class="c1">// caller frees</span></span></code></pre></div></div>
+<p>A reader should be able to tell from the parameters alone who owns a returned
+slice and how long it lives. The standard library's naming (<code>...Alloc</code>
+functions take an allocator, <code>buf...</code> functions take a buffer) is worth
+copying.</p>
+</div>
+<div class="std">
+<p>Zig code uses <code>[]const u8</code> for every string parameter, and <code>[]u8</code> only when
+the function writes into the bytes. Strings are assumed to be UTF-8 but not
+validated until something needs code points. String-returning functions follow
+one of the three ownership shapes above, and the doc comment says which.</p>
+</div>
+<h2 data-number="12.10" id="summary"><span class="header-section-number">12.10</span> Summary</h2>
+<ul>
+<li>A slice <code>[]T</code> is a pointer and a length; <code>a[i..j]</code> makes one (end excluded),
+  bounds-checked, without copying.</li>
+<li><code>[]const T</code> is read-only; prefer slice parameters for sequences.</li>
+<li>A string is <code>[]const u8</code>: bytes, UTF-8 by convention, <code>.len</code> in bytes.
+  Literals are <code>*const [N:0]u8</code> and can't be modified.</li>
+<li><code>std.mem</code> has the string functions: <code>eql</code>, <code>find</code>, <code>startsWith</code>,
+  <code>trim</code>, <code>split*</code> (keeps empty fields), <code>tokenize*</code> (skips them).</li>
+<li><code>@memcpy</code> (no overlap, checked), <code>@memset</code>, <code>std.mem.copyForwards</code>.</li>
+<li><code>std.fmt.bufPrint</code> formats into a buffer.</li>
+<li><code>[:0]const u8</code> for C-style terminated strings; <code>std.unicode.Utf8View</code> for
+  code points.</li>
+<li>A slice never owns its memory: return slices of inputs, fill caller buffers,
+  or allocate.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Print <code>@TypeOf</code> of <code>arr[1..3]</code> and of <code>arr[i..3]</code> with a runtime <code>i</code>. Explain the difference.</li>
+<li>Change an element through a slice and print the original array.</li>
+<li>Try <code>const s: []u8 = "hi";</code> and read the error. Then make a mutable copy with <code>var buf = "hi".*;</code>.</li>
+<li>Split <code>"a,,b"</code> with <code>splitScalar</code> and <code>tokenizeScalar</code> and compare the output.</li>
+<li><code>@memcpy</code> between two overlapping parts of one array and read the panic. Fix it with <code>copyForwards</code>.</li>
+<li>Print <code>"héllo"[0..2]</code> with <code>{s}</code> and with <code>{any}</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first. None of these needs an allocator.</p>
+<ol>
+<li><code>isPalindrome(s: []const u8) bool</code>, ignoring case and non-letters. Test <code>"A man, a plan, a canal: Panama"</code>.</li>
+<li><code>wordCount(s: []const u8) usize</code> with <code>tokenizeAny</code>. Test an empty string, only spaces, and tabs and newlines mixed.</li>
+<li><code>capitalize(s: []u8) void</code>, which upper-cases the first letter of every word in place.</li>
+<li><code>replaceByte(s: []u8, from: u8, to: u8) usize</code>, returning how many were replaced. Then <code>replace(buf: []u8, s: []const u8, needle: []const u8, with: []const u8) ![]const u8</code>, writing the result into <code>buf</code> and returning <code>error.NoSpaceLeft</code> when it doesn't fit.</li>
+<li><code>parseKeyValue(line: []const u8) ?struct { key: []const u8, value: []const u8 }</code> for lines like <code>"  port = 8080 "</code>, returning <code>null</code> for lines without <code>=</code>. Then use it on every line of a multi-line string literal (<code>\\</code> lines).</li>
+<li><code>utf8Len(s: []const u8) !usize</code>, counting code points, returning an error for invalid UTF-8. Test with a deliberately broken sequence like <code>"\xc3"</code>.</li>
+</ol>
+<h3 class="project">Project: csvsplit, a zero-copy CSV line parser</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> Zig ladder step 3 (Strings → parsers); the parsing half of the roadmap's CSV tools, done without any allocation.</li>
+<li><strong>Teaches:</strong> slices of the input, iterators, a state machine over bytes, caller-provided buffers, careful handling of the edge cases real data has.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>FieldIterator</code> with <code>next() ?[]const u8</code> that walks one CSV line and returns each field as a slice of the line, following RFC 4180: commas separate fields, double quotes enclose fields that contain commas, and <code>""</code> inside quotes is a literal quote.</li>
+<li>Quoted fields are returned <em>with</em> their quotes by <code>next()</code>; a separate <code>unquote(field, buf) ![]const u8</code> writes the unescaped text into the caller's buffer.</li>
+<li>A CLI: <code>csvsplit 'a,"b,c",d' 2</code> prints the second field, unquoted (<code>b,c</code>), and <code>csvsplit 'line'</code> prints every field on its own line, numbered.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=csvsplit KIND=zig</code> and a README with the spec and your time estimate. Write ten example lines with their expected fields in the README, including empty fields, quoted commas and escaped quotes. <br/><span class="verify">Check: your examples include <code>a,,b</code>, <code>""</code>, <code>"a""b"</code> and a trailing comma.</span></li>
+<li>Write a <code>FieldIterator</code> struct with <code>line: []const u8</code> and <code>pos: usize</code>, and a <code>next</code> that handles only unquoted fields (<code>findScalarPos</code> finds the next comma). <br/><span class="verify">Check: <code>a,b,c</code> gives three fields and <code>a,,b</code> gives three with an empty middle one.</span></li>
+<li>Handle the trailing comma: <code>a,b,</code> has <em>three</em> fields, the last empty. You'll need a flag to remember whether the iterator has finished. <br/><span class="verify">Check: tests for <code>a,b,</code> and for <code>""</code> (an empty line: one empty field, or none? decide, and write it in the README).</span></li>
+<li>Handle quoted fields: when a field starts with <code>"</code>, scan to the closing quote, treating <code>""</code> as part of the field, then expect a comma or the end of the line. Use a labeled-switch state machine (chapter 8) with states for inside and outside quotes. <br/><span class="verify">Check: <code>a,"b,c",d</code> gives three fields, the middle one <code>"b,c"</code> with quotes.</span></li>
+<li>Write <code>unquote(field: []const u8, buf: []u8) ![]const u8</code>. An unquoted field is returned as it is, with no copy. A quoted one has its outer quotes removed and <code>""</code> collapsed into <code>"</code>, written to <code>buf</code>. <br/><span class="verify">Check: <code>unquote("\"a\"\"b\"", &amp;buf)</code> is <code>a"b</code>; a buffer that's too small gives <code>error.NoSpaceLeft</code>.</span></li>
+<li>Report malformed lines: an unterminated quote, or text after a closing quote (<code>"ab"c</code>). Since <code>next</code> returns <code>?[]const u8</code>, add an <code>err: ?Error</code> field the caller can check when iteration stops, or switch <code>next</code> to return <code>!?[]const u8</code> after chapter 15. <br/><span class="verify">Check: both malformed lines are detected.</span></li>
+<li>Write the CLI with argument handling and numbered output. <br/><span class="verify">Check: every example line from your README prints the fields you wrote down.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Read lines from stdin and print the selected column of each (come back after chapter 25).</li>
+<li>Accept any separator (<code>-d ';'</code> or tab).</li>
+<li>Fields that span lines (a quoted field containing a newline) are legal CSV. Work out what your API would need to support them.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every example from the README is a passing test, <code>next()</code> never allocates or copies, malformed lines are reported, and the README explains who owns each slice the parser returns.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="11-pointers.html" rel="prev" title="11. Pointers">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="13-structs.html" rel="next" title="13. Structs">Next</a></span></div>
+</body></html>

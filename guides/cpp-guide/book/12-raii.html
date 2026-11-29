@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>12. RAII and Destructors | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="11-classes.html" rel="prev" title="11. Classes">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="13-copy-move.html" rel="next" title="13. Copy and Move">Next</a></span></div><hr/>
+<h1 data-number="12" id="raii-and-destructors"><span class="header-section-number">12</span> RAII and Destructors</h1>
+<h2 data-number="12.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">12.1</span> What to expect from this chapter</h2>
+<p>This is the most important chapter in the book. Everything that makes modern
+C++ safer than C (<code>std::string</code>, <code>std::vector</code>, smart pointers, locks that
+can't be left locked) is built on one mechanism: the <strong>destructor</strong>, a member
+function that runs automatically when an object's lifetime ends. Tie a resource
+to an object, acquiring it in the constructor and releasing it in the
+destructor, and the resource can't leak. The idiom has an awkward name,
+<strong>RAII</strong> ("Resource Acquisition Is Initialization"), and it's how C++ does what
+C does with <code>goto cleanup</code> and Zig does with <code>defer</code>, except that you write the
+cleanup once, in the type, instead of at every use.</p>
+<h2 data-number="12.2" id="destructors"><span class="header-section-number">12.2</span> Destructors</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Tracer</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">explicit</span><span class="w"> </span><span class="n">Tracer</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">name_</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">name</span><span class="p">)}</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"construct {}"</span><span class="p">,</span><span class="w"> </span><span class="n">name_</span><span class="p">);</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">~</span><span class="n">Tracer</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"destroy {}"</span><span class="p">,</span><span class="w"> </span><span class="n">name_</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name_</span><span class="p">;</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">work</span><span class="p">()</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Tracer</span><span class="w"> </span><span class="n">a</span><span class="p">{</span><span class="s">"a"</span><span class="p">};</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Tracer</span><span class="w"> </span><span class="n">b</span><span class="p">{</span><span class="s">"b"</span><span class="p">};</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"work done"</span><span class="p">);</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Tracer</span><span class="w"> </span><span class="n">outer</span><span class="p">{</span><span class="s">"outer"</span><span class="p">};</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">work</span><span class="p">();</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>construct outer</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>construct a</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>construct b</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>work done</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>destroy b</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>destroy a</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>destroy outer</span></code></pre></div>
+<p><code>~Tracer()</code> is the destructor: the class name with a <code>~</code>, no parameters, no
+return type. It runs when the object's lifetime ends:</p>
+<ul>
+<li>a local variable, at the closing brace of its scope;</li>
+<li>a member, when the object containing it is destroyed;</li>
+<li>an element of a container, when it's removed or the container is destroyed;</li>
+<li>a heap object owned by a smart pointer, when the owner releases it (chapter 14).</li>
+</ul>
+<p>Objects in a scope are destroyed in <strong>reverse order of construction</strong>, like
+Zig's <code>defer</code>s, for the same reason: later objects may depend on earlier ones.</p>
+<p>(<code>std::move(name)</code> in the initializer list moves the string into the member
+instead of copying it; chapter 13 explains.)</p>
+<h2 data-number="12.3" id="destructors-run-on-every-exit"><span class="header-section-number">12.3</span> Destructors run on every exit</h2>
+<p>The point isn't that destructors run at the end of a scope. It's that they run
+on <strong>every</strong> way out of a scope, including early <code>return</code>s and exceptions:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Tracer</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">explicit</span><span class="w"> </span><span class="n">Tracer</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">name_</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">name</span><span class="p">)}</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"construct {}"</span><span class="p">,</span><span class="w"> </span><span class="n">name_</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">~</span><span class="n">Tracer</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"destroy {}"</span><span class="p">,</span><span class="w"> </span><span class="n">name_</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name_</span><span class="p">;</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">work</span><span class="p">()</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Tracer</span><span class="w"> </span><span class="n">a</span><span class="p">{</span><span class="s">"a"</span><span class="p">};</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Tracer</span><span class="w"> </span><span class="n">b</span><span class="p">{</span><span class="s">"b"</span><span class="p">};</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="p">{</span><span class="s">"boom"</span><span class="p">};</span><span class="w"> </span><span class="c1">// leaves work() early</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">work</span><span class="p">();</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">exception</span><span class="o">&amp;</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"caught {}"</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">());</span></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>construct a</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>construct b</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>destroy b</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>destroy a</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>caught boom</span></code></pre></div>
+<p>The exception (chapter 18) leaves <code>work</code> halfway through, and both destructors
+still run, in order, before the <code>catch</code>. This is <strong>stack unwinding</strong>, and it's
+what makes exceptions safe in C++: as long as every resource is owned by an
+object with a destructor, an error anywhere releases everything on the way out.</p>
+<h2 data-number="12.4" id="a-raii-class"><span class="header-section-number">12.4</span> A RAII class</h2>
+<p>Here's the pattern, wrapping a C <code>FILE*</code>:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">File</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">File</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">mode</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">f_</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">fopen</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">mode</span><span class="p">)}</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">f_</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">{</span><span class="s">"cannot open "</span><span class="p">}</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">path</span><span class="p">};</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">~</span><span class="n">File</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fclose</span><span class="p">(</span><span class="n">f_</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">File</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">File</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span><span class="w">             </span><span class="c1">// not copyable: see below</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">File</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">File</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fwrite</span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="n">f_</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">FILE</span><span class="o">*</span><span class="w"> </span><span class="n">f_</span><span class="p">;</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">save</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">path</span><span class="p">)</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">File</span><span class="w"> </span><span class="n">f</span><span class="p">{</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="s">"w"</span><span class="p">};</span><span class="w">       </span><span class="c1">// acquire</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">f</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="s">"hello</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">something_failed</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">   </span><span class="c1">// f is closed</span></span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">f</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="s">"more</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w">                            </span><span class="c1">// f is closed</span></span></code></pre></div>
+<p>Three rules make it work:</p>
+<ol>
+<li><strong>Acquire in the constructor, and throw if you can't.</strong> Then every <code>File</code>
+   object has an open file. There's no "is it open?" state to check.</li>
+<li><strong>Release in the destructor.</strong> It runs exactly once per object, on every
+   path.</li>
+<li><strong>Decide what copying means.</strong> Here it must be forbidden: two <code>File</code>
+   objects owning the same <code>FILE*</code> would both <code>fclose</code> it. <code>= delete</code> removes
+   the copy constructor and copy assignment, so <code>File b = a;</code> doesn't compile.</li>
+</ol>
+<p>The third rule matters more than it looks. Leave the copy operations in and
+the compiler generates them, copying the pointer:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="n">File</span><span class="w"> </span><span class="n">a</span><span class="p">{</span><span class="s">"/tmp/x.txt"</span><span class="p">,</span><span class="w"> </span><span class="s">"w"</span><span class="p">};</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="n">File</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w">   </span><span class="c1">// compiles if copying isn't deleted</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>==2394981==ERROR: AddressSanitizer: attempting double-free on 0x7cce7dde0080 in thread T0:</span></code></pre></div>
+<p>Both destructors close the same file. Chapter 13 shows how to make such a type
+<em>movable</em> (ownership transferred, not shared), which is usually what you want.</p>
+<div class="practice">
+<p class="practice-rule">Wrap every resource in a class whose destructor releases it.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="kt">FILE</span><span class="o">*</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fopen</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="s">"r"</span><span class="p">);</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">error</span><span class="p">();</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">*&gt;</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">malloc</span><span class="p">(</span><span class="mi">4096</span><span class="p">));</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">buf</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fclose</span><span class="p">(</span><span class="n">f</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">error</span><span class="p">();</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">read_header</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">))</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">free</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fclose</span><span class="p">(</span><span class="n">f</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">error</span><span class="p">();</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="c1">// ... every exit repeats the cleanup</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="n">File</span><span class="w"> </span><span class="n">f</span><span class="p">{</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="s">"r"</span><span class="p">};</span><span class="w">                 </span><span class="c1">// closes itself</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">buf</span><span class="p">(</span><span class="mi">4096</span><span class="p">);</span><span class="w">       </span><span class="c1">// frees itself</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">read_header</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">error</span><span class="p">();</span></span></code></pre></div></div>
+<p>With RAII, cleanup is written once, in the type, and the compiler calls it on
+every path, including exceptions. There's nothing to forget. Core Guidelines
+R.1: "Manage resources automatically using resource handles and RAII."</p>
+</div>
+<h2 data-number="12.5" id="you-already-use-raii"><span class="header-section-number">12.5</span> You already use RAII</h2>
+<p>Every standard library type that owns something is a RAII type:</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Acquires</th>
+<th>Destructor releases</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std::string</code>, <code>std::vector</code></td>
+<td>heap memory</td>
+<td>frees it</td>
+</tr>
+<tr>
+<td><code>std::unique_ptr</code>, <code>std::shared_ptr</code></td>
+<td>a heap object</td>
+<td>deletes it (chapter 14)</td>
+</tr>
+<tr>
+<td><code>std::ifstream</code>, <code>std::ofstream</code></td>
+<td>a file</td>
+<td>closes it (chapter 26)</td>
+</tr>
+<tr>
+<td><code>std::lock_guard</code>, <code>std::scoped_lock</code></td>
+<td>a mutex lock</td>
+<td>unlocks it (chapter 30)</td>
+</tr>
+<tr>
+<td><code>std::jthread</code></td>
+<td>a thread</td>
+<td>joins it (chapter 30)</td>
+</tr>
+</tbody>
+</table>
+<p>That's why the previous chapters never called <code>free</code>: the vector's destructor
+did it. In well-written C++, <code>delete</code>, <code>free</code>, <code>fclose</code> and <code>unlock</code> appear only
+inside destructors of small wrapper classes, never in application code.</p>
+<h2 data-number="12.6" id="rules-for-destructors"><span class="header-section-number">12.6</span> Rules for destructors</h2>
+<p><strong>Destructors must not throw.</strong> A destructor can run during stack unwinding,
+while an exception is already in flight, and a second exception at that point
+terminates the program. Destructors are implicitly <code>noexcept</code>; if the release
+can fail (flushing a buffer, closing a network connection), provide an explicit
+<code>close()</code> that reports the error, and let the destructor do a best-effort
+release that ignores it. That's the same advice the Zig book gave about
+<code>defer</code>.</p>
+<p><strong>Don't call a destructor yourself.</strong> It runs automatically; calling it too
+means it runs twice.</p>
+<p><strong>The rule of zero.</strong> If your class's members are all RAII types (strings,
+vectors, smart pointers, your own wrappers), you don't need to write a
+destructor at all: the compiler-generated one destroys each member, and each
+member cleans up after itself. Write a destructor only in the small class that
+directly owns a raw resource. Chapter 13 states the full rule.</p>
+<div class="practice">
+<p class="practice-rule">Prefer the rule of zero: compose from RAII members.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Document</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">text_</span><span class="p">;</span><span class="w">            </span><span class="c1">// must free</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">FILE</span><span class="o">*</span><span class="w"> </span><span class="n">log_</span><span class="p">;</span><span class="w">        </span><span class="c1">// must close</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">~</span><span class="n">Document</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">free</span><span class="p">(</span><span class="n">text_</span><span class="p">);</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fclose</span><span class="p">(</span><span class="n">log_</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// ... and copy/move to get right, too</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Document</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">text_</span><span class="p">;</span><span class="w">      </span><span class="c1">// frees itself</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">File</span><span class="w"> </span><span class="n">log_</span><span class="p">;</span><span class="w">              </span><span class="c1">// closes itself</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// no destructor, and the right copy/move behavior comes for free</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<p>A class that owns raw resources must get its destructor, copy and move
+operations all right. A class built from RAII members gets all of them right
+automatically. Core Guidelines C.20: "If you can avoid defining default
+operations, do."</p>
+</div>
+<h2 data-number="12.7" id="a-generic-scope-guard"><span class="header-section-number">12.7</span> A generic scope guard</h2>
+<p>Sometimes you need a one-off cleanup without a whole class: undoing a change,
+restoring a setting. A <strong>scope guard</strong> is a small RAII class holding a function
+to call in its destructor (it uses a template and a lambda, chapters 19 and 23,
+so read the shape for now):</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">F</span><span class="o">&gt;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">ScopeExit</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">explicit</span><span class="w"> </span><span class="n">ScopeExit</span><span class="p">(</span><span class="n">F</span><span class="w"> </span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">f_</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">f</span><span class="p">)}</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">~</span><span class="n">ScopeExit</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">f_</span><span class="p">();</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">ScopeExit</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">ScopeExit</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">ScopeExit</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">ScopeExit</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">F</span><span class="w"> </span><span class="n">f_</span><span class="p">;</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="n">ScopeExit</span><span class="w"> </span><span class="n">restore</span><span class="p">{[</span><span class="o">&amp;</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">terminal</span><span class="p">.</span><span class="n">restore_mode</span><span class="p">();</span><span class="w"> </span><span class="p">}};</span><span class="w">   </span><span class="c1">// runs at end of scope</span></span></code></pre></div>
+<p>That's exactly Zig's <code>defer</code>, built from a destructor. Libraries such as GSL
+(<code>gsl::finally</code>) provide one; there's a proposal for <code>std::scope_exit</code> too.</p>
+<div class="std">
+<p>Professional C++ manages every resource through RAII: standard containers and
+smart pointers for memory, standard or small hand-written wrapper classes for
+OS handles, and lock guards for mutexes. Raw <code>new</code>/<code>delete</code>, <code>malloc</code>/<code>free</code>
+and <code>fclose</code> appear only inside such wrappers. Classes follow the rule of zero
+where possible. Destructors never throw. Core Guidelines R.1, C.20, C.36 ("A
+destructor must not fail"), E.6 ("Use RAII to prevent leaks").</p>
+</div>
+<h2 data-number="12.8" id="summary"><span class="header-section-number">12.8</span> Summary</h2>
+<ul>
+<li>A destructor (<code>~T()</code>) runs automatically when an object's lifetime ends: end of
+  scope, destruction of its owner, removal from a container.</li>
+<li>Objects are destroyed in reverse order of construction, on every exit,
+  including exceptions (stack unwinding).</li>
+<li>RAII: acquire in the constructor (throw if you can't), release in the
+  destructor, and decide what copying means (often <code>= delete</code>).</li>
+<li>All standard owning types are RAII; in application code, cleanup calls
+  appear nowhere.</li>
+<li>Destructors must not throw. Rule of zero: compose classes from RAII members
+  and write no destructor.</li>
+<li>A scope guard is <code>defer</code> built from a destructor.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Add a <code>Tracer</code> to a nested block and to a struct member, and predict the order of the output.</li>
+<li>Throw an exception through a function with three <code>Tracer</code>s.</li>
+<li>Copy a <code>File</code>-like class that doesn't delete copying, and run it under ASan.</li>
+<li>Delete the copy constructor and read the error when you try to copy.</li>
+<li>Return early from a function holding a <code>std::vector</code> and a <code>Tracer</code>; confirm both are destroyed.</li>
+<li>Write a class with a <code>std::string</code> and a <code>std::vector</code> member and no destructor, and run it under ASan.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>A <code>Timer</code> class that prints how long its scope took when destroyed, using <code>std::chrono::steady_clock</code>.</li>
+<li>A <code>Fd</code> class wrapping a POSIX file descriptor from <code>open()</code>, closing it with <code>close()</code>, with copying deleted.</li>
+<li>A <code>TempDir</code> class that creates a directory with <code>mkdtemp</code> and removes it in the destructor. Test that the directory exists inside the scope and not after it.</li>
+<li>A <code>ChangeDir</code> class that <code>chdir</code>s into a directory and changes back in its destructor, even if an exception is thrown in between.</li>
+<li>Write the <code>ScopeExit</code> template above and use it to restore a global setting on every exit path, tested with an early return and an exception.</li>
+</ol>
+<h3 class="project">Project: raii-kit</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> the resource-management layer every later systems project in C++ uses; the C++ answer to the C guide's cleanup chains.</li>
+<li><strong>Teaches:</strong> constructors that acquire or throw, destructors that release, deleted copying, exception safety through unwinding, measuring with destructors.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>File</code> (around <code>FILE*</code>), <code>Fd</code> (around a POSIX descriptor), <code>TempDir</code>, <code>Timer</code> and <code>ScopeExit</code>, each in its own header with tests.</li>
+<li>Every class acquires in its constructor, throws <code>std::system_error</code> (with <code>errno</code>) on failure, and releases in its destructor; none is copyable.</li>
+<li>A demo program that copies one file to another through a temporary directory and reports the time, with every resource released on every path.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>raii-kit/</code> as in chapter 2, with a test target. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write <code>File</code> with <code>read_line</code> and <code>write</code>, throwing <code>std::system_error{errno, std::generic_category(), path}</code> on open failure. <br/><span class="verify">Check: a test that opening a missing file throws, and the message names the file.</span></li>
+<li>Write <code>Fd</code>. Make the destructor tolerate a failed <code>close</code> (ignore it; why?). <br/><span class="verify">Check: a test opens and reads <code>/etc/hostname</code> (or any file) with <code>::read</code>.</span></li>
+<li>Write <code>TempDir</code> with <code>path()</code>. <br/><span class="verify">Check: the directory exists inside the scope and is gone after it, even when the test throws inside the scope.</span></li>
+<li>Write <code>Timer</code> and <code>ScopeExit</code>. <br/><span class="verify">Check: a <code>ScopeExit</code> runs exactly once on normal exit, on early return and on exception.</span></li>
+<li>Write the demo: copy <code>argv[1]</code> to a file in a <code>TempDir</code>, then to <code>argv[2]</code>, timing it. Make the second copy fail by passing a destination in a missing directory. <br/><span class="verify">Check: the program reports the error, and <code>ls /tmp</code> shows the temporary directory was removed anyway.</span></li>
+<li>Run everything under ASan with <code>detect_leaks=1</code> (the default on Linux). <br/><span class="verify">Check: no leaks, no double closes.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Make <code>File</code> and <code>Fd</code> movable (after chapter 13).</li>
+<li>A <code>MappedFile</code> wrapping <code>mmap</code>/<code>munmap</code>, exposing the contents as a <code>std::span&lt;const std::byte&gt;</code>.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every class releases its resource on every path, copying any of them is a compile error, the failure-path demo leaves nothing behind, and ASan is clean.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="11-classes.html" rel="prev" title="11. Classes">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="13-copy-move.html" rel="next" title="13. Copy and Move">Next</a></span></div>
+</body></html>

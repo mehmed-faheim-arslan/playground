@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>16. enum class and std::variant | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="15-operators-value-types.html" rel="prev" title="15. Operators and Value Types">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="17-optional-expected.html" rel="next" title="17. std::optional and std::expected">Next</a></span></div><hr/>
+<h1 data-number="16" id="enum-class-and-std-variant"><span class="header-section-number">16</span> <code>enum class</code> and <code>std::variant</code></h1>
+<h2 data-number="16.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">16.1</span> What to expect from this chapter</h2>
+<p>Two kinds of "one of these" come up constantly. Sometimes it's a choice among
+names: a suit, a direction, a log level, an opcode. Sometimes each choice
+carries different data: a shape that's a circle (with a radius) or a rectangle
+(with a width and height), a token that's a number or a name, a message that's
+a login or a logout.</p>
+<p>C uses <code>enum</code> for the first, with integers leaking out everywhere, and a struct
+with an enum tag and a union for the second, with nothing stopping you reading
+the wrong member. C++ has <strong><code>enum class</code></strong> for the first: scoped, strongly
+typed, no implicit conversions. And <strong><code>std::variant</code></strong> for the second: a
+type-safe tagged union, which is Zig's <code>union(enum)</code> as a library type. This
+chapter covers both, and <code>std::visit</code>, the C++ equivalent of an exhaustive
+<code>switch</code> over a tagged union.</p>
+<h2 data-number="16.2" id="enum-class"><span class="header-section-number">16.2</span> <code>enum class</code></h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Suit</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">clubs</span><span class="p">,</span><span class="w"> </span><span class="n">diamonds</span><span class="p">,</span><span class="w"> </span><span class="n">hearts</span><span class="p">,</span><span class="w"> </span><span class="n">spades</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="n">Suit</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Suit</span><span class="o">::</span><span class="n">hearts</span><span class="p">;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">s</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">Suit</span><span class="o">::</span><span class="n">hearts</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<p>Compared with C's <code>enum</code>:</p>
+<ul>
+<li><strong>Scoped names.</strong> The enumerators are <code>Suit::hearts</code>, not <code>hearts</code>, so two
+  enums can both have <code>red</code>. Write <code>hearts</code> alone and you get <code>'hearts' was not
+  declared in this scope; did you mean 'Suit::hearts'?</code></li>
+<li><strong>No implicit conversion to <code>int</code>.</strong> <code>int x = Suit::hearts;</code> is an error
+  (<code>cannot convert 'Suit' to 'int'</code>). Comparing two different enum types, or
+  doing arithmetic on them, doesn't compile.</li>
+<li><strong>A chosen underlying type</strong>: <code>enum class Suit : std::uint8_t { ... }</code> makes it
+  one byte.</li>
+</ul>
+<p>When you need the number (an opcode for a file format, an index), convert
+explicitly:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Opcode</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">nop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="n">load</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x10</span><span class="p">,</span><span class="w"> </span><span class="n">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x11</span><span class="p">,</span><span class="w"> </span><span class="n">halt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0xff</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="kt">byte</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_underlying</span><span class="p">(</span><span class="n">Opcode</span><span class="o">::</span><span class="n">store</span><span class="p">);</span><span class="w">   </span><span class="c1">// 0x11, as std::uint8_t (C++23)</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">op</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">Opcode</span><span class="o">&gt;</span><span class="p">(</span><span class="mh">0x11</span><span class="p">);</span><span class="w">             </span><span class="c1">// Opcode::store</span></span></code></pre></div>
+<p><code>static_cast</code> from an integer doesn't check that the value is one of the
+enumerators: <code>static_cast&lt;Opcode&gt;(0x42)</code> is a valid <code>Opcode</code> with no name. Code
+reading enum values from outside must validate them, usually with a <code>switch</code>.</p>
+<p><code>using enum Suit;</code> (C++20) brings the enumerators into scope for a block, which
+is handy in a <code>switch</code> with many cases.</p>
+<div class="practice">
+<p class="practice-rule">Use <code>enum class</code>, not plain <code>enum</code>, and not <code>bool</code> or <code>int</code> for named choices.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="nc">Color</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">red</span><span class="p">,</span><span class="w"> </span><span class="n">green</span><span class="w"> </span><span class="p">};</span><span class="w">        </span><span class="c1">// red and green leak into the surrounding scope</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">draw</span><span class="p">(</span><span class="n">Shape</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">filled</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">dashed</span><span class="p">);</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="n">draw</span><span class="p">(</span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="p">,</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span><span class="w">             </span><span class="c1">// which is which?</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Color</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">red</span><span class="p">,</span><span class="w"> </span><span class="n">green</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Fill</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">outline</span><span class="p">,</span><span class="w"> </span><span class="n">solid</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Line</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">solid</span><span class="p">,</span><span class="w"> </span><span class="n">dashed</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">draw</span><span class="p">(</span><span class="n">Shape</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="n">Fill</span><span class="w"> </span><span class="n">fill</span><span class="p">,</span><span class="w"> </span><span class="n">Line</span><span class="w"> </span><span class="n">line</span><span class="p">);</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="n">draw</span><span class="p">(</span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="n">Fill</span><span class="o">::</span><span class="n">solid</span><span class="p">,</span><span class="w"> </span><span class="n">Line</span><span class="o">::</span><span class="n">solid</span><span class="p">);</span></span></code></pre></div></div>
+<p>Scoped enums don't collide, don't convert to numbers by accident, and make call
+sites self-describing. Core Guidelines Enum.3 ("Prefer class enums over 'plain'
+enums") and Enum.5.</p>
+</div>
+<p>As chapter 6 showed, <code>-Wswitch</code> warns when a <code>switch</code> over an enum class misses
+an enumerator, as long as there's no <code>default</code>. That's how you get Zig-style
+exhaustiveness checking for enums.</p>
+<h2 data-number="16.3" id="std-variant"><span class="header-section-number">16.3</span> <code>std::variant</code></h2>
+<p>A <code>std::variant&lt;A, B, C&gt;</code> holds exactly one value, of type <code>A</code>, <code>B</code> or <code>C</code>,
+and knows which:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;numbers&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;variant&gt;</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Suit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">clubs</span><span class="p">,</span><span class="w"> </span><span class="n">diamonds</span><span class="p">,</span><span class="w"> </span><span class="n">hearts</span><span class="p">,</span><span class="w"> </span><span class="n">spades</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Opcode</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">nop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="n">load</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x10</span><span class="p">,</span><span class="w"> </span><span class="n">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x11</span><span class="p">,</span><span class="w"> </span><span class="n">halt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0xff</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Circle</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">r</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Rect</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Point</span><span class="w"> </span><span class="p">{};</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="k">using</span><span class="w"> </span><span class="n">Shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">variant</span><span class="o">&lt;</span><span class="n">Circle</span><span class="p">,</span><span class="w"> </span><span class="n">Rect</span><span class="p">,</span><span class="w"> </span><span class="n">Point</span><span class="o">&gt;</span><span class="p">;</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="p">...</span><span class="w"> </span><span class="n">Fs</span><span class="o">&gt;</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">overloaded</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">Fs</span><span class="p">...</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">using</span><span class="w"> </span><span class="n">Fs</span><span class="o">::</span><span class="k">operator</span><span class="p">()...;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="nf">area</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Shape</span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="p">)</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">visit</span><span class="p">(</span><span class="n">overloaded</span><span class="p">{</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">[](</span><span class="k">const</span><span class="w"> </span><span class="n">Circle</span><span class="o">&amp;</span><span class="w"> </span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numbers</span><span class="o">::</span><span class="n">pi</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">r</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">r</span><span class="p">;</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">[](</span><span class="k">const</span><span class="w"> </span><span class="n">Rect</span><span class="o">&amp;</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">w</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">h</span><span class="p">;</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">[](</span><span class="k">const</span><span class="w"> </span><span class="n">Point</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">},</span><span class="w"> </span><span class="n">s</span><span class="p">);</span></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Suit</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Suit</span><span class="o">::</span><span class="n">hearts</span><span class="p">;</span></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_underlying</span><span class="p">(</span><span class="n">s</span><span class="p">),</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Suit</span><span class="p">));</span></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">op</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">Opcode</span><span class="o">&gt;</span><span class="p">(</span><span class="mh">0x11</span><span class="p">);</span></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">op</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">Opcode</span><span class="o">::</span><span class="n">store</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_underlying</span><span class="p">(</span><span class="n">Opcode</span><span class="o">::</span><span class="n">halt</span><span class="p">));</span></span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Shape</span><span class="o">&gt;</span><span class="w"> </span><span class="n">shapes</span><span class="p">{</span><span class="n">Circle</span><span class="p">{</span><span class="mi">1</span><span class="p">},</span><span class="w"> </span><span class="n">Rect</span><span class="p">{</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">},</span><span class="w"> </span><span class="n">Point</span><span class="p">{}};</span></span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sh</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">shapes</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {:.2f}"</span><span class="p">,</span><span class="w"> </span><span class="n">sh</span><span class="p">.</span><span class="n">index</span><span class="p">(),</span><span class="w"> </span><span class="n">area</span><span class="p">(</span><span class="n">sh</span><span class="p">));</span></span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Shape</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Rect</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">};</span></span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">holds_alternative</span><span class="o">&lt;</span><span class="n">Rect</span><span class="o">&gt;</span><span class="p">(</span><span class="n">x</span><span class="p">),</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">get_if</span><span class="o">&lt;</span><span class="n">Circle</span><span class="o">&gt;</span><span class="p">(</span><span class="o">&amp;</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span></span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Circle</span><span class="p">{</span><span class="mi">2</span><span class="p">};</span></span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">get_if</span><span class="o">&lt;</span><span class="n">Circle</span><span class="o">&gt;</span><span class="p">(</span><span class="o">&amp;</span><span class="n">x</span><span class="p">))</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"circle r={}"</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">r</span><span class="p">);</span></span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Shape</span><span class="p">));</span></span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">std</span><span class="o">::</span><span class="n">get</span><span class="o">&lt;</span><span class="n">Rect</span><span class="o">&gt;</span><span class="p">(</span><span class="n">x</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">bad_variant_access</span><span class="o">&amp;</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"bad access: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">());</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">using</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">Suit</span><span class="p">;</span></span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_underlying</span><span class="p">(</span><span class="n">spades</span><span class="p">));</span></span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>2 1</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>true 255</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>0 3.14</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>1 6.00</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>2 0.00</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>true true</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>circle r=2</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>24</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>bad access: std::get: wrong index for variant</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>3</span></code></pre></div>
+<p>Each alternative is an ordinary struct with its own data; the variant stores
+one of them plus an index saying which. <code>sizeof(Shape)</code> is 24: the largest
+alternative (<code>Rect</code>, 16 bytes) plus the index, rounded up for alignment, like
+Zig's tagged unions.</p>
+<h3 data-number="16.3.1" id="getting-at-the-value"><span class="header-section-number">16.3.1</span> Getting at the value</h3>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>v.index()</code></td>
+<td>which alternative (0, 1, 2, ...)</td>
+</tr>
+<tr>
+<td><code>std::holds_alternative&lt;T&gt;(v)</code></td>
+<td>is it a <code>T</code>?</td>
+</tr>
+<tr>
+<td><code>std::get_if&lt;T&gt;(&amp;v)</code></td>
+<td>a <code>T*</code>, or <code>nullptr</code> if it isn't a <code>T</code></td>
+</tr>
+<tr>
+<td><code>std::get&lt;T&gt;(v)</code></td>
+<td>the <code>T</code>, or throws <code>std::bad_variant_access</code></td>
+</tr>
+<tr>
+<td><code>v = Circle{2};</code></td>
+<td>change which alternative it holds</td>
+</tr>
+<tr>
+<td><code>std::visit(f, v)</code></td>
+<td>call <code>f</code> with the current alternative</td>
+</tr>
+</tbody>
+</table>
+<p><code>std::get_if</code> in an <code>if</code> with an initializer is the way to handle one
+alternative:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">get_if</span><span class="o">&lt;</span><span class="n">Circle</span><span class="o">&gt;</span><span class="p">(</span><span class="o">&amp;</span><span class="n">shape</span><span class="p">))</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"circle of radius {}"</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="o">-&gt;</span><span class="n">r</span><span class="p">);</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<h3 data-number="16.3.2" id="std-visit-handling-every-alternative"><span class="header-section-number">16.3.2</span> <code>std::visit</code>: handling every alternative</h3>
+<p><code>std::visit(f, v)</code> calls <code>f</code> with whatever <code>v</code> holds, with the right type. To
+give a different lambda for each alternative, the usual trick is the
+<code>overloaded</code> helper, three lines you copy into a header once:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="p">...</span><span class="w"> </span><span class="n">Fs</span><span class="o">&gt;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">overloaded</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">Fs</span><span class="p">...</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">using</span><span class="w"> </span><span class="n">Fs</span><span class="o">::</span><span class="k">operator</span><span class="p">()...;</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p>It builds one function object that inherits the call operators of all the
+lambdas you give it (a variadic template, chapter 19; you don't need to
+understand it to use it). Then:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="nf">area</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Shape</span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="p">)</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">visit</span><span class="p">(</span><span class="n">overloaded</span><span class="p">{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">[](</span><span class="k">const</span><span class="w"> </span><span class="n">Circle</span><span class="o">&amp;</span><span class="w"> </span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numbers</span><span class="o">::</span><span class="n">pi</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">r</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">r</span><span class="p">;</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">[](</span><span class="k">const</span><span class="w"> </span><span class="n">Rect</span><span class="o">&amp;</span><span class="w"> </span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">w</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">h</span><span class="p">;</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">[](</span><span class="k">const</span><span class="w"> </span><span class="n">Point</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">},</span><span class="w"> </span><span class="n">s</span><span class="p">);</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>And here's the payoff: <strong>the visit must handle every alternative</strong>. Leave out
+the <code>Point</code> lambda and it doesn't compile. The error is ugly (it comes from
+inside the standard library):</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>error: no type named 'type' in 'struct std::invoke_result&lt;main()::&lt;lambda(A)&gt;, B&amp;&gt;'</span></code></pre></div>
+<p>but it's a compile error, which is the point. Add an alternative to <code>Shape</code> and
+every <code>visit</code> that doesn't handle it stops compiling, as with Zig's switches.</p>
+<div class="practice">
+<p class="practice-rule">Model "one of these, each with its own data" as a variant, not a tag plus fields.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Event</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">enum</span><span class="w"> </span><span class="nc">Kind</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="n">click</span><span class="p">,</span><span class="w"> </span><span class="n">resize</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="n">kind</span><span class="p">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">key_code</span><span class="p">;</span><span class="w">        </span><span class="c1">// only for key</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">;</span><span class="w">             </span><span class="c1">// only for click</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">width</span><span class="p">,</span><span class="w"> </span><span class="n">height</span><span class="p">;</span><span class="w">    </span><span class="c1">// only for resize</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Key</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">code</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Click</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Resize</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">width</span><span class="p">,</span><span class="w"> </span><span class="n">height</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="k">using</span><span class="w"> </span><span class="n">Event</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">variant</span><span class="o">&lt;</span><span class="n">Key</span><span class="p">,</span><span class="w"> </span><span class="n">Click</span><span class="p">,</span><span class="w"> </span><span class="n">Resize</span><span class="o">&gt;</span><span class="p">;</span></span></code></pre></div></div>
+<p>The struct version can hold nonsense combinations and makes every reader
+remember which fields go with which kind. The variant can only hold valid
+alternatives, and <code>std::visit</code> checks every case is handled. Core Guidelines C.181
+("Avoid 'naked' unions") and C.182.</p>
+</div>
+<h3 data-number="16.3.3" id="std-monostate"><span class="header-section-number">16.3.3</span> <code>std::monostate</code></h3>
+<p>A variant is never empty (except in one corner case after an exception during
+assignment). If you need a "nothing yet" alternative, put <code>std::monostate</code>, an
+empty type, first: <code>std::variant&lt;std::monostate, int, std::string&gt;</code> default
+constructs to <code>monostate</code>. Often <code>std::optional&lt;std::variant&lt;...&gt;&gt;</code> says it more
+clearly.</p>
+<h2 data-number="16.4" id="variant-or-virtual-functions"><span class="header-section-number">16.4</span> Variant or virtual functions?</h2>
+<p>Chapter 25 covers the other way to model alternatives: a base class with
+virtual functions, and a derived class per alternative. The choice is the same
+as Zig's tagged unions versus interfaces:</p>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>You know all the alternatives; operations are added often</td>
+<td><code>std::variant</code> and <code>std::visit</code></td>
+</tr>
+<tr>
+<td>Others need to add alternatives without changing your code</td>
+<td>a base class with virtual functions</td>
+</tr>
+<tr>
+<td>Alternatives are named choices without data</td>
+<td><code>enum class</code></td>
+</tr>
+</tbody>
+</table>
+<p>Variants are values (copyable, no heap allocation), and visiting is fast.
+Virtual functions need pointers or references and usually heap allocation,
+but are open to extension.</p>
+<div class="std">
+<p>Professional C++ uses <code>enum class</code> with an explicit underlying type where size
+matters, converts with <code>std::to_underlying</code> and <code>static_cast</code> only at
+boundaries, and leaves <code>default</code> out of switches over enums. Closed sets of
+alternatives with data are <code>std::variant</code>s handled with <code>std::visit</code> and an
+<code>overloaded</code> helper. Core Guidelines Enum.1–Enum.8, C.181–C.182.</p>
+</div>
+<h2 data-number="16.5" id="summary"><span class="header-section-number">16.5</span> Summary</h2>
+<ul>
+<li><code>enum class</code> names are scoped, don't convert to integers implicitly, and can
+  have a chosen underlying type; <code>std::to_underlying</code> and <code>static_cast</code> convert
+  explicitly; values from outside need validating.</li>
+<li><code>std::variant&lt;A, B, C&gt;</code> holds exactly one alternative and its index; size is
+  the largest alternative plus the index.</li>
+<li>Access with <code>index</code>, <code>holds_alternative</code>, <code>get_if</code> (pointer or null) and <code>get</code>
+  (throws).</li>
+<li><code>std::visit</code> with <code>overloaded{lambdas...}</code> handles every alternative and fails
+  to compile if one is missing.</li>
+<li>Variants for closed sets of alternatives; virtual functions for open sets;
+  enum classes for data-free choices.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Assign an <code>enum class</code> value to an <code>int</code> and read the error; fix it with <code>std::to_underlying</code>.</li>
+<li>Use an enumerator without its scope and read the suggestion.</li>
+<li><code>static_cast&lt;Suit&gt;(42)</code> and print the result's underlying value.</li>
+<li>Print <code>sizeof</code> of <code>std::variant&lt;char, int&gt;</code>, <code>std::variant&lt;int, double&gt;</code> and <code>std::variant&lt;int, std::string&gt;</code>.</li>
+<li>Leave a lambda out of a <code>std::visit</code> and find the useful line in the error.</li>
+<li><code>std::get</code> the wrong alternative and catch <code>std::bad_variant_access</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>enum class Direction { north, east, south, west }</code> with <code>turn_right</code>, <code>opposite</code> and a formatter (chapter 15), with switches that have no <code>default</code>.</li>
+<li><code>std::optional&lt;Opcode&gt; decode_opcode(std::uint8_t byte)</code> that validates with a switch and returns <code>std::nullopt</code> for unknown bytes.</li>
+<li>A <code>Token = std::variant&lt;Number, Identifier, Plus, Minus, LParen, RParen&gt;</code> and a <code>to_string(const Token&amp;)</code> with <code>std::visit</code>.</li>
+<li>Add <code>perimeter(const Shape&amp;)</code> and a <code>Triangle</code> alternative to the chapter's shapes; notice which code the compiler makes you update.</li>
+<li>A <code>Result</code> variant <code>std::variant&lt;int, std::string&gt;</code> (value or error message) and a function that sums a vector of them, skipping errors. Then read ahead to chapter 17's <code>std::expected</code> and compare.</li>
+</ol>
+<h3 class="project">Project: jsonvalue, a JSON value type</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> #10, the JSON parser: this chapter builds the value type and the writer; chapter 17 adds the parser with <code>std::expected</code>.</li>
+<li><strong>Teaches:</strong> a recursive <code>std::variant</code>, <code>std::visit</code> with <code>overloaded</code>, enum classes, escaping strings, a formatter, value semantics for a tree.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>class Json</code> wrapping <code>std::variant&lt;std::nullptr_t, bool, double, std::string, Array, Object&gt;</code>, where <code>Array = std::vector&lt;Json&gt;</code> and <code>Object = std::vector&lt;std::pair&lt;std::string, Json&gt;&gt;</code> (insertion order kept).</li>
+<li>Constructors from <code>nullptr</code>, <code>bool</code>, numbers, strings, and initializer lists for arrays; <code>kind()</code> returning an <code>enum class Kind</code>; accessors <code>as_number()</code>, <code>as_string()</code> and so on that throw on the wrong kind; <code>operator[]</code> for object keys and array indexes.</li>
+<li><code>std::string to_string(int indent = 0) const</code>, producing valid JSON with escaped strings, compact or pretty-printed.</li>
+<li><code>operator==</code> comparing values (defaulted, if the variant allows).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>jsonvalue/</code> as in chapter 2 with tests. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Declare <code>Json</code> with its variant member. <code>std::vector&lt;Json&gt;</code> inside <code>Json</code> is allowed even though <code>Json</code> is incomplete at that point (since C++17); check that it compiles. <br/><span class="verify">Check: <code>Json j = 3.0;</code> and <code>Json k = "text";</code> construct the right alternatives.</span></li>
+<li>Write <code>kind()</code> with <code>std::visit</code> and an <code>enum class Kind</code>, and the throwing accessors. <br/><span class="verify">Check: <code>as_string()</code> on a number throws <code>std::runtime_error</code> naming both kinds.</span></li>
+<li>Write <code>to_string</code> for scalars with string escaping (<code>"</code>, <code>\</code>, control characters as <code>\u00XX</code>). <br/><span class="verify">Check: tests for each escape; numbers print without trailing zeros (<code>std::format("{}", d)</code>).</span></li>
+<li>Add arrays and objects, compact first, then indented. <br/><span class="verify">Check: a nested value prints as JSON that <code>python3 -m json.tool</code> accepts.</span></li>
+<li>Add <code>operator[]</code> for objects (finding a key, throwing if missing) and arrays, and <code>==</code>. <br/><span class="verify">Check: build a document by hand and read nested values back.</span></li>
+<li>Add a <code>std::formatter&lt;Json&gt;</code> that uses <code>to_string()</code>. <br/><span class="verify">Check: <code>std::println("{}", doc)</code> prints it.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li><code>Object</code> as <code>std::map&lt;std::string, Json&gt;</code> instead, and compare (ordering, lookup speed, duplicate keys).</li>
+<li>Integers as a separate alternative (<code>std::int64_t</code>) so large integers survive round trips exactly.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every kind round-trips through <code>to_string</code> into valid JSON, wrong-kind access throws with a clear message, <code>std::visit</code> is exhaustive everywhere, and the type is ready for chapter 17's parser.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="15-operators-value-types.html" rel="prev" title="15. Operators and Value Types">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="17-optional-expected.html" rel="next" title="17. std::optional and std::expected">Next</a></span></div>
+</body></html>

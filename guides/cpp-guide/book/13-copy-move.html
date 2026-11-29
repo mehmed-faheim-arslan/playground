@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>13. Copy and Move | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="12-raii.html" rel="prev" title="12. RAII and Destructors">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="14-smart-pointers.html" rel="next" title="14. Smart Pointers">Next</a></span></div><hr/>
+<h1 data-number="13" id="copy-and-move"><span class="header-section-number">13</span> Copy and Move</h1>
+<h2 data-number="13.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">13.1</span> What to expect from this chapter</h2>
+<p>In C, assigning a struct copies its bytes, and a struct holding a pointer ends
+up with two pointers to the same memory. In C++, a class decides what copying
+means, through its <strong>copy constructor</strong> and <strong>copy assignment operator</strong>, and
+for classes like <code>std::string</code> and <code>std::vector</code> copying means a real, deep copy
+of the contents.</p>
+<p>Deep copies are expensive, and many are pointless: the source is a temporary
+about to be destroyed anyway. C++11's answer was <strong>move semantics</strong>: a second
+pair of operations that <em>steal</em> the source's resources instead of duplicating
+them. Moves are why returning a vector from a function, or putting a string into
+a container, is cheap. This chapter covers both, the rules for when you need
+to write them (usually you don't), and <code>std::move</code>, the most misunderstood
+function in the standard library.</p>
+<h2 data-number="13.2" id="watching-copies-and-moves"><span class="header-section-number">13.2</span> Watching copies and moves</h2>
+<p>Here's a class that prints whenever it's copied or moved:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Noisy</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">explicit</span><span class="w"> </span><span class="n">Noisy</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">name</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">n</span><span class="p">)}</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Noisy</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Noisy</span><span class="o">&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">name</span><span class="p">{</span><span class="n">other</span><span class="p">.</span><span class="n">name</span><span class="p">}</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"copy {}"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Noisy</span><span class="p">(</span><span class="n">Noisy</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">name</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">other</span><span class="p">.</span><span class="n">name</span><span class="p">)}</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"move {}"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Noisy</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Noisy</span><span class="o">&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">)</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">other</span><span class="p">.</span><span class="n">name</span><span class="p">;</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"copy-assign {}"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">;</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Noisy</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="n">Noisy</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">other</span><span class="p">.</span><span class="n">name</span><span class="p">);</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"move-assign {}"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">;</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="n">Noisy</span><span class="w"> </span><span class="nf">make</span><span class="p">()</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Noisy</span><span class="w"> </span><span class="n">n</span><span class="p">{</span><span class="s">"made"</span><span class="p">};</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">n</span><span class="p">;</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Noisy</span><span class="w"> </span><span class="n">a</span><span class="p">{</span><span class="s">"a"</span><span class="p">};</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Noisy</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w">            </span><span class="c1">// copy</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Noisy</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">a</span><span class="p">);</span><span class="w"> </span><span class="c1">// move</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"a.name after the move: '{}'"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">name</span><span class="p">);</span></span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Noisy</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">make</span><span class="p">();</span><span class="w">       </span><span class="c1">// neither! (see below)</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">;</span><span class="w">                  </span><span class="c1">// copy assignment</span></span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">d</span><span class="p">);</span><span class="w">       </span><span class="c1">// move assignment</span></span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>copy a</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>move a</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>a.name after the move: ''</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>copy-assign a</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>move-assign made</span></code></pre></div>
+<p>The four special member functions, and their signatures:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Signature</th>
+<th>Called for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>copy constructor</td>
+<td><code>T(const T&amp; other)</code></td>
+<td><code>T b = a;</code>, passing by value</td>
+</tr>
+<tr>
+<td>move constructor</td>
+<td><code>T(T&amp;&amp; other) noexcept</code></td>
+<td><code>T b = std::move(a);</code>, returning, temporaries</td>
+</tr>
+<tr>
+<td>copy assignment</td>
+<td><code>T&amp; operator=(const T&amp; other)</code></td>
+<td><code>b = a;</code></td>
+</tr>
+<tr>
+<td>move assignment</td>
+<td><code>T&amp; operator=(T&amp;&amp; other) noexcept</code></td>
+<td><code>b = std::move(a);</code>, <code>b = make();</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>T&amp;&amp;</code> is an <strong>rvalue reference</strong>: a reference that binds to temporaries
+(<strong>rvalues</strong>) and to objects you've explicitly said you're done with.</p>
+<h3 data-number="13.2.1" id="std-move-doesn-t-move"><span class="header-section-number">13.2.1</span> <code>std::move</code> doesn't move</h3>
+<p><code>std::move(a)</code> doesn't move anything. It's a cast: it turns <code>a</code> into an rvalue
+reference, which says "I'm done with <code>a</code>; its contents may be taken". Whether
+anything is actually taken depends on what receives it. Passed to a move
+constructor, the move constructor takes <code>a</code>'s string buffer, leaving <code>a.name</code>
+empty.</p>
+<p>The moved-from object is still a valid object, and its destructor will run, but
+its value is "valid but unspecified". For standard library types, the only
+things you should do with it are destroy it or assign a new value to it.</p>
+<div class="watch">
+<p>Using an object after moving from it is a bug that compiles cleanly:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hello"</span><span class="p">;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="n">v</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">s</span><span class="p">));</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">);</span><span class="w">   </span><span class="c1">// probably prints nothing; don't rely on anything</span></span></code></pre></div>
+<p>clang-tidy's <code>bugprone-use-after-move</code> check catches most of these (chapter
+32). Move from a variable only as its last use.</p>
+</div>
+<h2 data-number="13.3" id="copy-elision"><span class="header-section-number">13.3</span> Copy elision</h2>
+<p><code>Noisy d = make();</code> printed nothing at all. <code>make()</code> builds <code>n</code>, returns it, and
+<code>d</code> is initialized from the result, which could take a copy or a move, but the
+compiler constructs <code>n</code> directly in <code>d</code>'s storage and skips both. That's <strong>copy
+elision</strong> (here "named return value optimization", NRVO). Returning a temporary
+(<code>return Noisy{"x"};</code>) is guaranteed to be elided since C++17; returning a named
+local is elided by every major compiler in practice, and moved if not.</p>
+<p>The consequence: <strong>returning by value is cheap</strong>. Return vectors, strings and
+your own objects by value, and don't use output parameters to avoid copies
+(chapter 7's advice now has its justification).</p>
+<div class="practice">
+<p class="practice-rule">Return by value; don't <code>std::move</code> a local in a return statement.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">build</span><span class="p">()</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">compute</span><span class="p">();</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">v</span><span class="p">);</span><span class="w">   </span><span class="c1">// blocks NRVO: forces a move instead of nothing</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">build</span><span class="p">()</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">compute</span><span class="p">();</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">v</span><span class="p">;</span><span class="w">              </span><span class="c1">// elided, or moved at worst</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<p><code>return std::move(local)</code> makes the return a cast expression, which disables
+the elision, so it's never faster and sometimes slower. GCC warns
+(<code>-Wpessimizing-move</code>, in <code>-Wall</code>). Core Guidelines F.48: "Don't <code>return
+std::move(local)</code>."</p>
+</div>
+<h2 data-number="13.4" id="when-the-compiler-writes-them-for-you"><span class="header-section-number">13.4</span> When the compiler writes them for you</h2>
+<p>If you declare none of the special member functions, the compiler generates
+them all, member by member: the copy constructor copies each member, the move
+constructor moves each member, and so on. For a class whose members are
+strings, vectors and numbers, that's exactly right.</p>
+<p>This leads to the two rules that decide whether you write any of this code.</p>
+<p><strong>The rule of zero.</strong> If every member manages itself (chapter 12), declare none
+of the special members. The generated ones are correct, and they're <code>noexcept</code>
+when the members' are. Almost every class you write should follow this rule.</p>
+<p><strong>The rule of five.</strong> If a class directly owns a resource and needs a custom
+destructor, it almost certainly needs custom copy and move operations too (or
+must delete them): the generated copy would copy the raw handle, and both
+copies would release it (the double free from chapter 12). So declare all five:
+destructor, copy constructor, copy assignment, move constructor, move
+assignment, either defining or deleting each.</p>
+<p>Declaring a destructor or a copy operation stops the compiler from generating
+the move operations, so a class that declares only a destructor silently copies
+where it could move. That's another reason to follow the rule of zero, and to
+write <code>= default</code> explicitly when you want the generated version.</p>
+<h3 data-number="13.4.1" id="a-movable-handle"><span class="header-section-number">13.4.1</span> A movable handle</h3>
+<p>Chapter 12's <code>File</code> deleted its copy operations. Here's how to make it
+<strong>movable</strong>, so ownership can be transferred (returned from a function, stored
+in a vector) but not duplicated:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">File</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">File</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">mode</span><span class="p">);</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">~</span><span class="n">File</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">f_</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fclose</span><span class="p">(</span><span class="n">f_</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">File</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">File</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">File</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">File</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">File</span><span class="p">(</span><span class="n">File</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">f_</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">exchange</span><span class="p">(</span><span class="n">other</span><span class="p">.</span><span class="n">f_</span><span class="p">,</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)}</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">File</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="n">File</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">other</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">f_</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fclose</span><span class="p">(</span><span class="n">f_</span><span class="p">);</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">f_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">exchange</span><span class="p">(</span><span class="n">other</span><span class="p">.</span><span class="n">f_</span><span class="p">,</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">;</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">FILE</span><span class="o">*</span><span class="w"> </span><span class="n">f_</span><span class="p">;</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p>The move constructor takes the pointer and leaves <code>nullptr</code> in the source
+(<code>std::exchange</code> returns the old value and stores the new one), so the
+moved-from <code>File</code>'s destructor does nothing. The move assignment closes its own
+file first, then takes the other's. That's the whole rule-of-five pattern for an
+owning handle, and it's exactly what <code>std::unique_ptr</code> (chapter 14) does
+generically, which is why you'll rarely write it.</p>
+<h2 data-number="13.5" id="noexcept-on-moves-matters"><span class="header-section-number">13.5</span> <code>noexcept</code> on moves matters</h2>
+<p>Mark move operations <code>noexcept</code>. It's not just documentation: <code>std::vector</code>
+uses the move constructor to relocate elements when it grows only if the move
+can't throw; otherwise, to keep its strong exception guarantee (chapter 18), it
+copies. Here's <code>Noisy</code> growing a vector from capacity 1 to 2, with and without
+<code>noexcept</code> on its move constructor:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>with noexcept:       without noexcept:</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>move x               move x</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>move y               move y</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>move x               copy x</span></code></pre></div>
+<p>The last line is the relocation of <code>x</code> into the new memory. Without
+<code>noexcept</code>, every growth of a vector of strings would copy every string. The
+generated move operations are <code>noexcept</code> automatically when the members' are,
+another win for the rule of zero.</p>
+<h2 data-number="13.6" id="passing-by-value-to-keep-a-copy"><span class="header-section-number">13.6</span> Passing by value to keep a copy</h2>
+<p>Chapter 7's last parameter rule: a function that <strong>keeps</strong> a copy of its
+argument should take it by value and move it into place:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Person</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">explicit</span><span class="w"> </span><span class="n">Person</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">name_</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">name</span><span class="p">)}</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name_</span><span class="p">;</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="n">Person</span><span class="w"> </span><span class="n">p1</span><span class="p">{</span><span class="s">"Ada"</span><span class="p">};</span><span class="w">             </span><span class="c1">// the temporary string is moved: no copy</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Grace"</span><span class="p">;</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="n">Person</span><span class="w"> </span><span class="n">p2</span><span class="p">{</span><span class="n">n</span><span class="p">};</span><span class="w">                 </span><span class="c1">// one copy, into the parameter; then a move</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="n">Person</span><span class="w"> </span><span class="n">p3</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">n</span><span class="p">)};</span><span class="w">      </span><span class="c1">// no copy at all</span></span></code></pre></div>
+<p>One constructor handles every case with at most one copy, which happens only
+when the caller keeps their own string. That's the pattern in Tracer's
+constructor in chapter 12.</p>
+<div class="practice">
+<p class="practice-rule">Follow the rule of zero; when you can't, follow the rule of five.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Buffer</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">data_</span><span class="p">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">~</span><span class="n">Buffer</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">delete</span><span class="p">[]</span><span class="w"> </span><span class="n">data_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// copy and move left to the compiler: copying copies the pointer -&gt; double delete</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Buffer</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">data_</span><span class="p">;</span><span class="w">   </span><span class="c1">// rule of zero: nothing to write</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<p>A class whose members manage themselves needs no special members and gets
+correct, <code>noexcept</code> copies and moves for free. Write the five only in a small
+class that owns one raw resource, and then write (or delete) all five. Core
+Guidelines C.20, C.21 ("If you define or <code>=delete</code> any copy, move, or destructor
+function, define or <code>=delete</code> them all"), C.66 ("Make move operations
+<code>noexcept</code>").</p>
+</div>
+<div class="std">
+<p>Professional C++ classes are rule-of-zero almost everywhere. Owning handles
+that can't use a standard type implement or delete all five special members,
+with <code>noexcept</code> moves. Functions return by value, take sink parameters by value
+and <code>std::move</code> them into place, and never <code>return std::move(local)</code>. clang-tidy
+checks for use-after-move.</p>
+</div>
+<h2 data-number="13.7" id="summary"><span class="header-section-number">13.7</span> Summary</h2>
+<ul>
+<li>Copy constructor and copy assignment duplicate; move constructor and move
+  assignment take the source's resources, leaving it valid but unspecified.</li>
+<li><code>T&amp;&amp;</code> binds to temporaries and to <code>std::move(x)</code>; <code>std::move</code> is only a cast.
+  Don't use an object after moving from it.</li>
+<li>Copy elision constructs returned objects in place; return by value, and never
+  <code>return std::move(local)</code>.</li>
+<li>Rule of zero: let the compiler generate everything. Rule of five: a class with a
+  custom destructor needs custom (or deleted) copy and move operations.</li>
+<li>Make moves <code>noexcept</code>, or <code>std::vector</code> copies instead of moving when it grows.</li>
+<li>Sink parameters: take by value, then <code>std::move</code> into the member.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Run the <code>Noisy</code> example and predict each line before you look.</li>
+<li>Remove <code>noexcept</code> from the move constructor and watch a vector growth copy instead of move.</li>
+<li>Write <code>return std::move(local);</code> and read the <code>-Wpessimizing-move</code> warning.</li>
+<li>Print a <code>std::string</code> after moving from it, then assign it a new value and print again.</li>
+<li>Give a class only a destructor and check (with prints) whether it's moved or copied when returned from a vector-growth.</li>
+<li>Make chapter 12's <code>File</code> movable and move it into a <code>std::vector&lt;File&gt;</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first, counting copies and moves with static counters in a test type.</p>
+<ol>
+<li>Write <code>std::vector&lt;std::string&gt; split(std::string_view)</code> returning by value, and show (with a counting type) that returning costs no copies.</li>
+<li>A <code>Person</code> class with a sink constructor; test that constructing from a temporary, an lvalue and <code>std::move(lvalue)</code> costs 0, 1 and 0 copies.</li>
+<li>Make your chapter 12 <code>Fd</code> movable, with tests that the moved-from object doesn't close the descriptor.</li>
+<li>A class that stores a <code>std::unique_ptr</code> member (chapter 14 preview: it's move-only); confirm the compiler deletes its copy operations automatically.</li>
+<li>Explain, with a test, what happens when you <code>std::move</code> a <code>const</code> object.</li>
+</ol>
+<h3 class="project">Project: strbuf, your own string class</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the classic C++ exercise in the rule of five, and a look inside <code>std::string</code>; preparation for chapter 24's own containers.</li>
+<li><strong>Teaches:</strong> all five special members, deep copy, <code>noexcept</code> move, self-assignment safety, <code>std::exchange</code>, testing ownership with sanitizers.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>class StrBuf</code> owning a heap buffer (<code>char* data_</code>, <code>std::size_t size_</code>, <code>std::size_t capacity_</code>), always null-terminated.</li>
+<li>Constructors from <code>const char*</code> and <code>std::string_view</code>, <code>size()</code>, <code>c_str()</code>, <code>append(std::string_view)</code> with geometric growth, <code>operator==</code> and <code>operator[]</code>.</li>
+<li>Correct copy (deep), move (stealing, <code>noexcept</code>), copy and move assignment (self-assignment safe), and destructor.</li>
+<li>Tests that count allocations, and pass under ASan.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>strbuf/</code> as in chapter 2 with tests. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write the constructors, destructor, <code>size</code>, <code>c_str</code> and <code>operator[]</code>, allocating with <code>new char[capacity_ + 1]</code>. <br/><span class="verify">Check: construct, read back, and no leaks reported by ASan.</span></li>
+<li>Write <code>append</code> with doubling growth. <br/><span class="verify">Check: appending 10 000 single characters works, and capacity grows geometrically (count reallocations).</span></li>
+<li>Write the copy constructor and copy assignment (use copy-and-swap, or check <code>this != &amp;other</code>). <br/><span class="verify">Check: copies are independent (modify one, the other is unchanged); <code>s = s;</code> is safe.</span></li>
+<li>Write the move operations with <code>std::exchange</code>, leaving the source empty but valid. <br/><span class="verify">Check: a moved-from <code>StrBuf</code> has size 0 and can be assigned to; moving allocates nothing (count allocations).</span></li>
+<li>Put <code>StrBuf</code>s in a <code>std::vector</code> and grow it. <br/><span class="verify">Check: with a counter in the copy constructor, growth copies zero times. Remove <code>noexcept</code> and see it copy.</span></li>
+<li>Run everything under ASan and UBSan. <br/><span class="verify">Check: clean, including self-assignment and moved-from cases.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Small-string optimization: store strings up to 15 bytes inside the object, and test both modes.</li>
+<li><code>std::formatter&lt;StrBuf&gt;</code> so it prints with <code>std::println</code> (chapter 15).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> all five special members are tested, vector growth never copies, ASan is clean, and the README explains each special member and why the rule of zero makes you glad <code>std::string</code> exists.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="12-raii.html" rel="prev" title="12. RAII and Destructors">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="14-smart-pointers.html" rel="next" title="14. Smart Pointers">Next</a></span></div>
+</body></html>

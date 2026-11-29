@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>17. defer and errdefer | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="16-error-handling.html" rel="prev" title="16. Error Handling in Practice">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="18-enums.html" rel="next" title="18. Enums">Next</a></span></div><hr/>
+<h1 data-number="17" id="defer-and-errdefer"><span class="header-section-number">17</span> <code>defer</code> and <code>errdefer</code></h1>
+<h2 data-number="17.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">17.1</span> What to expect from this chapter</h2>
+<p>Every resource a program acquires has to be released: memory freed, files
+closed, locks unlocked, temporary changes undone. In C, the release code
+goes at the end of the function, and every early <code>return</code> in between either
+duplicates it or jumps to it with <code>goto cleanup</code>. Miss one path and you have
+a leak, or a lock that's never released.</p>
+<p>Zig's answer is two keywords. <code>defer</code> runs a statement when the current scope
+ends, however it ends. <code>errdefer</code> runs one only if the scope ends by returning
+an error. Together they let you write the release code right next to the
+acquire code, once, and have it run on every path. You'll use them in every
+chapter from here on, starting with allocators in chapter 21.</p>
+<h2 data-number="17.2" id="defer"><span class="header-section-number">17.2</span> <code>defer</code></h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"open</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"close</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"work</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>open</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>work</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>close</span></code></pre></div>
+<p><code>defer</code> takes a statement (or a block) and schedules it to run when the
+enclosing <strong>scope</strong> exits. The scope here is <code>main</code>'s body, so <code>close</code> prints
+last, even though it was written second.</p>
+<p>The point is the <em>however it ends</em> part. A scope can end by reaching its
+closing brace, by <code>return</code>, by <code>break</code> or <code>continue</code> out of a loop body, or by
+an error passed up with <code>try</code>. The deferred statement runs in every case.</p>
+<h3 data-number="17.2.1" id="the-c-problem-and-the-zig-solution"><span class="header-section-number">17.2.1</span> The C problem, and the Zig solution</h3>
+<p>Here's a function that acquires two resources, in C:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">process</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">in_path</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">out_path</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">FILE</span><span class="w"> </span><span class="o">*</span><span class="n">in</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fopen</span><span class="p">(</span><span class="n">in_path</span><span class="p">,</span><span class="w"> </span><span class="s">"r"</span><span class="p">);</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">in</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">FILE</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fopen</span><span class="p">(</span><span class="n">out_path</span><span class="p">,</span><span class="w"> </span><span class="s">"w"</span><span class="p">);</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">fclose</span><span class="p">(</span><span class="n">in</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">copy</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">fclose</span><span class="p">(</span><span class="n">out</span><span class="p">);</span><span class="w"> </span><span class="n">fclose</span><span class="p">(</span><span class="n">in</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">fclose</span><span class="p">(</span><span class="n">out</span><span class="p">);</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">fclose</span><span class="p">(</span><span class="n">in</span><span class="p">);</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Each exit has to release exactly what's been acquired so far, in the right
+order. Add a third resource and every exit changes. The Zig version:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">process</span><span class="p">(</span><span class="n">io</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">,</span><span class="w"> </span><span class="n">in_path</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">out_path</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">in</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Dir</span><span class="p">.</span><span class="n">cwd</span><span class="p">().</span><span class="n">openFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="n">in_path</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">in</span><span class="p">.</span><span class="n">close</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Io</span><span class="p">.</span><span class="n">Dir</span><span class="p">.</span><span class="n">cwd</span><span class="p">().</span><span class="n">createFile</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="n">out_path</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">close</span><span class="p">(</span><span class="n">io</span><span class="p">);</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">copy</span><span class="p">(</span><span class="n">io</span><span class="p">,</span><span class="w"> </span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">);</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Each <code>defer</code> sits right under the line that acquired the resource. If the
+second <code>openFile</code> fails, <code>try</code> returns, and only the first <code>defer</code> has been
+reached, so only <code>in</code> is closed. If <code>copy</code> fails, both are closed. If
+everything succeeds, both are closed. There's no path to get wrong, and adding
+a third resource is two lines. (Files are chapter 26; you only need the shape
+here.)</p>
+<div class="practice">
+<p class="practice-rule">Write the <code>defer</code> on the line right after the acquire.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">acquire</span><span class="p">();</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">acquire</span><span class="p">();</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="n">doWork</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">);</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="n">release</span><span class="p">(</span><span class="n">b</span><span class="p">);</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="n">release</span><span class="p">(</span><span class="n">a</span><span class="p">);</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">acquire</span><span class="p">();</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">release</span><span class="p">(</span><span class="n">a</span><span class="p">);</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">acquire</span><span class="p">();</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">release</span><span class="p">(</span><span class="n">b</span><span class="p">);</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="n">doWork</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">);</span></span></code></pre></div></div>
+<p>When acquire and release are next to each other, you can check them by
+looking at two lines, and a reviewer can spot a missing one at a glance. Code
+between them can return early without leaking.</p>
+</div>
+<h2 data-number="17.3" id="order-and-scope"><span class="header-section-number">17.3</span> Order and scope</h2>
+<p>Several <code>defer</code>s run in <strong>reverse</strong> order, last declared first:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"1</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"2</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">defer</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"inner block ends</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"body</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>inner block ends</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>body</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>2</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>1</span></code></pre></div>
+<p>Reverse order is what you want: resources acquired later often depend on
+earlier ones (a file inside a directory, a lock protecting a buffer), so they
+must be released first. It's the same order a C function's cleanup labels end
+up in, without having to arrange it.</p>
+<p><code>defer</code> belongs to the nearest enclosing <strong>block</strong>, not the function. The
+inner block's <code>defer</code> ran when <em>that block</em> ended. That matters in loops: a
+<code>defer</code> inside a loop body runs at the end of each iteration.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="mi">0</span><span class="p">..</span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">i</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"start {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">i</span><span class="p">});</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">defer</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"end {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">i</span><span class="p">});</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"middle {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">i</span><span class="p">});</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>start 0</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>middle 0</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>end 0</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>start 1</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>end 1</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>start 2</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>middle 2</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>end 2</span></code></pre></div>
+<p>The <code>continue</code> in iteration 1 still ran its <code>defer</code>. So a loop that opens a
+file per iteration closes each one before opening the next, which is exactly
+right. (Go programmers: this is different from Go, where <code>defer</code> is
+function-scoped and piles up until the function returns.)</p>
+<h2 data-number="17.4" id="when-the-deferred-expression-is-evaluated"><span class="header-section-number">17.4</span> When the deferred expression is evaluated</h2>
+<p>The deferred statement is evaluated when it <em>runs</em>, not when it's declared:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">count</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"count at exit: {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">count</span><span class="p">});</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span><span class="p">;</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>count at exit: 42</code>. The <code>defer</code> sees the variable's value at the
+end of the scope. That's usually what you want (release the resource you
+have <em>now</em>), but it means a <code>defer</code> that refers to a variable you later change
+will act on the new value.</p>
+<p>And <code>defer</code> runs <em>after</em> a <code>return</code> value has been computed:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">value</span><span class="p">()</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">99</span><span class="p">;</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">value</span><span class="p">()});</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>1</code>. <code>return x</code> computed the result first; the <code>defer</code> changed <code>x</code>
+afterwards, too late to matter.</p>
+<h2 data-number="17.5" id="what-you-can-t-do-in-a-defer"><span class="header-section-number">17.5</span> What you can't do in a <code>defer</code></h2>
+<p>A deferred statement can't leave the scope it's cleaning up:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode numberSource zig numberLines err"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">f</span><span class="p">()</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="k">return</span><span class="p">;</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">f</span><span class="p">()</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">{};</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>error: cannot return from defer expression</span></code></pre></div>
+<p>And it can't use <code>try</code>:</p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>error: 'try' not allowed inside defer expression</span></code></pre></div>
+<p>Both rules have the same reason. A <code>defer</code> might be running <em>because</em> an error
+is already on its way out; returning a second error would have to throw one
+of them away. So cleanup code that can fail must decide on the spot what to do
+about it:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">file</span><span class="p">.</span><span class="n">close</span><span class="p">(</span><span class="n">io</span><span class="p">);</span><span class="w">                          </span><span class="c1">// close can't fail in this API</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">flushLog</span><span class="p">()</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="o">|</span><span class="n">err</span><span class="o">|</span><span class="w"> </span><span class="n">log</span><span class="p">.</span><span class="n">warn</span><span class="p">(</span><span class="s">"flush failed: {t}"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">err</span><span class="p">});</span></span></code></pre></div>
+<p>That's why most release functions in the standard library (<code>close</code>, <code>free</code>,
+<code>deinit</code>, <code>unlock</code>) return <code>void</code>: so they can be used in <code>defer</code>. If you
+write a resource type, give it a release function that can't fail.</p>
+<div class="watch">
+<p>If an operation at the end really can fail and the caller needs to know
+(flushing buffered output, committing a transaction), don't put it in a
+<code>defer</code>. Call it explicitly with <code>try</code> before returning, and use the <code>defer</code>
+only for the part that can't fail. Chapter 25's buffered writer is the classic
+case: <code>try writer.flush();</code> at the end of the function, not in a <code>defer</code>.</p>
+</div>
+<h2 data-number="17.6" id="errdefer"><span class="header-section-number">17.6</span> <code>errdefer</code></h2>
+<p><code>errdefer</code> is a <code>defer</code> that runs only when the scope exits by <strong>returning an
+error</strong>:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">step</span><span class="p">(</span><span class="n">name</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">fail</span><span class="o">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"acquire {s}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">name</span><span class="p">});</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">errdefer</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"  undo {s} (error)</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">name</span><span class="p">});</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">defer</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"  done with {s} (always)</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">name</span><span class="p">});</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fail</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">Failed</span><span class="p">;</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">step</span><span class="p">(</span><span class="s">"a"</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">{};</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">step</span><span class="p">(</span><span class="s">"b"</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">{};</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb22"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>acquire a</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  done with a (always)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>acquire b</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>  done with b (always)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>  undo b (error)</span></code></pre></div>
+<p>What's it for? Functions that build something and hand it to the caller. On
+success, the caller now owns the result, so the function must <em>not</em> release
+it. On failure, the caller gets nothing, so the function must release
+everything it acquired. <code>errdefer</code> expresses exactly that:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">createBuffers</span><span class="p">(</span><span class="n">gpa</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">Allocator</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="n">Buffers</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">input</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">alloc</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="mi">4096</span><span class="p">);</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">errdefer</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">free</span><span class="p">(</span><span class="n">input</span><span class="p">);</span><span class="w">        </span><span class="c1">// only if a later step fails</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">alloc</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="mi">4096</span><span class="p">);</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">errdefer</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">free</span><span class="p">(</span><span class="n">output</span><span class="p">);</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">validate</span><span class="p">(</span><span class="n">input</span><span class="p">,</span><span class="w"> </span><span class="n">output</span><span class="p">);</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">input</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">input</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">output</span><span class="w"> </span><span class="p">};</span><span class="w">   </span><span class="c1">// success: caller owns both</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>If the second allocation fails, the first <code>errdefer</code> frees <code>input</code>. If
+<code>validate</code> fails, both are freed. If everything succeeds, neither <code>errdefer</code>
+runs, and the caller receives two buffers that it will <code>free</code> (probably with a
+<code>defer</code>). This is the pattern you'll write in every <code>init</code> function that
+acquires more than one thing.</p>
+<div class="practice">
+<p class="practice-rule">Use <code>errdefer</code> for anything you return; <code>defer</code> for anything you don't.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">alloc</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">free</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span><span class="w">      </span><span class="c1">// frees the buffer we're about to return!</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">fill</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="k">return</span><span class="w"> </span><span class="n">buf</span><span class="p">;</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">alloc</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">errdefer</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">free</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span><span class="w">   </span><span class="c1">// freed only if fill fails</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">fill</span><span class="p">(</span><span class="n">buf</span><span class="p">);</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="k">return</span><span class="w"> </span><span class="n">buf</span><span class="p">;</span><span class="w">               </span><span class="c1">// the caller frees it</span></span></code></pre></div></div>
+<p>Ask of each resource: does it leave this function? If yes, <code>errdefer</code> (clean up
+only on failure). If no, <code>defer</code> (always clean up). A <code>defer</code> on a returned
+resource is a use-after-free bug: the caller gets memory that's already been
+released.</p>
+</div>
+<div class="watch">
+<p>Older Zig code (and some tutorials) writes <code>errdefer |err| ...</code> to capture
+the error being returned. Zig 0.17.1 doesn't accept that syntax. If cleanup
+needs to know the error, log it where you return it, or restructure the
+function so the caller does the logging.</p>
+</div>
+<h3 data-number="17.6.1" id="errdefer-and-try-together"><span class="header-section-number">17.6.1</span> <code>errdefer</code> and <code>try</code> together</h3>
+<p>Notice that <code>errdefer</code> makes <code>try</code> safe to use anywhere in a function that
+holds resources. In C, an early return in the middle of building something is
+a leak unless you remember the cleanup. In Zig, every <code>try</code> after an
+<code>errdefer</code> is automatically covered. That's why chapter 15 said <code>try</code> marks
+every exit: <code>defer</code> and <code>errdefer</code> are what make all those exits safe.</p>
+<h2 data-number="17.7" id="undoing-changes-not-just-releasing-resources"><span class="header-section-number">17.7</span> Undoing changes, not just releasing resources</h2>
+<p>Resources aren't only memory and files. Anything a function changes and must
+put back on failure fits the same pattern:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">transfer</span><span class="p">(</span><span class="n">from</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">Account</span><span class="p">,</span><span class="w"> </span><span class="n">to</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="n">Account</span><span class="p">,</span><span class="w"> </span><span class="n">amount</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">from</span><span class="p">.</span><span class="n">withdraw</span><span class="p">(</span><span class="n">amount</span><span class="p">);</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">errdefer</span><span class="w"> </span><span class="n">from</span><span class="p">.</span><span class="n">deposit</span><span class="p">(</span><span class="n">amount</span><span class="p">)</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="k">unreachable</span><span class="p">;</span><span class="w">   </span><span class="c1">// put it back if the rest fails</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">to</span><span class="p">.</span><span class="n">deposit</span><span class="p">(</span><span class="n">amount</span><span class="p">);</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>If <code>to.deposit</code> fails (say, the account is frozen), the <code>errdefer</code> puts the
+money back, and the function leaves both accounts as they were. The
+<code>catch unreachable</code> needs a justification: re-depositing what was just
+withdrawn can't exceed any limit, so it can't fail. That's the chapter
+project's shape.</p>
+<div class="std">
+<p>Every resource acquisition in idiomatic Zig is followed on the next line by
+its <code>defer</code> or <code>errdefer</code>, and reviewers check for it the way C reviewers check
+every exit path. Types that hold resources have a <code>deinit</code> that returns
+<code>void</code>, so it can be deferred: <code>var list = ...; defer list.deinit(gpa);</code>.
+Operations that can fail at the end (flush, commit) are called explicitly with
+<code>try</code>, never deferred.</p>
+</div>
+<h2 data-number="17.8" id="summary"><span class="header-section-number">17.8</span> Summary</h2>
+<ul>
+<li><code>defer stmt;</code> runs <code>stmt</code> when the enclosing block exits, by any path:
+  falling off the end, <code>return</code>, <code>break</code>, <code>continue</code> or an error.</li>
+<li>Several <code>defer</code>s run in reverse order. They're block-scoped, so in a loop
+  they run every iteration.</li>
+<li>The deferred statement sees variables as they are when it runs, after the
+  return value has been computed.</li>
+<li>A <code>defer</code> can't <code>return</code> or use <code>try</code>; release functions should return
+  <code>void</code>.</li>
+<li><code>errdefer stmt;</code> runs only when the scope returns an error: use it for
+  resources the function hands to its caller on success.</li>
+<li>Write the <code>defer</code> or <code>errdefer</code> on the line after the acquire.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Write three <code>defer</code>s that print 1, 2, 3 and predict the order.</li>
+<li>Put a <code>defer</code> inside a <code>for</code> loop with a <code>continue</code> and a <code>break</code>, and trace the output.</li>
+<li>Write <code>defer return;</code> and <code>defer try f();</code> and read both errors.</li>
+<li>Change a variable after deferring a print of it.</li>
+<li>Write a function with an <code>errdefer</code> and call it once successfully and once failing.</li>
+<li>Put a <code>defer</code> that frees a buffer before <code>return buf;</code> and explain the bug.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first. Use counters in a struct to stand for resources, so tests can check that everything acquired was released.</p>
+<ol>
+<li>A <code>Tracker</code> struct that counts <code>acquire()</code> and <code>release()</code> calls. Write a function that acquires three resources with <code>try</code> in between, and test with failures injected at each point that <code>acquired == released</code> afterwards.</li>
+<li>Rewrite the C <code>process</code> function above in Zig against the <code>Tracker</code> (instead of files). Test every failure point.</li>
+<li>Use chapter 11's pool: write <code>allocThree(pool) !struct { *Node, *Node, *Node }</code> that returns three nodes or none, with <code>errdefer</code> releasing partial allocations. Test that a pool with only two free nodes is unchanged after a failed call.</li>
+<li>Write a <code>withIndent(depth: *usize)</code> pattern: increment a depth counter on entry and <code>defer</code> the decrement, and use it in a recursive function that prints a tree with indentation. Test that the depth is back to 0 afterwards, even when the function returns an error halfway.</li>
+<li>Find a C function you've written with a <code>goto cleanup</code>, and rewrite it with <code>defer</code> and <code>errdefer</code>.</li>
+</ol>
+<h3 class="project">Project: txn, all-or-nothing transfers</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> Zig ladder step 5; the "undo on failure" pattern behind database transactions and every multi-step <code>init</code> function.</li>
+<li><strong>Teaches:</strong> <code>errdefer</code> for undoing changes, cleanup on every error path, invariants checked by tests, error injection.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>Bank</code> with a fixed array of accounts (<code>balance: u64</code>, <code>limit: u64</code>, <code>frozen: bool</code>).</li>
+<li><code>transfer(bank, from, to, amount) !void</code> that either completes or leaves both accounts unchanged.</li>
+<li><code>applyBatch(bank, transfers: []const Transfer) !void</code> that applies a list of transfers <strong>all or nothing</strong>: if any one fails, every earlier transfer in the batch is undone.</li>
+<li>The total money in the bank never changes, which tests check after every operation.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=txn KIND=zig</code> and a README with the spec and your time estimate. <br/><span class="verify">Check: <code>make run PROJECT=txn</code> runs the template.</span></li>
+<li>Write <code>Account</code> with <code>withdraw(self: *Account, amount: u64) error{Insufficient, Frozen}!void</code> and <code>deposit(...) error{OverLimit, Frozen}!void</code>. <br/><span class="verify">Check: tests for each error and for success.</span></li>
+<li>Write <code>Bank.total()</code> and a test helper <code>expectTotal(bank, expected)</code>. <br/><span class="verify">Check: a new bank's total is the sum of its starting balances.</span></li>
+<li>Write <code>transfer</code> with <code>try from.withdraw(amount)</code> followed by an <code>errdefer</code> that deposits it back. Justify the <code>catch unreachable</code> in a comment, or find a reason it isn't justified and handle it. <br/><span class="verify">Check: transfers to a frozen account and over the limit both fail, and in each case both balances and the total are unchanged.</span></li>
+<li>Write <code>applyBatch</code>. Undoing earlier transfers is harder than one <code>errdefer</code>, because the number of transfers isn't fixed. Keep a count of how many succeeded, and use one <code>errdefer</code> that reverses transfers <code>count - 1</code> down to <code>0</code>. <br/><span class="verify">Check: a batch whose third transfer fails leaves every account exactly as before.</span></li>
+<li>Add error injection: a <code>fail_after: ?usize</code> field on <code>Bank</code> that makes the n-th <code>deposit</code> fail. Write a test that, for every n from 0 to the number of deposits in a batch, runs the batch with that injected failure and checks the bank is unchanged. <br/><span class="verify">Check: the test passes for every n.</span></li>
+<li>Write a <code>main</code> that runs a few batches and prints the accounts after each. <br/><span class="verify">Check: the output shows the failed batch had no effect.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>A transaction log: record each applied transfer in a fixed array, and print it.</li>
+<li>Nested batches, where a batch can contain a sub-batch that may fail without failing the whole.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the injected-failure test passes for every failure point, the total is checked after every operation in the tests, and the README explains each <code>defer</code> and <code>errdefer</code> in the code.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="16-error-handling.html" rel="prev" title="16. Error Handling in Practice">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="18-enums.html" rel="next" title="18. Enums">Next</a></span></div>
+</body></html>

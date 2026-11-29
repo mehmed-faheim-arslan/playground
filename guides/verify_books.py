@@ -11,9 +11,11 @@ Tag suffixes:  -err      must FAIL to compile (the book shows it on purpose)
 Blocks without an entry point and without a tag are reported as fragments.
 
 Usage: python3 verify_books.py [cpp|rust|zig ...]
+       BOOK_SRC=src-next python3 verify_books.py zig   # check a rewrite in progress
 Rust is invoked through mise:  mise exec rust@1.100.1 -- rustc
 """
 import concurrent.futures as cf
+import os
 import pathlib
 import re
 import subprocess
@@ -74,7 +76,7 @@ def main():
     tmp = tempfile.mkdtemp(prefix="verify-books-")
     jobs, frags, skipped = [], 0, 0
     for lang in langs:
-        for md in sorted((ROOT / DIRS[lang] / "src").glob("*.md")):
+        for md in sorted((ROOT / DIRS[lang] / os.environ.get("BOOK_SRC", "src")).glob("*.md")):
             text = md.read_text()
             for m in FENCE.finditer(text):
                 blang, tag, code = m.group(1), m.group(2), m.group(3)

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>31. Performance and Memory Layout | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="30-concurrency.html" rel="prev" title="30. Concurrency">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="32-undefined-behavior-tools.html" rel="next" title="32. Undefined Behavior, Sanitizers and Tools">Next</a></span></div><hr/>
+<h1 data-number="31" id="performance-and-memory-layout"><span class="header-section-number">31</span> Performance and Memory Layout</h1>
+<h2 data-number="31.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">31.1</span> What to expect from this chapter</h2>
+<p>C++ is chosen for speed more often than for anything else, and most of that
+speed comes from things that have nothing to do with clever code: building with
+optimizations, not allocating in hot loops, and above all laying data out so
+the CPU's caches work for you instead of against you. This chapter is about
+measuring before optimizing, how memory layout decides performance on modern
+hardware, struct padding and alignment, false sharing between threads, and the
+tools for finding where the time goes.</p>
+<p>Every number in this chapter was measured on the machine this book was checked
+on (a 20-thread x86-64 laptop) with <code>-O2</code>. Yours will differ; the ratios are the
+point, and the exercises ask you to measure your own.</p>
+<h2 data-number="31.2" id="measure-first"><span class="header-section-number">31.2</span> Measure first</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">F</span><span class="o">&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="n">ms</span><span class="p">(</span><span class="n">F</span><span class="w"> </span><span class="n">f</span><span class="p">)</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">t0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">steady_clock</span><span class="o">::</span><span class="n">now</span><span class="p">();</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">f</span><span class="p">();</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">duration</span><span class="o">&lt;</span><span class="kt">double</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">milli</span><span class="o">&gt;</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">steady_clock</span><span class="o">::</span><span class="n">now</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t0</span><span class="p">).</span><span class="n">count</span><span class="p">();</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>std::chrono::steady_clock</code> is the clock for measuring intervals (it never jumps
+backwards, unlike <code>system_clock</code>). Three rules make measurements meaningful:</p>
+<ol>
+<li><strong>Build with optimization</strong> (<code>-O2</code>), the way you'll ship. Debug-build timings
+   are meaningless; sanitizer builds even more so.</li>
+<li><strong>Use the result.</strong> The optimizer deletes computations whose results are
+   never used, and then you're timing nothing. Print or otherwise consume every
+   result, as the examples below do.</li>
+<li><strong>Repeat and look at the spread.</strong> Run several times, take the minimum or the
+   median, and distrust differences smaller than the run-to-run noise.</li>
+</ol>
+<p>For anything serious, use a benchmark library (Google Benchmark, nanobench)
+that handles warm-up, repetitions and statistics, and a profiler (<code>perf</code> on
+Linux, install it from your distribution's <code>perf</code> package) to find <strong>where</strong>
+time goes before deciding <strong>what</strong> to change.</p>
+<h2 data-number="31.3" id="memory-is-the-bottleneck"><span class="header-section-number">31.3</span> Memory is the bottleneck</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;chrono&gt;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Bad</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Good</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">alignas</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span><span class="w"> </span><span class="n">PerThread</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">count</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">F</span><span class="o">&gt;</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">ms</span><span class="p">(</span><span class="n">F</span><span class="w"> </span><span class="n">f</span><span class="p">)</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">t0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">steady_clock</span><span class="o">::</span><span class="n">now</span><span class="p">();</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">f</span><span class="p">();</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">duration</span><span class="o">&lt;</span><span class="kt">double</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">milli</span><span class="o">&gt;</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">steady_clock</span><span class="o">::</span><span class="n">now</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t0</span><span class="p">).</span><span class="n">count</span><span class="p">();</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Bad</span><span class="p">),</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Good</span><span class="p">),</span><span class="w"> </span><span class="k">alignof</span><span class="p">(</span><span class="kt">double</span><span class="p">),</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">PerThread</span><span class="p">));</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4096</span><span class="p">;</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">grid</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">s1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">s2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ms</span><span class="p">([</span><span class="o">&amp;</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="n">s1</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">grid</span><span class="p">[</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">c</span><span class="p">];</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">cols</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ms</span><span class="p">([</span><span class="o">&amp;</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="n">s2</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">grid</span><span class="p">[</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">c</span><span class="p">];</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"row-major {:.1f} ms, column-major {:.1f} ms ({} {})"</span><span class="p">,</span><span class="w"> </span><span class="n">rows</span><span class="p">,</span><span class="w"> </span><span class="n">cols</span><span class="p">,</span><span class="w"> </span><span class="n">s1</span><span class="p">,</span><span class="w"> </span><span class="n">s2</span><span class="p">);</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">grow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ms</span><span class="p">([</span><span class="o">&amp;</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">10'000'000</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">i</span><span class="p">);</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">reserved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ms</span><span class="p">([</span><span class="o">&amp;</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">reserve</span><span class="p">(</span><span class="mi">10'000'000</span><span class="p">);</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">10'000'000</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">i</span><span class="p">);</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"push_back {:.1f} ms, with reserve {:.1f} ms"</span><span class="p">,</span><span class="w"> </span><span class="n">grow</span><span class="p">,</span><span class="w"> </span><span class="n">reserved</span><span class="p">);</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Built with <code>-O2</code>:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>24 16 8 64</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>row-major 2.8 ms, column-major 40.9 ms (16777216 16777216)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>push_back 14.1 ms, with reserve 4.2 ms</span></code></pre></div>
+<p>Both loops add up the same 16 million integers, one in row order, one in column
+order. The column-order loop is about <strong>15 times slower</strong>. Nothing differs but
+the order of memory accesses.</p>
+<p>Here's why. Memory is fetched in <strong>cache lines</strong> of 64 bytes, and the CPU keeps
+recently used lines in small, fast caches (roughly 1 ns for L1, several for L2,
+tens for L3, around 100 ns for main memory). Walking a row reads 16 consecutive
+<code>int</code>s per cache line and the hardware prefetcher sees the pattern and fetches
+ahead. Walking a column jumps 16 KiB between accesses, so every access touches
+a new line, and the prefetcher can't keep up.</p>
+<p>That single fact shapes most performance advice in C++:</p>
+<ul>
+<li><strong>Contiguous containers win.</strong> <code>std::vector</code> beats <code>std::list</code> and
+  node-based maps for most workloads, even where big-O says otherwise (chapter 22).</li>
+<li><strong>Access memory in order.</strong> Loop over the last index innermost for row-major
+  data.</li>
+<li><strong>Keep hot data small and together.</strong> A loop that reads one field from each of
+  a million large structs drags the whole structs through the cache.</li>
+</ul>
+<h3 data-number="31.3.1" id="allocation"><span class="header-section-number">31.3.1</span> Allocation</h3>
+<p>The second line: 10 million <code>push_back</code>s take about 14 ms, and about 4 ms after
+<code>reserve</code>, which removes the repeated reallocations and copies. Heap allocation
+is expensive (a function call, locking in some allocators, cache misses on fresh
+memory), so the hot paths of fast C++ code allocate rarely: reserve capacity,
+reuse buffers across iterations (<code>clear()</code> keeps the capacity), and avoid
+building temporary strings in loops.</p>
+<div class="practice">
+<p class="practice-rule">Measure, then fix the access pattern before the instructions.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// rewrite the inner loop with bit tricks because it "looks slow"</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// profile; find that 80% of the time is cache misses in one loop;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// reorder the loop or the data layout; measure again</span></span></code></pre></div></div>
+<p>On modern hardware, memory access patterns usually matter more than
+instruction counts. Core Guidelines Per.1 ("Don't optimize without reason"),
+Per.6 ("Don't make claims about performance without measurements"), Per.19
+("Access memory predictably").</p>
+</div>
+<h2 data-number="31.4" id="struct-layout-padding-and-alignment"><span class="header-section-number">31.4</span> Struct layout, padding and alignment</h2>
+<p>The first line of output: <code>sizeof(Bad)</code> is 24 and <code>sizeof(Good)</code> is 16, for the
+same three members:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Bad</span><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="p">;</span><span class="w"> </span><span class="p">};</span><span class="w">   </span><span class="c1">// 1 + 7 padding + 8 + 1 + 7 padding = 24</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Good</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="p">;</span><span class="w"> </span><span class="p">};</span><span class="w">   </span><span class="c1">// 8 + 1 + 1 + 6 padding = 16</span></span></code></pre></div>
+<p>Each member is aligned to its natural alignment (8 for <code>double</code>), so the
+compiler inserts padding, and unlike Zig's plain structs, C++ never reorders
+members: the layout is the declaration order. Ordering members from largest to
+smallest alignment minimizes padding, and for a vector of a million structs, a
+third less memory is a third fewer cache misses.</p>
+<p><code>alignas(N)</code> requests stricter alignment, and <code>alignof(T)</code> reports it.
+<code>std::hardware_destructive_interference_size</code> (in <code>&lt;new&gt;</code>) is the cache line
+size the implementation assumes, for the next problem.</p>
+<h2 data-number="31.5" id="false-sharing"><span class="header-section-number">31.5</span> False sharing</h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;atomic&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;chrono&gt;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;thread&gt;</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Packed</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">atomic</span><span class="o">&lt;</span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="o">&gt;</span><span class="w"> </span><span class="n">n</span><span class="p">{</span><span class="mi">0</span><span class="p">};</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">alignas</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span><span class="w"> </span><span class="n">Padded</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">atomic</span><span class="o">&lt;</span><span class="kt">long</span><span class="w"> </span><span class="kt">long</span><span class="o">&gt;</span><span class="w"> </span><span class="n">n</span><span class="p">{</span><span class="mi">0</span><span class="p">};</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">run</span><span class="p">()</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="n">counters</span><span class="p">(</span><span class="mi">4</span><span class="p">);</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">t0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">steady_clock</span><span class="o">::</span><span class="n">now</span><span class="p">();</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">jthread</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ts</span><span class="p">;</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="n">ts</span><span class="p">.</span><span class="n">emplace_back</span><span class="p">([</span><span class="o">&amp;</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">10'000'000</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">counters</span><span class="p">[</span><span class="n">t</span><span class="p">].</span><span class="n">n</span><span class="p">.</span><span class="n">fetch_add</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">memory_order_relaxed</span><span class="p">);</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">duration</span><span class="o">&lt;</span><span class="kt">double</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">milli</span><span class="o">&gt;</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">steady_clock</span><span class="o">::</span><span class="n">now</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t0</span><span class="p">).</span><span class="n">count</span><span class="p">();</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"adjacent {:.0f} ms, padded {:.0f} ms"</span><span class="p">,</span><span class="w"> </span><span class="n">run</span><span class="o">&lt;</span><span class="n">Packed</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">run</span><span class="o">&lt;</span><span class="n">Padded</span><span class="o">&gt;</span><span class="p">());</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>adjacent 403 ms, padded 37 ms</span></code></pre></div>
+<p>Four threads each increment <strong>their own</strong> counter, so there's no data race. But
+the <code>Packed</code> counters are 8 bytes each, all four in one cache line, and every
+write by one core invalidates that line in the other cores' caches. The line
+bounces between cores on every increment. Padding each counter to its own
+64-byte line with <code>alignas(64)</code> makes the same work about <strong>10 times faster</strong>.</p>
+<p>That's <strong>false sharing</strong>: independent data sharing a cache line. It's why
+per-thread data (chapter 30's partial results) should be padded to a cache line,
+or kept as locals and written once at the end.</p>
+<h2 data-number="31.6" id="data-oriented-layout"><span class="header-section-number">31.6</span> Data-oriented layout</h2>
+<p>When a hot loop touches one or two fields of many objects, consider storing each
+field in its own array (<strong>structure of arrays</strong>) instead of an array of
+structs:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// array of structs: updating positions drags names and colours through the cache</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Particle</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Vec3</span><span class="w"> </span><span class="n">pos</span><span class="p">;</span><span class="w"> </span><span class="n">Vec3</span><span class="w"> </span><span class="n">vel</span><span class="p">;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">;</span><span class="w"> </span><span class="n">Color</span><span class="w"> </span><span class="n">color</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Particle</span><span class="o">&gt;</span><span class="w"> </span><span class="n">particles</span><span class="p">;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="c1">// structure of arrays: the position update touches only positions and velocities</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Particles</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Vec3</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="n">vel</span><span class="p">;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">names</span><span class="p">;</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Color</span><span class="o">&gt;</span><span class="w"> </span><span class="n">colors</span><span class="p">;</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p>It's less convenient and only worth it for measured hot paths over large
+collections, but there it can be the biggest single win available. Game engines
+and databases are built this way.</p>
+<h2 data-number="31.7" id="other-tools"><span class="header-section-number">31.7</span> Other tools</h2>
+<ul>
+<li><strong><code>[[likely]]</code> and <code>[[unlikely]]</code></strong> (chapter 6) hint branch probabilities; measure,
+  they often make no difference.</li>
+<li><strong><code>std::span</code> and <code>std::string_view</code></strong> avoid copies at function boundaries.</li>
+<li><strong>Move semantics</strong> (chapter 13) avoid deep copies when transferring ownership.</li>
+<li><strong><code>-O3</code>, <code>-march=native</code>, link-time optimization (<code>-flto</code>) and profile-guided
+  optimization (<code>-fprofile-generate</code>/<code>-fprofile-use</code>)</strong> are compiler options worth
+  trying, and measuring, for release builds.</li>
+<li><strong>Compiler Explorer</strong> (godbolt.org) shows the assembly for a snippet, for any
+  compiler, and is the quickest way to see what the optimizer did.</li>
+</ul>
+<div class="std">
+<p>Professional performance work in C++ starts with a profiler and a benchmark,
+optimizes data layout and allocation before micro-optimizations, uses
+contiguous containers, reserves and reuses buffers, pads per-thread data to
+cache lines, and keeps benchmarks in the repository so regressions are caught.
+Core Guidelines Per.1–Per.19.</p>
+</div>
+<h2 data-number="31.8" id="summary"><span class="header-section-number">31.8</span> Summary</h2>
+<ul>
+<li>Measure optimized builds with <code>std::chrono::steady_clock</code> or a benchmark
+  library; use every result; repeat; profile with <code>perf</code> to find hot spots.</li>
+<li>Memory arrives in 64-byte cache lines; sequential access is an order of
+  magnitude faster than strided access.</li>
+<li>Allocation is expensive: <code>reserve</code>, reuse buffers, avoid temporaries in hot loops.</li>
+<li>Members are laid out in declaration order with padding; order from largest
+  alignment to smallest; <code>alignas</code>/<code>alignof</code> control alignment.</li>
+<li>False sharing makes threads writing nearby data slow; pad per-thread data to a
+  cache line.</li>
+<li>Structure of arrays for hot loops over a few fields of many objects.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Time the row/column loops in Debug and with <code>-O2</code>, and compare.</li>
+<li>Print <code>sizeof</code> of three orderings of the same struct members.</li>
+<li>Remove the <code>alignas(64)</code> from the false-sharing example and time both.</li>
+<li>Remove the use of <code>s1</code> and <code>s2</code> from the output and see what the optimizer does to the timing.</li>
+<li>Look at the assembly of a small loop on Compiler Explorer at <code>-O0</code> and <code>-O2</code>.</li>
+<li>Time <code>push_back</code> with and without <code>reserve</code> for 10⁶ and 10⁸ elements.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Sum a <code>std::vector&lt;int&gt;</code>, a <code>std::list&lt;int&gt;</code> and a <code>std::deque&lt;int&gt;</code> of 10⁷ elements and explain the times.</li>
+<li>Multiply two 512×512 matrices with the i-j-k and i-k-j loop orders (chapter 15's <code>Matrix</code>), and explain the difference.</li>
+<li>Implement a particle update over 10⁶ particles as an array of structs and as a structure of arrays, and measure.</li>
+<li>Binary search versus linear search on sorted vectors of 8, 64, 512 and 4096 integers. Where does binary search start winning?</li>
+<li>Install <code>perf</code> and profile one of your earlier projects (minisearch or wordfreq++) with <code>perf record</code> and <code>perf report</code>. Fix the top item and measure again.</li>
+</ol>
+<h3 class="project">Project: microbench</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> the "microbenchmarks" project from the roadmap's weird shelf (§12.3); the measurement habits every later performance claim needs.</li>
+<li><strong>Teaches:</strong> benchmarking methodology, defeating the optimizer correctly, cache and branch-prediction effects, presenting results honestly.</li>
+<li><strong>MVP:</strong><ul>
+<li>A small benchmark harness: <code>bench(name, function, iterations)</code> running warm-up rounds, then N timed repetitions, and reporting minimum, median and spread, with a <code>do_not_optimize(value)</code> helper (an empty <code>asm volatile</code> with the value as an input operand, a standard trick; look up how Google Benchmark implements <code>DoNotOptimize</code>).</li>
+<li>Five experiments, each with a hypothesis written before running it: cache-line stride, row versus column traversal, branch prediction (summing values above a threshold in sorted versus shuffled data), false sharing, and <code>std::vector</code> versus <code>std::list</code> traversal.</li>
+<li>A results table in the README with your machine's CPU, compiler and flags.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with CMake, release preset only (<code>-O2</code>). <br/><span class="verify">Check: builds.</span></li>
+<li>Write the harness and <code>do_not_optimize</code>. Test it on an empty function (should be near zero) and on a loop whose result you discard with and without <code>do_not_optimize</code>. <br/><span class="verify">Check: without it, the loop's time collapses to nothing; with it, it doesn't.</span></li>
+<li>Stride experiment: sum every k-th element of a 64 MiB array for k = 1, 2, 4 ... 64, reporting time per element. <br/><span class="verify">Check: the time per element rises until k reaches the cache line size in elements, then flattens; explain it.</span></li>
+<li>Branch prediction: sum values greater than 128 in 10⁷ random bytes, sorted and unsorted. <br/><span class="verify">Check: a large difference; then write a branchless version and see the difference vanish.</span></li>
+<li>False sharing and list-versus-vector, reusing this chapter's code in the harness. <br/><span class="verify">Check: results in the table.</span></li>
+<li>Write the README: hypothesis, result and explanation for each experiment, and the machine description. <br/><span class="verify">Check: a reader could reproduce every number.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Measure working-set size versus time to find your L1, L2 and L3 cache sizes, and compare with <code>lscpu</code>.</li>
+<li>Port the harness to Google Benchmark and compare the results.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every experiment has a written hypothesis and an explanation of the measured result, the harness provably isn't fooled by the optimizer, and the README states the machine and flags.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="30-concurrency.html" rel="prev" title="30. Concurrency">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="32-undefined-behavior-tools.html" rel="next" title="32. Undefined Behavior, Sanitizers and Tools">Next</a></span></div>
+</body></html>

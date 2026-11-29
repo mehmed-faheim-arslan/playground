@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>8. References and Pointers | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="07-functions.html" rel="prev" title="7. Functions">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="09-strings.html" rel="next" title="9. Strings and Formatting">Next</a></span></div><hr/>
+<h1 data-number="8" id="references-and-pointers"><span class="header-section-number">8</span> References and Pointers</h1>
+<h2 data-number="8.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">8.1</span> What to expect from this chapter</h2>
+<p>C++ has C's pointers, unchanged, and adds <strong>references</strong>: another name for an
+existing object. A reference can't be null and can't be pointed somewhere else,
+so it's the safer tool for the most common reason C passes pointers, "let the
+function see (or change) my variable". This chapter covers references,
+<code>nullptr</code>, when to use a pointer instead, and the bug that both share and C++
+makes easier to commit than C: the <strong>dangling reference</strong>.</p>
+<h2 data-number="8.2" id="references"><span class="header-section-number">8.2</span> References</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">bump</span><span class="p">(</span><span class="kt">int</span><span class="o">&amp;</span><span class="w"> </span><span class="n">n</span><span class="p">)</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">++</span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="c1">// changes the caller's variable</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="o">&amp;</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="c1">// r is another name for x</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">bump</span><span class="p">(</span><span class="n">x</span><span class="p">);</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">r</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">);</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>6 true</span></code></pre></div>
+<ul>
+<li><code>int&amp; r = x;</code> declares a <strong>reference</strong> to <code>x</code>. From then on, <code>r</code> <em>is</em> <code>x</code>:
+  assigning to <code>r</code> assigns to <code>x</code>, and <code>&amp;r</code> is <code>x</code>'s address. There's no
+  separate object.</li>
+<li>A reference must be initialized (<code>'r' declared as reference but not
+  initialized</code>) and can never be made to refer to something else. <code>r = y;</code>
+  assigns <code>y</code>'s value to <code>x</code>; it doesn't rebind <code>r</code>.</li>
+<li>There's no null reference. A function taking <code>int&amp;</code> can assume it was given
+  a real <code>int</code>.</li>
+<li><code>bump(x)</code> passes <code>x</code> by reference with no <code>&amp;</code> at the call site. That's the
+  main criticism of references: the call doesn't show that <code>x</code> may change.
+  Naming functions clearly, and using <code>const T&amp;</code> for everything that doesn't
+  change, are the compensation.</li>
+</ul>
+<h3 data-number="8.2.1" id="const-references"><span class="header-section-number">8.2.1</span> <code>const</code> references</h3>
+<p>A <code>const T&amp;</code> parameter gives a function read access without a copy, which is
+why chapter 7 recommended it for expensive inputs:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">count_words</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">text</span><span class="p">);</span><span class="w">   </span><span class="c1">// no copy; can't modify text</span></span></code></pre></div>
+<p>A <code>const</code> reference can also bind to a <strong>temporary</strong>, and that extends the
+temporary's life to the reference's:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">make</span><span class="p">();</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">make</span><span class="p">();</span><span class="w">   </span><span class="c1">// the returned string lives as long as s</span></span></code></pre></div>
+<p>That rule is what lets you pass <code>count_words("some literal")</code>: a temporary
+<code>std::string</code> is created for the call and lives until the call ends. But the
+lifetime extension only applies to a reference bound <em>directly</em> to the
+temporary, which leads to the dangers below.</p>
+<h2 data-number="8.3" id="pointers"><span class="header-section-number">8.3</span> Pointers</h2>
+<p>Pointers work exactly as in C: <code>&amp;x</code> takes an address, <code>*p</code> dereferences,
+<code>p-&gt;member</code> accesses through a pointer, and pointer arithmetic is the same. Two
+things change.</p>
+<p><strong><code>nullptr</code></strong> is the null pointer. It has its own type (<code>std::nullptr_t</code>), so
+it can't be mistaken for the integer 0 when overloads are involved. <code>NULL</code>
+isn't even declared unless you include <code>&lt;cstddef&gt;</code>; don't use it.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">bump_if</span><span class="p">(</span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">n</span><span class="p">)</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)</span><span class="w"> </span><span class="o">++*</span><span class="n">n</span><span class="p">;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="n">bump_if</span><span class="p">(</span><span class="o">&amp;</span><span class="n">x</span><span class="p">);</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="n">bump_if</span><span class="p">(</span><span class="nb">nullptr</span><span class="p">);</span></span></code></pre></div>
+<p><strong>Owning raw pointers are out.</strong> In modern C++, a raw pointer (<code>T*</code>) is a
+non-owning "may be null" reference. Memory you own lives in containers
+(chapter 10) and smart pointers (chapter 14), never behind a raw pointer you
+must remember to <code>delete</code>.</p>
+<h3 data-number="8.3.1" id="references-or-pointers"><span class="header-section-number">8.3.1</span> References or pointers?</h3>
+<table>
+<thead>
+<tr>
+<th>Use</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>T</code> (by value)</td>
+<td>the function needs its own copy, or <code>T</code> is cheap</td>
+</tr>
+<tr>
+<td><code>const T&amp;</code></td>
+<td>read-only access, never null</td>
+</tr>
+<tr>
+<td><code>T&amp;</code></td>
+<td>the function modifies the caller's object, never null</td>
+</tr>
+<tr>
+<td><code>T*</code> / <code>const T*</code></td>
+<td>"may be absent" (null is a valid value), or C interop</td>
+</tr>
+<tr>
+<td><code>std::optional&lt;T&gt;</code></td>
+<td>an optional <em>value</em> (chapter 17)</td>
+</tr>
+<tr>
+<td>smart pointers</td>
+<td>ownership (chapter 14)</td>
+</tr>
+</tbody>
+</table>
+<div class="practice">
+<p class="practice-rule">Use a reference when null isn't a valid argument.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Scene</span><span class="o">*</span><span class="w"> </span><span class="n">scene</span><span class="p">)</span><span class="w">   </span><span class="c1">// must the callee check for null? can the caller pass it?</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">draw</span><span class="p">(</span><span class="n">scene</span><span class="o">-&gt;</span><span class="n">root</span><span class="p">);</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Scene</span><span class="o">&amp;</span><span class="w"> </span><span class="n">scene</span><span class="p">)</span><span class="w">   </span><span class="c1">// there is always a scene</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">draw</span><span class="p">(</span><span class="n">scene</span><span class="p">.</span><span class="n">root</span><span class="p">);</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<p>A pointer parameter makes every reader ask whether null is allowed. A
+reference answers it. Core Guidelines F.60: "Prefer <code>T*</code> over <code>T&amp;</code> when 'no
+argument' is a valid option", and the converse.</p>
+</div>
+<p>The six <code>const</code> placements on pointers read right to left, as in C:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">p1</span><span class="p">;</span><span class="w">        </span><span class="c1">// pointer to const int: can't change *p1</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">p2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">;</span><span class="w">   </span><span class="c1">// const pointer to int: can't change p2</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">p3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">;</span><span class="w">   </span><span class="c1">// neither</span></span></code></pre></div>
+<h2 data-number="8.4" id="dangling-references"><span class="header-section-number">8.4</span> Dangling references</h2>
+<p>A reference or pointer to an object that no longer exists is <strong>dangling</strong>, and
+using it is undefined behavior. This is C's use-after-free, and C++ adds ways
+to create it that look innocent.</p>
+<h3 data-number="8.4.1" id="returning-a-reference-to-a-local"><span class="header-section-number">8.4.1</span> Returning a reference to a local</h3>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource cpp numberLines err"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">counter</span><span class="p">()</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">count</span><span class="p">;</span><span class="w">   </span><span class="c1">// count dies here</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">counter</span><span class="p">();</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<p>In C++23 this is an error:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>error: cannot bind non-const lvalue reference of type 'int&amp;' to an rvalue of type 'int'</span></code></pre></div>
+<p>(The message is indirect: C++23 treats a returned local as an rvalue, which
+can't bind to <code>int&amp;</code>. Older standards only warned.) Returning a <code>const int&amp;</code> to a
+local is still only a warning. Return by value instead; it's cheap, and
+chapter 13 shows why even large objects return cheaply.</p>
+<h3 data-number="8.4.2" id="references-into-a-container-that-grows"><span class="header-section-number">8.4.2</span> References into a container that grows</h3>
+<div class="sourceCode" id="cb11"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">};</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="o">&amp;</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="n">v</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="mi">4</span><span class="p">);</span><span class="w">   </span><span class="c1">// may move every element to new memory</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">first</span><span class="p">);</span></span></code></pre></div>
+<p>Under AddressSanitizer:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>==2383589==ERROR: AddressSanitizer: heap-use-after-free on address 0x7bfd87de0010 ...</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>READ of size 4 at 0x7bfd87de0010 thread T0</span></code></pre></div>
+<p><code>push_back</code> may reallocate, moving every element and freeing the old memory,
+so <code>first</code> refers to freed memory. Without the sanitizer, the program printed
+a value, possibly even the right one. It's the same rule as Zig's <code>ArrayList</code>
+(and C's <code>realloc</code>): growing a container invalidates references, pointers and
+iterators into it. Keep an index instead, or take the reference after the last
+insertion.</p>
+<h3 data-number="8.4.3" id="views-of-temporaries"><span class="header-section-number">8.4.3</span> Views of temporaries</h3>
+<p>The worst version produces <strong>no warning at all</strong>:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">make</span><span class="p">();</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">make</span><span class="p">();</span><span class="w">   </span><span class="c1">// the string is destroyed at the end of this line</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">);</span><span class="w">         </span><span class="c1">// reads freed memory</span></span></code></pre></div>
+<p>A <code>std::string_view</code> (chapter 9) is a non-owning view, like a Zig slice. Unlike
+<code>const std::string&amp;</code>, it doesn't extend the temporary's lifetime, so the string
+is destroyed at the semicolon. GCC has a warning for some related patterns
+(<code>-Wdangling-reference</code>, in <code>-Wall</code>), for example binding a reference to the
+result of a function that returns a reference to its argument:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">first</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">&amp;</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">first</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">});</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="c1">// warning: possibly dangling reference to a temporary [-Wdangling-reference]</span></span></code></pre></div>
+<p>but it can't catch everything. AddressSanitizer catches most of what reaches
+runtime (with <code>detect_stack_use_after_return</code> enabled for stack cases).</p>
+<div class="watch">
+<p>The rule from the Zig book holds unchanged: <strong>never keep a reference, pointer
+or view to something that lives shorter than the reference.</strong> Views
+(<code>std::string_view</code>, <code>std::span</code>) are for parameters and short-lived locals;
+store owning types (<code>std::string</code>, <code>std::vector</code>) in members and containers.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Store owners; pass views.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">User</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">name</span><span class="p">;</span><span class="w">   </span><span class="c1">// views memory someone else owns: until when?</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">User</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">;</span><span class="w">        </span><span class="c1">// owns its characters</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">greet</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">name</span><span class="p">);</span><span class="w">   </span><span class="c1">// a view is fine for the duration of a call</span></span></code></pre></div></div>
+<p>A view member makes the object's validity depend on some other object's
+lifetime, which no type checks. Core Guidelines F.43 and ES.65 ("Don't
+dereference an invalid pointer") are about exactly this.</p>
+</div>
+<h2 data-number="8.5" id="rvalue-references-briefly"><span class="header-section-number">8.5</span> Rvalue references, briefly</h2>
+<p>You'll see <code>T&amp;&amp;</code> in signatures. It's an <strong>rvalue reference</strong>, a reference that
+binds to temporaries and to objects explicitly given up with <code>std::move</code>, and
+it's the basis of move semantics (chapter 13). Until then, read <code>T&amp;&amp;</code> as "a
+reference to something whose contents may be taken".</p>
+<div class="std">
+<p>Professional C++ passes non-null objects by reference, uses raw pointers only
+as non-owning, nullable references, writes <code>nullptr</code>, never <code>NULL</code> or <code>0</code>, keeps
+views short-lived, and runs tests under AddressSanitizer to catch dangling
+references. Core Guidelines F.15–F.17 (parameter passing), F.60 (pointers for
+optional arguments), R.3 ("A raw pointer is non-owning").</p>
+</div>
+<h2 data-number="8.6" id="summary"><span class="header-section-number">8.6</span> Summary</h2>
+<ul>
+<li><code>T&amp; r = x;</code> makes <code>r</code> another name for <code>x</code>: must be initialized, can't be
+  null, can't be rebound.</li>
+<li><code>const T&amp;</code> reads without copying and can bind to temporaries (extending their
+  life when bound directly).</li>
+<li>Pointers are C's; use <code>nullptr</code>; raw pointers don't own memory.</li>
+<li>Reference when null isn't allowed, pointer when it is, value when cheap or
+  when you need a copy.</li>
+<li>Dangling references are undefined behavior: references to locals, to elements
+  of a container that grew, and views of temporaries (<code>string_view</code> of a
+  returned <code>std::string</code>, with no warning).</li>
+<li>Store owners, pass views; test under AddressSanitizer.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Declare a reference without initializing it, and read the error.</li>
+<li>Assign through a reference, then "rebind" it with <code>r = y;</code> and print both variables.</li>
+<li>Return a reference to a local, then a <code>const</code> reference to a local, and compare the diagnostics.</li>
+<li>Take a reference to <code>v[0]</code>, push back until the vector grows, and run under ASan.</li>
+<li>Bind a <code>std::string_view</code> to a function's returned <code>std::string</code> and print it under ASan.</li>
+<li>Call a function taking <code>int*</code> with <code>nullptr</code> and with <code>0</code>, then with <code>NULL</code> without including <code>&lt;cstddef&gt;</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>void swap_ints(int&amp; a, int&amp; b)</code>; then compare it with <code>std::swap</code>.</li>
+<li><code>int* find_first(std::vector&lt;int&gt;&amp; v, int target)</code> returning <code>nullptr</code> when not found; use the result to change the element. Test both cases.</li>
+<li><code>void trim_in_place(std::string&amp; s)</code> removing leading and trailing spaces.</li>
+<li><code>const std::string&amp; longest(const std::vector&lt;std::string&gt;&amp; words)</code>; what should it do for an empty vector? Write the test that shows why returning a reference is risky here, and change the design.</li>
+<li>Write a struct holding a <code>std::string_view</code> to a temporary, show the bug under ASan, and fix it.</li>
+</ol>
+<h3 class="project">Project: inplace, algorithms that modify their input</h3>
+<ul>
+<li><strong>Time:</strong> 1 session.</li>
+<li><strong>Roadmap:</strong> the in-place array algorithms from the C guide, now with references; preparation for chapter 23's algorithms.</li>
+<li><strong>Teaches:</strong> reference and <code>const</code> reference parameters, pointer parameters for optional outputs, avoiding dangling references, index-based design.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>void reverse(std::vector&lt;int&gt;&amp; v)</code>, <code>void rotate_left(std::vector&lt;int&gt;&amp; v, int k)</code> (any <code>k</code>, including negative), <code>int partition(std::vector&lt;int&gt;&amp; v, int pivot)</code> (returns the split index), and <code>void dutch_flag(std::vector&lt;int&gt;&amp; v, int low, int high)</code>.</li>
+<li><code>bool min_max(const std::vector&lt;int&gt;&amp; v, int* min_out, int* max_out)</code>, where each output pointer may be null if the caller doesn't need it.</li>
+<li>Each function tested against a reference implementation using copies and the standard library.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>inplace/</code> as in chapter 2 with a test target. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write <code>reverse</code> with two indexes and <code>std::swap</code>. <br/><span class="verify">Check: tests for empty, one, two and odd lengths.</span></li>
+<li>Write <code>rotate_left</code> with three reversals. <br/><span class="verify">Check: compared with <code>std::rotate</code> on a copy, for <code>k</code> from -20 to 20 and several lengths.</span></li>
+<li>Write <code>partition</code> (Lomuto or Hoare). <br/><span class="verify">Check: every element before the returned index is less than <code>pivot</code>, every element after is not, and the vector holds the same multiset (sort copies and compare).</span></li>
+<li>Write <code>dutch_flag</code>. <br/><span class="verify">Check: the three regions are correct on random input.</span></li>
+<li>Write <code>min_max</code> with nullable output pointers. <br/><span class="verify">Check: calls with both, one and neither output.</span></li>
+<li>Run the tests under ASan and UBSan with random inputs of many sizes. <br/><span class="verify">Check: clean.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Quicksort from <code>partition</code>, tested against <code>std::sort</code>.</li>
+<li>Rewrite every function to take <code>std::span&lt;int&gt;</code> (chapter 10) instead of <code>std::vector&lt;int&gt;&amp;</code>, and explain what that gains.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every function matches its reference implementation on random tests, no function returns a reference or pointer into its input that could dangle, and the README explains each parameter-type choice.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="07-functions.html" rel="prev" title="7. Functions">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="09-strings.html" rel="next" title="9. Strings and Formatting">Next</a></span></div>
+</body></html>

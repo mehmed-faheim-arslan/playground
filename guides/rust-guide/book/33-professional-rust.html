@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>33. Professional Rust | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="32-async.html" rel="prev" title="32. Async Rust">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="34-capstone-chip8.html" rel="next" title="34. Capstone: a CHIP-8 Emulator">Next</a></span></div><hr/>
+<h1 data-number="33" id="professional-rust"><span class="header-section-number">33</span> Professional Rust</h1>
+<h2 data-number="33.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">33.1</span> What to expect from this chapter</h2>
+<p>Rust's tooling is unusually uniform: almost every project formats with rustfmt,
+lints with Clippy, tests with <code>cargo test</code>, documents with rustdoc and publishes to
+crates.io. That uniformity is part of the language's culture, and it's what makes
+an unfamiliar Rust codebase easy to work in. This chapter collects the practices
+that turn working code into a professional crate: documentation that is tested,
+lint and format gates, API design guidelines, semantic versioning, dependency
+hygiene, fuzzing and property testing, and CI.</p>
+<h2 data-number="33.2" id="documentation-that-runs"><span class="header-section-number">33.2</span> Documentation that runs</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="sd">//! Turn titles into URL slugs.</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="sd">//!</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="sd">//! ```</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="sd">//! assert_eq!(slugify::slugify("Hello, World!"), "hello-world");</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="sd">//! ```</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="cp">#![warn(missing_docs)]</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="sd">/// Converts `title` to a lowercase, hyphen-separated slug.</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="sd">///</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="sd">/// Letters and digits are kept (lowercased); every run of other</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="sd">/// characters becomes a single `-`, and none are left at the ends.</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="sd">///</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="sd">/// # Examples</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="sd">///</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="sd">/// ```</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="sd">/// use slugify::slugify;</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="sd">/// assert_eq!(slugify("  Rust 2024: What's New? "), "rust-2024-what-s-new");</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="sd">/// assert_eq!(slugify("***"), "");</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="sd">/// ```</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">slugify</span><span class="p">(</span><span class="n">title</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">with_capacity</span><span class="p">(</span><span class="n">title</span><span class="p">.</span><span class="n">len</span><span class="p">());</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">title</span><span class="p">.</span><span class="n">chars</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">is_alphanumeric</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">out</span><span class="p">.</span><span class="n">extend</span><span class="p">(</span><span class="n">c</span><span class="p">.</span><span class="n">to_lowercase</span><span class="p">());</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="o">!</span><span class="n">out</span><span class="p">.</span><span class="n">is_empty</span><span class="p">()</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">out</span><span class="p">.</span><span class="n">ends_with</span><span class="p">(</span><span class="sc">'-'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">out</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="sc">'-'</span><span class="p">);</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="n">ends_with</span><span class="p">(</span><span class="sc">'-'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">out</span><span class="p">.</span><span class="n">pop</span><span class="p">();</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">out</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="cp">#[cfg(test)]</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="k">mod</span><span class="w"> </span><span class="nn">tests</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="o">*</span><span class="p">;</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="cp">#[test]</span></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">unicode_letters_are_kept</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">slugify</span><span class="p">(</span><span class="s">"Crème Brûlée"</span><span class="p">),</span><span class="w"> </span><span class="s">"crème-brûlée"</span><span class="p">);</span></span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>$ cargo test</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>running 1 test                       # unit tests</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>test result: ok. 1 passed; ...</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>running 2 tests                      # doc tests: the two ``` blocks</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>test result: ok. 2 passed; ...</span></code></pre></div>
+<ul>
+<li><code>///</code> documents the next item, <code>//!</code> the enclosing module or crate. The text is
+  Markdown, and <code>cargo doc --open</code> renders it with every public item, linked.</li>
+<li>Code blocks in documentation are <strong>compiled and run as tests</strong> by <code>cargo test</code>.
+  Examples can't go stale: if the API changes, the doc test fails.</li>
+<li>Conventional sections: <code># Examples</code> (always, for public functions), <code># Errors</code>
+  (when it returns <code>Result</code>), <code># Panics</code> (when it can panic), <code># Safety</code> (for
+  <code>unsafe fn</code>, chapter 29).</li>
+<li><code>#![warn(missing_docs)]</code> (or <code>deny</code>) makes undocumented public items a warning.</li>
+<li>Doc comments can link to other items with <code>[</code>Vec::push<code>]</code>; rustdoc checks the links.</li>
+</ul>
+<h2 data-number="33.3" id="format-and-lint-gates"><span class="header-section-number">33.3</span> Format and lint gates</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>fmt<span class="w"> </span>--check<span class="w">                 </span><span class="c1"># fails if anything isn't formatted</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>clippy<span class="w"> </span>--<span class="w"> </span>-D<span class="w"> </span>warnings<span class="w">       </span><span class="c1"># fails on any lint</span></span></code></pre></div>
+<p>Run on a function with four common slips, Clippy reports:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>warning: missing documentation for a function</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>warning: the loop variable `i` is only used to index `v`</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>warning: unneeded `return` statement</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>warning: writing `&amp;Vec` instead of `&amp;[_]` involves a new object where a slice will do</span></code></pre></div>
+<p>each with an explanation and usually a fix (<code>cargo clippy --fix</code> applies many).
+Lint levels are configured per crate or workspace in <code>Cargo.toml</code>:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">[lints.rust]</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="n">unsafe_code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"forbid"</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="n">missing_docs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"warn"</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="k">[lints.clippy]</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="n">pedantic</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">level</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"warn"</span><span class="p">,</span><span class="w"> </span><span class="n">priority</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">-1</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="n">module_name_repetitions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"allow"</span></span></code></pre></div>
+<p><code>clippy::pedantic</code> is stricter and opinionated; many projects enable it and allow
+the lints they disagree with. On the <code>slugify</code> crate it adds exactly one warning,
+<code>this function could have a #[must_use] attribute</code>: a pure function whose result is
+ignored is almost certainly a bug. <code>rustfmt.toml</code> exists, but most projects use the
+default style unchanged.</p>
+<h2 data-number="33.4" id="api-design"><span class="header-section-number">33.4</span> API design</h2>
+<p>The <strong>Rust API Guidelines</strong> are the community's checklist. The points that matter
+most:</p>
+<ul>
+<li><strong>Naming</strong>: <code>as_</code> (cheap borrow), <code>to_</code> (expensive conversion), <code>into_</code> (consuming);
+  <code>iter</code>/<code>iter_mut</code>/<code>into_iter</code>; <code>new</code> and <code>with_*</code> constructors; <code>try_*</code> for
+  fallible versions; getters without <code>get_</code>.</li>
+<li><strong>Common traits</strong>: derive or implement <code>Debug</code>, <code>Clone</code>, <code>PartialEq</code>, <code>Eq</code>, <code>Hash</code>,
+  <code>Default</code>, <code>Display</code> where they make sense; implement <code>From</code> for conversions,
+  <code>FromStr</code> for parsing, <code>Error</code> for error types (chapter 14). Types should be <code>Send</code>
+  and <code>Sync</code> when possible.</li>
+<li><strong>Flexible parameters</strong>: take <code>&amp;str</code>, <code>&amp;[T]</code>, <code>impl AsRef&lt;Path&gt;</code>, <code>impl
+  IntoIterator&lt;Item = T&gt;</code> rather than <code>&amp;String</code>, <code>&amp;Vec&lt;T&gt;</code> or a specific iterator.</li>
+<li><strong>Make invalid states unrepresentable</strong>: newtypes (chapter 11), enums instead of
+  flag combinations (chapter 12), builders for many options, and typestate when the
+  order of operations matters.</li>
+<li><strong>Future-proofing</strong>: private fields with constructors, <code>#[non_exhaustive]</code> on
+  public enums and structs that may grow, sealed traits when outsiders shouldn't
+  implement them.</li>
+</ul>
+<h2 data-number="33.5" id="versions-and-dependencies"><span class="header-section-number">33.5</span> Versions and dependencies</h2>
+<ul>
+<li><strong>Semantic versioning</strong> is how Cargo resolves versions: <code>serde = "1.0"</code> means any
+  compatible <code>1.x</code>. Removing or changing a public item is a breaking change (a major
+  bump; for <code>0.x</code> crates, a minor bump). <code>cargo semver-checks</code> detects accidental
+  breakage before you publish.</li>
+<li><strong>MSRV</strong>: declare the minimum supported Rust version with <code>rust-version = "1.85"</code>
+  in <code>Cargo.toml</code>, and test it in CI.</li>
+<li><strong><code>Cargo.lock</code></strong>: committed for applications (reproducible builds); for libraries
+  it's optional and ignored by dependents.</li>
+<li><strong>Dependency hygiene</strong>: few dependencies, chosen for maintenance and reputation;
+  <code>cargo tree</code> to see them, <code>cargo audit</code> (RustSec advisories) and <code>cargo deny</code>
+  (licenses, duplicates, bans) in CI; features (chapter 16) to keep optional
+  dependencies optional.</li>
+</ul>
+<h2 data-number="33.6" id="beyond-example-tests"><span class="header-section-number">33.6</span> Beyond example tests</h2>
+<ul>
+<li><strong>Property testing</strong> with <code>proptest</code> or <code>quickcheck</code>: state a property (for every
+  string <code>s</code>, <code>slugify(&amp;slugify(s)) == slugify(s)</code>) and let the framework generate
+  hundreds of inputs and shrink any failure to a minimal case.</li>
+<li><strong>Fuzzing</strong> with <code>cargo fuzz</code> (libFuzzer, nightly) for parsers and anything taking
+  untrusted bytes: it finds panics, overflows (with debug assertions) and infinite
+  loops. A parser that panics on input is a denial-of-service bug.</li>
+<li><strong>Snapshot tests</strong> with <code>insta</code> for large outputs.</li>
+<li><strong>Coverage</strong> with <code>cargo llvm-cov</code>.</li>
+<li><strong>Miri</strong> for unsafe code (chapter 29).</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Make every check a CI gate, and make CI match <code>cargo</code> commands you run locally.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="p">#</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="n">README</span><span class="w"> </span><span class="n">line</span><span class="p">:</span><span class="w"> </span><span class="s">"please run clippy before submitting"</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="p">#</span><span class="w"> </span><span class="p">.</span><span class="n">github</span><span class="o">/</span><span class="n">workflows</span><span class="o">/</span><span class="n">ci</span><span class="p">.</span><span class="n">yml</span><span class="p">,</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">essence</span><span class="p">:</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="p">#</span><span class="w">   </span><span class="n">cargo</span><span class="w"> </span><span class="n">fmt</span><span class="w"> </span><span class="o">--</span><span class="n">check</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="p">#</span><span class="w">   </span><span class="n">cargo</span><span class="w"> </span><span class="n">clippy</span><span class="w"> </span><span class="o">--</span><span class="n">all</span><span class="o">-</span><span class="n">targets</span><span class="w"> </span><span class="o">--</span><span class="n">all</span><span class="o">-</span><span class="n">features</span><span class="w"> </span><span class="o">--</span><span class="w"> </span><span class="o">-</span><span class="n">D</span><span class="w"> </span><span class="n">warnings</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="p">#</span><span class="w">   </span><span class="n">cargo</span><span class="w"> </span><span class="n">test</span><span class="w"> </span><span class="o">--</span><span class="n">all</span><span class="o">-</span><span class="n">features</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="p">#</span><span class="w">   </span><span class="n">cargo</span><span class="w"> </span><span class="n">test</span><span class="w"> </span><span class="p">(</span><span class="n">with</span><span class="w"> </span><span class="n">the</span><span class="w"> </span><span class="n">MSRV</span><span class="w"> </span><span class="n">toolchain</span><span class="p">)</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="p">#</span><span class="w">   </span><span class="n">cargo</span><span class="w"> </span><span class="n">doc</span><span class="w"> </span><span class="o">--</span><span class="n">no</span><span class="o">-</span><span class="n">deps</span><span class="w"> </span><span class="p">(</span><span class="n">with</span><span class="w"> </span><span class="n">RUSTDOCFLAGS</span><span class="o">=-</span><span class="n">D</span><span class="w"> </span><span class="n">warnings</span><span class="p">)</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="p">#</span><span class="w">   </span><span class="n">cargo</span><span class="w"> </span><span class="n">deny</span><span class="w"> </span><span class="n">check</span></span></code></pre></div></div>
+<p>Checks that aren't enforced decay. Because every Rust project uses the same
+commands, the CI file is short and contributors can reproduce every failure
+locally.</p>
+</div>
+<h2 data-number="33.7" id="error-messages-logging-and-releases"><span class="header-section-number">33.7</span> Error messages, logging and releases</h2>
+<ul>
+<li>Libraries return typed errors (<code>thiserror</code>); applications add context (<code>anyhow</code>),
+  chapter 14. Libraries never print; they return errors or use <code>log</code>/<code>tracing</code>
+  macros and let the application choose a subscriber.</li>
+<li><code>tracing</code> (structured, span-based) or <code>log</code> + <code>env_logger</code> for diagnostics,
+  controlled by <code>RUST_LOG=debug</code>.</li>
+<li>A <code>CHANGELOG.md</code> in the "Keep a Changelog" format, tagged releases, <code>cargo publish
+  --dry-run</code> before publishing, and <code>cargo-release</code> or <code>release-plz</code> to automate the
+  steps.</li>
+</ul>
+<div class="std">
+<p>A professional Rust crate has: rustfmt formatting and Clippy with <code>-D warnings</code> in
+CI, <code>[lints]</code> in <code>Cargo.toml</code>, documented public items with tested examples, a
+declared MSRV, semver discipline checked with <code>cargo semver-checks</code>, <code>cargo
+deny</code>/<code>cargo audit</code> on dependencies, property tests and fuzzing for parsers, Miri
+for unsafe code, a changelog, and a README with an example that matches the crate
+docs. The Rust API Guidelines checklist is the review standard.</p>
+</div>
+<h2 data-number="33.8" id="summary"><span class="header-section-number">33.8</span> Summary</h2>
+<ul>
+<li><code>///</code> and <code>//!</code> doc comments are Markdown, rendered by <code>cargo doc</code>; code blocks are
+  tested by <code>cargo test</code>; sections <code># Examples</code>, <code># Errors</code>, <code># Panics</code>, <code># Safety</code>.</li>
+<li><code>cargo fmt --check</code> and <code>cargo clippy -- -D warnings</code> as gates; lint levels in
+  <code>[lints]</code>.</li>
+<li>Follow the API Guidelines: naming, common traits, flexible parameters, invalid
+  states unrepresentable, <code>#[non_exhaustive]</code>.</li>
+<li>Semver for versions, <code>rust-version</code> for MSRV, <code>cargo audit</code>/<code>cargo deny</code> for
+  dependencies.</li>
+<li>Property tests, fuzzing, snapshots, coverage and Miri beyond example tests.</li>
+<li>CI runs exactly the cargo commands developers run.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Add a doc test to a function, break it, and run <code>cargo test</code>.</li>
+<li>Add <code>#![warn(missing_docs)]</code> to a library and document what it reports.</li>
+<li>Write a function with <code>&amp;Vec&lt;T&gt;</code>, an index loop and an explicit <code>return</code>, and fix what Clippy says.</li>
+<li>Enable <code>clippy::pedantic</code> on an earlier project and read the new warnings.</li>
+<li>Run <code>cargo tree</code> on a project with dependencies and find the deepest chain.</li>
+<li>Run <code>cargo doc --open</code> and follow a link from your docs to the standard library.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Add <code># Examples</code>, <code># Errors</code> and <code># Panics</code> sections to every public function of an earlier library, so <code>cargo test</code> runs them.</li>
+<li>Write a property test with <code>proptest</code> for an earlier parser: parse(format(x)) == x.</li>
+<li>Fuzz chapter 13's INI parser or chapter 31's header parser with <code>cargo fuzz</code> (nightly) and fix what it finds.</li>
+<li>Add <code>#[non_exhaustive]</code> to a public enum in a workspace library and see what changes for the binary crate's <code>match</code>.</li>
+<li>Write a CI workflow for an earlier project that runs fmt, clippy, tests and docs, and make it pass.</li>
+</ol>
+<h3 class="project">Project: publish-ready crate</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> the "ship it" habit for every later project; your best library from this book, polished to the standard of a crate others could depend on.</li>
+<li><strong>Teaches:</strong> documentation with tested examples, lint configuration, API review against the guidelines, property tests and fuzzing, MSRV and semver checks, CI, a changelog and a dry-run publish.</li>
+<li><strong>MVP:</strong><ul>
+<li>Choose a library from this book (the lexer, flagset, the INI parser, hexcore, treemap).</li>
+<li>Every public item documented, with examples; a crate-level overview with an example; <code>missing_docs</code> denied.</li>
+<li><code>[lints]</code> with <code>unsafe_code = "forbid"</code> (unless it's minivec) and Clippy pedantic, every allowed lint justified.</li>
+<li>Property tests and, for parsers, a fuzz target.</li>
+<li>CI running fmt, clippy, tests, docs, MSRV and <code>cargo deny</code>.</li>
+<li><code>cargo publish --dry-run</code> succeeds (publishing for real is optional).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Review the public API against the API Guidelines checklist and list the changes. <br/><span class="verify">Check: a written list in the README or an issue.</span></li>
+<li>Make the changes (naming, traits, parameters, <code>#[non_exhaustive]</code>). <br/><span class="verify">Check: the tests still pass; Clippy pedantic is clean.</span></li>
+<li>Write the docs and examples. <br/><span class="verify">Check: <code>cargo test --doc</code> runs them; <code>cargo doc</code> has no warnings with <code>RUSTDOCFLAGS=-D warnings</code>.</span></li>
+<li>Add property tests and, if it's a parser, a fuzz target run for an hour. <br/><span class="verify">Check: no failures, or each one fixed with a regression test.</span></li>
+<li>Set <code>rust-version</code>, add CI, and make every job pass. <br/><span class="verify">Check: green CI on a branch.</span></li>
+<li>Write <code>CHANGELOG.md</code>, tag <code>v0.1.0</code>, and run <code>cargo publish --dry-run</code>. <br/><span class="verify">Check: the dry run succeeds; <code>cargo package --list</code> shows only intended files.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Make a deliberate breaking change on a branch and confirm <code>cargo semver-checks</code> reports it.</li>
+<li>Publish to crates.io and depend on it from another project.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> a stranger could use the crate from its docs alone, every check runs in CI, and the dry-run publish succeeds.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="32-async.html" rel="prev" title="32. Async Rust">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="34-capstone-chip8.html" rel="next" title="34. Capstone: a CHIP-8 Emulator">Next</a></span></div>
+</body></html>

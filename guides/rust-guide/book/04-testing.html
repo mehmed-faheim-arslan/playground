@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>4. Testing | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="03-variables.html" rel="prev" title="3. Variables and Types">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="05-numbers.html" rel="next" title="5. Numbers and Overflow">Next</a></span></div><hr/>
+<h1 data-number="4" id="testing"><span class="header-section-number">4</span> Testing</h1>
+<h2 data-number="4.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">4.1</span> What to expect from this chapter</h2>
+<p>Rust builds testing into the toolchain, as Zig does: <code>#[test]</code> functions live
+next to the code, and <code>cargo test</code> compiles and runs them, along with the code
+examples in your documentation. This chapter covers writing tests, reading
+failures, testing errors and panics, organizing tests in a module, doc tests,
+and the test-first habit every later exercise uses.</p>
+<h2 data-number="4.2" id="a-library-with-tests"><span class="header-section-number">4.2</span> A library with tests</h2>
+<p><code>cargo new --lib digits</code> creates a <strong>library</strong> crate (<code>src/lib.rs</code> instead of
+<code>src/main.rs</code>): code meant to be used by other code and by tests. Here it is
+with a function and its tests:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="sd">/// Returns the sum of the decimal digits of `n`.</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="sd">///</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="sd">/// ```</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="sd">/// assert_eq!(digits::digit_sum(123), 6);</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="sd">/// ```</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">digit_sum</span><span class="p">(</span><span class="k">mut</span><span class="w"> </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">sum</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">sum</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">parse_byte</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">num</span><span class="p">::</span><span class="n">ParseIntError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">s</span><span class="p">.</span><span class="n">parse</span><span class="p">()</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="cp">#[cfg(test)]</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="k">mod</span><span class="w"> </span><span class="nn">tests</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="k">super</span><span class="p">::</span><span class="o">*</span><span class="p">;</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="cp">#[test]</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">adds_decimal_digits</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">digit_sum</span><span class="p">(</span><span class="mi">123</span><span class="p">),</span><span class="w"> </span><span class="mi">6</span><span class="p">);</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">digit_sum</span><span class="p">(</span><span class="mi">1204</span><span class="p">),</span><span class="w"> </span><span class="mi">7</span><span class="p">);</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="cp">#[test]</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">zero_is_zero</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">digit_sum</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="cp">#[test]</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">parse_rejects_bad_input</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">assert!</span><span class="p">(</span><span class="n">parse_byte</span><span class="p">(</span><span class="s">"256"</span><span class="p">).</span><span class="n">is_err</span><span class="p">());</span></span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">assert!</span><span class="p">(</span><span class="n">parse_byte</span><span class="p">(</span><span class="s">"4x"</span><span class="p">).</span><span class="n">is_err</span><span class="p">());</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="cp">#[test]</span></span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">parse_with_question_mark</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">num</span><span class="p">::</span><span class="n">ParseIntError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">parse_byte</span><span class="p">(</span><span class="s">"42"</span><span class="p">)</span><span class="o">?</span><span class="p">,</span><span class="w"> </span><span class="mi">42</span><span class="p">);</span></span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span></span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="cp">#[test]</span></span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="cp">#[should_panic(expected = </span><span class="s">"index out of bounds"</span><span class="cp">)]</span></span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">indexing_past_the_end_panics</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">1</span><span class="p">];</span></span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="n">v</span><span class="p">.</span><span class="n">len</span><span class="p">()];</span></span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="cp">#[test]</span></span>
+<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="cp">#[ignore]</span></span>
+<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">slow_test</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span><span class="nb">test</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>running<span class="w"> </span><span class="m">6</span><span class="w"> </span>tests</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="nb">test</span><span class="w"> </span>tests::adds_decimal_digits<span class="w"> </span>...<span class="w"> </span>ok</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="nb">test</span><span class="w"> </span>tests::slow_test<span class="w"> </span>...<span class="w"> </span>ignored</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="nb">test</span><span class="w"> </span>tests::parse_with_question_mark<span class="w"> </span>...<span class="w"> </span>ok</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="nb">test</span><span class="w"> </span>tests::zero_is_zero<span class="w"> </span>...<span class="w"> </span>ok</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="nb">test</span><span class="w"> </span>tests::indexing_past_the_end_panics<span class="w"> </span>-<span class="w"> </span>should<span class="w"> </span>panic<span class="w"> </span>...<span class="w"> </span>ok</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="nb">test</span><span class="w"> </span>tests::parse_rejects_bad_input<span class="w"> </span>...<span class="w"> </span>ok</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="nb">test</span><span class="w"> </span>result:<span class="w"> </span>ok.<span class="w"> </span><span class="m">5</span><span class="w"> </span>passed<span class="p">;</span><span class="w"> </span><span class="m">0</span><span class="w"> </span>failed<span class="p">;</span><span class="w"> </span><span class="m">1</span><span class="w"> </span>ignored<span class="p">;</span><span class="w"> </span><span class="m">0</span><span class="w"> </span>measured<span class="p">;</span><span class="w"> </span><span class="m">0</span><span class="w"> </span>filtered<span class="w"> </span>out<span class="p">;</span><span class="w"> </span>finished<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">0</span>.00s</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>running<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="nb">test</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="nb">test</span><span class="w"> </span>src/lib.rs<span class="w"> </span>-<span class="w"> </span>digit_sum<span class="w"> </span><span class="o">(</span>line<span class="w"> </span><span class="m">3</span><span class="o">)</span><span class="w"> </span>...<span class="w"> </span>ok</span></code></pre></div>
+<p>The pieces:</p>
+<ul>
+<li><strong><code>#[test]</code></strong> marks a function as a test. <code>cargo test</code> builds the crate in
+  test mode and runs every test function, in parallel threads, reporting each.</li>
+<li><strong><code>#[cfg(test)] mod tests { ... }</code></strong> is the conventional home for tests: a
+  module (chapter 16) that's compiled only for <code>cargo test</code>, so tests and their
+  helpers cost nothing in normal builds. <code>use super::*;</code> brings the code under
+  test into scope.</li>
+<li><strong><code>assert_eq!(left, right)</code></strong> and <strong><code>assert_ne!</code></strong> compare with <code>==</code> and print
+  both values on failure; <strong><code>assert!(condition)</code></strong> checks a <code>bool</code>. All take an
+  optional message with format arguments:
+  <code>assert!(x &gt; 0, "x was {x}")</code>.</li>
+<li>A test <strong>fails</strong> if it panics. Assertions panic on failure.</li>
+</ul>
+<h2 data-number="4.3" id="reading-a-failure"><span class="header-section-number">4.3</span> Reading a failure</h2>
+<p>Change the first expectation to <code>5</code> and run <code>cargo test adds</code>:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>thread 'tests::adds_decimal_digits' (2575053) panicked at src/lib.rs:25:9:</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>assertion `left == right` failed</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  left: 6</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a> right: 5</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>...</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>failures:</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    tests::adds_decimal_digits</span></code></pre></div>
+<p>The test name, the line, and both values. <code>cargo test adds</code> ran only the tests
+whose names contain <code>adds</code>: the argument is a filter, so name tests as
+sentences and you can select them.</p>
+<p>Rust's <code>assert_eq!</code> calls its arguments <code>left</code> and <code>right</code> instead of
+"expected" and "actual", so there's no order to get backwards. The convention
+is still <code>assert_eq!(actual, expected)</code>, matching the order you'd read the
+check aloud.</p>
+<h2 data-number="4.4" id="testing-errors-and-panics"><span class="header-section-number">4.4</span> Testing errors and panics</h2>
+<p>Functions that can fail return <code>Result</code> (chapter 13). Test the error case with
+<code>is_err()</code>, or with <code>matches!</code> for a specific error:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fm">assert!</span><span class="p">(</span><span class="n">parse_byte</span><span class="p">(</span><span class="s">"256"</span><span class="p">).</span><span class="n">is_err</span><span class="p">());</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fm">assert!</span><span class="p">(</span><span class="fm">matches!</span><span class="p">(</span><span class="n">parse_config</span><span class="p">(</span><span class="s">""</span><span class="p">),</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">ConfigError</span><span class="p">::</span><span class="n">Empty</span><span class="p">)));</span></span></code></pre></div>
+<p>A test can itself return <code>Result&lt;(), E&gt;</code>, and then <code>?</code> (chapter 13) works
+inside it: if a step returns an error, the test fails with that error.</p>
+<p>To check that code <strong>panics</strong>, add <code>#[should_panic]</code>, ideally with
+<code>expected = "..."</code>, a substring the panic message must contain, so the test
+doesn't pass for the wrong panic.</p>
+<p><code>#[ignore]</code> skips a test unless you ask for it (<code>cargo test -- --ignored</code>), for
+slow or environment-dependent tests.</p>
+<div class="practice">
+<p class="practice-rule">Test error paths as carefully as success, and match the exact error.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#[test]</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">parse_works</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">parse_port</span><span class="p">(</span><span class="s">"8080"</span><span class="p">).</span><span class="n">unwrap</span><span class="p">(),</span><span class="w"> </span><span class="mi">8080</span><span class="p">);</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#[test]</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">parse_accepts_valid_port</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">parse_port</span><span class="p">(</span><span class="s">"8080"</span><span class="p">),</span><span class="w"> </span><span class="nb">Ok</span><span class="p">(</span><span class="mi">8080</span><span class="p">));</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#[test]</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">parse_rejects_zero</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">assert_eq!</span><span class="p">(</span><span class="n">parse_port</span><span class="p">(</span><span class="s">"0"</span><span class="p">),</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">PortError</span><span class="p">::</span><span class="n">OutOfRange</span><span class="p">));</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="cp">#[test]</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">parse_rejects_text</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">assert!</span><span class="p">(</span><span class="fm">matches!</span><span class="p">(</span><span class="n">parse_port</span><span class="p">(</span><span class="s">"web"</span><span class="p">),</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">PortError</span><span class="p">::</span><span class="n">NotANumber</span><span class="p">(</span><span class="n">_</span><span class="p">))));</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>Bugs concentrate in error handling, because it runs least. One test per
+behavior, named as a sentence, checking the specific error, catches them.</p>
+</div>
+<h2 data-number="4.5" id="doc-tests"><span class="header-section-number">4.5</span> Doc tests</h2>
+<p>The code block in the <code>///</code> documentation comment above <code>digit_sum</code> is a test
+too: <code>cargo test</code> compiles and runs every code example in your documentation,
+as an external user of the crate would (hence <code>digits::digit_sum</code>). That keeps
+examples correct forever, which is why Rust documentation examples can be
+trusted. Chapter 33 covers documentation in depth.</p>
+<h2 data-number="4.6" id="where-tests-go"><span class="header-section-number">4.6</span> Where tests go</h2>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Where</th>
+<th>Sees</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>unit tests</td>
+<td><code>#[cfg(test)] mod tests</code> in each source file</td>
+<td>everything in that module, including private items</td>
+</tr>
+<tr>
+<td>integration tests</td>
+<td><code>tests/*.rs</code> files</td>
+<td>only the crate's public API</td>
+</tr>
+<tr>
+<td>doc tests</td>
+<td>code blocks in <code>///</code> comments</td>
+<td>the public API, as a user</td>
+</tr>
+</tbody>
+</table>
+<p>Unit tests are the default. Integration tests (chapter 16) check that the public
+API works together, from outside.</p>
+<div class="practice">
+<p class="practice-rule">Keep tests deterministic and independent.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">static</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">COUNTER</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">      </span><span class="c1">// shared between tests, which run in parallel</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#[test]</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">a</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* depends on COUNTER */</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#[test]</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">a</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">counter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Counter</span><span class="p">::</span><span class="n">new</span><span class="p">();</span><span class="w"> </span><span class="cm">/* ... */</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p><code>cargo test</code> runs tests in parallel threads, in any order. A test that depends
+on shared state or on another test's side effects will fail intermittently.
+Each test sets up what it needs.</p>
+</div>
+<div class="std">
+<p>Rust projects keep unit tests in <code>#[cfg(test)] mod tests</code> beside the code,
+integration tests in <code>tests/</code>, and runnable examples in doc comments; CI runs
+<code>cargo test</code> (often also <code>cargo test --release</code>). Larger projects add property
+tests (<code>proptest</code>, <code>quickcheck</code>), snapshot tests (<code>insta</code>) and fuzzing
+(<code>cargo fuzz</code>).</p>
+</div>
+<h2 data-number="4.7" id="summary"><span class="header-section-number">4.7</span> Summary</h2>
+<ul>
+<li><code>#[test]</code> functions in a <code>#[cfg(test)] mod tests</code> module; <code>cargo test</code> runs them
+  in parallel; a panic is a failure.</li>
+<li><code>assert!</code>, <code>assert_eq!</code>, <code>assert_ne!</code> with optional messages; failures print
+  both values and the line.</li>
+<li><code>cargo test NAME</code> filters; <code>#[ignore]</code> skips; <code>-- --ignored</code> runs skipped tests.</li>
+<li>Tests can return <code>Result</code> and use <code>?</code>; <code>#[should_panic(expected = "...")]</code> checks
+  panics; <code>matches!</code> checks specific errors.</li>
+<li>Doc comment examples are tests.</li>
+<li>Unit tests see private items; integration tests in <code>tests/</code> see the public API.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Create a library with <code>cargo new --lib</code>, write a failing test, read the output, fix it.</li>
+<li>Run only one test with a filter, then run the ignored ones.</li>
+<li>Write a <code>#[should_panic]</code> test without <code>expected</code>, then make it pass for the wrong reason.</li>
+<li>Write a test that returns <code>Result</code> and uses <code>?</code>.</li>
+<li>Break a doc comment example and run <code>cargo test</code>.</li>
+<li>Add <code>println!</code> to a passing test and find out how to see its output (<code>cargo test -- --nocapture</code>).</li>
+</ul>
+<h3>Exercises</h3>
+<p>All test-first.</p>
+<ol>
+<li><code>fn is_leap_year(year: u32) -&gt; bool</code>, with 1900, 2000, 2023 and 2024 tested and commented.</li>
+<li><code>fn count_vowels(s: &amp;str) -&gt; usize</code>, including the empty string and upper case.</li>
+<li><code>fn clamp(x: i32, lo: i32, hi: i32) -&gt; i32</code>, tested at and around both edges; compare with <code>i32::clamp</code>.</li>
+<li><code>fn parse_percent(s: &amp;str) -&gt; Result&lt;u8, String&gt;</code> for <code>"0"</code> to <code>"100"</code>, testing every error.</li>
+<li>A doc test for each function in exercise 1–3.</li>
+</ol>
+<h3 class="project">Project: kata-rs, a test-first number toolkit</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> the test-first habit every later project assumes.</li>
+<li><strong>Teaches:</strong> library crates, unit tests, doc tests, error-path tests, a binary using the library.</li>
+<li><strong>MVP:</strong><ul>
+<li>A library crate with <code>gcd</code>, <code>lcm</code>, <code>is_prime</code>, <code>digit_count(n, base)</code> and <code>is_palindrome(n)</code> on <code>u64</code>, each with at least three tests including an edge case and a doc test example.</li>
+<li>A <code>src/main.rs</code> in the same package that prints a table using the library (<code>cargo new --lib</code>, then add <code>src/main.rs</code>; Cargo builds both).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new --lib kata</code>, README with spec and estimate. <br/><span class="verify">Check: <code>cargo test</code> runs zero tests successfully.</span></li>
+<li>Write the failing test <code>gcd_of_12_and_18_is_6</code> with a <code>gcd</code> that returns 0. <br/><span class="verify">Check: the failure shows left 0, right 6.</span></li>
+<li>Implement Euclid's algorithm. <br/><span class="verify">Check: the test passes.</span></li>
+<li>Add tests for <code>gcd(0, 5)</code>, <code>gcd(7, 7)</code> and coprime numbers. <br/><span class="verify">Check: all pass or you've found a bug.</span></li>
+<li>Repeat for <code>lcm</code> (using <code>gcd</code>; what about overflow? <code>checked_mul</code>, chapter 5), <code>is_prime</code>, <code>digit_count</code> and <code>is_palindrome</code>, test first. <br/><span class="verify">Check: every function had a failing test before it existed.</span></li>
+<li>Add a doc example to each, and <code>src/main.rs</code> printing a table for 1 to 20 with <code>use kata::*;</code>. <br/><span class="verify">Check: <code>cargo test</code> runs the doc tests; <code>cargo run</code> prints the table.</span></li>
+<li>Run <code>cargo test --release</code> and <code>cargo clippy</code>. <br/><span class="verify">Check: same results; clippy is clean.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>A property test: for random <code>a</code> and <code>b</code>, <code>gcd(a, b) * lcm(a, b) == a * b</code> when it doesn't overflow (write a tiny random generator, or add <code>proptest</code> as a dev-dependency).</li>
+<li>Compare <code>is_prime</code> against a sieve for every number below 100 000.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every function has edge-case and doc tests, each written before its code, and <code>cargo test</code> passes in both profiles.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="03-variables.html" rel="prev" title="3. Variables and Types">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="05-numbers.html" rel="next" title="5. Numbers and Overflow">Next</a></span></div>
+</body></html>

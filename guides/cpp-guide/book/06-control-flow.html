@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>6. Control Flow | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="05-numbers.html" rel="prev" title="5. Numbers and Conversions">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="07-functions.html" rel="next" title="7. Functions">Next</a></span></div><hr/>
+<h1 data-number="6" id="control-flow"><span class="header-section-number">6</span> Control Flow</h1>
+<h2 data-number="6.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">6.1</span> What to expect from this chapter</h2>
+<p>C++ keeps all of C's control flow, <code>if</code>, <code>while</code>, <code>do</code>/<code>while</code>, <code>for</code>,
+<code>switch</code>, <code>break</code>, <code>continue</code> and <code>goto</code>, and adds three things you'll use
+constantly: the <strong>range-based <code>for</code></strong> loop, <strong>initializers</strong> inside <code>if</code> and
+<code>switch</code>, and attributes that tell the compiler what you mean, like
+<code>[[fallthrough]]</code>. The chapter is short on new syntax and long on the
+warnings that make C's old traps visible.</p>
+<h2 data-number="6.2" id="range-based-for"><span class="header-section-number">6.2</span> Range-based <code>for</code></h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">{</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">};</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="s">"{} "</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">);</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">();</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="c1">// a reference: changes the elements</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="s">"{}:{} "</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">);</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">();</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>3 8 1 9</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>0:6 1:16 2:2 3:18</span></code></pre></div>
+<p><code>for (int x : v)</code> runs the body once per element, with <code>x</code> a <strong>copy</strong> of each
+element. That's the loop you'll write most: it works on arrays, every standard
+container, strings and ranges, it can't run off the end, and there's no index
+to get wrong.</p>
+<p>To change the elements, loop by <strong>reference</strong>: <code>for (auto&amp; x : v)</code> (references
+are chapter 8; for now, <code>&amp;</code> means "the element itself, not a copy"). To avoid
+copying large elements you only read, loop by <code>const auto&amp;</code>, which is the
+usual form for strings and structs.</p>
+<p>The third loop shows an <strong>init-statement</strong> in a range-for (C++20): <code>std::size_t
+i = 0;</code> is declared before the colon and lives only in the loop. That's how you
+get an index alongside each element without declaring the counter outside.</p>
+<div class="practice">
+<p class="practice-rule">Loop over the elements; use <code>const auto&amp;</code> for anything bigger than a number.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">names</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">      </span><span class="c1">// sign-compare warning, index bugs</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">names</span><span class="p">[</span><span class="n">i</span><span class="p">];</span><span class="w">              </span><span class="c1">// a copy per iteration</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">names</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">);</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<p>The range-for can't be off by one, can't compare a signed index with an
+unsigned size, and with <code>const auto&amp;</code> doesn't copy each string. Core Guidelines
+ES.71: "Prefer a range-for-statement to a for-statement when there is a choice."</p>
+</div>
+<h2 data-number="6.3" id="if-and-switch-with-initializers"><span class="header-section-number">6.3</span> <code>if</code> and <code>switch</code> with initializers</h2>
+<p>A variable that's only needed for one test can be declared in the <code>if</code>:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">find</span><span class="p">(</span><span class="s">"ada"</span><span class="p">);</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">end</span><span class="p">())</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"found {}"</span><span class="p">,</span><span class="w"> </span><span class="n">it</span><span class="o">-&gt;</span><span class="n">second</span><span class="p">);</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="c1">// it doesn't exist here</span></span></code></pre></div>
+<p>The part before the <code>;</code> runs first, and the name is in scope in the condition
+and in both branches, then gone. In C you'd declare <code>it</code> before the <code>if</code> and
+leave it around for the rest of the function. The same works for <code>switch</code>:
+<code>switch (auto c = next(); c) { ... }</code>.</p>
+<p>C++17 also has <code>if constexpr</code>, which chooses a branch at compile time; it
+belongs with templates in chapter 21.</p>
+<h2 data-number="6.4" id="switch"><span class="header-section-number">6.4</span> <code>switch</code></h2>
+<p>C++'s <code>switch</code> is C's, fall-through and all. Two warnings make it safe to use.</p>
+<p><strong>Fall-through.</strong> Forgetting <code>break</code> is the classic <code>switch</code> bug, and
+<code>-Wimplicit-fallthrough</code> (included in <code>-Wextra</code>) catches it:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="k">case</span><span class="w"> </span><span class="mi">1</span><span class="p">:</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"one"</span><span class="p">);</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="k">case</span><span class="w"> </span><span class="mi">2</span><span class="p">:</span><span class="w">   </span><span class="c1">// warning: this statement may fall through [-Wimplicit-fallthrough=]</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"two"</span><span class="p">);</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">break</span><span class="p">;</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>When falling through is what you want, say so with the <code>[[fallthrough]];</code>
+attribute on its own line just before the next <code>case</code>, and the warning goes
+away. Now every fall-through in your code is either a bug the compiler points
+at, or marked as intended.</p>
+<p><strong>Missing cases.</strong> For a <code>switch</code> over an <code>enum class</code> (chapter 16), <code>-Wswitch</code>
+(in <code>-Wall</code>) warns when a value isn't handled and there's no <code>default</code>:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Light</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">red</span><span class="p">,</span><span class="w"> </span><span class="n">amber</span><span class="p">,</span><span class="w"> </span><span class="n">green</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">light</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="k">case</span><span class="w"> </span><span class="no">Light</span><span class="o">::</span><span class="no">red</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"red"</span><span class="p">;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="k">case</span><span class="w"> </span><span class="no">Light</span><span class="o">::</span><span class="no">amber</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"amber"</span><span class="p">;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w">   </span><span class="c1">// warning: enumeration value 'green' not handled in switch [-Wswitch]</span></span></code></pre></div>
+<p>That's the same benefit as Zig's exhaustive switches, as a warning instead of an
+error. Keep it working by <strong>not</strong> writing <code>default:</code> in switches over enums,
+so a new enumerator produces a warning everywhere it needs handling. With
+<code>-Werror</code>, it's an error.</p>
+<div class="practice">
+<p class="practice-rule">Leave out <code>default</code> in switches over enums.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">token</span><span class="p">.</span><span class="n">kind</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">case</span><span class="w"> </span><span class="no">Kind</span><span class="o">::</span><span class="no">number</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">parse_number</span><span class="p">();</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">case</span><span class="w"> </span><span class="no">Kind</span><span class="o">::</span><span class="no">name</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">parse_name</span><span class="p">();</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="k">default</span><span class="o">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span><span class="w">   </span><span class="c1">// silently swallows every kind added later</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">token</span><span class="p">.</span><span class="n">kind</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">case</span><span class="w"> </span><span class="no">Kind</span><span class="o">::</span><span class="no">number</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">parse_number</span><span class="p">();</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="k">case</span><span class="w"> </span><span class="no">Kind</span><span class="o">::</span><span class="no">name</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">parse_name</span><span class="p">();</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="k">case</span><span class="w"> </span><span class="no">Kind</span><span class="o">::</span><span class="no">comma</span><span class="p">:</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="k">case</span><span class="w"> </span><span class="no">Kind</span><span class="o">::</span><span class="no">end</span><span class="p">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">unreachable</span><span class="p">();</span><span class="w">   </span><span class="c1">// C++23: every enumerator returned above</span></span></code></pre></div></div>
+<p>Without <code>default</code>, adding an enumerator makes the compiler list every switch
+that needs updating. <code>std::unreachable()</code> (from <code>&lt;utility&gt;</code>) after the switch
+tells the compiler control can't reach there; reaching it anyway is undefined
+behavior, so only use it when every case really returns.</p>
+</div>
+<h2 data-number="6.5" id="loops"><span class="header-section-number">6.5</span> Loops</h2>
+<p><code>while</code>, <code>do</code>/<code>while</code> and the three-part <code>for</code> are exactly C's:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="k">do</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">++</span><span class="n">i</span><span class="p">;</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w"> </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div>
+<p>The counting-down trap with unsigned types from the Zig book applies, and in
+C++ it doesn't panic, it wraps:</p>
+<div class="watch">
+<div class="sourceCode" id="cb10"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="o">--</span><span class="n">i</span><span class="p">)</span><span class="w">   </span><span class="c1">// i &gt;= 0 is always true</span></span></code></pre></div>
+<p><code>std::size_t</code> is unsigned, so <code>i &gt;= 0</code> is always true, <code>--i</code> wraps from 0 to
+the maximum value, and <code>v[i]</code> reads far out of bounds. (<code>-Wextra</code> warns:
+<code>comparison of unsigned expression in '&gt;= 0' is always true</code>.) Loop with a signed index, or decrement first:
+<code>for (std::size_t i = v.size(); i-- &gt; 0;)</code>, or iterate in reverse with
+<code>std::views::reverse</code> (chapter 23).</p>
+</div>
+<h3 data-number="6.5.1" id="leaving-nested-loops"><span class="header-section-number">6.5.1</span> Leaving nested loops</h3>
+<p>C++ has no labeled <code>break</code>. The options, in order of preference:</p>
+<ol>
+<li><strong>Put the loops in a function</strong> and <code>return</code> from it. Usually the nested
+   loop is a search, and a function named after what it finds reads best.</li>
+<li><strong>A lambda</strong> called immediately, when the code is too local for a named
+   function (chapter 23).</li>
+<li><strong><code>goto</code></strong> to a label just after the loops. It's legal C++, and this is the
+   one use the Core Guidelines tolerate (ES.76: "Avoid goto"; the exception is
+   breaking out of nested loops).</li>
+</ol>
+<h2 data-number="6.6" id="the-conditional-operator"><span class="header-section-number">6.6</span> The conditional operator</h2>
+<p><code>cond ? a : b</code> is C's, and is fine for short, simple choices:
+<code>std::println("{}", n &gt; 0 ? "positive" : "non-positive");</code>. When the branches
+need statements, use <code>if</code>, or a lambda to compute a <code>const</code> value (chapter 23).</p>
+<h2 data-number="6.7" id="attributes"><span class="header-section-number">6.7</span> Attributes</h2>
+<p><code>[[fallthrough]]</code> is one of a family of <strong>attributes</strong>: annotations in double
+brackets that tell the compiler something about your intent. The ones you'll
+meet:</p>
+<table>
+<thead>
+<tr>
+<th>Attribute</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[[fallthrough]]</code></td>
+<td>the fall-through to the next case is intended</td>
+</tr>
+<tr>
+<td><code>[[nodiscard]]</code></td>
+<td>warn if a function's result is ignored (chapter 7)</td>
+</tr>
+<tr>
+<td><code>[[maybe_unused]]</code></td>
+<td>don't warn that this name is unused</td>
+</tr>
+<tr>
+<td><code>[[likely]]</code>, <code>[[unlikely]]</code></td>
+<td>a branch-probability hint for the optimizer</td>
+</tr>
+<tr>
+<td><code>[[deprecated("reason")]]</code></td>
+<td>warn on any use</td>
+</tr>
+</tbody>
+</table>
+<p>They change warnings and optimization, not meaning, and the compiler ignores
+attributes it doesn't know.</p>
+<div class="std">
+<p>Professional C++ uses range-for wherever there's no need for the index,
+narrows variable scope with <code>if</code>/<code>switch</code> initializers, compiles with
+<code>-Wimplicit-fallthrough</code> and <code>-Wswitch</code> (often <code>-Wswitch-enum</code>), marks
+intended fall-through with <code>[[fallthrough]]</code>, and leaves <code>default</code> out of
+switches over enums. Nested-loop exits are functions or lambdas.</p>
+</div>
+<h2 data-number="6.8" id="summary"><span class="header-section-number">6.8</span> Summary</h2>
+<ul>
+<li><code>for (const auto&amp; x : container)</code> is the default loop; <code>auto&amp;</code> to modify;
+  C++20 allows an init-statement before the colon.</li>
+<li><code>if (init; cond)</code> and <code>switch (init; value)</code> keep helper variables scoped.</li>
+<li><code>switch</code> falls through as in C: <code>-Wimplicit-fallthrough</code> catches it,
+  <code>[[fallthrough]];</code> marks intent. <code>-Wswitch</code> catches unhandled enumerators,
+  so leave out <code>default</code> for enums; <code>std::unreachable()</code> after a complete switch.</li>
+<li>Unsigned countdown loops wrap; use a signed index or <code>i-- &gt; 0</code>.</li>
+<li>No labeled <code>break</code>: return from a function, use a lambda, or (rarely) <code>goto</code>.</li>
+<li>Attributes like <code>[[nodiscard]]</code> and <code>[[maybe_unused]]</code> state intent.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Loop over a vector by value and modify <code>x</code>; print the vector. Then loop by <code>auto&amp;</code>.</li>
+<li>Write a <code>switch</code> without a <code>break</code> and read the warning; then add <code>[[fallthrough]];</code>.</li>
+<li>Switch over an <code>enum class</code> with one enumerator missing and read the warning.</li>
+<li>Write the broken unsigned countdown loop, read the warning, and fix it two ways.</li>
+<li>Use an <code>if</code> initializer with <code>std::map::find</code>.</li>
+<li>Break out of two nested loops by moving them into a function.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>int collatz_steps(std::uint64_t n)</code>. Test 1, 27 (111 steps) and 97 (118 steps). Find the <code>n</code> below 10 000 with the most steps.</li>
+<li><code>std::optional&lt;std::pair&lt;int, int&gt;&gt; find_zero(const std::vector&lt;std::vector&lt;int&gt;&gt;&amp; grid)</code> returning the row and column of the first zero (optional is chapter 17; copy the shape: <code>return std::pair{r, c};</code> and <code>return std::nullopt;</code>).</li>
+<li>FizzBuzz from 1 to 100 with a <code>switch</code> on <code>(i % 3 == 0) + 2 * (i % 5 == 0)</code>. Is it clearer than <code>if</code>/<code>else</code>?</li>
+<li><code>bool is_prime(std::uint32_t n)</code> with a loop stopping at the square root, careful of overflow in <code>d * d &lt;= n</code>. Test <code>4'294'967'291</code> (the largest 32-bit prime).</li>
+<li>A <code>classify(char c)</code> with a switch using fall-through deliberately for grouped cases, and <code>[[fallthrough]]</code> where needed.</li>
+</ol>
+<h3 class="project">Project: cal++, a calendar printer</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> Zig ladder's <code>cal</code> ported to C++ (the roadmap's port-first strategy: if you built it in Zig, compare the two).</li>
+<li><strong>Teaches:</strong> nested loops, range-for, <code>switch</code> over an enum class without <code>default</code>, careful off-by-one reasoning, aligned output.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>cal 2026 11</code> prints the month with a centred header and weekday names, weeks starting on Monday.</li>
+<li><code>cal 2026</code> prints all twelve months, three across.</li>
+<li>Years 1 to 9999 (proleptic Gregorian); invalid input gives a message and status 1.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>cal/</code> as in chapter 2 with a README (spec, estimate). <br/><span class="verify">Check: <code>make run</code> builds cleanly.</span></li>
+<li>Test-first: <code>is_leap_year</code> and <code>days_in_month</code>. <br/><span class="verify">Check: February in 1900, 2000 and 2024, and April, pass.</span></li>
+<li><code>int weekday(int y, int m, int d)</code> (0 = Monday) with Sakamoto's method. <br/><span class="verify">Check: 1 January 2000 is a Saturday (5); 29 November 2026 is a Sunday (6).</span></li>
+<li>Declare <code>enum class Month { january = 1, ..., december };</code> and <code>std::string_view month_name(Month)</code> as a switch with no <code>default</code>. <br/><span class="verify">Check: remove one case and read the <code>-Wswitch</code> warning, then restore it.</span></li>
+<li>Print one month into an <code>std::array&lt;std::string, 8&gt;</code> of lines (header, weekdays, up to six weeks) instead of printing directly. <br/><span class="verify">Check: November 2026 matches <code>cal -m 11 2026</code> character for character.</span></li>
+<li>Print a year by printing line <code>k</code> of three months side by side for each <code>k</code>. <br/><span class="verify">Check: <code>cal 2026</code> matches the system's year view.</span></li>
+<li>Validate arguments with <code>std::stoi</code> and range checks. <br/><span class="verify">Check: <code>cal 2026 13; echo $?</code> prints a message and 1.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Highlight today in reverse video when stdout is a terminal (<code>isatty(1)</code> from <code>&lt;unistd.h&gt;</code>).</li>
+<li>Use <code>std::chrono::year_month_day</code> from <code>&lt;chrono&gt;</code> instead of your own date code, and compare.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> output matches the system <code>cal</code> for every month you test, the month-name switch has no <code>default</code>, and the README compares this version with your Zig <code>cal</code> if you built it.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="05-numbers.html" rel="prev" title="5. Numbers and Conversions">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="07-functions.html" rel="next" title="7. Functions">Next</a></span></div>
+</body></html>

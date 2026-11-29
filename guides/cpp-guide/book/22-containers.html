@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>22. Containers | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="21-constexpr.html" rel="prev" title="21. constexpr and Compile-Time Programming">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="23-algorithms-lambdas-ranges.html" rel="next" title="23. Algorithms, Lambdas and Ranges">Next</a></span></div><hr/>
+<h1 data-number="22" id="containers"><span class="header-section-number">22</span> Containers</h1>
+<h2 data-number="22.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">22.1</span> What to expect from this chapter</h2>
+<p>C has arrays, and every other data structure is something you write: a linked
+list here, a hash table there, each with its own bugs. The C++ standard library
+has a dozen containers, all with the same style of interface, all managing
+their own memory, and all tested by millions of programs. Chapter 10 covered
+the one you'll use most, <code>std::vector</code>. This chapter covers the rest: ordered
+and hashed maps and sets, double-ended queues, priority queues, and C++23's
+flat maps, along with how to choose between them and the iterator-invalidation
+rules that come with each.</p>
+<h2 data-number="22.2" id="maps"><span class="header-section-number">22.2</span> Maps</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unordered_map&gt;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">less</span><span class="o">&lt;&gt;&gt;</span><span class="w"> </span><span class="n">ages</span><span class="p">{{</span><span class="s">"ada"</span><span class="p">,</span><span class="w"> </span><span class="mi">36</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="s">"grace"</span><span class="p">,</span><span class="w"> </span><span class="mi">85</span><span class="p">}};</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"bob? {}  size {}"</span><span class="p">,</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">contains</span><span class="p">(</span><span class="s">"bob"</span><span class="p">),</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">size</span><span class="p">());</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ages</span><span class="p">[</span><span class="s">"bob"</span><span class="p">];</span><span class="w"> </span><span class="c1">// operator[] INSERTS "bob" with value 0</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"bob = {}  size {}"</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">size</span><span class="p">());</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"ada"</span><span class="p">;</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">find</span><span class="p">(</span><span class="n">key</span><span class="p">);</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">end</span><span class="p">())</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} -&gt; {}"</span><span class="p">,</span><span class="w"> </span><span class="n">it</span><span class="o">-&gt;</span><span class="n">first</span><span class="p">,</span><span class="w"> </span><span class="n">it</span><span class="o">-&gt;</span><span class="n">second</span><span class="p">);</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="p">[</span><span class="n">it</span><span class="p">,</span><span class="w"> </span><span class="n">inserted</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ages</span><span class="p">.</span><span class="n">try_emplace</span><span class="p">(</span><span class="s">"ada"</span><span class="p">,</span><span class="w"> </span><span class="mi">99</span><span class="p">);</span><span class="w"> </span><span class="c1">// doesn't overwrite</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"inserted {}, value {}"</span><span class="p">,</span><span class="w"> </span><span class="n">inserted</span><span class="p">,</span><span class="w"> </span><span class="n">it</span><span class="o">-&gt;</span><span class="n">second</span><span class="p">);</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">ages</span><span class="p">.</span><span class="n">insert_or_assign</span><span class="p">(</span><span class="s">"ada"</span><span class="p">,</span><span class="w"> </span><span class="mi">37</span><span class="p">);</span><span class="w"> </span><span class="c1">// does overwrite</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="p">[</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">age</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">ages</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="s">"{}={} "</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">age</span><span class="p">);</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">();</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">unordered_map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">counts</span><span class="p">;</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="s">"the"</span><span class="p">,</span><span class="w"> </span><span class="s">"cat"</span><span class="p">,</span><span class="w"> </span><span class="s">"the"</span><span class="p">})</span><span class="w"> </span><span class="o">++</span><span class="n">counts</span><span class="p">[</span><span class="n">w</span><span class="p">];</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"the={} distinct={}"</span><span class="p">,</span><span class="w"> </span><span class="n">counts</span><span class="p">[</span><span class="s">"the"</span><span class="p">],</span><span class="w"> </span><span class="n">counts</span><span class="p">.</span><span class="n">size</span><span class="p">());</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>bob? false  size 2</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>bob = 0  size 3</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>ada -&gt; 36</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>inserted false, value 36</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>ada=37 bob=0 grace=85</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>the=2 distinct=2</span></code></pre></div>
+<p>There are two map families:</p>
+<ul>
+<li><strong><code>std::map&lt;K, V&gt;</code></strong> keeps keys <strong>sorted</strong>, as a balanced binary tree.
+  Lookup, insertion and removal are O(log n), and iteration visits keys in
+  order. Keys need <code>&lt;</code> (or <code>&lt;=&gt;</code>, chapter 15).</li>
+<li><strong><code>std::unordered_map&lt;K, V&gt;</code></strong> is a <strong>hash table</strong>. Lookup is O(1) on average,
+  iteration order is unspecified. Keys need <code>==</code> and <code>std::hash</code> (chapter 15).</li>
+</ul>
+<p>Both store key-value pairs (<code>std::pair&lt;const K, V&gt;</code>), which is why iteration with
+a structured binding <code>const auto&amp; [name, age]</code> works.</p>
+<h3 data-number="22.2.1" id="operator-inserts"><span class="header-section-number">22.2.1</span> <code>operator[]</code> inserts</h3>
+<p>The most common map bug in C++ is in the second line of output. <code>ages["bob"]</code>
+on a missing key <strong>inserts</strong> it with a default-constructed value, then returns a
+reference to it. That's exactly right for counting (<code>++counts[w]</code> starts at 0),
+and exactly wrong for lookup: reading a missing key grows the map. And
+<code>operator[]</code> doesn't exist on a <code>const</code> map, for that reason.</p>
+<table>
+<thead>
+<tr>
+<th>To</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>test for a key</td>
+<td><code>m.contains(k)</code> (C++20)</td>
+</tr>
+<tr>
+<td>look up without inserting</td>
+<td><code>m.find(k)</code> (compare with <code>m.end()</code>), or <code>m.at(k)</code> (throws if missing)</td>
+</tr>
+<tr>
+<td>insert only if absent</td>
+<td><code>m.try_emplace(k, args...)</code> (returns <code>{iterator, inserted}</code>)</td>
+</tr>
+<tr>
+<td>insert or overwrite</td>
+<td><code>m.insert_or_assign(k, v)</code></td>
+</tr>
+<tr>
+<td>update or default-insert</td>
+<td><code>m[k]</code></td>
+</tr>
+<tr>
+<td>remove</td>
+<td><code>m.erase(k)</code></td>
+</tr>
+</tbody>
+</table>
+<div class="practice">
+<p class="practice-rule">Look up with <code>find</code> or <code>contains</code>; use <code>operator[]</code> only to insert or update.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s">"verbose"</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"yes"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// inserts "verbose" -&gt; "" if missing</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">config</span><span class="p">.</span><span class="n">find</span><span class="p">(</span><span class="s">"verbose"</span><span class="p">);</span><span class="w"> </span><span class="n">it</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">config</span><span class="p">.</span><span class="n">end</span><span class="p">()</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">it</span><span class="o">-&gt;</span><span class="n">second</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"yes"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>A lookup that silently modifies the map is surprising, breaks on <code>const</code> maps,
+and can change iteration results elsewhere.</p>
+</div>
+<h3 data-number="22.2.2" id="heterogeneous-lookup"><span class="header-section-number">22.2.2</span> Heterogeneous lookup</h3>
+<p><code>std::map&lt;std::string, int, std::less&lt;&gt;&gt;</code> has a third template argument: the
+comparator. <code>std::less&lt;&gt;</code> (with empty angle brackets) is <strong>transparent</strong>: it
+compares any two types that can be compared, so <code>ages.find(key)</code> with a
+<code>std::string_view</code> key works <strong>without building a <code>std::string</code></strong>. With the
+default <code>std::less&lt;std::string&gt;</code>, every lookup with a literal or view creates a
+temporary string. For <code>unordered_map</code>, the equivalent needs a transparent hash
+and equality, more setup but the same benefit.</p>
+<h2 data-number="22.3" id="sets"><span class="header-section-number">22.3</span> Sets</h2>
+<p><code>std::set&lt;T&gt;</code> and <code>std::unordered_set&lt;T&gt;</code> are maps without values: a collection
+of unique keys. <code>std::set</code> is sorted, so it can answer range questions:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">set</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">{</span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">};</span><span class="w">    </span><span class="c1">// {1, 3, 5}: duplicates dropped, sorted</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="o">*</span><span class="n">s</span><span class="p">.</span><span class="n">lower_bound</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="w">               </span><span class="c1">// 3: the first element &gt;= 2</span></span></code></pre></div>
+<p><code>std::multimap</code> and <code>std::multiset</code> allow duplicate keys; <code>count(k)</code> tells how
+many.</p>
+<h2 data-number="22.4" id="flat-maps-c-23"><span class="header-section-number">22.4</span> Flat maps (C++23)</h2>
+<p><code>std::flat_map&lt;K, V&gt;</code> and <code>std::flat_set&lt;T&gt;</code> keep sorted keys in a vector (keys
+and values in two vectors, for the map). Lookup is a binary search, O(log n),
+iteration is fast and cache-friendly, and memory use is minimal; insertion and
+removal are O(n), because elements shift. They're the right choice for maps
+that are built once and searched many times, or that stay small. GCC 15 and
+later provide them in <code>&lt;flat_map&gt;</code> and <code>&lt;flat_set&gt;</code>.</p>
+<h2 data-number="22.5" id="sequences-and-adapters"><span class="header-section-number">22.5</span> Sequences and adapters</h2>
+<table>
+<thead>
+<tr>
+<th>Container</th>
+<th>What it is</th>
+<th>Use for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std::vector&lt;T&gt;</code></td>
+<td>contiguous, growable</td>
+<td>the default (chapter 10)</td>
+</tr>
+<tr>
+<td><code>std::deque&lt;T&gt;</code></td>
+<td>blocks of elements; fast at both ends</td>
+<td>queues, sliding windows</td>
+</tr>
+<tr>
+<td><code>std::list&lt;T&gt;</code></td>
+<td>doubly linked list</td>
+<td>splicing, stable addresses (rarely)</td>
+</tr>
+<tr>
+<td><code>std::array&lt;T, N&gt;</code></td>
+<td>fixed size</td>
+<td>known sizes (chapter 10)</td>
+</tr>
+<tr>
+<td><code>std::stack&lt;T&gt;</code></td>
+<td>adapter: push/pop/top</td>
+<td>LIFO</td>
+</tr>
+<tr>
+<td><code>std::queue&lt;T&gt;</code></td>
+<td>adapter: push/pop/front</td>
+<td>FIFO</td>
+</tr>
+<tr>
+<td><code>std::priority_queue&lt;T&gt;</code></td>
+<td>adapter: binary heap; <code>top()</code> is the largest</td>
+<td>scheduling, Dijkstra</td>
+</tr>
+</tbody>
+</table>
+<p><code>std::priority_queue</code> is a max-heap by default; for a min-heap, give it
+<code>std::greater&lt;&gt;</code>:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">priority_queue</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">greater</span><span class="o">&lt;&gt;&gt;</span><span class="w"> </span><span class="n">min_heap</span><span class="p">;</span></span></code></pre></div>
+<p><code>std::list</code> sounds useful and usually isn't: each node is a separate
+allocation, traversal jumps around memory, and <code>std::vector</code> beats it even for
+insertions in the middle up to surprisingly large sizes. Reach for it only when
+you need stable element addresses or O(1) splicing, and measure.</p>
+<h2 data-number="22.6" id="choosing-a-container"><span class="header-section-number">22.6</span> Choosing a container</h2>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>Need key → value lookup?</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a> ├─ yes: need sorted order or range queries?  → std::map (or std::flat_map if mostly read)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a> │        otherwise                            → std::unordered_map</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a> └─ no:  need uniqueness?                      → std::set / std::unordered_set</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>          need fast insertion at the front too? → std::deque</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>          need "largest first"?                 → std::priority_queue</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>          otherwise                             → std::vector</span></code></pre></div>
+<div class="practice">
+<p class="practice-rule">Start with <code>std::vector</code>; switch only for a reason you can name.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">list</span><span class="o">&lt;</span><span class="n">Order</span><span class="o">&gt;</span><span class="w"> </span><span class="n">orders</span><span class="p">;</span><span class="w">               </span><span class="c1">// "insertions are O(1)"</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">Item</span><span class="o">&gt;</span><span class="w"> </span><span class="n">items_by_index</span><span class="p">;</span><span class="w">    </span><span class="c1">// dense integer keys 0..n</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Order</span><span class="o">&gt;</span><span class="w"> </span><span class="n">orders</span><span class="p">;</span><span class="w">             </span><span class="c1">// faster in practice for most workloads</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Item</span><span class="o">&gt;</span><span class="w"> </span><span class="n">items</span><span class="p">;</span><span class="w">               </span><span class="c1">// index directly</span></span></code></pre></div></div>
+<p>Big-O hides constants and cache behavior, and contiguous memory wins most real
+workloads. Core Guidelines SL.con.2 ("Prefer using STL <code>vector</code> by default
+unless you have a reason to use a different container") and Per.7.</p>
+</div>
+<h2 data-number="22.7" id="iterator-invalidation"><span class="header-section-number">22.7</span> Iterator invalidation</h2>
+<p>Each container has rules for which operations invalidate iterators, references
+and pointers to its elements (chapter 8's dangling references):</p>
+<table>
+<thead>
+<tr>
+<th>Container</th>
+<th>Insertion invalidates</th>
+<th>Erasure invalidates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vector</code></td>
+<td>all, if it reallocates; otherwise those after the point</td>
+<td>those at and after the point</td>
+</tr>
+<tr>
+<td><code>deque</code></td>
+<td>all iterators (references survive at the ends)</td>
+<td>varies; assume all</td>
+</tr>
+<tr>
+<td><code>list</code>, <code>map</code>, <code>set</code></td>
+<td>nothing</td>
+<td>only the erased element</td>
+</tr>
+<tr>
+<td><code>unordered_map</code>/<code>set</code></td>
+<td>all iterators on rehash; references survive</td>
+<td>only the erased element</td>
+</tr>
+<tr>
+<td><code>flat_map</code>/<code>flat_set</code></td>
+<td>all</td>
+<td>all</td>
+</tr>
+</tbody>
+</table>
+<p>The safe habit is the same as the Zig book's: don't hold iterators or
+references into a container across an operation that modifies it, unless you've
+checked this table.</p>
+<div class="std">
+<p>Professional C++ uses <code>std::vector</code> by default, <code>std::unordered_map</code> for
+lookup-heavy maps, <code>std::map</code> when order matters, flat maps for read-mostly
+data, and transparent comparators (<code>std::less&lt;&gt;</code>) for string keys. Third-party
+hash maps (Abseil's <code>flat_hash_map</code>, Boost's <code>unordered_flat_map</code>) are common
+where <code>std::unordered_map</code>'s node-based design is too slow. Lookups use <code>find</code>,
+<code>contains</code> or <code>try_emplace</code>, never <code>operator[]</code> on a key that might be absent.</p>
+</div>
+<h2 data-number="22.8" id="summary"><span class="header-section-number">22.8</span> Summary</h2>
+<ul>
+<li><code>std::map</code> (sorted tree, O(log n)) and <code>std::unordered_map</code> (hash table,
+  O(1) average) store key-value pairs; iterate with <code>const auto&amp; [k, v]</code>.</li>
+<li><code>operator[]</code> inserts missing keys; use <code>contains</code>, <code>find</code>, <code>at</code>,
+  <code>try_emplace</code> and <code>insert_or_assign</code> deliberately.</li>
+<li><code>std::less&lt;&gt;</code> enables lookup with <code>string_view</code> without temporary strings.</li>
+<li>Sets store unique keys; multi-versions allow duplicates; flat maps and sets
+  (C++23) are sorted vectors.</li>
+<li><code>deque</code>, <code>list</code>, <code>stack</code>, <code>queue</code> and <code>priority_queue</code> (max-heap; <code>std::greater&lt;&gt;</code>
+  for min) cover the other shapes.</li>
+<li>Prefer <code>std::vector</code>; know each container's invalidation rules.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Read a missing key with <code>[]</code> and print the map's size before and after.</li>
+<li>Call <code>operator[]</code> on a <code>const std::map</code> and read the error.</li>
+<li>Look up a <code>std::string_view</code> in a map with and without <code>std::less&lt;&gt;</code>.</li>
+<li>Insert the same key with <code>try_emplace</code> and <code>insert_or_assign</code> and compare.</li>
+<li>Make a min-heap with <code>std::priority_queue</code> and pop everything.</li>
+<li>Print a <code>std::unordered_map</code> and a <code>std::map</code> with the same contents.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>std::vector&lt;int&gt; unique_in_order(std::span&lt;const int&gt;)</code> with an <code>unordered_set</code>.</li>
+<li>Group anagrams: <code>std::map&lt;std::string, std::vector&lt;std::string&gt;&gt;</code> keyed by sorted letters.</li>
+<li>An LRU cache with <code>std::list</code> and <code>std::unordered_map</code> of list iterators (one of the legitimate uses of <code>std::list</code>: why?).</li>
+<li>Dijkstra's shortest paths with <code>std::priority_queue</code> on a small graph stored as <code>std::vector&lt;std::vector&lt;std::pair&lt;int, int&gt;&gt;&gt;</code>.</li>
+<li>Benchmark <code>std::map</code>, <code>std::unordered_map</code> and <code>std::flat_map</code> for building and looking up a million random integer keys.</li>
+</ol>
+<h3 class="project">Project: wordfreq++</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the word-frequency challenge, ported from C (where you wrote the hash table yourself).</li>
+<li><strong>Teaches:</strong> <code>std::unordered_map</code> counting, <code>std::string_view</code> keys with storage, copying into a <code>vector</code> and sorting, reading files, measuring.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>wordfreq FILE</code> prints the 20 most frequent words with counts, most frequent first, ties alphabetical; words are runs of letters and apostrophes, compared case-insensitively.</li>
+<li><code>-n N</code> and <code>--min-length L</code> options.</li>
+<li>Reads the file in one go (<code>std::ifstream</code> and <code>std::istreambuf_iterator</code>, chapter 26 preview), counts with <code>std::unordered_map&lt;std::string, int&gt;</code>.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>wordfreq/</code> as in chapter 2 with tests, and download a public-domain book. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write <code>std::vector&lt;std::string_view&gt; words(std::string_view text)</code> returning views into the text. <br/><span class="verify">Check: tests for punctuation, apostrophes and empty text.</span></li>
+<li>Count lower-cased words with <code>++counts[word]</code>. <br/><span class="verify">Check: a small text with known counts.</span></li>
+<li>Copy the map into a <code>std::vector&lt;std::pair&lt;std::string, int&gt;&gt;</code> and sort it with <code>std::ranges::sort</code> and a lambda (count descending, then word ascending). <br/><span class="verify">Check: ties are alphabetical.</span></li>
+<li>Print the top N with aligned columns, and add the options. <br/><span class="verify">Check: matches the shell pipeline <code>tr -cs "A-Za-z'" '\n' &lt; book.txt | tr A-Z a-z | sort | uniq -c | sort -rn | head -20</code>, or the differences are explained.</span></li>
+<li>Optimize: <code>counts.reserve(...)</code>, and avoid creating a <code>std::string</code> per lookup (lower-case into a reusable buffer, or use a transparent hash). Time each change with <code>-O2</code>. <br/><span class="verify">Check: a table of timings in the README.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Bigrams (pairs of consecutive words).</li>
+<li>Compare <code>std::unordered_map</code> with <code>std::map</code> and <code>std::flat_map</code> for this workload.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the counts match the shell pipeline, the timings are recorded, and the README compares this version with your C one (lines of code, speed, bugs found).</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="21-constexpr.html" rel="prev" title="21. constexpr and Compile-Time Programming">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="23-algorithms-lambdas-ranges.html" rel="next" title="23. Algorithms, Lambdas and Ranges">Next</a></span></div>
+</body></html>

@@ -8,7 +8,7 @@
 - **Starting out or lost? Read §11.** It's the whole plan as an ordered path, starting with where you are now (#1 conv, Phase 1).
 - **About to start a project? Open its playbook in §14** and copy the milestones into the project's `MILESTONES.md`.
 - **Wondering why?** §1–§3 (goal, rules, languages) and §7–§8 (architect and complementary skills).
-- **Looking for what to build next?** §12 (master list, gap drawer, weird shelf, Woz Path, electronics, hardware+software, signal projects) and §13 (codingchallenges catalog).
+- **Looking for what to build next?** §12 (master list, gap drawer, weird shelf, Woz Path, electronics, hardware+software, signal projects, the engine iceberg) and §13 (codingchallenges catalog).
 - **Theory and code reading:** §15 (computer-science foundations: a book and free course per area, scheduled by phase) and §16 (how to read great code, and what to read when).
 - **Study material:** `guides/index.html`: C (Beej + exercises), Zig, C++ and Rust books, each with a ⭐ project at the end of every chapter.
 
@@ -18,7 +18,7 @@
 | 2 | The Core Rules + Project Loop | 9 | Toolbox + the playground |
 | 3 | Language Strategy (C → Zig → C++ → Rust) | 10 | Learning Resources |
 | 4 | The Milestone Ladder | **11** | **The Step-by-Step Path (start here)** |
-| 5 | Coding Challenges Library | 12 | The Master Project List (12.2–12.8) |
+| 5 | Coding Challenges Library | 12 | The Master Project List (12.2–12.9) |
 | 6 | The Interest Map | 13 | The Coding Challenges Catalog |
 | 7 | Architect & Lead Engineer Knowledge | **14** | **Project Playbooks** |
 |  |  | 15 | Computer-Science Foundations |
@@ -113,7 +113,7 @@ Zig tries slot into the same playground as the C ones: `make new PROJECT=<name> 
 - The language most existing systems code is written in: game engines, browsers, compilers (LLVM/GCC), databases, trading systems, audio plugins, robotics, and a lot of firmware tooling
 - Learn it **after C**, as "C plus answers to C's pain": RAII, templates, the standard library, `std::expected`. Don't run it at the same time as Zig. Pick whichever a real project needs first
 - Natural first projects: *Ray Tracing in One Weekend* (#14b) is written in C++, and so are most graphics, DSP and HFT references
-- Entry route: `guides/cpp-guide/book/` (21 chapters, each ending in exercises + a project; the ladder ends with a C++ CHIP-8)
+- Entry route: `guides/cpp-guide/book/` (34 chapters, each ending in exercises + a step-by-step project; the ladder ends with a C++ CHIP-8)
 
 **Mental model:** C teaches you the machine. Zig makes the machine pleasant. Rust makes the machine safe. Learn in that order so each one makes sense as an answer to the previous one's pain.
 
@@ -539,11 +539,11 @@ are in §14.
 
 **Goal:** a second systems language, learned by fighting only the language.
 
-- **Study:** `guides/zig-guide/book/` chapters 1–18 at a brisk pace (chapter projects are optional where they repeat C work you've already done; do the drills).
+- **Study:** `guides/zig-guide/book/` chapters 1–34 at a brisk pace (chapter projects are optional where they repeat C work you've already done; do the drills).
 - **Build:**
-  1. [ ] **#15 hexview-zig** (book chapters 15–16): the official port, packaged with `build.zig`, a "C vs Zig" README.
-  2. [ ] Book chapter 17's **port bridge** on your Huffman or JSON project, one file at a time.
-  3. [ ] Optional: CHIP-8 core in Zig (book chapter 18 capstone).
+  1. [ ] **#15 hexview-zig** (book chapters 27–28, released in 33): the official port, packaged with `build.zig`, a "C vs Zig" README.
+  2. [ ] **Port bridge** on your Huffman or JSON project, one file at a time: compile the C sources into the Zig build (book chapter 29, exercise 1), then replace them file by file.
+  3. [ ] Optional: CHIP-8 emulator in Zig (book chapter 34 capstone, on chapter 20's decoder).
 - **Hardware:** [ ] **Embedded: bare-metal Pico** (§12.2): blinky → UART console → data logger, in Zig or C. Then start **W5** (6502 single-board computer).
 - **Read:** DDIA chapters 8–9.
 - **Foundations (§15):** OSTEP parts II–III (concurrency, persistence).
@@ -558,7 +558,7 @@ are in §14.
 
 **Goal:** one serious, months-long project that proves depth.
 
-- **Study:** `guides/cpp-guide/book/` chapters 1–21. If you choose 14b, do C++ chapters 1–18 *first*, since the ray tracer is chapter 18's project.
+- **Study:** `guides/cpp-guide/book/` chapters 1–34. If you choose 14b, do C++ chapters 1–19 *first*: the ray tracer builds on chapter 19's `mat` vector and matrix type.
 - **Build: pick exactly one** (Stage 4 rule):
   - [ ] **14a Game Boy emulator** (architecture branch; C or C++). Playbook §14.3, or the Zig Tier 2 spec.
   - [ ] **14b Ray Tracing in One Weekend → The Next Week → software rasterizer** (graphics branch, C++). Playbook §14.3.
@@ -577,10 +577,10 @@ are in §14.
 
 **Goal:** the architect track turned into running code; the third systems language.
 
-- **Study:** `guides/rust-guide/book/` chapters 1–21 (hexview-rs in chapter 5 is the roadmap's Rust entry route).
+- **Study:** `guides/rust-guide/book/` chapters 1–34 (hexview-rs in chapter 26 is the roadmap's Rust entry route).
 - **Build (in Rust, or C if you prefer; the Rust book builds both):**
-  1. [ ] **#16 Redis-lite** (Rust book chapter 19). Playbook §14.3.
-  2. [ ] **#17 Bitcask** (Rust book chapter 21), with the kill-9 crash harness. Playbook §14.3.
+  1. [ ] **#16 Redis-lite** (Rust book chapter 27's kvserver is the core; chapter 32 for the tokio port). Playbook §14.3.
+  2. [ ] **#17 Bitcask** (start from the Rust book chapter 27's append-only log), with the kill-9 crash harness. Playbook §14.3.
   3. [ ] **#18 NATS-lite**. Playbook §14.3.
 - **Hardware + software:** one §12.6 project. The natural next step is the **Pico PIO logic analyzer**, which you'll use to debug your 6502 SBC.
 - **Read:** DDIA chapters 10–12 finished; read 5 public postmortems and write one paragraph each on "what would have prevented it".
@@ -928,6 +928,54 @@ real. Treat this as part of "finished" (rule #3) for anything in §12.3–12.7:
 7. **Pin the best six** on your GitHub profile. Pick for range: one systems
    project, one language/compiler, one graphics/sim, one distributed, one
    hardware, and one wildcard.
+
+### 12.9 The Engine Iceberg (twenty from-scratch engines)
+
+A ranked list of twenty "build the engine yourself" projects, from a video
+ranking of portfolio projects by depth. Half of them are already on this
+roadmap under another name; the rest fill real gaps (regex engines, raw sockets,
+HTTP, proxies, LSM trees, B-trees, commit logs, agent harnesses). The table
+says where each one lives. **New** marks an entry this section adds; slot it in
+where *Fits* says, under the usual rule that stage boundaries decide and
+only one project per track runs at a time.
+
+The video's advice matches rules #1–#3: build each core with **no
+third-party libraries** (the standard library, man pages and RFCs only), and
+avoid the two traps that kill side projects: rewriting a toy engine in a second
+language before it works in the first, and stopping when the happy path passes
+instead of handling the edge cases. (Ports are still on this roadmap, but only
+*after* the first version is finished: #15 and the books' port projects.)
+
+| Tier | # | Project | Done when | Roadmap home | Fits | Time | Best in |
+|---|---|---|---|---|---|---|---|
+| C: bits and processes | I1 | Huffman file compressor | round-trips every file in a test corpus byte-for-byte; ratio table vs gzip | #7 | Stage 2 | 2–3 weeks | C |
+| | I2 | grep with your own regex engine: parser → Thompson NFA → simulation over a state set, linear time | `a?ⁿaⁿ` with n = 30 runs in milliseconds where backtracking takes minutes; output matches `grep -E` on a test suite | **new**; then §12.7's regex → DFA JIT | after #6 | 2–3 weeks | C, Rust |
+| | I3 | Concurrent TCP port scanner: non-blocking `connect` + `poll`, banner grabbing | scans ports 1–1024 on localhost in well under a second, results match `nmap -p1-1024 localhost`, banners for SSH/HTTP | §5 networking (port scanner) | Stage 2→3 | 1 week | C |
+| | I4 | Unix shell: `fork`/`execvp`/`waitpid`, builtins (`cd`, `exit`), pipes, redirection, then job control | `ls \| wc -l > out` works; `cd` as a builtin and a README paragraph on why it can't be a program; Ctrl-C kills the child, not the shell | #19 (finish `shell`), §5 systems | Stage 2→3 | 2–4 weeks | C |
+| B: networking | I5 | Raw-socket ping and packet sniffer: hand-packed ICMP echo with one's-complement checksum, an `AF_PACKET` sniffer decoding Ethernet/IPv4/TCP/UDP | RTTs match system `ping`; the sniffer's decode of a capture matches `tcpdump -nn` | **new** | Stage 4 networking | 1–2 weeks | C |
+| | I6 | HTTP/1.1 server from scratch: `epoll`, request parsing, static files, keep-alive, MIME types | `curl -v` shows correct headers; serves a static site to a browser; `wrk` numbers with 1 000 connections in the README | §5 (web server); §14 playbook style | Stage 4 networking | 2–3 weeks | C, then Rust (tokio) |
+| | I7 | Reverse proxy / layer-7 load balancer: round-robin over three back ends, health checks, failover | killing a back end mid-load shows zero failed requests after the health check interval; latency added by the proxy measured | §5 (load balancer); **new** as a standalone | after I6 | 2 weeks | Go-style in Rust or C |
+| | I8 | BitTorrent client: bencode, tracker, peer wire protocol, SHA-1 piece verification | downloads a real Linux ISO whose checksum matches the published one | §12.7 | Stage 5 | 3–4 weeks | Rust, C++ |
+| A: storage and memory | I9 | `malloc`/`free` + arena allocator on `mmap`: headers, splitting, coalescing | runs real programs via `LD_PRELOAD` (`ls`, `python3 -c 1`); fragmentation and speed table vs glibc | §12.2 memory allocator | after #5 | 2–3 weeks | C, Zig |
+| | I10 | Tiny Redis: TCP server, RESP, your own hash table, TTL expiry | `redis-cli` SET/GET/EXPIRE work against it; `redis-benchmark` numbers in the README | #16 | Stage 5 | ~1 month | C, then Rust |
+| | I11 | LSM-tree KV store: WAL, memtable, sorted SSTables, bloom filters, compaction | crash test (kill -9 mid-write, restart, verify) passes 1 000 times; bloom filter skips measured | **new** on the main list (follow-on to #17 Bitcask) | after #17 | 1–2 months | Rust, C++ |
+| | I12 | SQLite-style B-tree page engine: 4 KiB pages, leaf/internal splits, a small SQL parser (`CREATE`, `INSERT`, `SELECT ... WHERE`) | a million inserted rows are found in O(log n) page reads (counted); the file survives restart; `cstack/db_tutorial` read *after* | **new** (§16 already points at SQLite's `btree.c`) | after I11 or #17 | 1–2 months | C |
+| S: compilers, VMs, rendering | I13 | Ray tracer: rays, sphere intersection, diffuse and mirror materials, PPM output | renders the *Ray Tracing in One Weekend* cover scene | #14b | Stage 4 | ~1 month | C++ |
+| | I14 | CHIP-8 emulator | the Timendus test ROMs pass; games playable | #11 | Stage 2.5 | 2–6 weeks | C, then every book's capstone |
+| | I15 | Tree-walking interpreter with a Pratt parser: closures, lexical scope | runs *Crafting Interpreters* Part 1 test suite (jlox) in your language of choice | #12 M0 (jlox, read-only) → **new** as a built project | before #12 | 3–4 weeks | Rust, C++ |
+| | I16 | Bytecode compiler + stack VM + mark-sweep GC | clox's test suite passes; GC stress mode (collect on every allocation) passes | #12 (clox); §12.7 GC lab follows | Stage 3 | 1–3 months | C |
+| S+: isolation and distribution | I17 | Container runtime: `clone` with namespaces, `pivot_root`, cgroups v2 memory limit | runs `busybox sh` in an Alpine rootfs, isolated PID/mount/UTS; a 64 MB limit OOM-kills a test program | §12.7 container runtime | Stage 4 systems | 3–4 weeks | C, Rust |
+| | I18 | Kafka-style partitioned commit log: segment files, monotonic offsets, mmapped index, `sendfile` reads, replication to followers | consumers resume from offsets after restarts; zero-copy throughput vs a `read`+`write` baseline measured; a follower catches up after being killed | **new** (complements #18 NATS-lite) | after #18 | 1–2 months | Rust, C |
+| | I19 | Raft consensus: elections, heartbeats, log replication, snapshots | kill the leader mid-write in a five-node cluster: a new leader is elected and no acknowledged write is lost, over thousands of seeded simulation runs | §12.7 Raft KV + deterministic simulation | Stage 5 | 2–3 months | Rust |
+| | I20 | Sandboxed coding-agent harness: an LLM tool-call loop that edits files, runs tests inside your I17 container, and feeds failures back | fixes a set of seeded failing tests in a sample repo without touching anything outside the sandbox; every tool call logged and replayable | **new** (§5's AI detour, done as systems work) | after I17 | 2–4 weeks | Rust, Python |
+
+**How to use it.** The tiers are a depth ranking, not an order: the main
+sequence (§12) still decides what comes next. Use the list when choosing
+between candidates at a stage boundary, and as a portfolio check: five of these
+finished to the §12.8 standard (one per tier from B up) is a stronger CV than
+any number of wrapper apps. The four study books' project catalogs
+(`guides/*/book/projects.html`) each have an "Engine Iceberg" section on doing
+these in that language.
 
 ---
 
@@ -1386,7 +1434,7 @@ originals.
 
 #### #14b Ray tracer → rasterizer · Stage 4 · ~1 month per book
 
-- Follow *Ray Tracing in One Weekend* section by section; commit an image per section (the README gallery is the proof). C++ book chapter 18 gives the C++ project structure.
+- Follow *Ray Tracing in One Weekend* section by section; commit an image per section (the README gallery is the proof). C++ book chapters 15, 19 and 28 give the vector/matrix types and the CMake project structure.
 - Then *The Next Week*: M1 motion blur · M2 BVH (measure the speedup on the final scene: record it) · M3 textures and Perlin noise · M4 lights · M5 instances and volumes.
 - Then the **software rasterizer**: M1 lines (Bresenham) · M2 filled triangles with barycentrics · M3 z-buffer · M4 OBJ loading and a camera matrix · M5 perspective-correct texturing · M6 simple lighting. *Verify:* the same scene rendered by your ray tracer and rasterizer side by side.
 - Learn linear algebra just in time (§8): vectors and dot/cross for RTIOW, matrices for the rasterizer.
@@ -1395,7 +1443,7 @@ originals.
 
 #### #15 Zig port · Stage 4.5 · 2–4 weeks
 
-Follow `guides/zig-guide/book/` chapters 15–17: hexview-zig (chapter 15), packaged with `build.zig` (chapter 16), and the file-by-file port bridge (chapter 17). *Verify:* byte-identical output to the C version on the same `tests/run.sh`.
+Follow `guides/zig-guide/book/` chapters 27–29 and 33: hexview-zig (chapter 27), packaged with `build.zig` (chapter 28), the file-by-file port bridge with your C sources compiled into the Zig build (chapter 29), and release-ready (chapter 33). *Verify:* byte-identical output to the C version on the same `tests/run.sh`.
 
 ---
 
@@ -1406,7 +1454,7 @@ Follow `guides/zig-guide/book/` chapters 15–17: hexview-zig (chapter 15), pack
   - M1 TCP server accepting one client; echo lines. *Verify:* `nc localhost 6379`.
   - M2 RESP parser as a pure function `parse(buffer) → (value, consumed) | incomplete | error`, unit-tested at **every split point** of sample messages.
   - M3 `PING`, `ECHO`, `SET`, `GET`, `DEL`, `EXISTS` on a hash table. *Verify:* `redis-cli` commands work.
-  - M4 Many clients: epoll event loop (C) or thread-per-connection (Rust book chapter 19). *Verify:* 50 concurrent `redis-cli` loops.
+  - M4 Many clients: epoll event loop (C) or thread-per-connection (Rust book chapter 27). *Verify:* 50 concurrent `redis-cli` loops.
   - M5 Expiry: `EX/PX`, `EXPIRE`, `TTL`; lazy expiry on access + periodic sampling. *Verify:* keys disappear on time under load.
   - M6 `INCR/DECR`, lists (`LPUSH/RPUSH/LRANGE`).
   - M7 Persistence: append-only file replayed on startup. *Verify:* kill and restart, data survives.

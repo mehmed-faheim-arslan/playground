@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>26. Streams, Files and std::filesystem | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="25-inheritance.html" rel="prev" title="25. Inheritance and Polymorphism">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="27-cli-tools.html" rel="next" title="27. Command-Line Tools">Next</a></span></div><hr/>
+<h1 data-number="26" id="streams-files-and-std-filesystem"><span class="header-section-number">26</span> Streams, Files and <code>std::filesystem</code></h1>
+<h2 data-number="26.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">26.1</span> What to expect from this chapter</h2>
+<p>C's <code>FILE*</code> API works in C++, and you've already wrapped it in RAII (chapter
+12). C++ adds two things of its own. <strong>Streams</strong> (<code>std::ifstream</code>,
+<code>std::ofstream</code>, <code>std::stringstream</code>) are typed, RAII file and string I/O with
+the <code>&lt;&lt;</code> and <code>&gt;&gt;</code> operators, older than <code>std::format</code> and still everywhere in
+C++ code. And <strong><code>std::filesystem</code></strong> (C++17) is a portable library for paths,
+directories, file metadata and file operations, replacing a pile of POSIX and
+Windows calls.</p>
+<p>This chapter covers reading and writing files with streams, the stream state
+model you must understand to check errors, <code>std::filesystem</code>, and its two
+error-handling styles.</p>
+<h2 data-number="26.2" id="writing-and-reading-text-files"><span class="header-section-number">26.2</span> Writing and reading text files</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;fstream&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">ofstream</span><span class="w"> </span><span class="n">out</span><span class="p">{</span><span class="s">"hello.txt"</span><span class="p">};</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">out</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"hello</span><span class="se">\n</span><span class="s">"</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">42</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'\n'</span><span class="p">;</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="s">"formatted {}"</span><span class="p">,</span><span class="w"> </span><span class="mf">3.5</span><span class="p">);</span><span class="w"> </span><span class="c1">// C++23: println to any stream</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="c1">// out is closed (and flushed) here</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">ifstream</span><span class="w"> </span><span class="n">in</span><span class="p">{</span><span class="s">"hello.txt"</span><span class="p">};</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">line</span><span class="p">;</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">getline</span><span class="p">(</span><span class="n">in</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">))</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}: {}"</span><span class="p">,</span><span class="w"> </span><span class="o">++</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">);</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>1: hello</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>2: 42</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>3: formatted 3.5</span></code></pre></div>
+<ul>
+<li><code>std::ofstream out{"hello.txt"}</code> opens a file for writing (creating or
+  truncating it); <code>std::ifstream</code> opens one for reading. The destructor closes
+  the file, so the block around the writer guarantees it's flushed and closed
+  before the reader opens it.</li>
+<li><code>out &lt;&lt; value</code> writes a value as text; <code>std::println(out, ...)</code> writes
+  formatted text with the <code>std::format</code> syntax.</li>
+<li><code>std::getline(in, line)</code> reads a line; the loop ends at end of file.</li>
+</ul>
+<p>Opening modes are flags: <code>std::ios::app</code> to append, <code>std::ios::binary</code> for
+binary data (no newline translation on Windows), <code>std::ios::in | std::ios::out</code>
+for both.</p>
+<h3 data-number="26.2.1" id="checking-for-errors"><span class="header-section-number">26.2.1</span> Checking for errors</h3>
+<p>A stream has <strong>state flags</strong>, and it reports errors by setting them rather than
+by throwing or returning codes:</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Set when</th>
+<th>Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>failbit</code></td>
+<td>an operation failed (couldn't open, couldn't parse)</td>
+<td><code>if (!stream)</code>, <code>stream.fail()</code></td>
+</tr>
+<tr>
+<td><code>eofbit</code></td>
+<td>end of input reached</td>
+<td><code>stream.eof()</code></td>
+</tr>
+<tr>
+<td><code>badbit</code></td>
+<td>a serious I/O error</td>
+<td><code>stream.bad()</code></td>
+</tr>
+</tbody>
+</table>
+<p>A stream converts to <code>bool</code> (true if no failure), which is what <code>if (!in)</code> and
+<code>while (std::getline(in, line))</code> test. Once a failure flag is set, every further
+operation does nothing until you <code>clear()</code> it.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">ifstream</span><span class="w"> </span><span class="n">in</span><span class="p">{</span><span class="n">path</span><span class="p">};</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">in</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// couldn't open: the reason is in errno</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Streams don't say <em>why</em> opening failed; on POSIX systems, <code>errno</code> holds the
+reason right after the failed open, so wrap it in a <code>std::system_error</code>:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">read_all</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">filesystem</span><span class="o">::</span><span class="n">path</span><span class="o">&amp;</span><span class="w"> </span><span class="n">p</span><span class="p">)</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">ifstream</span><span class="w"> </span><span class="n">in</span><span class="p">{</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">ios</span><span class="o">::</span><span class="n">binary</span><span class="p">};</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">in</span><span class="p">)</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">system_error</span><span class="p">{</span><span class="n">errno</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">generic_category</span><span class="p">(),</span><span class="w"> </span><span class="n">p</span><span class="p">.</span><span class="n">string</span><span class="p">()};</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">istreambuf_iterator</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;</span><span class="p">{</span><span class="n">in</span><span class="p">},</span><span class="w"> </span><span class="p">{}};</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="c1">// "missing.txt: No such file or directory"</span></span></code></pre></div>
+<p>The <code>return</code> line reads the whole file into a string by constructing it from a
+pair of stream iterators (chapter 24), the idiomatic C++ way to slurp a file.</p>
+<div class="watch">
+<p>Parsing with <code>&gt;&gt;</code> fails silently and sticks. Read <code>"10 20 x"</code> into three
+<code>int</code>s with <code>ss &gt;&gt; a &gt;&gt; b &gt;&gt; c</code> and the third extraction fails, <code>c</code> is set to 0,
+and the stream stays failed: every following read does nothing. If you parse
+with <code>&gt;&gt;</code>, check the stream after every extraction. For anything beyond trivial
+input, read lines with <code>std::getline</code> and parse them with <code>std::from_chars</code>
+(chapter 9), which reports exactly what went wrong.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Read lines and parse explicitly; check every stream operation.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">cin</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w">                   </span><span class="c1">// fails on "abc"; n is 0; the failure is ignored</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="n">process</span><span class="p">(</span><span class="n">n</span><span class="p">);</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">line</span><span class="p">;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">std</span><span class="o">::</span><span class="n">getline</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">cin</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">no_input</span><span class="p">();</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_int</span><span class="p">(</span><span class="n">line</span><span class="p">);</span><span class="w">        </span><span class="c1">// std::expected&lt;int, ParseError&gt; (chapter 17)</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">report</span><span class="p">(</span><span class="n">n</span><span class="p">.</span><span class="n">error</span><span class="p">());</span></span></code></pre></div></div>
+<p>Stream extraction mixes reading and parsing, and its error model (sticky flags,
+partial reads) is easy to get wrong. Separating them makes every failure
+explicit.</p>
+</div>
+<h3 data-number="26.2.2" id="binary-files"><span class="header-section-number">26.2.2</span> Binary files</h3>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">ofstream</span><span class="w"> </span><span class="n">bin</span><span class="p">{</span><span class="s">"data.bin"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">ios</span><span class="o">::</span><span class="n">binary</span><span class="p">};</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x11223344</span><span class="p">;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="n">bin</span><span class="p">.</span><span class="n">write</span><span class="p">(</span><span class="k">reinterpret_cast</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*&gt;</span><span class="p">(</span><span class="o">&amp;</span><span class="n">x</span><span class="p">),</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="n">x</span><span class="p">);</span><span class="w">   </span><span class="c1">// native byte order</span></span></code></pre></div>
+<p><code>write</code> and <code>read</code> move raw bytes; the <code>reinterpret_cast</code> views the integer as
+bytes (chapter 31). As in the Zig book, writing native integers ties the file to
+the machine's byte order: for portable formats, write each field's bytes in a
+defined order (with <code>std::byteswap</code> when <code>std::endian::native</code> differs).</p>
+<h3 data-number="26.2.3" id="string-streams"><span class="header-section-number">26.2.3</span> String streams</h3>
+<p><code>std::istringstream</code> reads from a string and <code>std::ostringstream</code> writes to one,
+with the same interface as file streams. They were the C++ way to format
+strings before <code>std::format</code>; now they're mainly useful for testing code that
+takes a <code>std::istream&amp;</code> or <code>std::ostream&amp;</code>, which is the reason to write I/O
+functions against those base types rather than against files:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">count_lines</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">istream</span><span class="o">&amp;</span><span class="w"> </span><span class="n">in</span><span class="p">);</span><span class="w">    </span><span class="c1">// works on files, std::cin and string streams</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">istringstream</span><span class="w"> </span><span class="n">fake</span><span class="p">{</span><span class="s">"a</span><span class="se">\n</span><span class="s">b</span><span class="se">\n</span><span class="s">c</span><span class="se">\n</span><span class="s">"</span><span class="p">};</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="n">assert</span><span class="p">(</span><span class="n">count_lines</span><span class="p">(</span><span class="n">fake</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span></span></code></pre></div>
+<h2 data-number="26.3" id="std-filesystem"><span class="header-section-number">26.3</span> <code>std::filesystem</code></h2>
+<div class="sourceCode" id="cb10"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="k">namespace</span><span class="w"> </span><span class="nn">fs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">std</span><span class="o">::</span><span class="nn">filesystem</span><span class="p">;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="n">fs</span><span class="o">::</span><span class="n">create_directories</span><span class="p">(</span><span class="s">"demo/sub"</span><span class="p">);</span><span class="w">              </span><span class="c1">// mkdir -p</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="n">fs</span><span class="o">::</span><span class="n">file_size</span><span class="p">(</span><span class="s">"demo/hello.txt"</span><span class="p">);</span><span class="w">                 </span><span class="c1">// bytes</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="n">fs</span><span class="o">::</span><span class="n">exists</span><span class="p">(</span><span class="n">p</span><span class="p">);</span><span class="w"> </span><span class="n">fs</span><span class="o">::</span><span class="n">is_directory</span><span class="p">(</span><span class="n">p</span><span class="p">);</span><span class="w"> </span><span class="n">fs</span><span class="o">::</span><span class="n">is_regular_file</span><span class="p">(</span><span class="n">p</span><span class="p">);</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="n">fs</span><span class="o">::</span><span class="n">copy_file</span><span class="p">(</span><span class="n">from</span><span class="p">,</span><span class="w"> </span><span class="n">to</span><span class="p">,</span><span class="w"> </span><span class="n">fs</span><span class="o">::</span><span class="n">copy_options</span><span class="o">::</span><span class="n">overwrite_existing</span><span class="p">);</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="n">fs</span><span class="o">::</span><span class="n">rename</span><span class="p">(</span><span class="n">from</span><span class="p">,</span><span class="w"> </span><span class="n">to</span><span class="p">);</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="n">fs</span><span class="o">::</span><span class="n">remove</span><span class="p">(</span><span class="n">p</span><span class="p">);</span><span class="w"> </span><span class="n">fs</span><span class="o">::</span><span class="n">remove_all</span><span class="p">(</span><span class="s">"demo"</span><span class="p">);</span><span class="w">           </span><span class="c1">// rm; rm -r (returns the count)</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="n">fs</span><span class="o">::</span><span class="n">temp_directory_path</span><span class="p">();</span><span class="w">                       </span><span class="c1">// e.g. /tmp</span></span></code></pre></div>
+<h3 data-number="26.3.1" id="paths"><span class="header-section-number">26.3.1</span> Paths</h3>
+<p><code>fs::path</code> holds a path and knows its parts:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="n">fs</span><span class="o">::</span><span class="n">path</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"demo/sub/data.bin"</span><span class="p">;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="n">p</span><span class="p">.</span><span class="n">filename</span><span class="p">()</span><span class="w">      </span><span class="c1">// "data.bin"</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="n">p</span><span class="p">.</span><span class="n">stem</span><span class="p">()</span><span class="w">          </span><span class="c1">// "data"</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="n">p</span><span class="p">.</span><span class="n">extension</span><span class="p">()</span><span class="w">     </span><span class="c1">// ".bin"</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="n">p</span><span class="p">.</span><span class="n">parent_path</span><span class="p">()</span><span class="w">   </span><span class="c1">// "demo/sub"</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="n">fs</span><span class="o">::</span><span class="n">path</span><span class="p">{</span><span class="s">"a"</span><span class="p">}</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="s">"b"</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="s">"c.txt"</span><span class="w">   </span><span class="c1">// "a/b/c.txt": operator/ joins with the right separator</span></span></code></pre></div>
+<p>That <code>/</code> is the one place this book endorses an unusual operator overload
+(chapter 15): it's idiomatic, and it handles separators correctly on every
+platform.</p>
+<h3 data-number="26.3.2" id="walking-directories"><span class="header-section-number">26.3.2</span> Walking directories</h3>
+<div class="sourceCode" id="cb12"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">fs</span><span class="o">::</span><span class="n">recursive_directory_iterator</span><span class="p">{</span><span class="s">"demo"</span><span class="p">})</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">entry</span><span class="p">.</span><span class="n">path</span><span class="p">().</span><span class="n">string</span><span class="p">(),</span><span class="w"> </span><span class="n">entry</span><span class="p">.</span><span class="n">is_directory</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s">"dir"</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">"file"</span><span class="p">);</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>demo/sub dir</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>demo/sub/data.bin file</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>demo/hello.txt file</span></code></pre></div>
+<p><code>fs::directory_iterator</code> lists one directory; <code>fs::recursive_directory_iterator</code>
+walks the whole tree. Each <code>directory_entry</code> caches some metadata (<code>is_directory</code>,
+<code>file_size</code>), avoiding a second system call. The order is whatever the file
+system returns, so sort if the output is for people.</p>
+<h3 data-number="26.3.3" id="two-error-styles"><span class="header-section-number">26.3.3</span> Two error styles</h3>
+<p>Every <code>std::filesystem</code> function that can fail comes in two versions:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fs</span><span class="o">::</span><span class="n">file_size</span><span class="p">(</span><span class="s">"nope.txt"</span><span class="p">);</span><span class="w">   </span><span class="c1">// throws fs::filesystem_error</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// "filesystem error: cannot get file size: No such file or directory [nope.txt]"</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">error_code</span><span class="w"> </span><span class="n">ec</span><span class="p">;</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">size2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fs</span><span class="o">::</span><span class="n">file_size</span><span class="p">(</span><span class="s">"nope.txt"</span><span class="p">,</span><span class="w"> </span><span class="n">ec</span><span class="p">);</span><span class="w">   </span><span class="c1">// never throws; sets ec</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ec</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">ec</span><span class="p">.</span><span class="n">message</span><span class="p">());</span><span class="w">     </span><span class="c1">// "No such file or directory"</span></span></code></pre></div>
+<p>The throwing version includes the path in its message, and suits code where a
+missing file means the whole operation fails. The <code>std::error_code</code> version
+suits loops over many files where one failure shouldn't stop the rest, like
+skipping an unreadable file while walking a directory.</p>
+<div class="practice">
+<p class="practice-rule">Use <code>std::filesystem</code> instead of string manipulation and POSIX calls.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dir</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"/"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">name</span><span class="p">;</span><span class="w">                 </span><span class="c1">// wrong separator on Windows, doubled slashes</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">ext</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">name</span><span class="p">.</span><span class="n">substr</span><span class="p">(</span><span class="n">name</span><span class="p">.</span><span class="n">rfind</span><span class="p">(</span><span class="sc">'.'</span><span class="p">));</span><span class="w">      </span><span class="c1">// breaks on names with no dot</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="n">stat</span><span class="p">(</span><span class="n">path</span><span class="p">.</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">st</span><span class="p">);</span><span class="w">                             </span><span class="c1">// POSIX only</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="n">fs</span><span class="o">::</span><span class="n">path</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dir</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">name</span><span class="p">;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">ext</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">path</span><span class="p">.</span><span class="n">extension</span><span class="p">();</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fs</span><span class="o">::</span><span class="n">file_size</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">ec</span><span class="p">);</span></span></code></pre></div></div>
+<p><code>std::filesystem</code> handles separators, edge cases and platform differences, and
+its errors carry the path. Core Guidelines SL.io (prefer the standard library's
+facilities) and general portability advice.</p>
+</div>
+<div class="std">
+<p>Modern C++ code reads text with <code>std::getline</code>, parses with <code>std::from_chars</code>,
+writes with <code>std::print</code>/<code>std::println</code> (to <code>FILE*</code> or streams), writes I/O
+functions against <code>std::istream&amp;</code>/<code>std::ostream&amp;</code> for testability, and uses
+<code>std::filesystem</code> with the <code>error_code</code> overloads in loops. Formatted extraction
+with <code>&gt;&gt;</code> is used only for trivial input. Performance-critical I/O often bypasses
+streams for <code>FILE*</code>, <code>read</code>/<code>write</code> or memory mapping.</p>
+</div>
+<h2 data-number="26.4" id="summary"><span class="header-section-number">26.4</span> Summary</h2>
+<ul>
+<li><code>std::ifstream</code>/<code>std::ofstream</code> open files in their constructors and close them
+  in their destructors; <code>&lt;&lt;</code>, <code>std::println(stream, ...)</code> and <code>std::getline</code>
+  read and write text; <code>std::ios::binary</code> with <code>read</code>/<code>write</code> for bytes.</li>
+<li>Streams signal errors with sticky state flags; test with <code>if (!stream)</code>; take the
+  reason from <code>errno</code>; <code>clear()</code> resets.</li>
+<li>Avoid parsing with <code>&gt;&gt;</code>: read lines and parse with <code>std::from_chars</code>.</li>
+<li>Write I/O functions against <code>std::istream&amp;</code>/<code>std::ostream&amp;</code>; test with string
+  streams.</li>
+<li><code>std::filesystem</code>: <code>path</code> (with <code>/</code>, <code>filename</code>, <code>extension</code>), directory
+  iteration, metadata and operations, each throwing or reporting through a
+  <code>std::error_code</code>.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Open a missing file with <code>std::ifstream</code> and print the reason from <code>errno</code>.</li>
+<li>Parse <code>"10 20 x 30"</code> with <code>&gt;&gt;</code> into four <code>int</code>s and print the values and the stream state.</li>
+<li>Write <code>count_lines(std::istream&amp;)</code> and test it with an <code>std::istringstream</code>.</li>
+<li>Print the filename, stem, extension and parent of three paths, including one with no extension and one ending in <code>/</code>.</li>
+<li>List the current directory with <code>fs::directory_iterator</code>, sorted by size.</li>
+<li>Call <code>fs::file_size</code> on a missing file both ways.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li><code>cp SRC DST</code> with streams in binary mode and a 64 KiB buffer, refusing to overwrite without <code>-f</code>.</li>
+<li><code>tree DIR</code> printing a sorted tree with indentation, directories first.</li>
+<li><code>du DIR</code> summing file sizes recursively, skipping unreadable entries using the <code>error_code</code> overloads.</li>
+<li>A CSV reader <code>std::vector&lt;std::vector&lt;std::string&gt;&gt; read_csv(std::istream&amp;)</code> for simple unquoted CSV, tested with string streams.</li>
+<li>A safe <code>write_file_atomic(path, contents)</code>: write to <code>path.tmp</code>, then <code>fs::rename</code> over the original.</li>
+</ol>
+<h3 class="project">Project: dupefind, find duplicate files</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> #8, the duplicate file finder.</li>
+<li><strong>Teaches:</strong> <code>std::filesystem</code> directory walking with per-file error handling, file sizes, streaming reads in binary mode, hashing, grouping with <code>std::unordered_map</code>, tests in temporary directories.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>dupefind DIR</code> prints groups of identical files (with each group's wasted space) and a total.</li>
+<li>Groups by size first, then by a hash of the contents (a streaming 64-bit FNV-1a over 64 KiB chunks), then confirms with a byte-by-byte comparison.</li>
+<li>Unreadable files and directories are reported and skipped; the scan continues.</li>
+<li>Symbolic links aren't followed.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>dupefind/</code> as in chapter 2 with tests. Write a test helper that creates a tree of files with given contents under <code>fs::temp_directory_path()</code> and removes it afterwards (a RAII class from chapter 12). <br/><span class="verify">Check: the helper creates and removes a tree.</span></li>
+<li>Walk the tree with <code>fs::recursive_directory_iterator</code> and <code>fs::directory_options::skip_permission_denied</code>, collecting regular files and sizes with the <code>error_code</code> overloads. <br/><span class="verify">Check: counts and sizes for the test tree; symlinks skipped.</span></li>
+<li>Group by size in <code>std::unordered_map&lt;std::uintmax_t, std::vector&lt;fs::path&gt;&gt;</code> and drop singletons. <br/><span class="verify">Check: a test tree with two equal files and one same-size different file gives one group of three.</span></li>
+<li>Write <code>std::uint64_t hash_file(const fs::path&amp;)</code> streaming in binary chunks. <br/><span class="verify">Check: the hash of a file equals the hash of the same bytes held in memory.</span></li>
+<li>Subgroup by hash, then confirm candidates with a byte-by-byte comparison (<code>std::ranges::equal</code> over two <code>std::istreambuf_iterator</code> ranges). <br/><span class="verify">Check: exactly the duplicate groups you created are found.</span></li>
+<li>Print the groups sorted by wasted space, with sizes formatted (<code>4.2 MiB</code>). <br/><span class="verify">Check: the output for the test tree matches the expectation exactly.</span></li>
+<li>Run it on a real directory and compare with <code>fdupes -r</code> or <code>jdupes -r</code>. <br/><span class="verify">Check: same groups; timing in the README.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li><code>--delete</code> with confirmation, keeping the first file of each group.</li>
+<li>Hash only the first 4 KiB in a first pass, and the rest only for files that still match.</li>
+<li>Parallel hashing (after chapter 30).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the tests pass in temporary directories, unreadable files don't stop the scan, results match an independent tool, and no duplicate is reported without a byte-by-byte check.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="25-inheritance.html" rel="prev" title="25. Inheritance and Polymorphism">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="27-cli-tools.html" rel="next" title="27. Command-Line Tools">Next</a></span></div>
+</body></html>

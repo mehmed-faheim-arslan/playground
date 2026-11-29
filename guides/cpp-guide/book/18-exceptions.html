@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>18. Exceptions and Exception Safety | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="17-optional-expected.html" rel="prev" title="17. std::optional and std::expected">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="19-templates.html" rel="next" title="19. Templates">Next</a></span></div><hr/>
+<h1 data-number="18" id="exceptions-and-exception-safety"><span class="header-section-number">18</span> Exceptions and Exception Safety</h1>
+<h2 data-number="18.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">18.1</span> What to expect from this chapter</h2>
+<p>Chapter 17's <code>std::expected</code> makes errors values that each caller passes up
+explicitly. <strong>Exceptions</strong> are the other approach: <code>throw</code> an error object at
+the point of failure, and the runtime unwinds the stack (running every
+destructor on the way, chapter 12) until it reaches a <code>catch</code> that handles that
+type. No intermediate function needs to mention the error at all.</p>
+<p>That's powerful and dangerous in the same breath. It means errors can't be
+ignored by accident and constructors can fail properly, but also that any call
+might leave the current function without warning, so every function must be
+written so that an early exit leaves things in a valid state. That property is
+<strong>exception safety</strong>, and RAII is what makes it achievable. This chapter covers
+the mechanics, the standard exception types, the safety guarantees, <code>noexcept</code>,
+and how to choose between exceptions and <code>std::expected</code>.</p>
+<h2 data-number="18.2" id="throwing-and-catching"><span class="header-section-number">18.2</span> Throwing and catching</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;format&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">ConfigError</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="k">public</span><span class="o">:</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">ConfigError</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">what</span><span class="p">)</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="p">{</span><span class="n">std</span><span class="o">::</span><span class="n">format</span><span class="p">(</span><span class="s">"{}:{}: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">file</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="n">what</span><span class="p">)},</span><span class="w"> </span><span class="n">file_</span><span class="p">{</span><span class="n">file</span><span class="p">},</span><span class="w"> </span><span class="n">line_</span><span class="p">{</span><span class="n">line</span><span class="p">}</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">file_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">line</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">line_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="k">private</span><span class="o">:</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">file_</span><span class="p">;</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">line_</span><span class="p">;</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">parse_level</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">s</span><span class="p">)</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">stoi</span><span class="p">(</span><span class="n">s</span><span class="p">);</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">9</span><span class="p">)</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">{</span><span class="s">"level must be 0-9"</span><span class="p">};</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">n</span><span class="p">;</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file</span><span class="p">)</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">parse_level</span><span class="p">(</span><span class="s">"12"</span><span class="p">);</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="o">&amp;</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">throw</span><span class="w"> </span><span class="n">ConfigError</span><span class="p">{</span><span class="n">file</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">()};</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="s">"5"</span><span class="p">,</span><span class="w"> </span><span class="s">"x"</span><span class="p">,</span><span class="w"> </span><span class="s">"12"</span><span class="p">})</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">try</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"level {}"</span><span class="p">,</span><span class="w"> </span><span class="n">parse_level</span><span class="p">(</span><span class="n">s</span><span class="p">));</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">invalid_argument</span><span class="o">&amp;</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"'{}': not a number ({})"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">());</span></span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">exception</span><span class="o">&amp;</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"'{}': {}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">());</span></span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">load</span><span class="p">(</span><span class="s">"app.conf"</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">ConfigError</span><span class="o">&amp;</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} (line {})"</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">(),</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">line</span><span class="p">());</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">;</span></span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">v</span><span class="p">.</span><span class="n">at</span><span class="p">(</span><span class="mi">3</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="o">&amp;</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">what</span><span class="p">());</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>level 5</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>'x': not a number (stoi)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>'12': level must be 0-9</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>app.conf:3: level must be 0-9 (line 3)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>vector::_M_range_check: __n (which is 3) &gt;= this-&gt;size() (which is 0)</span></code></pre></div>
+<ul>
+<li><strong><code>throw expression;</code></strong> creates an exception object and starts unwinding. Any
+  copyable type can be thrown, but by convention you throw a type derived from
+  <code>std::exception</code>.</li>
+<li><strong><code>try { ... } catch (const Type&amp; e) { ... }</code></strong> runs the block, and if an
+  exception of a matching type escapes it, runs the handler. Handlers are tried
+  in order, and a handler for a base class catches derived classes too, so list
+  the most specific first. GCC warns if you get it backwards:</li>
+</ul>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>warning: exception of type 'std::out_of_range' will be caught by earlier handler [-Wexceptions]</span></code></pre></div>
+<ul>
+<li><strong>Catch by <code>const&amp;</code>.</strong> Catching by value copies the exception and <strong>slices</strong>
+  it, cutting a derived exception down to the base type.</li>
+<li><strong><code>e.what()</code></strong> returns the message.</li>
+<li><strong><code>throw;</code></strong> alone, inside a handler, rethrows the current exception unchanged.</li>
+<li><strong><code>catch (...)</code></strong> catches anything, for when you must clean up and rethrow or
+  stop at a boundary.</li>
+</ul>
+<p><code>load</code> shows <strong>translation</strong>: it catches a low-level <code>std::out_of_range</code> and
+throws a <code>ConfigError</code> that adds the file and line. It's the exception
+version of chapter 17's <code>transform_error</code>.</p>
+<h3 data-number="18.2.1" id="when-nothing-catches-it"><span class="header-section-number">18.2.1</span> When nothing catches it</h3>
+<p>An exception that escapes <code>main</code> calls <code>std::terminate</code>, which aborts:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>terminate called after throwing an instance of 'std::runtime_error'</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  what():  unhandled</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>Aborted</span></code></pre></div>
+<p>Destructors may not run (whether the stack unwinds before <code>terminate</code> is
+implementation-defined). So a program that throws should have a <code>try</code>/<code>catch</code>
+in <code>main</code> that reports the error and returns a failure status.</p>
+<h2 data-number="18.3" id="the-standard-exception-types"><span class="header-section-number">18.3</span> The standard exception types</h2>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>std::exception</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a> ├── std::logic_error            bugs: preconditions violated</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a> │    ├── std::invalid_argument</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a> │    ├── std::out_of_range       (at(), stoi out of range)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a> │    └── std::length_error</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a> ├── std::runtime_error           conditions outside the program's control</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a> │    ├── std::range_error, std::overflow_error</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a> │    └── std::system_error       (OS errors, with a std::error_code)</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a> ├── std::bad_alloc               out of memory (new, containers)</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a> ├── std::bad_optional_access, std::bad_expected_access, std::bad_variant_access</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a> └── std::format_error, ...</span></code></pre></div>
+<p>Derive your own from <code>std::runtime_error</code> (or <code>std::logic_error</code>), passing the
+message to its constructor, and add members for structured details, as
+<code>ConfigError</code> does with <code>file</code> and <code>line</code>. A program can then catch your type
+for special handling, or <code>std::exception</code> for a generic message.</p>
+<div class="practice">
+<p class="practice-rule">Throw exceptions derived from <code>std::exception</code>, by value; catch by <code>const&amp;</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">throw</span><span class="w"> </span><span class="s">"file not found"</span><span class="p">;</span><span class="w">            </span><span class="c1">// a const char*: no type to catch, no what()</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">MyError</span><span class="p">{...};</span><span class="w">            </span><span class="c1">// a pointer: who deletes it?</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">exception</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// copies and slices</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">throw</span><span class="w"> </span><span class="n">FileError</span><span class="p">{</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="s">"not found"</span><span class="p">};</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FileError</span><span class="o">&amp;</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">exception</span><span class="o">&amp;</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>A typed exception can be caught specifically and carries structured data. Core
+Guidelines E.14 ("Use purpose-designed user-defined types as exceptions") and
+E.15 ("Throw by value, catch exceptions from a hierarchy by reference").</p>
+</div>
+<h2 data-number="18.4" id="exception-safety"><span class="header-section-number">18.4</span> Exception safety</h2>
+<p>Any function call might throw (allocating memory can throw <code>std::bad_alloc</code>,
+for a start). So the question for every function that modifies state is: if an
+exception passes through here, what state is left behind? There are three
+levels of guarantee:</p>
+<table>
+<thead>
+<tr>
+<th>Guarantee</th>
+<th>Promise</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>No-throw</strong></td>
+<td>the function never throws (<code>noexcept</code>): destructors, moves, <code>swap</code></td>
+</tr>
+<tr>
+<td><strong>Strong</strong></td>
+<td>if it throws, nothing changed: commit or roll back</td>
+</tr>
+<tr>
+<td><strong>Basic</strong></td>
+<td>if it throws, no leaks and every object is still valid (but may have changed)</td>
+</tr>
+</tbody>
+</table>
+<p>Every function should give at least the basic guarantee, and RAII is how:
+if every resource is owned by an object, unwinding releases everything, and
+nothing leaks.</p>
+<p>The <strong>strong</strong> guarantee usually comes from the "do the work on a copy, then
+commit with a no-throw swap" pattern:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">Inventory::apply</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Change</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">changes</span><span class="p">)</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">updated</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">items_</span><span class="p">;</span><span class="w">               </span><span class="c1">// copy: may throw, but nothing changed yet</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">changes</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">updated</span><span class="p">.</span><span class="n">apply</span><span class="p">(</span><span class="n">c</span><span class="p">);</span><span class="w">                </span><span class="c1">// may throw: only the copy is affected</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">items_</span><span class="p">.</span><span class="n">swap</span><span class="p">(</span><span class="n">updated</span><span class="p">);</span><span class="w">                </span><span class="c1">// no-throw commit</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>If anything throws before the <code>swap</code>, <code>items_</code> is untouched and the copy is
+destroyed. That's the same all-or-nothing idea as the Zig book's <code>errdefer</code>
+transaction, achieved by structure instead of by undo code. <code>std::vector</code>'s
+<code>push_back</code> gives the strong guarantee, which is why it needs <code>noexcept</code> moves
+(chapter 13).</p>
+<h2 data-number="18.5" id="noexcept"><span class="header-section-number">18.5</span> <code>noexcept</code></h2>
+<p><code>noexcept</code> on a function declares that it won't throw. If an exception tries to
+leave a <code>noexcept</code> function anyway, the program terminates immediately:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">f</span><span class="p">()</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="p">{</span><span class="s">"oops"</span><span class="p">};</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// warning: 'throw' will always call 'terminate' [-Wterminate]</span></span></code></pre></div>
+<p>Mark these <code>noexcept</code>: destructors (implicitly), move constructors and move
+assignments, <code>swap</code> functions, and simple functions that genuinely can't fail.
+It lets containers choose faster paths and tells readers "no failure here".
+Don't add it to functions that allocate or call things that might throw.</p>
+<h2 data-number="18.6" id="exceptions-in-constructors"><span class="header-section-number">18.6</span> Exceptions in constructors</h2>
+<p>A constructor has no return value, so it can't return an <code>expected</code>.
+Throwing is how a constructor refuses to create an invalid object (chapter
+11), and it's safe: if a constructor throws, the members that were already
+constructed are destroyed, and the object never exists. That's the main reason
+classes with invariants use exceptions even in codebases that prefer
+<code>std::expected</code> elsewhere, sometimes alongside a <code>static</code> factory function
+returning <code>std::expected</code> for callers that want to handle the failure locally.</p>
+<h2 data-number="18.7" id="cost"><span class="header-section-number">18.7</span> Cost</h2>
+<p>GCC and Clang implement exceptions with tables: code that doesn't throw runs at
+full speed with no checks (the "zero-cost" model), and throwing is slow,
+typically microseconds, because the runtime searches the tables while
+unwinding. That makes exceptions right for errors that are rare and handled
+far away, and wrong for control flow and for failures that happen often (a
+parser rejecting most of its input, a lookup that usually misses).</p>
+<p>Some domains disable exceptions altogether (<code>-fno-exceptions</code>): many game
+engines, embedded systems, the Google and LLVM codebases. There,
+<code>std::expected</code> and error codes carry everything, and the standard library
+calls <code>std::abort</code> where it would have thrown.</p>
+<div class="practice">
+<p class="practice-rule">Use exceptions for rare, long-range failures; <code>std::expected</code> for local, expected ones.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">lines</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">values</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">stoi</span><span class="p">(</span><span class="n">line</span><span class="p">));</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// half the lines are headers: slow, noisy</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">catch</span><span class="w"> </span><span class="p">(...)</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">lines</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_int</span><span class="p">(</span><span class="n">line</span><span class="p">))</span><span class="w"> </span><span class="n">values</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="o">*</span><span class="n">v</span><span class="p">);</span><span class="w">   </span><span class="c1">// std::expected: cheap, explicit</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<p>An exception should mean "this operation can't continue": a missing file,
+exhausted memory, a broken connection. If the caller will usually handle the
+failure on the next line, it's a value, not an exception. Core Guidelines E.3
+("Use exceptions for error handling only") and E.27 for codebases without them.</p>
+</div>
+<div class="std">
+<p>Professional C++ codebases decide their policy deliberately: either exceptions
+for errors that can't be handled locally (most application code, following the
+Core Guidelines' E section), or no exceptions at all (<code>-fno-exceptions</code>, much
+systems and game code) with <code>std::expected</code> throughout. Either way: RAII for
+every resource so the basic guarantee is automatic, strong guarantees via
+copy-and-swap where it matters, <code>noexcept</code> on destructors, moves and swaps, and a
+top-level handler in <code>main</code>.</p>
+</div>
+<h2 data-number="18.8" id="summary"><span class="header-section-number">18.8</span> Summary</h2>
+<ul>
+<li><code>throw</code> an object derived from <code>std::exception</code>; <code>try</code>/<code>catch (const T&amp;)</code>
+  handles it; most-derived handlers first; <code>throw;</code> rethrows.</li>
+<li>Unwinding runs every destructor between the <code>throw</code> and the <code>catch</code>; an
+  uncaught exception calls <code>std::terminate</code>.</li>
+<li>Guarantees: no-throw, strong (all or nothing, via copy-and-swap), basic (no
+  leaks, valid state; automatic with RAII).</li>
+<li><code>noexcept</code> declares a function won't throw; violating it terminates. Put it on
+  destructors, moves and swaps.</li>
+<li>Constructors throw to refuse invalid objects.</li>
+<li>Exceptions cost nothing until thrown, and a lot when thrown: use them for rare,
+  long-range failures and <code>std::expected</code> for local ones.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Throw from a function three calls deep with a <code>Tracer</code> (chapter 12) in each, and catch in <code>main</code>.</li>
+<li>Order a base-class handler before a derived one and read the warning.</li>
+<li>Catch by value and print a derived exception's <code>what()</code> through a base copy.</li>
+<li>Let an exception escape <code>main</code>, and check the exit status with <code>echo $?</code>.</li>
+<li>Throw inside a <code>noexcept</code> function.</li>
+<li>Call <code>std::stoi</code> on <code>"abc"</code> and on <code>"99999999999"</code> and catch each exception type.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>A <code>FileError</code> derived from <code>std::runtime_error</code> with a <code>path()</code> member, thrown by chapter 12's <code>File</code> class, caught in <code>main</code> with a message that names the file.</li>
+<li>A function that reads three numbers from strings and returns their sum, with tests that each kind of bad input throws the right exception type.</li>
+<li>Give a <code>Stack</code> class (chapter 11) a <code>push_many(std::span&lt;const int&gt;)</code> with the strong guarantee, and test it with an element type whose copy throws on the third copy.</li>
+<li>Write a top-level <code>main</code> wrapper: <code>int main() { try { return run(); } catch (const std::exception&amp; e) { std::println(stderr, "error: {}", e.what()); return 1; } }</code>, and use it in one of your projects.</li>
+<li>Benchmark: parse a million numbers, 10% of them invalid, with exceptions (<code>std::stoi</code>) and with <code>std::from_chars</code>. Record the times.</li>
+</ol>
+<h3 class="project">Project: ledger, transfers with the strong guarantee</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> the transaction idea from the Zig book's <code>txn</code> project, done the C++ way: exception safety by structure.</li>
+<li><strong>Teaches:</strong> custom exception types, throwing from constructors, the strong guarantee with copy-and-swap, <code>noexcept</code>, fault injection in tests.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>class Account</code> (validating constructor; <code>withdraw</code>/<code>deposit</code> throwing <code>InsufficientFunds</code> and <code>AccountFrozen</code>, both derived from a <code>LedgerError : std::runtime_error</code> with an account id).</li>
+<li><code>class Bank</code> with <code>transfer(from, to, amount)</code> and <code>apply_batch(transfers)</code>, both with the <strong>strong</strong> guarantee: on any exception, every balance is unchanged.</li>
+<li>A fault-injection hook (<code>std::function&lt;void()&gt;</code> called before each deposit, which tests make throw) to prove the guarantee at every step.</li>
+<li>The total of all balances never changes.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>ledger/</code> as in chapter 2 with tests. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write the exception hierarchy and <code>Account</code>. <br/><span class="verify">Check: tests that each error is thrown with the right account id in the message, and caught as <code>LedgerError</code> and as <code>std::exception</code>.</span></li>
+<li>Write <code>transfer</code> naively (withdraw, then deposit) and write a test where the deposit throws. <br/><span class="verify">Check: the test fails: money vanished. Keep the failing test.</span></li>
+<li>Fix <code>transfer</code> with copy-and-swap on the two accounts (or validate everything before changing anything). <br/><span class="verify">Check: the test from step 3 passes.</span></li>
+<li>Write <code>apply_batch</code> with copy-and-swap on the whole account table. <br/><span class="verify">Check: a batch failing at its third transfer leaves every account as before.</span></li>
+<li>Add the fault-injection hook and a test that, for every k from 0 to the number of deposits in a batch, makes the k-th throw and checks the bank is unchanged. <br/><span class="verify">Check: passes for every k.</span></li>
+<li>Mark <code>swap</code> and the move operations <code>noexcept</code> and add a <code>static_assert(std::is_nothrow_move_constructible_v&lt;Bank&gt;)</code>. <br/><span class="verify">Check: it compiles.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>A <code>std::expected</code>-based version of the same API, and a README comparison of the two.</li>
+<li>Measure the cost of copy-and-swap for a bank of 1 000 000 accounts, and design a cheaper strong guarantee (an undo log).</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the fault-injection test passes at every step, the total is checked after every operation, and the README explains which guarantee each member function gives.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="17-optional-expected.html" rel="prev" title="17. std::optional and std::expected">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="19-templates.html" rel="next" title="19. Templates">Next</a></span></div>
+</body></html>

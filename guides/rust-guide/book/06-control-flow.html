@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>6. Control Flow and Expressions | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="05-numbers.html" rel="prev" title="5. Numbers and Overflow">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="07-functions.html" rel="next" title="7. Functions">Next</a></span></div><hr/>
+<h1 data-number="6" id="control-flow-and-expressions"><span class="header-section-number">6</span> Control Flow and Expressions</h1>
+<h2 data-number="6.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">6.1</span> What to expect from this chapter</h2>
+<p>Rust has <code>if</code>, <code>loop</code>, <code>while</code>, <code>for</code> and <code>match</code> (chapter 12), and almost
+all of them are <strong>expressions</strong> that produce values. There's no ternary
+operator because <code>if</code> already is one, no <code>do</code>/<code>while</code> because <code>loop</code> with
+<code>break value</code> covers it, and no C-style three-part <code>for</code>: <code>for</code> iterates over
+ranges and collections. Labels let <code>break</code> and <code>continue</code> reach outer loops.
+This chapter covers each, and <code>while let</code>, which loops while a pattern matches.</p>
+<h2 data-number="6.2" id="if-is-an-expression"><span class="header-section-number">6.2</span> <code>if</code> is an expression</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mi">4</span><span class="p">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">sign</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="s">"negative"</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="s">"zero"</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="s">"positive"</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">};</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{sign}"</span><span class="p">);</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>negative</code>. The condition needs no parentheses, the braces are
+required (so the "dangling else" and the missing-braces bug of C can't happen),
+and the condition must be a <code>bool</code>: <code>if n { }</code> is a type error, <code>expected
+bool, found integer</code>.</p>
+<p>Used as a value, both branches must have the same type:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s">"pos"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>error[E0308]: `if` and `else` have incompatible types</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a> --&gt; src/main.rs:3:39</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>3 |     let s = if n &gt; 0 { "pos" } else { 5 };</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  |                        -----          ^ expected `&amp;str`, found integer</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  |                        |</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>  |                        expected because of this</span></code></pre></div>
+<h2 data-number="6.3" id="loops"><span class="header-section-number">6.3</span> Loops</h2>
+<h3 data-number="6.3.1" id="loop"><span class="header-section-number">6.3.1</span> <code>loop</code></h3>
+<p><code>loop</code> repeats forever until <code>break</code>, and <code>break</code> can carry a value out:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">attempts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">loop</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">attempts</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="n">attempts</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">10</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">break</span><span class="w"> </span><span class="n">attempts</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">};</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{result}"</span><span class="p">);</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>20</code>. Use <code>loop</code> for "repeat until something succeeds" (retries,
+reading until a sentinel), and for the <code>do</code>/<code>while</code> shape: put the test at the
+end of the body. The compiler knows a <code>loop</code> without <code>break</code> never ends, which
+matters for type checking (its type is <code>!</code>, "never").</p>
+<h3 data-number="6.3.2" id="while"><span class="header-section-number">6.3.2</span> <code>while</code></h3>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">27</span><span class="k">u64</span><span class="p">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">steps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">steps</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{steps} steps"</span><span class="p">);</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>111 steps</code> (the Collatz sequence from 27, as in the Zig book).</p>
+<h3 data-number="6.3.3" id="for"><span class="header-section-number">6.3.3</span> <code>for</code></h3>
+<p><code>for</code> iterates over anything iterable (chapter 21): ranges, arrays, vectors,
+maps, lines of a file.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">5</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">print!</span><span class="p">(</span><span class="s">"{i} "</span><span class="p">);</span><span class="w"> </span><span class="c1">// 0 1 2 3 4: the end is excluded</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="o">..=</span><span class="mi">3</span><span class="p">).</span><span class="n">rev</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">print!</span><span class="p">(</span><span class="s">"{i} "</span><span class="p">);</span><span class="w"> </span><span class="c1">// 3 2 1: ..= includes the end</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">();</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">names</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s">"Ada"</span><span class="p">,</span><span class="w"> </span><span class="s">"Brian"</span><span class="p">,</span><span class="w"> </span><span class="s">"Grace"</span><span class="p">];</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">names</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">enumerate</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">print!</span><span class="p">(</span><span class="s">"{}.{name} "</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">();</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">];</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="o">*</span><span class="n">x</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span><span class="w"> </span><span class="c1">// change each element through a mutable reference</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{v:?}"</span><span class="p">);</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>0 1 2 3 4 3 2 1</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>1.Ada 2.Brian 3.Grace</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>[10, 20, 30]</span></code></pre></div>
+<ul>
+<li><code>a..b</code> is a half-open range, <code>a..=b</code> includes <code>b</code>; <code>.rev()</code> reverses.</li>
+<li><code>.iter().enumerate()</code> gives <code>(index, element)</code> pairs; <code>.zip(other)</code> pairs two
+  sequences (chapter 21 covers these adapters).</li>
+<li><code>for x in &amp;v</code> borrows each element, <code>for x in &amp;mut v</code> borrows each mutably
+  (<code>*x</code> is the element, chapter 9), and <code>for x in v</code> <strong>consumes</strong> the vector
+  (moving each element out; <code>v</code> can't be used afterwards, chapter 8).</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Iterate over the collection, not over indexes.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="n">v</span><span class="p">.</span><span class="n">len</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="n">i</span><span class="p">];</span><span class="w">          </span><span class="c1">// a bounds check per access, and an index to get wrong</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="o">&amp;</span><span class="n">v</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="c1">// or: let total: i32 = v.iter().sum();</span></span></code></pre></div></div>
+<p>Iterating directly can't go out of bounds, needs no index, and lets the
+optimizer drop bounds checks. Clippy's <code>needless_range_loop</code> lint suggests it.</p>
+</div>
+<p>The counting-down trap from C and Zig mostly disappears: <code>(0..n).rev()</code> counts
+from <code>n - 1</code> to 0 with no unsigned underflow to get wrong.</p>
+<h2 data-number="6.4" id="labeled-break-and-continue"><span class="header-section-number">6.4</span> Labeled <code>break</code> and <code>continue</code></h2>
+<p>A loop label (<code>'name:</code>) lets <code>break</code> and <code>continue</code> reach an outer loop:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">grid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">]];</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">found</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">None</span><span class="p">;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">'</span><span class="na">outer</span><span class="p">:</span><span class="w"> </span><span class="nc">for</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">)</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">grid</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">enumerate</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">cell</span><span class="p">)</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">row</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">enumerate</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="n">cell</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="n">found</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Some</span><span class="p">((</span><span class="n">r</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">));</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="w">                </span><span class="k">break</span><span class="w"> </span><span class="nl">'outer</span><span class="p">;</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">}</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{found:?}"</span><span class="p">);</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>Some((1, 1))</code>. (<code>Some</code> and <code>None</code> are chapter 13's <code>Option</code>.) A
+labeled block can also <code>break 'label value</code> to produce a value, like Zig's
+labeled blocks, though for searches like this one, an iterator chain with
+<code>find_map</code> is usually clearer (chapter 21).</p>
+<h2 data-number="6.5" id="while-let"><span class="header-section-number">6.5</span> <code>while let</code></h2>
+<p><code>while let PATTERN = EXPR</code> loops as long as the pattern matches:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">stack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">];</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">top</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stack</span><span class="p">.</span><span class="n">pop</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="fm">print!</span><span class="p">(</span><span class="s">"{top} "</span><span class="p">);</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">();</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints <code>3 2 1</code>. <code>stack.pop()</code> returns <code>Some(value)</code> or <code>None</code> when empty, and
+the loop ends at <code>None</code>. It's Zig's <code>while (it.next()) |x|</code>, generalized to any
+pattern (chapter 12).</p>
+<div class="std">
+<p>Idiomatic Rust uses <code>if</code> as an expression instead of mutable variables set in
+branches, <code>for</code> over iterators instead of index loops, <code>loop</code> with <code>break value</code>
+for retry shapes, <code>while let</code> for draining, and iterator adapters (chapter 21)
+instead of labeled loops where they read better. Clippy enforces several of
+these (<code>needless_range_loop</code>, <code>while_let_loop</code>, <code>manual_find</code>).</p>
+</div>
+<h2 data-number="6.6" id="summary"><span class="header-section-number">6.6</span> Summary</h2>
+<ul>
+<li><code>if</code> needs a <code>bool</code> condition and braces, and is an expression; both branches
+  must have the same type.</li>
+<li><code>loop</code> runs until <code>break</code>, which can return a value; <code>while</code> tests first.</li>
+<li><code>for</code> iterates over ranges (<code>a..b</code>, <code>a..=b</code>, <code>.rev()</code>) and collections (<code>&amp;v</code>,
+  <code>&amp;mut v</code>, or <code>v</code> to consume).</li>
+<li>Labels (<code>'outer:</code>) let <code>break</code>/<code>continue</code> target outer loops.</li>
+<li><code>while let Some(x) = ...</code> loops while a pattern matches.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Use an integer as an <code>if</code> condition and read the error.</li>
+<li>Return different types from the two branches of an <code>if</code> expression.</li>
+<li>Return a value from a <code>loop</code> with <code>break</code>.</li>
+<li>Loop over <code>&amp;mut v</code> and double each element; then loop over <code>v</code> and try to use <code>v</code> afterwards.</li>
+<li>Count down from 10 to 0 with a range.</li>
+<li>Drain a vector with <code>while let Some(x) = v.pop()</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>fn collatz_steps(n: u64) -&gt; u32</code>, tested at 1, 27 and 97 (118 steps), and the <code>n</code> below 10 000 with the most steps.</li>
+<li><code>fn is_prime(n: u32) -&gt; bool</code> with a <code>while</code> loop to the square root (watch for overflow: <code>d.checked_mul(d)</code>).</li>
+<li>FizzBuzz with an <code>if</code> expression producing a <code>String</code> for each number.</li>
+<li><code>fn first_repeated(xs: &amp;[i32]) -&gt; Option&lt;i32&gt;</code> with labeled loops.</li>
+<li><code>fn digits_reversed(n: u32) -&gt; Option&lt;u32&gt;</code>, returning <code>None</code> when the reverse overflows.</li>
+</ol>
+<h3 class="project">Project: cal-rs, a calendar printer</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> the Zig ladder's <code>cal</code>, ported to Rust.</li>
+<li><strong>Teaches:</strong> loops over ranges, <code>if</code> expressions, careful off-by-one reasoning, aligned output, a library crate with tests.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>cal 2026 11</code> prints the month with a centred header, weekday names and weeks starting on Monday; <code>cal 2026</code> prints the year, three months across.</li>
+<li>Years 1 to 9999; invalid input gives a message and status 1.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new cal</code> with <code>src/lib.rs</code> for the logic and <code>src/main.rs</code> for the CLI. <br/><span class="verify">Check: <code>cargo test</code> and <code>cargo run</code> both work.</span></li>
+<li>Test-first <code>is_leap_year</code> and <code>days_in_month</code>. <br/><span class="verify">Check: February 1900, 2000, 2024; April.</span></li>
+<li><code>fn weekday(y: u32, m: u32, d: u32) -&gt; u32</code> (0 = Monday). <br/><span class="verify">Check: 1 January 2000 is 5; 29 November 2026 is 6.</span></li>
+<li><code>fn month_lines(y: u32, m: u32) -&gt; Vec&lt;String&gt;</code> returning the 8 lines of a month. <br/><span class="verify">Check: November 2026 matches <code>cal -m 11 2026</code> exactly.</span></li>
+<li>Print a year by zipping three months' lines. <br/><span class="verify">Check: matches the system's year view.</span></li>
+<li>Argument parsing with <code>parse::&lt;u32&gt;()</code> and range checks. <br/><span class="verify">Check: <code>cal 2026 13; echo $?</code> prints a message and 1; clippy is clean.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Highlight today with reverse video when stdout is a terminal (<code>std::io::IsTerminal</code>).</li>
+<li>Compare your date arithmetic with the <code>chrono</code> crate.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> output matches the system <code>cal</code> for every month tested, and the logic is fully tested in the library.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="05-numbers.html" rel="prev" title="5. Numbers and Overflow">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="07-functions.html" rel="next" title="7. Functions">Next</a></span></div>
+</body></html>

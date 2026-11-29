@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>29. Calling C | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="28-build-system.html" rel="prev" title="28. The Build System">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="30-concurrency.html" rel="next" title="30. Threads and Concurrency">Next</a></span></div><hr/>
+<h1 data-number="29" id="calling-c"><span class="header-section-number">29</span> Calling C</h1>
+<h2 data-number="29.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">29.1</span> What to expect from this chapter</h2>
+<p>There are decades of C libraries: compression, databases, graphics, crypto,
+every operating system's API. A new systems language that can't use them
+starts from nothing. Zig was designed to use them directly: it can call C
+functions with no wrapper layer, translate C headers into Zig declarations,
+compile C source files as part of a Zig build, and export Zig functions for C
+to call. Its toolchain includes a C compiler (<code>zig cc</code>), so C code
+cross-compiles with the rest of the project.</p>
+<p>This chapter covers each of those, the C types and pointer types you'll see at
+the boundary, strings (the classic stumbling block), memory ownership across
+the boundary, and how to wrap a C API so that the rest of your Zig program
+gets slices, errors and <code>defer</code> instead of raw pointers and return codes.</p>
+<h2 data-number="29.2" id="calling-a-c-function-directly"><span class="header-section-number">29.2</span> Calling a C function directly</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kr">extern</span><span class="w"> </span><span class="s">"c"</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">strlen</span><span class="p">(</span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="o">*:</span><span class="mi">0</span><span class="p">]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="kt">usize</span><span class="p">;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="kr">extern</span><span class="w"> </span><span class="s">"c"</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">abs</span><span class="p">(</span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">c_int</span><span class="p">)</span><span class="w"> </span><span class="kt">c_int</span><span class="p">;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">strlen</span><span class="p">(</span><span class="s">"hello"</span><span class="p">),</span><span class="w"> </span><span class="n">abs</span><span class="p">(</span><span class="o">-</span><span class="mi">42</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>run<span class="w"> </span>-lc<span class="w"> </span>ccall.zig</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="m">5</span><span class="w"> </span><span class="m">42</span></span></code></pre></div>
+<p><code>extern "c" fn</code> declares a function that lives in the C library, with a Zig
+signature you write yourself. <code>-lc</code> links libc. The call is a plain function
+call, with no marshalling layer: Zig uses the C calling convention for
+<code>extern</code> functions, and the types you give must match C's.</p>
+<p>Writing declarations by hand works for a function or two from libc. For a real
+library you'll let Zig translate its header instead (below). Either way, it
+helps to know the types.</p>
+<h2 data-number="29.3" id="c-types-in-zig"><span class="header-section-number">29.3</span> C types in Zig</h2>
+<table>
+<thead>
+<tr>
+<th>C</th>
+<th>Zig</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>char</code></td>
+<td><code>u8</code> for bytes; <code>c_char</code> when matching a C signature exactly</td>
+</tr>
+<tr>
+<td><code>int</code>, <code>unsigned int</code></td>
+<td><code>c_int</code>, <code>c_uint</code></td>
+</tr>
+<tr>
+<td><code>long</code>, <code>unsigned long</code></td>
+<td><code>c_long</code>, <code>c_ulong</code></td>
+</tr>
+<tr>
+<td><code>long long</code></td>
+<td><code>c_longlong</code></td>
+</tr>
+<tr>
+<td><code>short</code></td>
+<td><code>c_short</code></td>
+</tr>
+<tr>
+<td><code>long double</code></td>
+<td><code>c_longdouble</code></td>
+</tr>
+<tr>
+<td><code>size_t</code></td>
+<td><code>usize</code></td>
+</tr>
+<tr>
+<td><code>int32_t</code>, <code>uint8_t</code>, ...</td>
+<td><code>i32</code>, <code>u8</code>, ...</td>
+</tr>
+<tr>
+<td><code>bool</code> (<code>_Bool</code>)</td>
+<td><code>bool</code></td>
+</tr>
+<tr>
+<td><code>void *</code></td>
+<td><code>?*anyopaque</code></td>
+</tr>
+<tr>
+<td><code>const char *</code> (a string)</td>
+<td><code>[*:0]const u8</code></td>
+</tr>
+<tr>
+<td><code>T *</code> (unknown meaning)</td>
+<td><code>[*c]T</code></td>
+</tr>
+<tr>
+<td><code>struct</code></td>
+<td><code>extern struct</code></td>
+</tr>
+<tr>
+<td><code>enum</code></td>
+<td><code>c_int</code> constants, or <code>enum(c_int)</code></td>
+</tr>
+<tr>
+<td>function pointer</td>
+<td><code>?*const fn (...) callconv(.c) R</code></td>
+</tr>
+</tbody>
+</table>
+<p>The <code>c_</code> integer types have whatever size C uses on the target (<code>c_long</code> is 8
+bytes on Linux x86-64 and 4 on Windows), which is why they exist alongside the
+fixed-size types.</p>
+<h3 data-number="29.3.1" id="c-pointers-c-t"><span class="header-section-number">29.3.1</span> C pointers: <code>[*c]T</code></h3>
+<p>A C <code>T *</code> might be a pointer to one value, to an array, or <code>NULL</code>, and C's type
+doesn't say. When Zig translates a header and can't tell, it uses the <strong>C
+pointer</strong> type <code>[*c]T</code>, which allows everything: indexing, arithmetic, <code>null</code>,
+conversion to and from every other pointer type. It has none of the
+guarantees of chapter 11's pointer types, so treat it as a boundary type:
+convert it to the specific Zig pointer as soon as you know which it is.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">p</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="o">*</span><span class="n">c</span><span class="p">]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">get_name</span><span class="p">();</span><span class="w">          </span><span class="c1">// C's const char *</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">name</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">span</span><span class="p">(</span><span class="n">p</span><span class="p">);</span><span class="w">      </span><span class="c1">// null-terminated: find the length</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">one</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kr">const</span><span class="w"> </span><span class="n">Config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">get_config</span><span class="p">();</span><span class="w">     </span><span class="c1">// [*c] converts to *T (checked: not null)</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">maybe</span><span class="o">:</span><span class="w"> </span><span class="o">?*</span><span class="kr">const</span><span class="w"> </span><span class="n">Config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">find_config</span><span class="p">();</span><span class="w"> </span><span class="c1">// or to ?*T, if NULL is possible</span></span></code></pre></div>
+<h2 data-number="29.4" id="strings-across-the-boundary"><span class="header-section-number">29.4</span> Strings across the boundary</h2>
+<p>C strings end with a zero byte; Zig slices carry a length. The conversions:</p>
+<p><strong>Zig to C.</strong> A C function taking <code>const char *</code> needs a pointer to bytes
+followed by a 0. String literals already are (they're <code>*const [N:0]u8</code>,
+chapter 10), so they pass directly. A <code>[:0]const u8</code> passes with <code>.ptr</code>. But
+a plain <code>[]const u8</code>, such as a slice of a larger string or a line from a file,
+has no terminator, and passing its <code>.ptr</code> to C is a bug: C reads past the end
+until it finds a zero somewhere. Copy it with a terminator first:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">c_path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">dupeSentinel</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">   </span><span class="c1">// [:0]u8, zero-terminated</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">defer</span><span class="w"> </span><span class="n">gpa</span><span class="p">.</span><span class="n">free</span><span class="p">(</span><span class="n">c_path</span><span class="p">);</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">open_file</span><span class="p">(</span><span class="n">c_path</span><span class="p">.</span><span class="n">ptr</span><span class="p">);</span></span></code></pre></div>
+<p>For short strings, a stack buffer and <code>std.fmt.bufPrintSentinel(&amp;buf, "{s}", .{path}, 0)</code>
+avoids the allocation.</p>
+<p><strong>C to Zig.</strong> A <code>const char *</code> from C becomes a slice with
+<code>std.mem.span(ptr)</code>, which scans for the terminator once and gives you a
+<code>[:0]const u8</code> with a length. After that it's an ordinary Zig string.</p>
+<div class="watch">
+<p>The type system can't help with the Zig-to-C direction if you cast your way
+past it. <code>@ptrCast(slice.ptr)</code> to make a <code>[]const u8</code> "fit" a <code>[*:0]const u8</code>
+parameter compiles, and it's wrong unless you <em>know</em> a zero follows. If a C
+function wants a string, give it a <code>[:0]const u8</code> or a literal; let the
+compiler reject everything else.</p>
+</div>
+<h2 data-number="29.5" id="importing-a-c-header"><span class="header-section-number">29.5</span> Importing a C header</h2>
+<p>For a real library, don't write declarations by hand. The build system
+translates a header into a Zig module with <code>addTranslateC</code>:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// build.zig</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">tc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addTranslateC</span><span class="p">(.{</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">root_source_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src/c.h"</span><span class="p">),</span><span class="w">   </span><span class="c1">// a header that #includes what you need</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">target</span><span class="p">,</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">optimize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">optimize</span><span class="p">,</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="p">});</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">mod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">createModule</span><span class="p">(.{</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">root_source_file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src/main.zig"</span><span class="p">),</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">target</span><span class="p">,</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">optimize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">optimize</span><span class="p">,</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">link_libc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="p">});</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="n">mod</span><span class="p">.</span><span class="n">addImport</span><span class="p">(</span><span class="s">"c"</span><span class="p">,</span><span class="w"> </span><span class="n">tc</span><span class="p">.</span><span class="n">createModule</span><span class="p">());</span></span></code></pre></div>
+<p>Then <code>@import("c")</code> in your code gives the header's functions, types, constants
+and (simple) macros as Zig declarations:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"c"</span><span class="p">);</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// c.stats_compute, c.stats_t, c.STATS_MAX, and from &lt;stdlib.h&gt;, c.qsort ...</span></span></code></pre></div>
+<p>A small <code>src/c.h</code> that includes every header you need keeps all the C in one
+place:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">"stats.h"</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdlib.h&gt;</span></span></code></pre></div>
+<p>The translation handles functions, structs (as <code>extern struct</code>), enums, typedefs,
+<code>#define</code> constants and simple function-like macros. Complicated macros don't
+translate; you rewrite those as small Zig functions.</p>
+<div class="watch">
+<p>Older Zig code uses <code>@cImport(@cInclude("stdio.h"))</code> inside a source file. That
+builtin is gone in 0.17.1; translation happens in the build, with
+<code>b.addTranslateC</code>, and the result is imported as a module.</p>
+</div>
+<h2 data-number="29.6" id="compiling-c-source-files"><span class="header-section-number">29.6</span> Compiling C source files</h2>
+<p>C code can be part of a Zig build. Here's a small C library, <code>stats.c</code> with its
+header:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// stats.h</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stddef.h&gt;</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="k">typedef</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">min</span><span class="p">,</span><span class="w"> </span><span class="n">max</span><span class="p">,</span><span class="w"> </span><span class="n">mean</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="n">stats_t</span><span class="p">;</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">stats_compute</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="o">*</span><span class="n">values</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">count</span><span class="p">,</span><span class="w"> </span><span class="n">stats_t</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">);</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="nf">stats_version</span><span class="p">(</span><span class="kt">void</span><span class="p">);</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="cp">#define STATS_MAX 1000</span></span></code></pre></div>
+<p>Add the C file to the module, and the header's directory to its include path:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="n">mod</span><span class="p">.</span><span class="n">addCSourceFile</span><span class="p">(.{</span><span class="w"> </span><span class="p">.</span><span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src/stats.c"</span><span class="p">),</span><span class="w"> </span><span class="p">.</span><span class="n">flags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="p">.{</span><span class="w"> </span><span class="s">"-std=c11"</span><span class="p">,</span><span class="w"> </span><span class="s">"-Wall"</span><span class="p">,</span><span class="w"> </span><span class="s">"-Wextra"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="n">mod</span><span class="p">.</span><span class="n">addIncludePath</span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="n">path</span><span class="p">(</span><span class="s">"src"</span><span class="p">));</span></span></code></pre></div>
+<p>And use it from Zig:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"c"</span><span class="p">);</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="o">!</span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">f64</span><span class="p">{</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">stats_t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="p">.</span><span class="n">stats_compute</span><span class="p">(</span><span class="o">&amp;</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="p">.</span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">StatsFailed</span><span class="p">;</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d} {d} {d:.2}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">min</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">max</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">mean</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{s}, max {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">span</span><span class="p">(</span><span class="n">c</span><span class="p">.</span><span class="n">stats_version</span><span class="p">()),</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">STATS_MAX</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>1 5 2.80</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>stats 1.0, max 1000</span></code></pre></div>
+<p><code>&amp;data</code> (a <code>*const [5]f64</code>) converts to the C <code>const double *</code>, <code>&amp;s</code> to
+<code>stats_t *</code>, and the return code is checked and turned into a Zig error. The C
+file is compiled by Zig's bundled Clang, with the same target and optimize
+mode as the rest of the build, so this cross-compiles with no extra setup.</p>
+<h3 data-number="29.6.1" id="linking-system-libraries"><span class="header-section-number">29.6.1</span> Linking system libraries</h3>
+<p>To use a library installed on the system, link it by name:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="n">mod</span><span class="p">.</span><span class="n">linkSystemLibrary</span><span class="p">(</span><span class="s">"z"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span><span class="w">   </span><span class="c1">// libz: zlib</span></span></code></pre></div>
+<p>and translate its header (<code>#include &lt;zlib.h&gt;</code> in your <code>c.h</code>). Linking a system
+library ties the build to that machine's installed version; for
+cross-compiling, or for builds anyone can reproduce, depend on a package that
+builds the library from source instead (many C libraries have Zig build
+packages).</p>
+<h2 data-number="29.7" id="callbacks-c-calling-zig"><span class="header-section-number">29.7</span> Callbacks: C calling Zig</h2>
+<p>C APIs often take function pointers. <code>qsort</code> is the classic one. A Zig
+function passed to C must use the C calling convention:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">compareInts</span><span class="p">(</span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="o">?*</span><span class="kr">const</span><span class="w"> </span><span class="n">anyopaque</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="o">?*</span><span class="kr">const</span><span class="w"> </span><span class="n">anyopaque</span><span class="p">)</span><span class="w"> </span><span class="n">callconv</span><span class="p">(.</span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="kt">c_int</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kr">const</span><span class="w"> </span><span class="kt">c_int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@ptrCast</span><span class="p">(</span><span class="nb">@alignCast</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="o">?</span><span class="p">));</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kr">const</span><span class="w"> </span><span class="kt">c_int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@ptrCast</span><span class="p">(</span><span class="nb">@alignCast</span><span class="p">(</span><span class="n">b</span><span class="p">.</span><span class="o">?</span><span class="p">));</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">y</span><span class="p">.</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">y</span><span class="p">.</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">nums</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">c_int</span><span class="p">{</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a><span class="n">c</span><span class="p">.</span><span class="n">qsort</span><span class="p">(</span><span class="o">&amp;</span><span class="n">nums</span><span class="p">,</span><span class="w"> </span><span class="n">nums</span><span class="p">.</span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="nb">@sizeOf</span><span class="p">(</span><span class="kt">c_int</span><span class="p">),</span><span class="w"> </span><span class="n">compareInts</span><span class="p">);</span><span class="w">   </span><span class="c1">// nums is now { 2, 5, 9 }</span></span></code></pre></div>
+<p><code>callconv(.c)</code> makes the function callable from C. The <code>void *</code> arguments
+arrive as <code>?*const anyopaque</code>, and the callback casts them back to what they
+really are, the same type erasure as chapter 24's interfaces. (Don't compute
+<code>x.* - y.*</code> as many C examples do: it overflows for large values.)</p>
+<p>A Zig callback must not let a Zig error or panic escape into C code; C can't
+unwind through it. Catch errors inside the callback and turn them into a
+return value.</p>
+<h2 data-number="29.8" id="exporting-zig-to-c"><span class="header-section-number">29.8</span> Exporting Zig to C</h2>
+<p><code>export fn</code> makes a Zig function available to C with the C calling convention
+and an unmangled name:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kr">export</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">hexview_line</span><span class="p">(</span><span class="n">offset</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="o">*</span><span class="p">]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">len</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="o">*</span><span class="p">]</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">out_len</span><span class="o">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">)</span><span class="w"> </span><span class="kt">c_int</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">written</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">formatLine</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="mi">0</span><span class="p">..</span><span class="n">out_len</span><span class="p">],</span><span class="w"> </span><span class="n">offset</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">[</span><span class="mi">0</span><span class="p">..</span><span class="n">len</span><span class="p">])</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">@intCast</span><span class="p">(</span><span class="n">written</span><span class="p">);</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Build it with <code>b.addLibrary</code> (chapter 28) to get a <code>.a</code> or <code>.so</code>, and write
+the C header by hand:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">hexview_line</span><span class="p">(</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">offset</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">bytes</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">out_len</span><span class="p">);</span></span></code></pre></div>
+<p>The pattern at the boundary is always the same: C-friendly types in the
+signature, slices immediately inside, errors converted to return codes on the
+way out.</p>
+<h2 data-number="29.9" id="memory-across-the-boundary"><span class="header-section-number">29.9</span> Memory across the boundary</h2>
+<p>The ownership rules of chapter 21 still hold, with one addition: <strong>memory must
+be freed by the allocator that allocated it</strong>. If a C function returns memory
+from <code>malloc</code> and says the caller frees it, free it with C's <code>free</code>
+(<code>std.c.free</code>, or <code>c.free</code> from the translated <code>&lt;stdlib.h&gt;</code>), never with a Zig
+allocator. Zig memory you hand to C must stay valid as long as C uses it, and
+must be freed by Zig.</p>
+<p>When a C library lets you supply its allocator, or when you want Zig code and
+C code to share one, <code>std.heap.c_allocator</code> is a Zig <code>Allocator</code> backed by
+<code>malloc</code> and <code>free</code>.</p>
+<h2 data-number="29.10" id="wrapping-a-c-api"><span class="header-section-number">29.10</span> Wrapping a C API</h2>
+<p>Calling C directly everywhere spreads <code>[*c]</code> pointers, return codes and manual
+cleanup through your program. The idiom is a thin Zig wrapper module that
+turns the C API into a Zig one:</p>
+<div class="practice">
+<p class="practice-rule">Wrap C APIs once, at the boundary.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// scattered through the program:</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">len</span><span class="o">:</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">uLongf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">compressBound</span><span class="p">(</span><span class="n">input</span><span class="p">.</span><span class="n">len</span><span class="p">);</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">rc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">compress</span><span class="p">(</span><span class="n">out</span><span class="p">.</span><span class="n">ptr</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">len</span><span class="p">,</span><span class="w"> </span><span class="n">input</span><span class="p">.</span><span class="n">ptr</span><span class="p">,</span><span class="w"> </span><span class="n">input</span><span class="p">.</span><span class="n">len</span><span class="p">);</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rc</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">Z_OK</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// zlib.zig, the only file that imports "c":</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">Error</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">error</span><span class="p">{</span><span class="w"> </span><span class="n">OutOfMemory</span><span class="p">,</span><span class="w"> </span><span class="n">BufferTooSmall</span><span class="p">,</span><span class="w"> </span><span class="n">Unexpected</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">compress</span><span class="p">(</span><span class="n">gpa</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">Allocator</span><span class="p">,</span><span class="w"> </span><span class="n">input</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="n">Error</span><span class="o">!</span><span class="p">[]</span><span class="kt">u8</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>The wrapper converts slices to pointer-and-length pairs, return codes to an
+error set, and C ownership rules to Zig ones (an allocator parameter, a
+documented "caller frees"). The rest of the program never sees a C type, and
+the wrapper is the one place to test against the C library's edge cases.</p>
+</div>
+<h2 data-number="29.11" id="zig-cc"><span class="header-section-number">29.11</span> <code>zig cc</code></h2>
+<p>Zig's C compiler front end is useful on its own: <code>zig cc</code> and <code>zig c++</code> are
+drop-in replacements for <code>gcc</code>/<code>clang</code> that can cross-compile out of the box.</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>cc<span class="w"> </span>-o<span class="w"> </span>hello<span class="w"> </span>hello.c</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>cc<span class="w"> </span>-target<span class="w"> </span>aarch64-linux-musl<span class="w"> </span>-o<span class="w"> </span>hello-arm<span class="w"> </span>hello.c</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span><span class="nv">CC</span><span class="o">=</span><span class="s2">"zig cc"</span><span class="w"> </span>make<span class="w">           </span><span class="c1"># build an existing C project with Zig's toolchain</span></span></code></pre></div>
+<p>That's chapter 1's exercise, and it's how many projects use Zig before they
+write any Zig code.</p>
+<div class="std">
+<p>Zig projects that use C confine <code>@import("c")</code> to wrapper modules, convert
+<code>[*c]</code> pointers and C strings to Zig types at the boundary, translate return
+codes to error sets, and document who frees what. C sources are compiled by
+the build with warnings on. Callbacks use <code>callconv(.c)</code> and never let errors
+escape. Translated headers come from one <code>c.h</code> per wrapper.</p>
+</div>
+<h2 data-number="29.12" id="summary"><span class="header-section-number">29.12</span> Summary</h2>
+<ul>
+<li><code>extern "c" fn</code> declares a C function; <code>-lc</code> (or <code>link_libc = true</code>) links
+  libc.</li>
+<li>C types: <code>c_int</code> and friends, <code>?*anyopaque</code> for <code>void *</code>, <code>[*:0]const u8</code> for
+  strings, <code>[*c]T</code> for pointers of unknown meaning, <code>extern struct</code>.</li>
+<li>C strings: literals and <code>[:0]const u8</code> pass directly; plain slices need a
+  terminated copy (<code>dupeSentinel</code>); <code>std.mem.span</code> turns a C string into a slice.</li>
+<li><code>b.addTranslateC</code> turns a header into a module; <code>addCSourceFile</code> compiles C;
+  <code>linkSystemLibrary</code> links installed libraries. (<code>@cImport</code> is gone.)</li>
+<li>Callbacks need <code>callconv(.c)</code>; <code>export fn</code> exposes Zig to C.</li>
+<li>Free memory with the allocator that allocated it; <code>std.heap.c_allocator</code> is
+  <code>malloc</code> as a Zig allocator.</li>
+<li>Wrap each C API once, in a module that speaks Zig.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Call <code>strlen</code>, <code>abs</code> and <code>atoi</code> from libc with hand-written <code>extern</code> declarations.</li>
+<li>Pass a slice of a larger string to <code>strlen</code> through <code>@ptrCast</code> and see the wrong answer, then do it correctly with <code>dupeSentinel</code>.</li>
+<li>Convert a C string from <code>getenv</code> to a slice with <code>std.mem.span</code> and print its length.</li>
+<li>Translate <code>&lt;stdio.h&gt;</code> with <code>addTranslateC</code> and call <code>printf</code> from Zig.</li>
+<li>Sort an array with <code>qsort</code> and a <code>callconv(.c)</code> comparison.</li>
+<li>Build a C file into a Zig executable with <code>-Wall -Wextra</code> and fix any warnings it shows.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Take a C function from one of your C guide projects (the base converter's core is ideal), compile it into a Zig program with <code>addCSourceFile</code>, and test it from Zig with <code>zig build test</code>.</li>
+<li>Write a Zig wrapper for <code>getenv</code> and <code>setenv</code> that takes and returns slices and returns errors.</li>
+<li>Export a Zig <code>crc32</code> (chapter 23) with <code>export fn</code>, build it as a static library, and call it from a C program compiled with <code>zig cc</code>.</li>
+<li>Use <code>&lt;time.h&gt;</code> (<code>time</code>, <code>localtime_r</code>, <code>strftime</code>) to print the current date, with a wrapper that fills a Zig buffer.</li>
+<li>Call <code>qsort</code> on an array of structs with a callback that compares a string field, using <code>std.mem.order</code>.</li>
+</ol>
+<h3 class="project">Project: zlib-zig, a Zig wrapper for zlib</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the "use a C library well" skill every systems project needs; compression is also the basis of the roadmap's archive and PNG projects.</li>
+<li><strong>Teaches:</strong> translating a real header, linking a system library, converting return codes to an error set, slices at the boundary, streaming through a C API with <code>z_stream</code>, memory ownership, testing a wrapper.</li>
+<li><strong>MVP:</strong><ul>
+<li>A <code>zlib.zig</code> wrapper module, the only file that imports the translated header, with <code>compress(gpa, input) ![]u8</code> and <code>decompress(gpa, input, max_size) ![]u8</code>.</li>
+<li>An error set (<code>OutOfMemory</code>, <code>BufferTooSmall</code>, <code>DataCorrupted</code>, <code>Unexpected</code>) mapped from zlib's return codes.</li>
+<li>A streaming API, <code>Deflater</code> with <code>init</code>, <code>update(chunk, out_writer)</code>, <code>finish(out_writer)</code> and <code>deinit</code>, using <code>deflateInit_</code>, <code>deflate</code> and <code>deflateEnd</code> on a <code>z_stream</code>, so files of any size can be compressed with fixed memory.</li>
+<li>A CLI, <code>zz c FILE</code> and <code>zz d FILE</code>, compatible with <code>zlib-flate</code> or Python's <code>zlib</code> module.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>zig init</code>, add <code>src/c.h</code> with <code>#include &lt;zlib.h&gt;</code>, translate it, link <code>z</code>, and call <code>zlibVersion()</code>. <br/><span class="verify">Check: the program prints your zlib version (<code>pkg-config --modversion zlib</code> agrees).</span></li>
+<li>Write <code>compress</code> with <code>compressBound</code> and <code>compress</code>, returning an allocated slice of exactly the compressed size (shrink it with <code>realloc</code>). <br/><span class="verify">Check: a test that a repetitive string gets smaller; <code>std.testing.allocator</code> reports no leaks.</span></li>
+<li>Write <code>decompress</code> with <code>uncompress</code> and a caller-given maximum size, returning <code>error.BufferTooSmall</code> if it's exceeded. <br/><span class="verify">Check: a round-trip test on 1 MB of random data and on an empty input.</span></li>
+<li>Map every zlib return code you can get (<code>Z_MEM_ERROR</code>, <code>Z_BUF_ERROR</code>, <code>Z_DATA_ERROR</code>) to the error set in one function. <br/><span class="verify">Check: decompressing corrupted data (flip a byte) returns <code>error.DataCorrupted</code>.</span></li>
+<li>Write the streaming <code>Deflater</code> around a <code>z_stream</code>. <code>init</code> calls <code>deflateInit_</code> (the header's <code>deflateInit</code> is a macro; read <code>zlib.h</code> to see what it expands to), <code>deinit</code> calls <code>deflateEnd</code>, and the output goes to a <code>*std.Io.Writer</code>. <br/><span class="verify">Check: streaming a file in 4 KiB chunks produces output that the one-shot <code>decompress</code> turns back into the original.</span></li>
+<li>Write the CLI on top of the streaming API, reading files with chapter 26's readers. <br/><span class="verify">Check: <code>zz c file &gt; file.z</code> followed by <code>python3 -c "import zlib,sys; sys.stdout.buffer.write(zlib.decompress(open('file.z','rb').read()))"</code> reproduces the file exactly (<code>cmp</code>).</span></li>
+<li>Run <code>checkAllAllocationFailures</code> on <code>compress</code> and <code>decompress</code>. <br/><span class="verify">Check: no leaks on any failure path.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Compare speed and ratio with <code>std.compress.flate</code> in the standard library, which is pure Zig.</li>
+<li>Add gzip format (a header and CRC-32 around the deflate data; reuse chapter 23's CRC).</li>
+<li>Build zlib from source as part of the build (<code>addCSourceFiles</code> on the zlib sources) so the project cross-compiles.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> only <code>zlib.zig</code> mentions C types, every zlib error maps to a Zig error, round trips pass for empty, small, random and large inputs, output is compatible with Python's <code>zlib</code>, and there are no leaks on any path.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="28-build-system.html" rel="prev" title="28. The Build System">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="30-concurrency.html" rel="next" title="30. Threads and Concurrency">Next</a></span></div>
+</body></html>

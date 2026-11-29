@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>13. Option and Result | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="12-enums-patterns.html" rel="prev" title="12. Enums and Pattern Matching">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="14-error-handling.html" rel="next" title="14. Error Handling in Practice">Next</a></span></div><hr/>
+<h1 data-number="13" id="option-and-result"><span class="header-section-number">13</span> <code>Option</code> and <code>Result</code></h1>
+<h2 data-number="13.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">13.1</span> What to expect from this chapter</h2>
+<p>Rust has no null and no exceptions. Absence is <code>Option&lt;T&gt;</code> (<code>Some(value)</code> or
+<code>None</code>), and failure is <code>Result&lt;T, E&gt;</code> (<code>Ok(value)</code> or <code>Err(error)</code>): two
+ordinary enums from chapter 12, with a large toolbox of methods and one operator,
+<code>?</code>, that passes an error (or a <code>None</code>) up to the caller. They're Zig's <code>?T</code> and
+<code>!T</code>, and C++'s <code>std::optional</code> and <code>std::expected</code>, with the compiler making sure
+you handle them. This chapter covers both types, <code>?</code>, the combinator methods,
+<code>unwrap</code> and <code>expect</code> and when they're acceptable, and how to collect results.</p>
+<h2 data-number="13.2" id="the-whole-picture"><span class="header-section-number">13.2</span> The whole picture</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">num</span><span class="p">::</span><span class="n">ParseIntError</span><span class="p">;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">find_index</span><span class="p">(</span><span class="n">v</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">i32</span><span class="p">],</span><span class="w"> </span><span class="n">target</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="kt">usize</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">position</span><span class="p">(</span><span class="o">|&amp;</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#[derive(Debug, PartialEq)]</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="nc">PortError</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Empty</span><span class="p">,</span><span class="w"> </span><span class="n">NotANumber</span><span class="p">(</span><span class="n">ParseIntError</span><span class="p">),</span><span class="w"> </span><span class="n">OutOfRange</span><span class="p">(</span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">parse_port</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">PortError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">trim</span><span class="p">();</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">is_empty</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">PortError</span><span class="p">::</span><span class="n">Empty</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">parse</span><span class="p">().</span><span class="n">map_err</span><span class="p">(</span><span class="n">PortError</span><span class="p">::</span><span class="n">NotANumber</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">u16</span><span class="p">::</span><span class="n">try_from</span><span class="p">(</span><span class="n">n</span><span class="p">).</span><span class="n">ok</span><span class="p">().</span><span class="n">filter</span><span class="p">(</span><span class="o">|&amp;</span><span class="n">p</span><span class="o">|</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">).</span><span class="n">ok_or</span><span class="p">(</span><span class="n">PortError</span><span class="p">::</span><span class="n">OutOfRange</span><span class="p">(</span><span class="n">n</span><span class="p">))</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">first_char_upper</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">chars</span><span class="p">().</span><span class="n">next</span><span class="p">()</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">to_uppercase</span><span class="p">().</span><span class="n">next</span><span class="p">()</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">sum_all</span><span class="p">(</span><span class="n">items</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="o">&amp;</span><span class="kt">str</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="n">ParseIntError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">nums</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">items</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">s</span><span class="o">|</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">parse</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="p">()).</span><span class="n">collect</span><span class="p">::</span><span class="o">&lt;</span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="o">&gt;&gt;</span><span class="p">()</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(</span><span class="n">nums</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">sum</span><span class="p">())</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">15</span><span class="p">];</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?} {:?} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">find_index</span><span class="p">(</span><span class="o">&amp;</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">),</span><span class="w"> </span><span class="n">find_index</span><span class="p">(</span><span class="o">&amp;</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">),</span><span class="w"> </span><span class="n">find_index</span><span class="p">(</span><span class="o">&amp;</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="mi">9</span><span class="p">).</span><span class="n">unwrap_or</span><span class="p">(</span><span class="mi">99</span><span class="p">));</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">find_index</span><span class="p">(</span><span class="o">&amp;</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="mi">15</span><span class="p">).</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">i</span><span class="o">|</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">10</span><span class="p">));</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="p">[</span><span class="s">"8080"</span><span class="p">,</span><span class="w"> </span><span class="s">""</span><span class="p">,</span><span class="w"> </span><span class="s">"web"</span><span class="p">,</span><span class="w"> </span><span class="s">"70000"</span><span class="p">,</span><span class="w"> </span><span class="s">"0"</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{s:?} -&gt; {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">parse_port</span><span class="p">(</span><span class="n">s</span><span class="p">));</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?} {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">first_char_upper</span><span class="p">(</span><span class="s">"rust"</span><span class="p">),</span><span class="w"> </span><span class="n">first_char_upper</span><span class="p">(</span><span class="s">""</span><span class="p">));</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?} {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">sum_all</span><span class="p">(</span><span class="o">&amp;</span><span class="p">[</span><span class="s">"1"</span><span class="p">,</span><span class="w"> </span><span class="s">"2"</span><span class="p">,</span><span class="w"> </span><span class="s">"3"</span><span class="p">]),</span><span class="w"> </span><span class="n">sum_all</span><span class="p">(</span><span class="o">&amp;</span><span class="p">[</span><span class="s">"1"</span><span class="p">,</span><span class="w"> </span><span class="s">"x"</span><span class="p">]));</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">r</span><span class="p">:</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="nb">String</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="s">"boom"</span><span class="p">.</span><span class="n">into</span><span class="p">());</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">clone</span><span class="p">().</span><span class="n">unwrap_or_default</span><span class="p">());</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">mem</span><span class="p">::</span><span class="n">size_of</span><span class="p">::</span><span class="o">&lt;</span><span class="nb">Option</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">mem</span><span class="p">::</span><span class="n">size_of</span><span class="p">::</span><span class="o">&lt;</span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">PortError</span><span class="o">&gt;&gt;</span><span class="p">());</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="s">"config must load"</span><span class="p">);</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>Some(1) None 99</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>Some(20)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>"8080" -&gt; Ok(8080)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>"" -&gt; Err(Empty)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>"web" -&gt; Err(NotANumber(ParseIntError { kind: InvalidDigit }))</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>"70000" -&gt; Err(OutOfRange(70000))</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>"0" -&gt; Err(OutOfRange(0))</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>Some('R') None</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>Ok(6) Err(ParseIntError { kind: InvalidDigit })</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>0</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>8 8</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>thread 'main' (2610448) panicked at src/main.rs:26:15:</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>config must load: "boom"</span></code></pre></div>
+<p>The sections below take it apart.</p>
+<h2 data-number="13.3" id="option-t"><span class="header-section-number">13.3</span> <code>Option&lt;T&gt;</code></h2>
+<p><code>find_index</code> returns <code>Option&lt;usize&gt;</code>: <code>Some(i)</code> when found, <code>None</code> otherwise.
+(<code>v.iter().position(...)</code> does the search; chapter 21.) To get the value out, the
+caller must handle both cases, with <code>match</code>, <code>if let</code>, <code>let else</code> (chapter 12) or
+a method:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Gives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>opt.unwrap_or(default)</code>, <code>unwrap_or_default()</code>, <code>unwrap_or_else(f)</code></td>
+<td>the value, or a fallback</td>
+</tr>
+<tr>
+<td><code>opt.map(f)</code></td>
+<td><code>Some(f(v))</code> or <code>None</code></td>
+</tr>
+<tr>
+<td><code>opt.and_then(f)</code></td>
+<td><code>f(v)</code> where <code>f</code> returns an <code>Option</code>, or <code>None</code></td>
+</tr>
+<tr>
+<td><code>opt.filter(pred)</code></td>
+<td><code>None</code> if the predicate fails</td>
+</tr>
+<tr>
+<td><code>opt.ok_or(err)</code>, <code>ok_or_else(f)</code></td>
+<td><code>Result</code>: <code>Ok(v)</code> or <code>Err(err)</code></td>
+</tr>
+<tr>
+<td><code>opt.is_some()</code>, <code>is_none()</code>, <code>is_some_and(pred)</code></td>
+<td>tests</td>
+</tr>
+<tr>
+<td><code>opt.take()</code>, <code>opt.replace(v)</code></td>
+<td>move out, leaving <code>None</code> (chapter 8's stack used <code>take</code>)</td>
+</tr>
+<tr>
+<td><code>opt.as_ref()</code>, <code>as_mut()</code>, <code>as_deref()</code></td>
+<td><code>Option&lt;&amp;T&gt;</code>, <code>Option&lt;&amp;mut T&gt;</code>, <code>Option&lt;&amp;str&gt;</code> from <code>Option&lt;String&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>Option&lt;u32&gt;</code> is 8 bytes (a flag and the value); <code>Option&lt;&amp;T&gt;</code> and <code>Option&lt;Box&lt;T&gt;&gt;</code>
+are the size of a pointer (the niche, chapter 12).</p>
+<h2 data-number="13.4" id="result-t-e"><span class="header-section-number">13.4</span> <code>Result&lt;T, E&gt;</code></h2>
+<p><code>parse_port</code> returns <code>Result&lt;u16, PortError&gt;</code>: <code>Ok(port)</code> on success,
+<code>Err(error)</code> describing what went wrong. The error type is your choice; an
+enum like <code>PortError</code> lists every failure and can carry data (the bad number,
+the underlying <code>ParseIntError</code>). Chapter 14 makes error types display nicely and
+compose.</p>
+<p><code>Result</code> is <code>#[must_use]</code>: ignoring one is a warning (chapter 7).</p>
+<h2 data-number="13.5" id="the-operator"><span class="header-section-number">13.5</span> The <code>?</code> operator</h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">parse</span><span class="p">().</span><span class="n">map_err</span><span class="p">(</span><span class="n">PortError</span><span class="p">::</span><span class="n">NotANumber</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span></code></pre></div>
+<p><code>expr?</code> means: if <code>expr</code> is <code>Err(e)</code>, return <code>Err(e)</code> from the current function
+right now (converting <code>e</code> with <code>From</code>, chapter 14); if it's <code>Ok(v)</code>, the
+expression's value is <code>v</code>. On an <code>Option</code>, <code>?</code> returns <code>None</code> early, as in
+<code>first_char_upper</code>. It's Zig's <code>try</code>, and it's what makes error handling in Rust
+short: each fallible step is one <code>?</code>.</p>
+<p><code>?</code> works only in functions that return a compatible type:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>error[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)</span></code></pre></div>
+<p>and doesn't mix <code>Option</code> and <code>Result</code> (<code>the `?` operator can only be used on
+`Option`s, not `Result`s, in a function that returns `Option`</code>). Convert
+between them with <code>ok_or</code> and <code>.ok()</code>. <code>main</code> can return <code>Result</code> too (chapter
+14), so <code>?</code> works there.</p>
+<p><code>map_err</code> changes the error type, the boundary translation from the Zig and C++
+books: <code>PortError::NotANumber</code> is used as a function wrapping the
+<code>ParseIntError</code>.</p>
+<div class="practice">
+<p class="practice-rule">Propagate with <code>?</code>; translate errors at boundaries with <code>map_err</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">match</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">parse</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">n</span><span class="p">,</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">PortError</span><span class="p">::</span><span class="n">NotANumber</span><span class="p">(</span><span class="n">e</span><span class="p">)),</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">parse</span><span class="p">().</span><span class="n">map_err</span><span class="p">(</span><span class="n">PortError</span><span class="p">::</span><span class="n">NotANumber</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span></code></pre></div></div>
+<p>The <code>?</code> form is one line per fallible step, so the happy path reads straight
+down. Save <code>match</code> for when each error needs different handling.</p>
+</div>
+<h2 data-number="13.6" id="combinators-on-result"><span class="header-section-number">13.6</span> Combinators on <code>Result</code></h2>
+<p><code>Result</code> has the same family as <code>Option</code>: <code>map</code>, <code>map_err</code>, <code>and_then</code>,
+<code>unwrap_or</code>, <code>unwrap_or_else</code>, <code>ok()</code> (to <code>Option</code>), <code>is_ok</code>, <code>is_err</code>,
+<code>is_ok_and</code>. The last line of <code>parse_port</code> chains them:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kt">u16</span><span class="p">::</span><span class="n">try_from</span><span class="p">(</span><span class="n">n</span><span class="p">).</span><span class="n">ok</span><span class="p">().</span><span class="n">filter</span><span class="p">(</span><span class="o">|&amp;</span><span class="n">p</span><span class="o">|</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">).</span><span class="n">ok_or</span><span class="p">(</span><span class="n">PortError</span><span class="p">::</span><span class="n">OutOfRange</span><span class="p">(</span><span class="n">n</span><span class="p">))</span></span></code></pre></div>
+<p>"Convert to <code>u16</code> (an <code>Option</code> via <code>.ok()</code>), reject zero, and turn <code>None</code> into
+the error." Chains like this are idiomatic when short; when they get long, <code>let</code>
+bindings with <code>?</code> are clearer.</p>
+<h2 data-number="13.7" id="collecting-results"><span class="header-section-number">13.7</span> Collecting results</h2>
+<p><code>collect</code> can turn an iterator of <code>Result</code>s into a <code>Result</code> of a collection,
+stopping at the first error:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">nums</span><span class="p">:</span><span class="w"> </span><span class="nb">Vec</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">items</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">s</span><span class="o">|</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">parse</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">i32</span><span class="o">&gt;</span><span class="p">()).</span><span class="n">collect</span><span class="p">::</span><span class="o">&lt;</span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">_</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="o">&gt;&gt;</span><span class="p">()</span><span class="o">?</span><span class="p">;</span></span></code></pre></div>
+<p>That's how <code>sum_all</code> parses a list and fails on the first bad item. The same works
+for <code>Option</code>. Chapter 21 covers iterators.</p>
+<h2 data-number="13.8" id="unwrap-and-expect"><span class="header-section-number">13.8</span> <code>unwrap</code> and <code>expect</code></h2>
+<p><code>opt.unwrap()</code> and <code>res.unwrap()</code> return the value or <strong>panic</strong>. <code>expect("msg")</code>
+does the same with a message:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>thread 'main' panicked at src/main.rs:26:15:</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>config must load: "boom"</span></code></pre></div>
+<p>They're the Rust equivalent of <code>assert</code>: use them when failure is a bug, never
+for conditions that can happen in a correct program. Good uses: tests, examples,
+values the program just validated, and invariants ("this regex literal is
+valid"). Bad uses: anything involving input, files, the network or the user.</p>
+<div class="practice">
+<p class="practice-rule">Reserve <code>unwrap</code> for impossible failures; write <code>expect</code> with a reason.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">port</span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">].</span><span class="n">parse</span><span class="p">().</span><span class="n">unwrap</span><span class="p">();</span><span class="w">     </span><span class="c1">// panics on user input</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">load_config</span><span class="p">().</span><span class="n">unwrap</span><span class="p">();</span><span class="w">          </span><span class="c1">// panics on a missing file</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">port</span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">].</span><span class="n">parse</span><span class="p">().</span><span class="n">map_err</span><span class="p">(</span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">"bad port {:?}: {e}"</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">re</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Regex</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="s">r"^\d+$"</span><span class="p">).</span><span class="n">expect</span><span class="p">(</span><span class="s">"hard-coded regex is valid"</span><span class="p">);</span></span></code></pre></div></div>
+<p>A panic on user input is a crash with a stack trace instead of a message. When
+failure really is impossible, <code>expect</code> documents why. Clippy's <code>unwrap_used</code> and
+<code>expect_used</code> (restriction lints) let a codebase ban them outside tests.</p>
+</div>
+<h2 data-number="13.9" id="option-or-result"><span class="header-section-number">13.9</span> <code>Option</code> or <code>Result</code>?</h2>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>absence is a normal answer (lookup, search, "next")</td>
+<td><code>Option&lt;T&gt;</code></td>
+</tr>
+<tr>
+<td>a failure the caller may need to understand or report</td>
+<td><code>Result&lt;T, E&gt;</code></td>
+</tr>
+<tr>
+<td>both: an operation that can fail and whose success may be "nothing"</td>
+<td><code>Result&lt;Option&lt;T&gt;, E&gt;</code></td>
+</tr>
+<tr>
+<td>a bug</td>
+<td><code>panic!</code> (and <code>unwrap</code>/<code>expect</code>)</td>
+</tr>
+</tbody>
+</table>
+<div class="std">
+<p>Idiomatic Rust returns <code>Option</code> from lookups and <code>Result</code> from fallible
+operations, propagates with <code>?</code>, converts with <code>ok_or</code>/<code>.ok()</code>/<code>map_err</code>, collects
+<code>Result</code>s with <code>collect::&lt;Result&lt;_, _&gt;&gt;()</code>, and keeps <code>unwrap</code> out of library and
+input-handling code (<code>expect</code> with a reason where a failure would be a bug).
+Clippy flags many manual patterns (<code>manual_map</code>, <code>question_mark</code>,
+<code>option_map_unit_fn</code>).</p>
+</div>
+<h2 data-number="13.10" id="summary"><span class="header-section-number">13.10</span> Summary</h2>
+<ul>
+<li><code>Option&lt;T&gt;</code> is <code>Some(T)</code> or <code>None</code>; <code>Result&lt;T, E&gt;</code> is <code>Ok(T)</code> or <code>Err(E)</code>; both are
+  enums you must handle.</li>
+<li><code>?</code> returns early with the <code>Err</code> (converted via <code>From</code>) or <code>None</code>; it works only in
+  functions returning a compatible type.</li>
+<li>Combinators: <code>map</code>, <code>and_then</code>, <code>filter</code>, <code>ok_or</code>, <code>map_err</code>, <code>unwrap_or</code>, <code>ok</code>,
+  and more.</li>
+<li><code>collect::&lt;Result&lt;Vec&lt;_&gt;, _&gt;&gt;()</code> stops at the first error.</li>
+<li><code>unwrap</code>/<code>expect</code> panic: for bugs and tests, never for input.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Use <code>?</code> on an <code>Option</code> inside a function returning <code>Result</code>, read the error, and fix it with <code>ok_or</code>.</li>
+<li>Use <code>?</code> in a <code>main</code> that returns <code>()</code>.</li>
+<li>Chain <code>map</code>, <code>filter</code> and <code>unwrap_or</code> on an <code>Option</code>.</li>
+<li>Collect <code>["1", "2", "x"]</code> into <code>Result&lt;Vec&lt;i32&gt;, _&gt;</code> and print it.</li>
+<li><code>unwrap</code> an <code>Err</code> and read the panic; then use <code>expect</code> with a message.</li>
+<li>Print <code>size_of</code> of <code>Option&lt;u8&gt;</code>, <code>Option&lt;&amp;u8&gt;</code>, <code>Result&lt;u8, u8&gt;</code> and <code>Result&lt;(), Box&lt;str&gt;&gt;</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first, with a test for every error.</p>
+<ol>
+<li><code>fn parse_time(s: &amp;str) -&gt; Result&lt;(u8, u8), TimeError&gt;</code> for <code>HH:MM</code>, with an enum of errors.</li>
+<li><code>fn get_env_int(name: &amp;str) -&gt; Result&lt;Option&lt;i64&gt;, String&gt;</code>: <code>Ok(None)</code> if unset, an error if it isn't a number (<code>std::env::var</code>).</li>
+<li><code>fn average(xs: &amp;[f64]) -&gt; Option&lt;f64&gt;</code> and <code>fn median(xs: &amp;[f64]) -&gt; Option&lt;f64&gt;</code>.</li>
+<li>Rewrite chapter 5's <code>baseconv</code> <code>parse</code> to return <code>Result&lt;u64, ParseError&gt;</code> with digit, base and overflow errors.</li>
+<li>A function that reads key=value lines and returns <code>Result&lt;Vec&lt;(String, i64)&gt;, String&gt;</code> naming the bad line.</li>
+</ol>
+<h3 class="project">Project: iniparse, a configuration parser</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the INI parser from the roadmap's text-tools stage; a complete exercise in <code>Result</code>, <code>?</code> and error data.</li>
+<li><strong>Teaches:</strong> an error enum with data (line numbers, the offending text), <code>?</code> through several layers, <code>Option</code> lookups, <code>let else</code>, collecting results.</li>
+<li><strong>MVP:</strong><ul>
+<li>Parses <code>[section]</code> headers, <code>key = value</code> lines, <code>;</code> and <code>#</code> comments and blank lines into <code>Vec&lt;Section&gt;</code>, each with a name and <code>Vec&lt;(String, String)&gt;</code> entries.</li>
+<li><code>fn parse(text: &amp;str) -&gt; Result&lt;Config, ParseError&gt;</code> where <code>ParseError</code> has <code>line: usize</code> and <code>kind: ParseErrorKind</code> (<code>MissingEquals</code>, <code>EmptyKey</code>, <code>UnclosedSection</code>, <code>DuplicateKey(String)</code>).</li>
+<li>Typed getters: <code>config.get("server", "port") -&gt; Option&lt;&amp;str&gt;</code> and <code>config.get_parsed::&lt;u16&gt;("server", "port") -&gt; Result&lt;Option&lt;u16&gt;, String&gt;</code>.</li>
+<li>A CLI <code>iniparse FILE SECTION KEY</code> printing a value, or the error with its line.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new iniparse</code> with a library and binary. <br/><span class="verify">Check: builds.</span></li>
+<li>Write <code>parse</code> for sections and keys, ignoring comments. <br/><span class="verify">Check: a three-section file parses into the expected structure.</span></li>
+<li>Add every error kind with its line number. <br/><span class="verify">Check: one test per error, checking the line.</span></li>
+<li>Write <code>get</code> and <code>get_parsed</code> (generic over <code>T: FromStr</code>; copy the signature, chapter 18 explains: <code>fn get_parsed&lt;T: std::str::FromStr&gt;(&amp;self, ...)</code>). <br/><span class="verify">Check: a missing key is <code>Ok(None)</code>; a bad value is <code>Err</code>.</span></li>
+<li>Write the CLI with <code>std::fs::read_to_string</code> and <code>?</code> in <code>main</code> (returning <code>Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt;</code>, chapter 14). <br/><span class="verify">Check: errors print with the line; exit status non-zero.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Values with quoted strings and escapes.</li>
+<li>Preserve comments and order, and write the config back out unchanged.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every error path is tested with its line number, no <code>unwrap</code> appears outside tests, and the CLI reports errors instead of panicking.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="12-enums-patterns.html" rel="prev" title="12. Enums and Pattern Matching">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="14-error-handling.html" rel="next" title="14. Error Handling in Practice">Next</a></span></div>
+</body></html>

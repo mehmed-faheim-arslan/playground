@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>20. Bits, Packed Structs and Binary Formats | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="19-unions.html" rel="prev" title="19. Unions">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="21-allocators.html" rel="next" title="21. Allocators">Next</a></span></div><hr/>
+<h1 data-number="20" id="bits-packed-structs-and-binary-formats"><span class="header-section-number">20</span> Bits, Packed Structs and Binary Formats</h1>
+<h2 data-number="20.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">20.1</span> What to expect from this chapter</h2>
+<p>Systems programs spend a lot of time with data whose layout someone else
+decided: file headers, network packets, CPU instructions, hardware registers.
+The bytes come in a fixed order, some fields are smaller than a byte, and
+multi-byte numbers might be stored most-significant byte first or last.</p>
+<p>In C, you handle this with shifts and masks (<code>(word &gt;&gt; 8) &amp; 0xF</code>), bit-field
+structs whose layout the standard leaves to the compiler, and <code>ntohs</code> for byte
+order. It works, but each mask is a chance for an off-by-one, and bit-fields
+can't be trusted for exact layouts.</p>
+<p>Zig gives you exact tools for each part: integers of any width (chapter 5),
+<strong>packed structs</strong> with a guaranteed bit layout, <code>extern struct</code> for C-style
+byte layouts, and <code>std.mem.readInt</code> and <code>writeInt</code> for byte order. This
+chapter covers all of them, and the project builds the instruction decoder
+that chapter 34's CHIP-8 emulator runs on.</p>
+<h2 data-number="20.2" id="masks-and-shifts-the-c-way"><span class="header-section-number">20.2</span> Masks and shifts, the C way</h2>
+<p>First, the technique you already know, in Zig syntax. A CHIP-8 instruction is
+16 bits; the instruction <code>0xD12A</code> means "draw (D) at registers 1 and 2 a sprite
+of height A". Pulling out the four 4-bit <strong>nibbles</strong>:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">word</span><span class="o">:</span><span class="w"> </span><span class="kt">u16</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0xD12A</span><span class="p">;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">op</span><span class="o">:</span><span class="w"> </span><span class="n">u4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@truncate</span><span class="p">(</span><span class="n">word</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">12</span><span class="p">);</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="n">u4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@truncate</span><span class="p">(</span><span class="n">word</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">8</span><span class="p">);</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="n">u4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@truncate</span><span class="p">(</span><span class="n">word</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="n">u4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@truncate</span><span class="p">(</span><span class="n">word</span><span class="p">);</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">nnn</span><span class="o">:</span><span class="w"> </span><span class="n">u12</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@truncate</span><span class="p">(</span><span class="n">word</span><span class="p">);</span><span class="w"> </span><span class="c1">// the low 12 bits, an address</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"op {x} x {x} y {x} n {x} nnn {x}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">op</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">nnn</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>op d x 1 y 2 n a nnn 12a</span></code></pre></div>
+<p>Compared with C, there's no <code>&amp; 0xF</code>: <code>@truncate</code> to a <code>u4</code> keeps exactly the
+low four bits, and the type then <em>guarantees</em> the value is 0 to 15. A register
+index stored in a <code>u4</code> can't be 16, so indexing a 16-element register array
+with it can't go out of bounds. That's a check the compiler does for you, with
+no runtime cost.</p>
+<p>Setting and clearing bits works as in C:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="n">flags</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w">          </span><span class="c1">// set bit 3</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="n">flags</span><span class="w"> </span><span class="o">&amp;=</span><span class="w"> </span><span class="o">~</span><span class="nb">@as</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span><span class="w"> </span><span class="c1">// clear bit 3</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">flags</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">   </span><span class="c1">// test bit 3</span></span></code></pre></div>
+<p>That works, but every line has a magic number. Packed structs give those bits
+names.</p>
+<h2 data-number="20.3" id="packed-structs"><span class="header-section-number">20.3</span> Packed structs</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kr">packed</span><span class="w"> </span><span class="k">struct</span><span class="p">(</span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">carry</span><span class="o">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="c1">// bit 0</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">zero</span><span class="o">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="c1">// bit 1</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_unused</span><span class="o">:</span><span class="w"> </span><span class="n">u5</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="c1">// bits 2-6</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">negative</span><span class="o">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">,</span><span class="w"> </span><span class="c1">// bit 7</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">carry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">zero</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">negative</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{b:0&gt;8} ({d} byte)</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="nb">@as</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="nb">@bitCast</span><span class="p">(</span><span class="n">s</span><span class="p">)),</span><span class="w"> </span><span class="nb">@sizeOf</span><span class="p">(</span><span class="n">Status</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">s</span><span class="p">.</span><span class="n">zero</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{b:0&gt;8}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="nb">@as</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="nb">@bitCast</span><span class="p">(</span><span class="n">s</span><span class="p">))});</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">from_hardware</span><span class="o">:</span><span class="w"> </span><span class="n">Status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@bitCast</span><span class="p">(</span><span class="nb">@as</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="mb">0b0000</span><span class="n">_0010</span><span class="p">));</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"zero flag: {}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">from_hardware</span><span class="p">.</span><span class="n">zero</span><span class="p">});</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>10000001 (1 byte)</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>10000011</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>zero flag: true</span></code></pre></div>
+<p>A <code>packed struct</code> lays its fields out bit by bit, <strong>starting from the least
+significant bit</strong>, with no padding. <code>carry</code> is bit 0, <code>zero</code> is bit 1, the
+<code>u5</code> takes bits 2 to 6, and <code>negative</code> is bit 7. A <code>bool</code> takes exactly one bit.</p>
+<ul>
+<li><code>packed struct(u8)</code> names the <strong>backing integer</strong>: the struct must be exactly
+  8 bits, or it won't compile. Always write it; it documents the size and
+  catches a field you forgot.</li>
+<li><code>@bitCast</code> converts between the packed struct and its backing integer, in
+  either direction, for free. That's how you read a register value or a byte
+  from a file into named fields, and how you turn fields back into a byte.</li>
+<li>Packed structs support <code>==</code>, because they're integers underneath.</li>
+</ul>
+<p>Here's the CHIP-8 instruction again, as a packed struct:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Raw</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kr">packed</span><span class="w"> </span><span class="k">struct</span><span class="p">(</span><span class="kt">u16</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="n">u4</span><span class="p">,</span><span class="w"> </span><span class="c1">// lowest nibble first</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="n">u4</span><span class="p">,</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="n">u4</span><span class="p">,</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">op</span><span class="o">:</span><span class="w"> </span><span class="n">u4</span><span class="p">,</span><span class="w"> </span><span class="c1">// highest nibble last</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">r</span><span class="o">:</span><span class="w"> </span><span class="n">Raw</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@bitCast</span><span class="p">(</span><span class="nb">@as</span><span class="p">(</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="mh">0xD12A</span><span class="p">));</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"op {x} x {x} y {x} n {x}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">op</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">n</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>This prints the same <code>op d x 1 y 2 n a</code> with no shifts at all. Note the field
+order: the lowest bits are declared <em>first</em>, so the struct reads backwards
+compared with how the hex is written. That's the most common mistake with
+packed structs, and the fix is to write a test with a known value right away.</p>
+<div class="watch">
+<p>Packed structs describe <strong>bit positions within an integer</strong>, not byte
+positions in memory. Their layout in memory depends on the machine's byte
+order, like any integer's. To read a packed struct from a file or network,
+read the backing integer with the right byte order first (below), then
+<code>@bitCast</code> it. Never <code>@ptrCast</code> a byte buffer to a packed struct pointer.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Name hardware and format bits with a packed struct, and test it.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">ctrl</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">7</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">ctrl</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">4</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mb">0b11</span><span class="p">;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="n">ctrl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">ctrl</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="o">~</span><span class="nb">@as</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="mb">0b0011</span><span class="n">_0000</span><span class="p">))</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="p">(</span><span class="nb">@as</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">new_mode</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Control</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kr">packed</span><span class="w"> </span><span class="k">struct</span><span class="p">(</span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">_r</span><span class="o">:</span><span class="w"> </span><span class="n">u4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">mode</span><span class="o">:</span><span class="w"> </span><span class="n">u2</span><span class="p">,</span><span class="w"> </span><span class="n">_r2</span><span class="o">:</span><span class="w"> </span><span class="n">u1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">enabled</span><span class="o">:</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kr">var</span><span class="w"> </span><span class="n">c</span><span class="o">:</span><span class="w"> </span><span class="n">Control</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@bitCast</span><span class="p">(</span><span class="n">ctrl</span><span class="p">);</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="n">c</span><span class="p">.</span><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">new_mode</span><span class="p">;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="n">ctrl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@bitCast</span><span class="p">(</span><span class="n">c</span><span class="p">);</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="n">Control</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mb">0b1001</span><span class="n">_0000</span><span class="p">,</span><span class="w"> </span><span class="nb">@as</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="nb">@bitCast</span><span class="p">(</span><span class="n">Control</span><span class="p">{</span><span class="w"> </span><span class="p">.</span><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">})));</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>Each mask in the C-style version is a place to get a shift count wrong, and
+they all look alike. The packed struct names every field, the backing type
+checks the total width, and one test with a known value checks the layout.</p>
+</div>
+<h2 data-number="20.4" id="byte-order"><span class="header-section-number">20.4</span> Byte order</h2>
+<p>A 32-bit number takes four bytes, and machines disagree about which byte comes
+first. <strong>Big-endian</strong> stores the most significant byte first (network protocols,
+many file formats, CHIP-8 programs); <strong>little-endian</strong> stores the least
+significant byte first (x86 and almost all ARM systems in practice).</p>
+<p><code>std.mem.readInt</code> reads an integer from bytes in an order you name, and
+<code>writeInt</code> writes one:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">u8</span><span class="p">{</span><span class="w"> </span><span class="mh">0x12</span><span class="p">,</span><span class="w"> </span><span class="mh">0x34</span><span class="p">,</span><span class="w"> </span><span class="mh">0x56</span><span class="p">,</span><span class="w"> </span><span class="mh">0x78</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{x}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">readInt</span><span class="p">(</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">[</span><span class="mi">0</span><span class="p">..</span><span class="mi">2</span><span class="p">],</span><span class="w"> </span><span class="p">.</span><span class="n">big</span><span class="p">)});</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{x}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">readInt</span><span class="p">(</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">[</span><span class="mi">0</span><span class="p">..</span><span class="mi">2</span><span class="p">],</span><span class="w"> </span><span class="p">.</span><span class="n">little</span><span class="p">)});</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{x}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">readInt</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">bytes</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">big</span><span class="p">)});</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">out</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4</span><span class="p">]</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">writeInt</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="mh">0xCAFEBABE</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">big</span><span class="p">);</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{x}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="o">&amp;</span><span class="n">out</span><span class="p">});</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>1234</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>3412</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>12345678</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>cafebabe</span></code></pre></div>
+<p>The byte argument is a pointer to an array of exactly the right size
+(<code>*const [2]u8</code> for a <code>u16</code>), so <code>bytes[0..2]</code> with comptime-known bounds is
+what you pass (chapter 12's note about comptime slices giving array pointers is
+why that works). Passing the wrong size is a compile error.</p>
+<p>The code is the same on every machine. The byte order is a property of the
+<em>data</em>, and you name it at the place you read the data, so there's no
+<code>#ifdef</code> for the host. <code>readInt</code> compiles to a single load (plus a byte swap if
+the orders differ).</p>
+<p>For converting a value already in a variable, <code>std.mem.nativeToBig</code>,
+<code>bigToNative</code>, <code>nativeToLittle</code> and <code>littleToNative</code> do the conversion (or
+nothing) for the current machine, and <code>@byteSwap</code> swaps unconditionally.
+<code>@import("builtin").cpu.arch.endian()</code> tells you the machine's order, should you
+need it.</p>
+<div class="practice">
+<p class="practice-rule">Read binary data field by field with <code>readInt</code>, not by casting.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">header</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kr">const</span><span class="w"> </span><span class="n">Header</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@ptrCast</span><span class="p">(</span><span class="nb">@alignCast</span><span class="p">(</span><span class="n">bytes</span><span class="p">.</span><span class="n">ptr</span><span class="p">));</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">header</span><span class="p">.</span><span class="n">count</span><span class="p">;</span><span class="w">     </span><span class="c1">// wrong byte order on some machines, alignment UB</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">readInt</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">[</span><span class="mi">8</span><span class="p">..</span><span class="mi">12</span><span class="p">],</span><span class="w"> </span><span class="p">.</span><span class="n">little</span><span class="p">);</span></span></code></pre></div></div>
+<p>Casting a byte buffer to a struct pointer assumes the host's byte order, the
+struct's layout and the buffer's alignment all match the format. Reading each
+field with <code>readInt</code> assumes nothing, works on every machine, and is just as
+fast once optimized.</p>
+</div>
+<h2 data-number="20.5" id="extern-struct-for-byte-layouts"><span class="header-section-number">20.5</span> <code>extern struct</code> for byte layouts</h2>
+<p>When a format really is a C struct (a header written by a C program, a
+structure passed to the kernel), <code>extern struct</code> gives you C's layout rules:
+fields in order, with C's alignment padding.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Header</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kr">extern</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">magic</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mi">4</span><span class="p">]</span><span class="kt">u8</span><span class="p">,</span><span class="w">  </span><span class="c1">// offset 0</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">version</span><span class="o">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w">  </span><span class="c1">// offset 4</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">count</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w">    </span><span class="c1">// offset 8 (2 bytes of padding before it)</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="c1">// @sizeOf(Header) == 12</span></span></code></pre></div>
+<p><code>@offsetOf(Header, "count")</code> and <code>@sizeOf(Header)</code> let you check the layout in
+a test, which you should always do when matching an external definition.
+Chapter 29 uses <code>extern struct</code> for C interop; chapter 32 covers alignment in
+detail.</p>
+<table>
+<thead>
+<tr>
+<th>You need</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fields smaller than a byte, exact bit positions</td>
+<td><code>packed struct(uN)</code></td>
+</tr>
+<tr>
+<td>a C-compatible layout</td>
+<td><code>extern struct</code></td>
+</tr>
+<tr>
+<td>neither (normal program data)</td>
+<td>plain <code>struct</code>; let the compiler arrange it</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="20.6" id="parsing-a-binary-format"><span class="header-section-number">20.6</span> Parsing a binary format</h2>
+<p>Putting the pieces together, here's a parser for a tiny made-up format: a
+magic number, a version, and a count, in big-endian order:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Header</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">version</span><span class="o">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">count</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">ParseError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">error</span><span class="p">{</span><span class="w"> </span><span class="n">TooShort</span><span class="p">,</span><span class="w"> </span><span class="n">BadMagic</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">parseHeader</span><span class="p">(</span><span class="n">bytes</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="n">ParseError</span><span class="o">!</span><span class="n">Header</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">bytes</span><span class="p">.</span><span class="n">len</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">TooShort</span><span class="p">;</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">eql</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">[</span><span class="mi">0</span><span class="p">..</span><span class="mi">4</span><span class="p">],</span><span class="w"> </span><span class="s">"ZIGB"</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">BadMagic</span><span class="p">;</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">.{</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">readInt</span><span class="p">(</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">[</span><span class="mi">4</span><span class="p">..</span><span class="mi">6</span><span class="p">],</span><span class="w"> </span><span class="p">.</span><span class="n">big</span><span class="p">),</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">readInt</span><span class="p">(</span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">bytes</span><span class="p">[</span><span class="mi">6</span><span class="p">..</span><span class="mi">10</span><span class="p">],</span><span class="w"> </span><span class="p">.</span><span class="n">big</span><span class="p">),</span></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">};</span></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"parseHeader reads big-endian fields"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"ZIGB"</span><span class="w"> </span><span class="o">++</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="kt">u8</span><span class="p">{</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="mh">0x02</span><span class="p">,</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="mh">0x00</span><span class="p">,</span><span class="w"> </span><span class="mh">0x01</span><span class="p">,</span><span class="w"> </span><span class="mh">0x00</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">parseHeader</span><span class="p">(</span><span class="n">data</span><span class="p">);</span></span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">.</span><span class="n">version</span><span class="p">);</span></span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">.</span><span class="n">count</span><span class="p">);</span></span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"parseHeader rejects short and wrong input"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-27"><a href="#cb11-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectError</span><span class="p">(</span><span class="k">error</span><span class="p">.</span><span class="n">TooShort</span><span class="p">,</span><span class="w"> </span><span class="n">parseHeader</span><span class="p">(</span><span class="s">"ZIG"</span><span class="p">));</span></span>
+<span id="cb11-28"><a href="#cb11-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectError</span><span class="p">(</span><span class="k">error</span><span class="p">.</span><span class="n">BadMagic</span><span class="p">,</span><span class="w"> </span><span class="n">parseHeader</span><span class="p">(</span><span class="s">"NOPE</span><span class="se">\x00\x01\x00\x00\x00\x01</span><span class="s">"</span><span class="p">));</span></span>
+<span id="cb11-29"><a href="#cb11-29" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>The parsed <code>Header</code> is a plain struct: its in-memory layout doesn't matter,
+because it's filled field by field. The length check comes first, so the
+slicing below it can't go out of bounds, and the format's byte order is
+written at each read.</p>
+<p><code>std.Io.Reader</code> (chapter 25) has <code>takeInt(u32, .big)</code> and friends that do the
+same while reading from a file or socket.</p>
+<h2 data-number="20.7" id="bit-level-builtins-again"><span class="header-section-number">20.7</span> Bit-level builtins, again</h2>
+<p>Chapter 5 introduced <code>@popCount</code>, <code>@clz</code>, <code>@ctz</code>, <code>@byteSwap</code> and
+<code>@bitReverse</code>. In binary formats, they turn up as: counting set flags
+(<code>@popCount</code>), finding the highest set bit for variable-length encodings
+(<code>@clz</code>), iterating over set bits (<code>@ctz</code> and clearing the lowest bit with
+<code>x &amp; (x - 1)</code>), and converting byte order (<code>@byteSwap</code>). And <code>std.math.Log2Int</code>
+from chapter 5's shifts is what you use to shift by a computed amount.</p>
+<div class="std">
+<p>Binary-format code in Zig checks lengths before slicing, reads every
+multi-byte field with <code>readInt</code> and an explicit byte order, and uses packed
+structs (with their backing integer type stated) for bit fields. Each layout
+has a test with a known byte sequence. <code>@ptrCast</code> from bytes to a struct is a
+review red flag outside of carefully aligned, same-machine data.</p>
+</div>
+<h2 data-number="20.8" id="summary"><span class="header-section-number">20.8</span> Summary</h2>
+<ul>
+<li><code>@truncate</code> to a <code>uN</code> extracts bit fields without masks, and the type bounds
+  the value.</li>
+<li><code>packed struct(uN)</code> lays fields out from the least significant bit, with no
+  padding; <code>@bitCast</code> converts to and from the backing integer.</li>
+<li>Declare packed fields lowest bits first, and test with a known value.</li>
+<li><code>std.mem.readInt(T, bytes, .big/.little)</code> and <code>writeInt</code> handle byte order
+  explicitly, on any machine.</li>
+<li><code>extern struct</code> gives C's byte layout; check it with <code>@sizeOf</code> and
+  <code>@offsetOf</code>.</li>
+<li>Parse binary data field by field after a length check, not by casting
+  pointers.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Extract the nibbles of <code>0xABCD</code> with shifts and <code>@truncate</code>, then with a packed struct.</li>
+<li>Declare a <code>packed struct(u8)</code> whose fields add up to 7 bits and read the error.</li>
+<li><code>@bitCast</code> a packed struct with one <code>bool</code> set to its backing integer and print it in binary.</li>
+<li>Read <code>{ 0x01, 0x00, 0x00, 0x00 }</code> as a <code>u32</code> in both byte orders.</li>
+<li>Print <code>@sizeOf</code> and every <code>@offsetOf</code> for an <code>extern struct { a: u8, b: u32, c: u16 }</code>.</li>
+<li>Pass a 3-byte array to <code>readInt(u32, ...)</code> and read the error.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li>An RGB565 pixel (<code>packed struct(u16)</code> with 5 bits blue, 6 green, 5 red, lowest first) with <code>fromRgb888(r, g, b)</code> and <code>toRgb888()</code>. Test black, white and pure red.</li>
+<li>Parse an IPv4 header's first 20 bytes into a struct (version, header length, total length, TTL, protocol, source and destination addresses), using a packed struct for the version/length byte and <code>readInt</code> for the rest. Test with a captured packet's bytes.</li>
+<li>Variable-length integers (LEB128, as in WebAssembly): <code>encodeUleb128(value: u64, buf: []u8) []u8</code> and <code>decodeUleb128(bytes: []const u8) !struct { value: u64, len: usize }</code>. Test 0, 127, 128 and <code>maxInt(u64)</code>.</li>
+<li>A bitset of 256 bits stored in <code>[4]u64</code>, with <code>set</code>, <code>clear</code>, <code>isSet</code> and an iterator over set bits using <code>@ctz</code>. Compare with <code>std.bit_set.Integer</code> and <code>std.bit_set.Static</code> in the standard library.</li>
+<li>Write a BMP file header (14 bytes, little-endian) and info header (40 bytes) for a given width and height, into a buffer, with <code>writeInt</code>. Check your output against a BMP that an image editor produced.</li>
+</ol>
+<h3 class="project">Project: chip8-decode, an instruction decoder and disassembler</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the decoder at the heart of the CHIP-8 emulator (Roadmap #18; chapter 34 builds the emulator on top of it). Also the first half of the roadmap's custom-ISA project.</li>
+<li><strong>Teaches:</strong> bit fields with <code>@truncate</code> and packed structs, a tagged union per instruction, exhaustive decoding, big-endian reading, a disassembler with addresses.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>Instruction = union(enum)</code> with one variant per CHIP-8 instruction (35 in the standard set), each with typed operands: <code>jump: u12</code>, <code>add_imm: struct { x: u4, value: u8 }</code>, <code>draw: struct { x: u4, y: u4, height: u4 }</code>, and so on.</li>
+<li><code>decode(word: u16) ?Instruction</code>, returning <code>null</code> for words that aren't valid instructions.</li>
+<li><code>format</code> on <code>Instruction</code> printing standard mnemonics (<code>DRW V1, V2, 10</code>, <code>JP 0x228</code>).</li>
+<li>A disassembler, <code>chip8-decode rom.ch8</code>, that prints address, raw word and mnemonic for every instruction in a ROM (reading the file comes from chapter 26; until then, embed a ROM with <code>@embedFile("rom.ch8")</code>).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=chip8-decode KIND=zig</code>. Find a CHIP-8 technical reference (Cowgod's is the classic) and copy the instruction table into the README with your time estimate. <br/><span class="verify">Check: the README lists all 35 opcodes.</span></li>
+<li>Write <code>Raw = packed struct(u16) { n: u4, y: u4, x: u4, op: u4 }</code> with helpers <code>kk()</code> (the low byte) and <code>nnn()</code> (the low 12 bits). <br/><span class="verify">Check: a test that <code>0xD12A</code> gives op <code>0xD</code>, x 1, y 2, n <code>0xA</code>, kk <code>0x2A</code> and nnn <code>0x12A</code>.</span></li>
+<li>Declare <code>Instruction</code> with the first ten variants and write <code>decode</code> as a <code>switch</code> on <code>raw.op</code>, with inner switches where the low bits matter (the <code>0x8XY_</code> arithmetic group switches on <code>n</code>). <br/><span class="verify">Check: one test per variant so far, with words from the reference.</span></li>
+<li>Add the remaining variants. <br/><span class="verify">Check: a test table with one known word per instruction, all 35 decoding to the right variant and operands.</span></li>
+<li>Make <code>decode</code> return <code>null</code> for invalid words (<code>0x5XY1</code>, <code>0x8XYF</code>, <code>0xEX00</code>), and test a dozen. <br/><span class="verify">Check: no <code>else =&gt; unreachable</code> anywhere in <code>decode</code>.</span></li>
+<li>Write <code>format</code> with standard mnemonics. <br/><span class="verify">Check: <code>{f}</code> of the decoded <code>0xD12A</code> prints <code>DRW V1, V2, 10</code> (or your reference's spelling).</span></li>
+<li>Write the disassembler: read the ROM two bytes at a time with <code>std.mem.readInt(u16, ..., .big)</code>, starting at address <code>0x200</code>, and print <code>0x200  D12A  DRW V1, V2, 10</code>, or <code>DATA</code> for words that don't decode. <br/><span class="verify">Check: a public-domain ROM (the IBM logo ROM is short) disassembles into instructions matching its published listing.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Add the SUPER-CHIP instructions as a second set, selected by a flag.</li>
+<li>An assembler that turns mnemonics back into words, and a round-trip test over every valid instruction.</li>
+<li>Mark jump targets in the disassembly with labels.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every instruction has a decode test, invalid words decode to <code>null</code>, the disassembly of a real ROM matches its published listing, and the README explains the packed struct's field order.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="19-unions.html" rel="prev" title="19. Unions">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="21-allocators.html" rel="next" title="21. Allocators">Next</a></span></div>
+</body></html>

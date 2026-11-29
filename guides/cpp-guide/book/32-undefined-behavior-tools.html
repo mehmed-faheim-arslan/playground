@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>32. Undefined Behavior, Sanitizers and Tools | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="31-performance.html" rel="prev" title="31. Performance and Memory Layout">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="33-professional-cpp.html" rel="next" title="33. Professional C++">Next</a></span></div><hr/>
+<h1 data-number="32" id="undefined-behavior-sanitizers-and-tools"><span class="header-section-number">32</span> Undefined Behavior, Sanitizers and Tools</h1>
+<h2 data-number="32.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">32.1</span> What to expect from this chapter</h2>
+<p>Every chapter so far has mentioned undefined behavior somewhere: signed
+overflow, out-of-bounds access, dangling references, data races, use after
+move. This chapter collects them in one place, explains why undefined behavior
+is worse than "the program crashes", and then sets out the toolbox C++
+programmers use to find it: compiler warnings, GCC's static analyzer, the
+sanitizers, hardened library modes, clang-tidy, and the debugger. None of these
+tools is sufficient alone. Used together, as a habit, they find the great
+majority of the bugs that make C and C++ dangerous.</p>
+<h2 data-number="32.2" id="what-undefined-behavior-means"><span class="header-section-number">32.2</span> What undefined behavior means</h2>
+<p>The C++ standard calls some operations <strong>undefined</strong>: it places no requirement
+at all on what happens. Not "it crashes", not "you get a garbage value", but
+nothing. The compiler is entitled to assume undefined behavior never happens,
+and optimizers rely on that assumption:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">will_overflow</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w">   </span><span class="c1">// signed overflow is UB, so the optimizer may assume x + 1 &gt; x</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span><span class="w">                       </span><span class="c1">// and compile this to "return false;"</span></span></code></pre></div>
+<p>So a program with undefined behavior can work in Debug and fail in Release,
+work with one compiler version and fail with the next, or fail far from the
+bug. The bug isn't where the symptom is, and adding a <code>println</code> to look at it
+can make it disappear.</p>
+<p>The common sources, with the chapter that discussed each and the tool that
+finds it:</p>
+<table>
+<thead>
+<tr>
+<th>Undefined behavior</th>
+<th>Chapter</th>
+<th>Found by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>signed integer overflow, oversized shifts, division by zero</td>
+<td>5</td>
+<td>UBSan</td>
+</tr>
+<tr>
+<td>reading an uninitialized variable</td>
+<td>3</td>
+<td><code>-Wall</code> (some), MSan (Clang), valgrind</td>
+</tr>
+<tr>
+<td>out-of-bounds access</td>
+<td>10</td>
+<td>ASan, hardened mode</td>
+</tr>
+<tr>
+<td>use after free, double free, dangling references</td>
+<td>8, 14</td>
+<td>ASan, <code>-fanalyzer</code></td>
+</tr>
+<tr>
+<td>misaligned access, invalid <code>reinterpret_cast</code></td>
+<td>31</td>
+<td>UBSan</td>
+</tr>
+<tr>
+<td>deleting through a base without a virtual destructor</td>
+<td>25</td>
+<td><code>-Wdelete-non-virtual-dtor</code>, ASan</td>
+</tr>
+<tr>
+<td>data races</td>
+<td>30</td>
+<td>TSan</td>
+</tr>
+<tr>
+<td>falling off the end of a non-void function</td>
+<td>7</td>
+<td><code>-Wreturn-type</code></td>
+</tr>
+<tr>
+<td><code>*</code> on an empty <code>optional</code>, <code>pop_back</code> on an empty <code>vector</code></td>
+<td>10, 17</td>
+<td>hardened mode</td>
+</tr>
+<tr>
+<td>using a moved-from object wrongly</td>
+<td>13</td>
+<td>clang-tidy</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="32.3" id="layer-1-compiler-warnings"><span class="header-section-number">32.3</span> Layer 1: compiler warnings</h2>
+<p>The cheapest tool, and the one that runs every time. The flags this book uses:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>-Wall<span class="w"> </span>-Wextra<span class="w"> </span>-Wpedantic<span class="w"> </span>-Wconversion<span class="w"> </span>-Wsign-conversion<span class="w"> </span>-Wshadow</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>-Wnon-virtual-dtor<span class="w"> </span>-Wold-style-cast<span class="w"> </span>-Wcast-align<span class="w"> </span>-Wnull-dereference</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>-Wdouble-promotion<span class="w"> </span>-Wformat<span class="o">=</span><span class="m">2</span><span class="w"> </span>-Wimplicit-fallthrough</span></code></pre></div>
+<p>Add <code>-Werror</code> in CI so warnings can't accumulate. Each warning you leave
+unfixed trains you to ignore warnings, including the next real one.</p>
+<h2 data-number="32.4" id="layer-2-gcc-s-static-analyzer"><span class="header-section-number">32.4</span> Layer 2: GCC's static analyzer</h2>
+<p><code>-fanalyzer</code> makes GCC trace paths through each function looking for memory
+bugs, without running anything:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">*&gt;</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">malloc</span><span class="p">(</span><span class="mi">8</span><span class="p">));</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">strcpy</span><span class="p">(</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="s">"hi"</span><span class="p">);</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">free</span><span class="p">(</span><span class="n">p</span><span class="p">);</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="k">return</span><span class="w"> </span><span class="n">p</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>warning: use of possibly-NULL 'p' where non-null expected [CWE-690] [-Wanalyzer-possible-null-argument]</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>warning: use after 'free' of 'p' [CWE-416] [-Wanalyzer-use-after-free]</span></code></pre></div>
+<p>It's slow and its C++ support is still maturing (it's strongest on C-style
+code), so run it in CI or occasionally rather than on every build.</p>
+<h2 data-number="32.5" id="layer-3-sanitizers"><span class="header-section-number">32.5</span> Layer 3: sanitizers</h2>
+<p>Sanitizers instrument the program to check at runtime, stopping at the first
+error with a precise report. You've used them since chapter 2:</p>
+<table>
+<thead>
+<tr>
+<th>Sanitizer</th>
+<th>Flag</th>
+<th>Finds</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AddressSanitizer</td>
+<td><code>-fsanitize=address</code></td>
+<td>out of bounds, use after free, double free, leaks, use after return</td>
+<td>~2× time, ~3× memory</td>
+</tr>
+<tr>
+<td>UndefinedBehaviorSanitizer</td>
+<td><code>-fsanitize=undefined</code></td>
+<td>overflow, shifts, misalignment, null, bad casts, ...</td>
+<td>small</td>
+</tr>
+<tr>
+<td>ThreadSanitizer</td>
+<td><code>-fsanitize=thread</code></td>
+<td>data races, some deadlocks</td>
+<td>5–15× time</td>
+</tr>
+<tr>
+<td>MemorySanitizer (Clang only)</td>
+<td><code>-fsanitize=memory</code></td>
+<td>reads of uninitialized memory</td>
+<td>~3×</td>
+</tr>
+</tbody>
+</table>
+<p>ASan and UBSan combine; TSan must be a separate build. A typical report:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>==2555635==ERROR: AddressSanitizer: heap-use-after-free on address 0x7b520f3e0014 ...</span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>runtime error: reference binding to misaligned address 0x7ffe1c5aa6f1 for type 'unsigned int', which requires 4 byte alignment</span></code></pre></div>
+<p>Useful options go in environment variables: <code>ASAN_OPTIONS=detect_stack_use_after_return=1</code>
+(dangling references to locals, chapter 23), <code>UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1</code>
+(stop at the first UB with a stack trace instead of continuing).</p>
+<p>Sanitizers only find bugs on paths your tests execute, which is why chapter 4
+insisted on testing edges and error paths, and why fuzzing (generating random
+inputs, chapter 33) pairs so well with them.</p>
+<div class="practice">
+<p class="practice-rule">Run the whole test suite under sanitizers in CI.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// sanitizers used once, when a crash is being chased</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// CI presets: debug+asan+ubsan, debug+tsan, release+hardened; every test, every push</span></span></code></pre></div></div>
+<p>A sanitizer report on the commit that introduced a bug is a ten-minute fix. The
+same bug found in production is a week. Core Guidelines P.12 ("Use supporting
+tools as appropriate").</p>
+</div>
+<h2 data-number="32.6" id="layer-4-hardened-standard-library"><span class="header-section-number">32.6</span> Layer 4: hardened standard library</h2>
+<p><code>-D_GLIBCXX_ASSERTIONS</code> (libstdc++) or <code>-D_LIBCPP_HARDENING_MODE=...</code> (libc++)
+turns on precondition checks inside the standard library: bounds in
+<code>operator[]</code>, non-empty in <code>front()</code>/<code>pop_back()</code>, engaged in <code>optional::operator*</code>.
+Chapters 10 and 17 used it. Unlike sanitizers, it's cheap enough for
+production, and C++26 standardizes it as "hardened implementations". Compile
+release builds with it unless profiling shows a hot loop that needs the checks
+removed.</p>
+<h2 data-number="32.7" id="layer-5-clang-tidy"><span class="header-section-number">32.7</span> Layer 5: clang-tidy</h2>
+<p>clang-tidy is a linter built on the Clang compiler, with hundreds of checks: bug
+patterns (<code>bugprone-use-after-move</code>, <code>bugprone-dangling-handle</code>), Core
+Guidelines rules (<code>cppcoreguidelines-*</code>), modernization (<code>modernize-use-override</code>,
+<code>modernize-use-nullptr</code>), performance (<code>performance-unnecessary-copy-initialization</code>)
+and naming. It reads <code>compile_commands.json</code> (chapter 28):</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>clang-tidy<span class="w"> </span>-p<span class="w"> </span>build/debug<span class="w"> </span>src/*.cpp</span></code></pre></div>
+<p>Configure the checks in a <code>.clang-tidy</code> file in the project root. It's part of
+the LLVM tools package (often <code>clang-tools-extra</code> or just <code>clang</code>); install it,
+since it isn't part of GCC.</p>
+<h2 data-number="32.8" id="the-debugger"><span class="header-section-number">32.8</span> The debugger</h2>
+<p>When a sanitizer stops the program, you have the location; when you need to see
+state, use the debugger. <code>gdb ./prog</code>, then <code>run</code>, <code>bt</code> (backtrace), <code>frame N</code>,
+<code>print expr</code>, <code>break file.cpp:42</code>, <code>next</code>, <code>step</code>, <code>watch var</code> (stop when a
+variable changes). Build with <code>-g</code>, and <code>-O0</code> or <code>-Og</code> so variables aren't
+optimized away. With GCC's pretty printers (installed with libstdc++), <code>print v</code>
+shows a <code>std::vector</code>'s elements rather than its internal pointers.</p>
+<div class="practice">
+<p class="practice-rule">Treat every warning and sanitizer report as a bug.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// #pragma GCC diagnostic ignored "-Wconversion"   because it was noisy</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// fix the conversion with an explicit cast and a comment about why it's safe,</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// or change the types so the conversion isn't needed</span></span></code></pre></div></div>
+<p>Silencing a diagnostic hides the next real problem behind it. When a warning is
+genuinely wrong, suppress it at the narrowest point (one line) with a comment
+saying why.</p>
+</div>
+<div class="std">
+<p>Professional C++ teams build with strict warnings and <code>-Werror</code>, run tests in
+CI under ASan+UBSan and separately under TSan, ship with a hardened standard
+library where possible, run clang-tidy with a curated check list, fuzz parsers
+and anything that reads external input, and keep a debugger at hand. Projects
+such as Chromium and LLVM run sanitizers and fuzzers continuously.</p>
+</div>
+<h2 data-number="32.9" id="summary"><span class="header-section-number">32.9</span> Summary</h2>
+<ul>
+<li>Undefined behavior places no requirements on the program; optimizers assume it
+  doesn't happen, so symptoms appear far from causes and change between builds.</li>
+<li>Warnings (<code>-Wall -Wextra ...</code>, <code>-Werror</code> in CI) catch some at compile time;
+  <code>-fanalyzer</code> finds memory bugs statically.</li>
+<li>ASan, UBSan and TSan catch most of the rest at runtime on tested paths; run them
+  on every test.</li>
+<li>Hardened standard library modes add cheap precondition checks, suitable for
+  production.</li>
+<li>clang-tidy catches bug patterns and style issues; gdb shows state.</li>
+<li>Every report is a bug: fix it or suppress it narrowly with a reason.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Compile <code>return x + 1 &lt; x;</code> with <code>-O2</code> and look at the assembly on Compiler Explorer.</li>
+<li>Run the <code>-fanalyzer</code> example and read both warnings.</li>
+<li>Trigger each of ASan, UBSan and TSan with a three-line program.</li>
+<li>Pop from an empty vector with and without <code>-D_GLIBCXX_ASSERTIONS</code>.</li>
+<li>Set a breakpoint in gdb, print a <code>std::vector</code> and a <code>std::string</code>, and step through a loop.</li>
+<li>Add <code>-Wold-style-cast</code> to one of your projects and fix what it reports.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Write a Makefile or CMake preset matrix that builds and tests a project in four configurations (debug, asan+ubsan, tsan, release+hardened).</li>
+<li>Install clang-tidy, run it with <code>bugprone-*,cppcoreguidelines-*,modernize-*,performance-*</code> on one of your projects, and fix or justify every finding.</li>
+<li>Find the bug in a deliberately broken program a friend writes (or take a known CVE's minimal reproducer) using only the tools in this chapter.</li>
+<li>Write a fuzz-style loop that feeds random strings to your chapter 17 JSON parser under ASan and UBSan for a minute, and fix whatever it finds.</li>
+<li>Compare the speed of one of your benchmarks in release, release+hardened and asan builds.</li>
+</ol>
+<h3 class="project">Project: ubhunt, a bug zoo and a checking pipeline</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the safety habits every C and C++ project on the roadmap needs; also the "C vs C++ vs Zig vs Rust safety" comparison for your port journal.</li>
+<li><strong>Teaches:</strong> recognizing each class of undefined behavior, matching it to the tool that catches it, and building those tools into a project's routine.</li>
+<li><strong>MVP:</strong><ul>
+<li>A <code>zoo/</code> directory of at least 15 tiny programs, one bug each: every row of this chapter's table plus a leak, a stack buffer overflow, use after return, iterator invalidation, a deadlock, a <code>string_view</code> of a temporary.</li>
+<li>A script (<code>hunt.sh</code> or a CMake test target) that builds each program in each configuration (warnings, <code>-fanalyzer</code>, ASan+UBSan, TSan, hardened) and records which configuration catches which bug.</li>
+<li>A results table in the README: bug, caught by, missed by, and why.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with a <code>zoo/</code> directory and write the first five bug programs, each with a comment describing the bug and the expected detector. <br/><span class="verify">Check: each compiles (with warnings allowed).</span></li>
+<li>Write the script: for each program and configuration, build and run, capturing whether a diagnostic appeared (warning text at compile time, or a non-zero sanitizer exit). <br/><span class="verify">Check: the script prints a grid for the first five.</span></li>
+<li>Write the remaining ten programs. <br/><span class="verify">Check: every program is caught by at least one configuration; if not, find out why and note it.</span></li>
+<li>Build the same programs at <code>-O2</code> without any tools and record which ones still "work". <br/><span class="verify">Check: the README lists the bugs that are invisible without tools.</span></li>
+<li>For the same bugs, write the equivalent Zig (and, after the Rust book, Rust) programs and record which are compile errors, runtime panics or undetected. <br/><span class="verify">Check: a three-language comparison table.</span></li>
+<li>Turn the configuration matrix into CMake presets for one of your real projects. <br/><span class="verify">Check: all presets run its tests cleanly.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Add MemorySanitizer and libFuzzer with Clang.</li>
+<li>Integrate clang-tidy into the pipeline and record which zoo bugs it finds statically.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every zoo bug is documented with the tool that finds it, the matrix runs with one command, and one real project of yours runs its tests under every configuration.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="31-performance.html" rel="prev" title="31. Performance and Memory Layout">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="33-professional-cpp.html" rel="next" title="33. Professional C++">Next</a></span></div>
+</body></html>

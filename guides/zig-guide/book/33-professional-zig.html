@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>33. Style, Documentation and Packages | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="32-memory-layout.html" rel="prev" title="32. Memory Layout and Low-Level Casts">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="34-capstone-chip8.html" rel="next" title="34. Capstone: a CHIP-8 Emulator">Next</a></span></div><hr/>
+<h1 data-number="33" id="style-documentation-and-packages"><span class="header-section-number">33</span> Style, Documentation and Packages</h1>
+<h2 data-number="33.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">33.1</span> What to expect from this chapter</h2>
+<p>You can now write Zig. This chapter is about writing it the way the Zig
+community does, so that other Zig programmers can read your code, use your
+packages and review your pull requests without friction. It covers formatting
+(which is automatic), the official style guide, documentation comments and
+generated docs, logging configuration, a testing strategy for whole projects,
+continuous integration, publishing a package, and living with a language that
+still changes between versions.</p>
+<p>Much of it collects the "Industry standard" notes from earlier chapters into one place.
+The project takes hexview from chapter 28 and makes it ready to release.</p>
+<h2 data-number="33.2" id="zig-fmt"><span class="header-section-number">33.2</span> <code>zig fmt</code></h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>fmt<span class="w"> </span>src/<span class="w">              </span><span class="c1"># format every .zig file in place</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>fmt<span class="w"> </span>--check<span class="w"> </span>src/<span class="w">      </span><span class="c1"># list files that aren't formatted; exit 1 if any</span></span></code></pre></div>
+<p><code>zig fmt</code> has no options, so every Zig project is formatted the same way, and
+there's nothing to argue about. Run it on save (ZLS does) and in CI with
+<code>--check</code>.</p>
+<p>You control layout in two ways. A <strong>trailing comma</strong> in a list (arguments,
+struct fields, array elements) makes <code>zig fmt</code> put one item per line; without
+it, the list stays on one line if it fits:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">short</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">long</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="s">"first item"</span><span class="p">,</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="s">"second item"</span><span class="p">,</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p>And <code>// zig fmt: off</code> ... <code>// zig fmt: on</code> protects a hand-aligned table
+(a matrix, an opcode map) from reformatting. Use that rarely.</p>
+<h2 data-number="33.3" id="the-style-guide"><span class="header-section-number">33.3</span> The style guide</h2>
+<p>The Language Reference's "Style Guide" section (in <code>../index.html</code>) is short
+and worth reading in full. The rules you've met through the book:</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Types are <code>TitleCase</code></td>
+<td><code>Tokenizer</code>, <code>ArrayList</code></td>
+</tr>
+<tr>
+<td>Functions are <code>camelCase</code>, verbs</td>
+<td><code>parseHeader</code>, <code>writeAll</code></td>
+</tr>
+<tr>
+<td>Functions returning a type are <code>TitleCase</code></td>
+<td><code>ArrayList(T)</code>, <code>Stack(T, n)</code></td>
+</tr>
+<tr>
+<td>Variables, constants, fields, enum tags: <code>snake_case</code></td>
+<td><code>max_len</code>, <code>.read_write</code></td>
+</tr>
+<tr>
+<td>Acronyms as words</td>
+<td><code>HttpClient</code>, <code>readJson</code></td>
+</tr>
+<tr>
+<td>File with one top-level type: <code>TitleCase.zig</code></td>
+<td><code>Tokenizer.zig</code></td>
+</tr>
+<tr>
+<td>Other files and directories: <code>snake_case</code></td>
+<td><code>main.zig</code>, <code>hex_view/</code></td>
+</tr>
+</tbody>
+</table>
+<p>And two rules about names that are easy to miss.</p>
+<p><strong>Don't repeat the namespace.</strong> A name is always read with its container, so
+don't put the container in the name: <code>std.json.Value</code>, not
+<code>std.json.JsonValue</code>; <code>hexview.Options</code>, not <code>hexview.HexviewOptions</code>. The
+Language Reference's style guide calls this out explicitly.</p>
+<p><strong>Avoid vague words.</strong> <code>Manager</code>, <code>Data</code>, <code>Info</code>, <code>Util</code>, <code>Helper</code> and <code>Context</code>
+say nothing about what a thing is. <code>LineBuffer</code> beats <code>DataManager</code>.</p>
+<div class="practice">
+<p class="practice-rule">Let the namespace do the work.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">HexviewError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">error</span><span class="p">{...};</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">hexviewDump</span><span class="p">(...)</span><span class="w"> </span><span class="p">...</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">HexviewDumpOptions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">};</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">Error</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">error</span><span class="p">{...};</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">dump</span><span class="p">(...)</span><span class="w"> </span><span class="p">...</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">Options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="c1">// callers write hexview.Error, hexview.dump, hexview.Options</span></span></code></pre></div></div>
+<p>Every public name will be written with the module's name in front of it.
+Repeating it makes call sites longer without making them clearer.</p>
+</div>
+<h2 data-number="33.4" id="documentation-comments"><span class="header-section-number">33.4</span> Documentation comments</h2>
+<p>Zig has three kinds of comment (chapter 2): <code>//</code> for readers of the code,
+<code>///</code> for the declaration that follows, and <code>//!</code> for the file (or the module)
+as a whole. The documentation generator reads the last two.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="c1">//! A tiny math module, documented.</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="c1">/// Returns the larger of `a` and `b`.</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="c1">/// If they're equal, returns `a`.</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">max</span><span class="p">(</span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="n">max</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">));</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">max</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mi">2</span><span class="p">));</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>What to put in a doc comment for a public function:</p>
+<ul>
+<li>what it <strong>returns</strong>, in a sentence;</li>
+<li>which <strong>errors</strong> it can return and when, if the error set isn't obvious;</li>
+<li><strong>ownership</strong>: who frees returned memory, how long a returned slice is valid
+  (chapters 12 and 21);</li>
+<li>anything the caller must guarantee (sorted input, a non-empty slice).</li>
+</ul>
+<p>Not what the code does line by line; the code says that. A <code>test name</code> block
+named after the declaration (chapter 4's doctest) appears in the generated docs
+as an example, so make it a readable one.</p>
+<h3 data-number="33.4.1" id="generating-docs"><span class="header-section-number">33.4.1</span> Generating docs</h3>
+<div class="sourceCode" id="cb8"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>build-lib<span class="w"> </span>-femit-docs<span class="w"> </span>src/root.zig</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>ls<span class="w"> </span>docs</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>index.html<span class="w">  </span>main.js<span class="w">  </span>main.wasm<span class="w">  </span>sources.tar</span></code></pre></div>
+<p>That's a self-contained documentation site for the module: open
+<code>docs/index.html</code> through any local web server (<code>python3 -m http.server -d
+docs</code>). In a <code>build.zig</code>, a <code>docs</code> step installs it:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">docs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addInstallDirectory</span><span class="p">(.{</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">source_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lib</span><span class="p">.</span><span class="n">getEmittedDocs</span><span class="p">(),</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">install_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">prefix</span><span class="p">,</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">install_subdir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"docs"</span><span class="p">,</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="p">});</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="n">b</span><span class="p">.</span><span class="n">step</span><span class="p">(</span><span class="s">"docs"</span><span class="p">,</span><span class="w"> </span><span class="s">"Generate documentation"</span><span class="p">).</span><span class="n">dependOn</span><span class="p">(</span><span class="o">&amp;</span><span class="n">docs</span><span class="p">.</span><span class="n">step</span><span class="p">);</span></span></code></pre></div>
+<p>The standard library's own documentation is produced the same way: <code>zig std</code>
+opens it locally in your browser.</p>
+<h2 data-number="33.5" id="configuring-the-standard-library-std-options"><span class="header-section-number">33.5</span> Configuring the standard library: <code>std_options</code></h2>
+<p>The root file of a program can declare <code>std_options</code> to configure parts of the
+standard library for the whole program. The most common use is logging
+(chapter 16):</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="kr">const</span><span class="w"> </span><span class="n">std_options</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">Options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">log_level</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">warn</span><span class="p">,</span><span class="w"> </span><span class="c1">// drop info and debug messages</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">logFn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">myLog</span><span class="p">,</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">myLog</span><span class="p">(</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">comptime</span><span class="w"> </span><span class="n">level</span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">log</span><span class="p">.</span><span class="n">Level</span><span class="p">,</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">comptime</span><span class="w"> </span><span class="n">scope</span><span class="o">:</span><span class="w"> </span><span class="nb">@EnumLiteral</span><span class="p">(),</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">comptime</span><span class="w"> </span><span class="n">format</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">args</span><span class="o">:</span><span class="w"> </span><span class="n">anytype</span><span class="p">,</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="p">)</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"["</span><span class="w"> </span><span class="o">++</span><span class="w"> </span><span class="nb">@tagName</span><span class="p">(</span><span class="n">level</span><span class="p">)</span><span class="w"> </span><span class="o">++</span><span class="w"> </span><span class="s">"] ("</span><span class="w"> </span><span class="o">++</span><span class="w"> </span><span class="nb">@tagName</span><span class="p">(</span><span class="n">scope</span><span class="p">)</span><span class="w"> </span><span class="o">++</span><span class="w"> </span><span class="s">") "</span><span class="w"> </span><span class="o">++</span><span class="w"> </span><span class="n">format</span><span class="w"> </span><span class="o">++</span><span class="w"> </span><span class="s">"</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">);</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">log</span><span class="p">.</span><span class="n">info</span><span class="p">(</span><span class="s">"not shown"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">log</span><span class="p">.</span><span class="n">warn</span><span class="p">(</span><span class="s">"disk {d}% full"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="mi">91</span><span class="p">});</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">log</span><span class="p">.</span><span class="n">scoped</span><span class="p">(.</span><span class="n">net</span><span class="p">).</span><span class="n">err</span><span class="p">(</span><span class="s">"connection refused"</span><span class="p">,</span><span class="w"> </span><span class="p">.{});</span></span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>[warn] (default) disk 91% full</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>[err] (net) connection refused</span></code></pre></div>
+<p><code>log_level</code> sets the minimum level compiled in, and <code>logFn</code> replaces the output
+function (to add timestamps, write to a file, or send to syslog). Libraries
+must never declare <code>std_options</code>; it belongs to the application.</p>
+<h2 data-number="33.6" id="a-testing-strategy"><span class="header-section-number">33.6</span> A testing strategy</h2>
+<p>Pulling together chapters 4, 16, 21 and 22, a Zig project's tests usually look
+like this:</p>
+<ul>
+<li><strong>Unit tests next to the code</strong>, in every file, run by <code>zig build test</code>, with
+  the root file referencing every other file so their tests are included.</li>
+<li><strong><code>std.testing.allocator</code> everywhere</strong>, so every test is also a leak check.</li>
+<li><strong><code>checkAllAllocationFailures</code></strong> for functions with several allocations.</li>
+<li><strong>Table-driven tests</strong> for parsers and validators, including the diagnostics
+  for bad input.</li>
+<li><strong>Round-trip tests</strong> where there's an inverse (encode/decode, format/parse).</li>
+<li><strong>Reference tests</strong>: an optimized version tested against a simple one (SIMD
+  against scalar, parallel against sequential).</li>
+<li><strong>Fuzzing</strong> for code that handles untrusted input. <code>zig build test --fuzz</code>
+  runs tests written with <code>std.testing.fuzz</code> continuously, with coverage-guided
+  input generation, and shows progress in a web interface. The input API
+  (<code>std.testing.Smith</code>) is new and still changing, so read <code>lib/std/testing.zig</code>
+  for your version before writing fuzz tests.</li>
+<li><strong>Both Debug and ReleaseSafe</strong> in CI, since optimizations occasionally expose
+  undefined behavior that Debug hides.</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Make <code>zig build test</code> the single command that checks everything.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// some tests in zig test files, some in a shell script,</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// formatting checked by whoever remembers</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// build.zig: test depends on unit tests for every module, the fmt check,</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// and an example program that must build; CI runs exactly `zig build test`</span></span></code></pre></div></div>
+<p>When one command checks everything, contributors run it before pushing, CI
+runs the same thing, and "works on my machine" means something.</p>
+</div>
+<h2 data-number="33.7" id="continuous-integration"><span class="header-section-number">33.7</span> Continuous integration</h2>
+<p>A minimal CI configuration for a Zig project:</p>
+<ol>
+<li>Install the exact Zig version from <code>build.zig.zon</code>'s <code>minimum_zig_version</code>
+   (pin it; don't use "latest").</li>
+<li><code>zig fmt --check .</code></li>
+<li><code>zig build test</code> (and <code>zig build test -Doptimize=ReleaseSafe</code>)</li>
+<li>Cross-compile every target you release for, even if you can only run tests
+   natively: <code>zig build -Dtarget=x86_64-windows</code>, <code>aarch64-macos</code>, ...</li>
+</ol>
+<p>Most CI services have a community action or image that installs Zig. Because
+Zig cross-compiles, one Linux machine can check that the project builds for
+every platform.</p>
+<h2 data-number="33.8" id="publishing-a-package"><span class="header-section-number">33.8</span> Publishing a package</h2>
+<p>A Zig package is a directory with a <code>build.zig</code> and <code>build.zig.zon</code>,
+distributed as a tarball at a URL. In practice:</p>
+<ul>
+<li><strong>Version</strong> it with semantic versioning in <code>build.zig.zon</code> (<code>0.1.0</code>;
+  incompatible changes bump the major version, or the minor while it's <code>0.x</code>).</li>
+<li><strong>List the files</strong> in <code>.paths</code>: sources, <code>build.zig</code>, <code>build.zig.zon</code>,
+  <code>LICENSE</code> and <code>README.md</code>. Anything not listed isn't part of the package.</li>
+<li><strong>Expose modules</strong> with <code>b.addModule("name", ...)</code>, so users can
+  <code>dependency.module("name")</code> (chapter 28).</li>
+<li><strong>Tag releases</strong> in git. Forges serve tarballs of tags at stable URLs, and
+  users add them with <code>zig fetch --save URL</code>, which records the hash.</li>
+<li><strong>State the Zig version</strong> with <code>minimum_zig_version</code>, and say in the README
+  which versions you test with.</li>
+<li><strong>Keep the public API small</strong>: make things <code>pub</code> only when users need them.
+  Everything <code>pub</code> is a promise you'll have to keep or break.</li>
+</ul>
+<h2 data-number="33.9" id="living-with-a-changing-language"><span class="header-section-number">33.9</span> Living with a changing language</h2>
+<p>Zig hasn't reached 1.0. Each release changes the standard library, sometimes
+the language, and you've seen the results in this book's warnings:
+<code>std.io</code> became <code>std.Io</code>, <code>@cImport</code> moved to the build system,
+<code>std.Thread.Mutex</code> became <code>std.Io.Mutex</code>, <code>indexOf</code> became <code>find</code>,
+<code>DebugAllocator</code> became <code>SafeAllocator</code>, the build modes got short names.</p>
+<p>Practical habits:</p>
+<ul>
+<li><strong>Pin the version</strong> per project (<code>minimum_zig_version</code>, and a tool such as
+  mise or a CI setting that installs exactly that version).</li>
+<li><strong>Upgrade deliberately</strong>, one version at a time, reading the release notes,
+  in a branch, with the test suite as your safety net.</li>
+<li><strong>Read deprecation notices.</strong> Deprecated declarations usually stay for a
+  release with a doc comment saying what replaced them; the compiler errors
+  that follow point at the new API. Search <code>lib/std</code> for the old name.</li>
+<li><strong>Read the standard library's source</strong> when documentation and online
+  examples disagree. It's always the truth for your version, and it's very
+  readable Zig. You've been doing this since chapter 1.</li>
+</ul>
+<div class="std">
+<p>A professional Zig project: formatted with <code>zig fmt</code> (checked in CI), named per
+the style guide with no repeated namespaces, <code>///</code> docs on every public
+declaration stating returns, errors and ownership, a <code>docs</code> step, tests run by
+one <code>zig build test</code> (leak-checked, with allocation-failure and table tests,
+fuzzing for input handling), CI on a pinned Zig version with a cross-compile
+matrix, and a package with a small public API, semantic versions and a license.</p>
+</div>
+<h2 data-number="33.10" id="summary"><span class="header-section-number">33.10</span> Summary</h2>
+<ul>
+<li><code>zig fmt</code> formats everything; trailing commas choose multi-line layout; CI
+  runs <code>zig fmt --check</code>.</li>
+<li>Follow the style guide's naming; don't repeat the namespace in names.</li>
+<li><code>///</code> and <code>//!</code> doc comments say what's returned, which errors, and who owns
+  memory; doctests become examples; <code>-femit-docs</code> and <code>getEmittedDocs</code> generate
+  a docs site.</li>
+<li><code>pub const std_options: std.Options</code> in the root file configures logging (and
+  more), for applications only.</li>
+<li>Test strategy: unit tests everywhere, leak checks, failure injection, tables,
+  round trips, reference implementations, fuzzing, two build modes.</li>
+<li>Publish with semantic versions, <code>.paths</code>, public modules, tags and
+  <code>minimum_zig_version</code>.</li>
+<li>Pin the Zig version, upgrade deliberately, and read <code>lib/std</code>.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Remove the trailing comma from a multi-line struct literal and run <code>zig fmt</code>.</li>
+<li>Run <code>zig fmt --check</code> on a deliberately misformatted file and check the exit status.</li>
+<li>Generate docs for a module with a <code>//!</code> comment, <code>///</code> comments and a doctest, and open them.</li>
+<li>Set <code>log_level = .err</code> in <code>std_options</code> and see which messages remain.</li>
+<li>Run <code>zig std</code> and find <code>std.mem.find</code> in the documentation.</li>
+<li>Find a deprecated declaration in <code>lib/std/mem.zig</code> and the one that replaced it.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Review one of your earlier projects against the style guide and fix every naming issue, especially repeated namespaces.</li>
+<li>Add <code>///</code> comments to every public declaration of your chapter 22 wordfreq library, stating returns, errors and ownership. Generate the docs and read them as a stranger would.</li>
+<li>Write a custom <code>logFn</code> that prefixes each message with the time since the program started and writes to a log file instead of stderr.</li>
+<li>Add a <code>docs</code> step and a <code>fmt</code> check to a project's <code>build.zig</code>, and make <code>test</code> depend on the fmt check.</li>
+<li>Write a CI configuration for your forge (GitHub Actions, Forgejo, GitLab) that installs your pinned Zig, checks formatting, runs the tests in two modes and cross-compiles for three targets.</li>
+</ol>
+<h3 class="project">Project: hexview 1.0, release-ready</h3>
+<ul>
+<li><strong>Time:</strong> 2 sessions.</li>
+<li><strong>Roadmap:</strong> the roadmap's definition of finished (rule #3: works, handles errors, has tests, documented, shipped), applied to the hex viewer from chapters 27 and 28.</li>
+<li><strong>Teaches:</strong> documentation, a complete test strategy, CI, versioning and packaging: the work between "it runs" and "someone else can use it".</li>
+<li><strong>MVP:</strong><ul>
+<li>Every public declaration documented with <code>///</code>, a <code>//!</code> module comment, and a doctest for <code>dump</code>; a <code>docs</code> step that builds the site.</li>
+<li><code>zig build test</code> runs unit tests, table tests for argument errors, a round-trip test (if you did chapter 27's <code>-r</code> extension) and the fmt check.</li>
+<li>A CI configuration that runs it on a pinned Zig version, in Debug and ReleaseSafe, and cross-compiles the release targets.</li>
+<li>Version <code>1.0.0</code> in <code>build.zig.zon</code>, a <code>CHANGELOG.md</code>, a <code>LICENSE</code>, a README with installation, usage, exit statuses and the Zig version, and a git tag.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Run <code>zig fmt --check</code> and fix everything it lists; then review every name against the style guide. <br/><span class="verify">Check: <code>zig fmt --check .</code> exits 0.</span></li>
+<li>Document the public API and add the doctest. Add the <code>docs</code> step. <br/><span class="verify">Check: the generated docs show every public declaration with a sentence, and the example.</span></li>
+<li>Make the fmt check and all test binaries part of <code>zig build test</code>. <br/><span class="verify">Check: introducing a formatting error makes <code>zig build test</code> fail.</span></li>
+<li>Add a fuzz test for the argument parser or the dump formatter with <code>std.testing.fuzz</code> (read <code>lib/std/testing.zig</code> and <code>lib/std/testing/Smith.zig</code> for the current API), and run <code>zig build test --fuzz</code> for a few minutes. <br/><span class="verify">Check: either it finds nothing, or you've fixed what it found and added a regular test for it.</span></li>
+<li>Write the CI configuration and push it. <br/><span class="verify">Check: the CI run is green on a clean clone.</span></li>
+<li>Write the README, CHANGELOG and LICENSE, set the version, list them in <code>.paths</code>, and tag <code>v1.0.0</code>. <br/><span class="verify">Check: a new project can add your package with <code>zig fetch --save</code> from the tag's tarball URL and build against it.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Man page: write <code>hexview.1</code> and install it from <code>build.zig</code> to <code>share/man/man1</code>.</li>
+<li>Shell completions for bash or zsh, installed the same way.</li>
+<li>A second release, <code>1.1.0</code>, with a new option and a CHANGELOG entry, and a check that <code>1.0.0</code> users aren't broken.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> a stranger can install, use, understand and depend on hexview from the README and docs alone, CI is green, and the tag is published.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="32-memory-layout.html" rel="prev" title="32. Memory Layout and Low-Level Casts">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="34-capstone-chip8.html" rel="next" title="34. Capstone: a CHIP-8 Emulator">Next</a></span></div>
+</body></html>

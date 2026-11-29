@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>4. Testing | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="03-variables.html" rel="prev" title="3. Variables and Values">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="05-integers.html" rel="next" title="5. Integers and Overflow">Next</a></span></div><hr/>
+<h1 data-number="4" id="testing"><span class="header-section-number">4</span> Testing</h1>
+<h2 data-number="4.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">4.1</span> What to expect from this chapter</h2>
+<p>C has no testing built in. You bolt on a framework, or write a <code>main</code> that
+prints things and check the output by eye, or (most often) you don't test at
+all. Zig puts tests in the language: a <code>test</code> block sits next to the code it
+checks, and one command runs them all.</p>
+<p>This chapter comes early on purpose. From here on, every exercise in the book
+is written test-first, and the projects grow their test suites as they go.
+You'll learn how to write tests, how to read a failure, how tests in several
+files get found, and the habits that make a test suite worth having.</p>
+<h2 data-number="4.2" id="a-first-test"><span class="header-section-number">4.2</span> A first test</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">digitSum</span><span class="p">(</span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="p">;</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">sum</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">sum</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">x</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">10</span><span class="p">;</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">sum</span><span class="p">;</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"digitSum adds the decimal digits"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="n">digitSum</span><span class="p">(</span><span class="mi">123</span><span class="p">));</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="n">digitSum</span><span class="p">(</span><span class="mi">1204</span><span class="p">));</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"digitSum of zero is zero"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">digitSum</span><span class="p">(</span><span class="mi">0</span><span class="p">));</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Save it as <code>digits.zig</code> and run:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span><span class="nb">test</span><span class="w"> </span>digits.zig</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="m">1</span>/2<span class="w"> </span>digits.test.digitSum<span class="w"> </span>adds<span class="w"> </span>the<span class="w"> </span>decimal<span class="w"> </span>digits...OK</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="m">2</span>/2<span class="w"> </span>digits.test.digitSum<span class="w"> </span>of<span class="w"> </span>zero<span class="w"> </span>is<span class="w"> </span>zero...OK</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>All<span class="w"> </span><span class="m">2</span><span class="w"> </span>tests<span class="w"> </span>passed.</span></code></pre></div>
+<p>There's no <code>main</code>, and there doesn't need to be. <code>zig test</code> compiles the
+file in a special mode, collects every <code>test</code> block, and runs them one after
+another with a test runner that comes with Zig.</p>
+<p>Let's look at the pieces.</p>
+<ul>
+<li><code>test "description" { ... }</code> declares a test. The string is its name, shown
+  in the output. A test block is like a function with no parameters.</li>
+<li><code>std.testing.expectEqual(expected, actual)</code> checks that two values are equal.
+  If they aren't, it returns an error.</li>
+<li><code>try</code> passes that error up, which ends the test and marks it as failed.
+  It's the same <code>try</code> you met in chapter 2: a test block can return errors,
+  and any error that escapes it counts as a failure.</li>
+</ul>
+<p>Test blocks are compiled <strong>only</strong> by <code>zig test</code>. When you build the program
+normally they're dropped entirely, so they cost nothing in the binary. That's
+why it's fine, and normal, to keep them in the same file as the code.</p>
+<h2 data-number="4.3" id="reading-a-failure"><span class="header-section-number">4.3</span> Reading a failure</h2>
+<p>Break the first test by expecting the wrong value, <code>expectEqual(5, digitSum(123))</code>, and run it again:</p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>1/2 digits.test.digitSum adds the decimal digits...expected 5, found 6</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>FAIL (TestExpectedEqual)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>/.../lib/std/testing.zig:93:17: 0x1258934 in expectEqualInner (std.zig)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>                return error.TestExpectedEqual;</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>                ^</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>/.../lib/std/testing.zig:57:5: 0x12589bb in expectEqual (digits.zig)</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    return expectEqualInner(T, expected, actual);</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>    ^</span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>/home/you/digits.zig:14:5: 0x1258a02 in test.digitSum adds the decimal digits (digits.zig)</span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>    try std.testing.expectEqual(5, digitSum(123));</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>    ^</span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>2/2 digits.test.digitSum of zero is zero...OK</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>1 passed; 0 skipped; 1 failed.</span></code></pre></div>
+<p>Read it from the top:</p>
+<ol>
+<li><strong>Which test</strong> failed, and <strong>what</strong> it found: <code>expected 5, found 6</code>.</li>
+<li><strong>The error</strong> that ended it: <code>TestExpectedEqual</code>.</li>
+<li><strong>The trace</strong>, innermost call first. The first two frames are inside
+   <code>std.testing</code>; skip down to the first frame in <em>your</em> file. That's line 14,
+   with a caret under the failing call.</li>
+</ol>
+<p>The other tests still run. A failing test doesn't stop the suite, so one run
+shows you everything that's broken.</p>
+<div class="tip">
+<p>The trace is an <strong>error return trace</strong>: it shows the path the error took as
+<code>try</code> passed it up, not just where the program happened to stop. Chapter 15
+explains how it works. For now, the habit is: find the first line that's in
+your own file.</p>
+</div>
+<h2 data-number="4.4" id="the-std-testing-toolbox"><span class="header-section-number">4.4</span> The <code>std.testing</code> toolbox</h2>
+<p><code>expectEqual</code> is the one you'll use most, but it's not the only one:</p>
+<table>
+<thead>
+<tr>
+<th>Helper</th>
+<th>Passes when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>expect(ok)</code></td>
+<td><code>ok</code> is <code>true</code></td>
+</tr>
+<tr>
+<td><code>expectEqual(expected, actual)</code></td>
+<td>the values are equal</td>
+</tr>
+<tr>
+<td><code>expectEqualStrings(expected, actual)</code></td>
+<td>two strings have the same bytes</td>
+</tr>
+<tr>
+<td><code>expectEqualSlices(T, expected, actual)</code></td>
+<td>two slices of <code>T</code> have the same elements</td>
+</tr>
+<tr>
+<td><code>expectError(error.X, expr)</code></td>
+<td><code>expr</code> returns the error <code>error.X</code></td>
+</tr>
+<tr>
+<td><code>expectApproxEqAbs(expected, actual, tolerance)</code></td>
+<td>two floats are within <code>tolerance</code></td>
+</tr>
+<tr>
+<td><code>expectApproxEqRel(expected, actual, tolerance)</code></td>
+<td>two floats agree to a relative tolerance</td>
+</tr>
+</tbody>
+</table>
+<p>All of them return an error on failure, so every call needs a <code>try</code>.</p>
+<p>Use the most specific one you can, because the specific ones give better
+failure messages. Here's <code>expect</code> failing:</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>2/2 dt.test.sum of array...FAIL (TestUnexpectedResult)</span></code></pre></div>
+<p>That tells you a condition was false, and nothing about the values. Compare
+<code>expectEqualStrings("hello", "help")</code>:</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>====== expected this output: =========</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>hello␃</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>======== instead found this: =========</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>help␃</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>======================================</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>First difference occurs on line 1:</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>expected:</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>hello</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>   ^ ('\x6c')</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>found:</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>help</span>
+<span id="cb20-14"><a href="#cb20-14" aria-hidden="true" tabindex="-1"></a>   ^ ('\x70')</span></code></pre></div>
+<p>It shows both strings, the exact position where they differ, and the bytes
+there. (The <code>␃</code> marks the end of each string, so you can see trailing spaces
+and newlines.)</p>
+<div class="practice">
+<p class="practice-rule">Use the most specific <code>expect</code> helper.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="n">std</span><span class="p">.</span><span class="n">mem</span><span class="p">.</span><span class="n">eql</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">got</span><span class="p">,</span><span class="w"> </span><span class="s">"hello"</span><span class="p">));</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="n">total</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">6</span><span class="p">);</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqualStrings</span><span class="p">(</span><span class="s">"hello"</span><span class="p">,</span><span class="w"> </span><span class="n">got</span><span class="p">);</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="p">);</span></span></code></pre></div></div>
+<p><code>expect</code> only says "false". The specific helpers print the expected and
+actual values, so a failure tells you what went wrong without rerunning the
+test with debug prints.</p>
+</div>
+<div class="watch">
+<p>The argument order is <strong>expected first, actual second</strong>:
+<code>expectEqual(6, total)</code>. Swap them and the test still works, but its failure
+message says "expected 7, found 6" when it was the other way round, and
+you'll spend a minute confused at exactly the wrong moment. The same order
+applies to every helper in the table.</p>
+</div>
+<h3 data-number="4.4.1" id="testing-for-errors"><span class="header-section-number">4.4.1</span> Testing for errors</h3>
+<p>When a function can fail, test that it fails correctly too:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">parseByte</span><span class="p">(</span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">)</span><span class="w"> </span><span class="o">!</span><span class="kt">u8</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">fmt</span><span class="p">.</span><span class="n">parseInt</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="mi">10</span><span class="p">);</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"parseByte accepts 0 to 255"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">42</span><span class="p">,</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">parseByte</span><span class="p">(</span><span class="s">"42"</span><span class="p">));</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">255</span><span class="p">,</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="n">parseByte</span><span class="p">(</span><span class="s">"255"</span><span class="p">));</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"parseByte rejects bad input"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectError</span><span class="p">(</span><span class="k">error</span><span class="p">.</span><span class="n">Overflow</span><span class="p">,</span><span class="w"> </span><span class="n">parseByte</span><span class="p">(</span><span class="s">"256"</span><span class="p">));</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectError</span><span class="p">(</span><span class="k">error</span><span class="p">.</span><span class="n">InvalidCharacter</span><span class="p">,</span><span class="w"> </span><span class="n">parseByte</span><span class="p">(</span><span class="s">"4x"</span><span class="p">));</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>parseByte</code> returns either a <code>u8</code> or an error (that's the <code>!u8</code>, chapter 15).
+In the first test, <code>try parseByte("42")</code> unwraps the success value so
+<code>expectEqual</code> can compare it. In the second, <code>expectError</code> checks that the
+call returns exactly the error named.</p>
+<p>The error-path test matters as much as the happy-path one. Most real bugs live
+in the code that handles bad input, because that code runs least often.</p>
+<h3 data-number="4.4.2" id="testing-floats"><span class="header-section-number">4.4.2</span> Testing floats</h3>
+<p>Floats need a tolerance, because <code>0.1 + 0.2</code> isn't exactly <code>0.3</code> (chapter 6
+explains why):</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"floats compare with a tolerance"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">sum</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">0.2</span><span class="p">;</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectApproxEqAbs</span><span class="p">(</span><span class="mf">0.3</span><span class="p">,</span><span class="w"> </span><span class="n">sum</span><span class="p">,</span><span class="w"> </span><span class="mf">1e-9</span><span class="p">);</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="watch">
+<p>The <code>f64</code> annotation on <code>sum</code> matters. Without it, <code>0.1 + 0.2</code> is a
+<code>comptime_float</code> (chapter 3), computed exactly by the compiler, and
+<code>expectApproxEqAbs</code> with two comptime floats fails to compile with an error
+about comptime values. Testing a real computation means testing a real type,
+so give the value under test its runtime type.</p>
+</div>
+<h2 data-number="4.5" id="running-only-some-tests"><span class="header-section-number">4.5</span> Running only some tests</h2>
+<p>As a file grows, you'll want to run just the tests you're working on:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span><span class="nb">test</span><span class="w"> </span>digits.zig<span class="w"> </span>--test-filter<span class="w"> </span>zero</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="m">1</span>/1<span class="w"> </span>digits.test.digitSum<span class="w"> </span>of<span class="w"> </span>zero<span class="w"> </span>is<span class="w"> </span>zero...OK</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>All<span class="w"> </span><span class="m">1</span><span class="w"> </span>tests<span class="w"> </span>passed.</span></code></pre></div>
+<p><code>--test-filter</code> runs only tests whose names contain the text. You can give it
+several times. This is the main reason to give tests descriptive names: the
+name is how you select them.</p>
+<p>A test can also skip itself, by returning <code>error.SkipZigTest</code>:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">builtin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"builtin"</span><span class="p">);</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"only on Linux"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">builtin</span><span class="p">.</span><span class="n">os</span><span class="p">.</span><span class="n">tag</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="p">.</span><span class="n">linux</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">error</span><span class="p">.</span><span class="n">SkipZigTest</span><span class="p">;</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expect</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>The runner reports skipped tests separately (<code>1 passed; 1 skipped;</code>), so
+they don't hide. Use it for tests that need something the current machine
+doesn't have, never to silence a test that fails.</p>
+<h2 data-number="4.6" id="tests-and-std-debug-print"><span class="header-section-number">4.6</span> Tests and <code>std.debug.print</code></h2>
+<p><code>std.debug.print</code> works inside tests, and its output appears in the runner's
+log next to the test's name:</p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>1/1 d.test.debug print in test...hello from test</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>OK</span></code></pre></div>
+<p>That's handy while you're chasing a bug. Delete the prints once the test
+passes. A test that needs a person to read its output isn't really a test.</p>
+<h2 data-number="4.7" id="tests-in-several-files"><span class="header-section-number">4.7</span> Tests in several files</h2>
+<p><code>zig test main.zig</code> runs the tests in <code>main.zig</code>. What about the tests in a
+file that <code>main.zig</code> imports?</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// util.zig</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">double</span><span class="p">(</span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"double"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="n">double</span><span class="p">(</span><span class="mi">2</span><span class="p">));</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="c1">// main.zig</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">util</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"util.zig"</span><span class="p">);</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="c1">// ... code that uses util.double ...</span></span></code></pre></div>
+<p>Running <code>zig test main.zig</code> here does <strong>not</strong> run <code>util.zig</code>'s test. Remember
+lazy analysis from chapter 3: the compiler only looks at what's referenced,
+and nothing references <code>util.zig</code>'s test block. The standard fix is a test
+block with no name that refers to the import:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">util</span><span class="p">;</span><span class="w"> </span><span class="c1">// pull util.zig's tests into this test build</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>Now <code>zig test main.zig</code> runs both files' tests:</p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>1/3 main.test.parse...OK</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>2/3 main.test_0...OK</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>3/3 util.test.double...OK</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>All 3 tests passed.</span></code></pre></div>
+<p>A nameless <code>test { ... }</code> block is the usual home for these references, and
+you'll find one near the top of most Zig projects' root files. Once you use
+the build system (chapter 28), <code>zig build test</code> runs whatever the build file
+points at, but this rule still decides which files' tests are included.</p>
+<div class="watch">
+<p>A test you thought was running but isn't is worse than no test. When you add a
+new file, check that its tests show up in the runner's output, by name, at
+least once.</p>
+</div>
+<h2 data-number="4.8" id="doctests-tests-named-after-a-declaration"><span class="header-section-number">4.8</span> Doctests: tests named after a declaration</h2>
+<p>Instead of a string, a test can be named with an identifier:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="c1">/// Adds two numbers.</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">add</span><span class="p">(</span><span class="n">a</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">)</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">;</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="n">add</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">testing</span><span class="p">.</span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">add</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">));</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>The runner calls this <code>decltest.add</code>. Besides being shorter, it's linked to
+<code>add</code> itself: Zig's documentation generator (chapter 33) shows the test as a
+usage example on <code>add</code>'s page. Use this form for tests that double as
+examples of how to call a function.</p>
+<h2 data-number="4.9" id="builtin-is-test"><span class="header-section-number">4.9</span> <code>builtin.is_test</code></h2>
+<p>Sometimes code needs to know it's running under the test runner, for
+example to use a fixed seed instead of the clock:</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">builtin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"builtin"</span><span class="p">);</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">seed</span><span class="o">:</span><span class="w"> </span><span class="kt">u64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">builtin</span><span class="p">.</span><span class="n">is_test</span><span class="p">)</span><span class="w"> </span><span class="mi">12345</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">clockSeed</span><span class="p">();</span></span></code></pre></div>
+<p>Use it sparingly. Code that behaves differently in tests is code whose real
+behavior isn't tested. Passing the seed in as a parameter (chapter 3's
+advice about globals) is usually better.</p>
+<h2 data-number="4.10" id="a-preview-tests-catch-leaks"><span class="header-section-number">4.10</span> A preview: tests catch leaks</h2>
+<p>One more feature is too useful not to mention now. <code>std.testing.allocator</code> is
+an allocator that tracks every allocation, and <strong>fails the test</strong> if any
+memory is still allocated when the test ends:</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>5/5 t1.test.leak...OK</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>[SafeAllocator] (err): leaked [addr: 7f718caa8010, len: 4 (0x4) align: 1] allocated at:</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>/home/you/t1.zig:8:69: 0x1254a87 in test.leak (t1.zig)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>...</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>1 tests leaked memory.</span></code></pre></div>
+<p>It tells you how many bytes leaked and the line that allocated them. In C,
+you'd need Valgrind or a sanitizer build for that; in Zig, every test does it
+for free. Chapter 21 is about allocators, and from then on every test that
+allocates will use this one.</p>
+<h2 data-number="4.11" id="writing-tests-first"><span class="header-section-number">4.11</span> Writing tests first</h2>
+<p>Here's the loop the rest of this book uses:</p>
+<ol>
+<li><strong>Write the test</strong> for the next small piece of behavior. Use a real
+   example: an input you know the answer to.</li>
+<li><strong>Run it and watch it fail.</strong> This checks that the test can fail. A test
+   that passes before you've written the code is testing nothing.</li>
+<li><strong>Write the least code that passes.</strong></li>
+<li><strong>Run all the tests</strong>, not just the new one.</li>
+<li><strong>Tidy up</strong> (rename, simplify) while the tests are green, then go back to
+   step 1.</li>
+</ol>
+<p>Steps 1 and 2 feel slow at first. They pay for themselves the first time a
+change breaks something three functions away and a test tells you within a
+second, instead of a user telling you within a month.</p>
+<div class="practice">
+<p class="practice-rule">One behavior per test, named as a sentence.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"parser"</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// 40 lines checking numbers, strings, errors and nesting</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"parse reads a positive integer"</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"parse rejects a trailing comma"</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="k">test</span><span class="w"> </span><span class="s">"parse reports the line of an error"</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span></span></code></pre></div></div>
+<p>When a small test fails, its name tells you what broke before you open the
+file, and <code>--test-filter</code> can run it on its own. A 40-line test fails with
+"parser failed", and you start reading.</p>
+</div>
+<div class="practice">
+<p class="practice-rule">Test the edges, not just the middle.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb5"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="n">digitSum</span><span class="p">(</span><span class="mi">123</span><span class="p">));</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="n">digitSum</span><span class="p">(</span><span class="mi">12345</span><span class="p">));</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">digitSum</span><span class="p">(</span><span class="mi">0</span><span class="p">));</span><span class="w">                     </span><span class="c1">// smallest input</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">digitSum</span><span class="p">(</span><span class="mi">1</span><span class="p">));</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="k">try</span><span class="w"> </span><span class="n">expectEqual</span><span class="p">(</span><span class="mi">57</span><span class="p">,</span><span class="w"> </span><span class="n">digitSum</span><span class="p">(</span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">maxInt</span><span class="p">(</span><span class="kt">u32</span><span class="p">)));</span><span class="w"> </span><span class="c1">// largest input</span></span></code></pre></div></div>
+<p>Bugs cluster at boundaries: zero, one, empty, the maximum value, one past
+the end. Two tests in the middle of the range tell you almost nothing that one
+doesn't.</p>
+</div>
+<div class="std">
+<p>In Zig projects, unit tests live in the same file as the code they test, and
+the root file has a <code>test { ... }</code> block referencing every other file. <code>zig
+build test</code> is the command CI runs, and a pull request that adds behavior
+without a test is normally sent back. Chapter 28 sets up <code>zig build test</code>;
+chapter 33 covers CI.</p>
+</div>
+<h2 data-number="4.12" id="summary"><span class="header-section-number">4.12</span> Summary</h2>
+<ul>
+<li><code>test "name" { ... }</code> blocks sit next to the code; <code>zig test file.zig</code> runs
+  them. They're not compiled into normal builds.</li>
+<li>A test fails when an error escapes it. Every <code>expect</code> helper needs <code>try</code>.</li>
+<li>Read failures top down: test name, values, then the first trace frame in
+  your own file.</li>
+<li>Use the most specific helper, with <strong>expected first</strong>.</li>
+<li><code>expectError</code> tests failure paths; floats need a tolerance, and the value
+  under test needs a runtime type such as <code>f64</code>.</li>
+<li><code>--test-filter</code> runs a subset; <code>error.SkipZigTest</code> skips visibly.</li>
+<li>Imported files' tests run only when referenced, usually from a nameless
+  <code>test { _ = file; }</code> block.</li>
+<li><code>std.testing.allocator</code> fails tests that leak (chapter 21).</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Run the <code>digits.zig</code> example, then break one expectation and read the whole failure from top to bottom.</li>
+<li>Swap the arguments of a failing <code>expectEqual</code> and see how the message changes.</li>
+<li>Replace an <code>expectEqualStrings</code> with <code>expect(std.mem.eql(...))</code>, make it fail, and compare the two messages.</li>
+<li>Run a file with <code>--test-filter</code> using a word that matches no test. What does the runner say?</li>
+<li>Write <code>test add { ... }</code> for a function <code>add</code> and find <code>decltest.add</code> in the output.</li>
+<li>Put a test in a second file, import that file, and confirm its test doesn't run. Add the <code>test { _ = ...; }</code> block and confirm it does.</li>
+</ul>
+<h3>Exercises</h3>
+<p>All test-first: write the tests, watch them fail, then implement.</p>
+<ol>
+<li><code>isLeapYear(year: u32) bool</code>. Include 1900, 2000, 2024 and 2023 in the tests, and say in a comment why each one is there.</li>
+<li><code>countVowels(s: []const u8) usize</code>. Test the empty string, a string with no vowels, and upper-case vowels.</li>
+<li><code>clamp(x: i32, lo: i32, hi: i32) i32</code>. Test values below, inside, above, and exactly on both edges.</li>
+<li><code>parsePercent(s: []const u8) !u8</code>, which accepts <code>"0"</code> to <code>"100"</code>. Use <code>std.fmt.parseInt</code> and return <code>error.OutOfRange</code> above 100. Test every error, including the empty string.</li>
+<li>Take your <code>fortune-zig</code> project from chapter 2 and add tests for its word-wrap logic: a short line, a line of exactly 60 characters, and a single word longer than 60. You'll have to move the wrap logic into a function that returns a value instead of printing; that's the real exercise.</li>
+</ol>
+<h3 class="project">Project: kata, a test-first number toolkit</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> Zig ladder step 1 (Operators → calc); the habit of writing tests before code, which every later project assumes.</li>
+<li><strong>Teaches:</strong> the test-first loop, edge-case tests, error-path tests, tests across files.</li>
+<li><strong>MVP:</strong><ul>
+<li>Two files, <code>numbers.zig</code> and <code>main.zig</code>, with these functions in <code>numbers.zig</code>: <code>gcd</code>, <code>lcm</code>, <code>isPrime</code>, <code>digitCount(n, base)</code> and <code>isPalindrome(n)</code>, all on <code>u64</code>.</li>
+<li>Every function has at least three tests, including at least one edge case (0, 1 or the maximum value).</li>
+<li><code>main.zig</code> prints a small table using the functions, and <code>zig test main.zig</code> runs every test in both files.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=kata KIND=zig</code> and a README with the spec and your time estimate. <br/><span class="verify">Check: <code>make run PROJECT=kata</code> runs the template.</span></li>
+<li>Create <code>numbers.zig</code> with a single failing test, <code>test "gcd of 12 and 18 is 6"</code>, and a <code>gcd</code> that returns 0. <br/><span class="verify">Check: <code>zig test numbers.zig</code> shows <code>expected 6, found 0</code>.</span></li>
+<li>Implement <code>gcd</code> with Euclid's algorithm (<code>while (b != 0)</code> with the remainder). <br/><span class="verify">Check: the test passes.</span></li>
+<li>Add <code>gcd</code> tests for <code>gcd(0, 5)</code>, <code>gcd(7, 7)</code> and two coprime numbers. <br/><span class="verify">Check: all pass, or you've found and fixed a bug.</span></li>
+<li>Repeat steps 2–4 for <code>lcm</code> (written using <code>gcd</code>), <code>isPrime</code>, <code>digitCount</code> and <code>isPalindrome</code>, one function at a time. <br/><span class="verify">Check: every function has a test that failed before the code existed.</span></li>
+<li>Write <code>main.zig</code>, importing <code>numbers.zig</code>, and print a table of <code>n</code>, <code>isPrime(n)</code> and <code>digitCount(n, 2)</code> for <code>n</code> from 1 to 20. Add <code>test { _ = numbers; }</code>. <br/><span class="verify">Check: <code>zig test main.zig</code> lists every test from <code>numbers.zig</code> by name.</span></li>
+<li>Run the suite in ReleaseSafe as well: <code>zig test -O ReleaseSafe main.zig</code>. <br/><span class="verify">Check: same results in both modes.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Add <code>lcm(maxInt(u64), 2)</code> as a test. It overflows. Decide what <code>lcm</code> should do (chapter 5 gives you the tools) and test that.</li>
+<li>Add <code>isPrime</code> for every <code>n</code> below 10 000 and compare it with a sieve, in a test.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every function has tests including an edge case, each test is one behavior with a sentence for a name, and <code>zig test main.zig</code> runs them all in Debug and ReleaseSafe.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="03-variables.html" rel="prev" title="3. Variables and Values">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="05-integers.html" rel="next" title="5. Integers and Overflow">Next</a></span></div>
+</body></html>

@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>14. Error Handling in Practice | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="13-option-result.html" rel="prev" title="13. Option and Result">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="15-collections.html" rel="next" title="15. Collections">Next</a></span></div><hr/>
+<h1 data-number="14" id="error-handling-in-practice"><span class="header-section-number">14</span> Error Handling in Practice</h1>
+<h2 data-number="14.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">14.1</span> What to expect from this chapter</h2>
+<p>Chapter 13 gave you <code>Result</code> and <code>?</code>. This chapter is about using them in a real
+program: designing error types that implement the standard <code>Error</code> trait and
+print well, chaining causes so a user sees <em>why</em> something failed, converting
+between error types automatically with <code>From</code> so <code>?</code> just works, returning errors
+from <code>main</code>, the two crates nearly every Rust application uses for this
+(<code>thiserror</code> and <code>anyhow</code>), and when to panic instead.</p>
+<h2 data-number="14.2" id="a-complete-error-type"><span class="header-section-number">14.2</span> A complete error type</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">error</span><span class="p">::</span><span class="n">Error</span><span class="p">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fmt</span><span class="p">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">num</span><span class="p">::</span><span class="n">ParseIntError</span><span class="p">;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#[derive(Debug)]</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="nc">ConfigError</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Io</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">path</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="p">,</span><span class="w"> </span><span class="n">source</span><span class="p">:</span><span class="w"> </span><span class="nc">std</span><span class="p">::</span><span class="n">io</span><span class="p">::</span><span class="n">Error</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">BadPort</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">line</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="n">source</span><span class="p">:</span><span class="w"> </span><span class="nc">ParseIntError</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Missing</span><span class="p">(</span><span class="o">&amp;'</span><span class="nb">static</span><span class="w"> </span><span class="kt">str</span><span class="p">),</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">fmt</span><span class="p">::</span><span class="n">Display</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">ConfigError</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">fmt</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="n">fmt</span><span class="p">::</span><span class="n">Formatter</span><span class="o">&lt;'</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">fmt</span><span class="p">::</span><span class="nb">Result</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">match</span><span class="w"> </span><span class="bp">self</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">ConfigError</span><span class="p">::</span><span class="n">Io</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">write!</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="s">"cannot read {path}"</span><span class="p">),</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">ConfigError</span><span class="p">::</span><span class="n">BadPort</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">line</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">write!</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="s">"line {line}: port is not a number"</span><span class="p">),</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">ConfigError</span><span class="p">::</span><span class="n">Missing</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="fm">write!</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="s">"missing key `{key}`"</span><span class="p">),</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="n">Error</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">ConfigError</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">source</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;&amp;</span><span class="p">(</span><span class="k">dyn</span><span class="w"> </span><span class="n">Error</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="o">'</span><span class="nb">static</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">match</span><span class="w"> </span><span class="bp">self</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">ConfigError</span><span class="p">::</span><span class="n">Io</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">source</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">source</span><span class="p">),</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">ConfigError</span><span class="p">::</span><span class="n">BadPort</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">source</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">source</span><span class="p">),</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">ConfigError</span><span class="p">::</span><span class="n">Missing</span><span class="p">(</span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nb">None</span><span class="p">,</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">load_port</span><span class="p">(</span><span class="n">path</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">ConfigError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fs</span><span class="p">::</span><span class="n">read_to_string</span><span class="p">(</span><span class="n">path</span><span class="p">).</span><span class="n">map_err</span><span class="p">(</span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="n">ConfigError</span><span class="p">::</span><span class="n">Io</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">path</span><span class="p">:</span><span class="w"> </span><span class="nc">path</span><span class="p">.</span><span class="n">to_string</span><span class="p">(),</span><span class="w"> </span><span class="n">source</span><span class="p">:</span><span class="w"> </span><span class="nc">e</span><span class="w"> </span><span class="p">})</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">)</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">lines</span><span class="p">().</span><span class="n">enumerate</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">line</span><span class="p">.</span><span class="n">strip_prefix</span><span class="p">(</span><span class="s">"port="</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">trim</span><span class="p">().</span><span class="n">parse</span><span class="p">().</span><span class="n">map_err</span><span class="p">(</span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="n">ConfigError</span><span class="p">::</span><span class="n">BadPort</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">line</span><span class="p">:</span><span class="w"> </span><span class="nc">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">source</span><span class="p">:</span><span class="w"> </span><span class="nc">e</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Err</span><span class="p">(</span><span class="n">ConfigError</span><span class="p">::</span><span class="n">Missing</span><span class="p">(</span><span class="s">"port"</span><span class="p">))</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">report</span><span class="p">(</span><span class="n">err</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">dyn</span><span class="w"> </span><span class="n">Error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">eprintln!</span><span class="p">(</span><span class="s">"error: {err}"</span><span class="p">);</span></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">cause</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">err</span><span class="p">.</span><span class="n">source</span><span class="p">();</span></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cause</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="fm">eprintln!</span><span class="p">(</span><span class="s">"  caused by: {c}"</span><span class="p">);</span><span class="w"> </span><span class="n">cause</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">source</span><span class="p">();</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">(),</span><span class="w"> </span><span class="nb">Box</span><span class="o">&lt;</span><span class="k">dyn</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">::</span><span class="n">fs</span><span class="p">::</span><span class="n">write</span><span class="p">(</span><span class="s">"good.conf"</span><span class="p">,</span><span class="w"> </span><span class="s">"name=x</span><span class="se">\n</span><span class="s">port=8080</span><span class="se">\n</span><span class="s">"</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">::</span><span class="n">fs</span><span class="p">::</span><span class="n">write</span><span class="p">(</span><span class="s">"bad.conf"</span><span class="p">,</span><span class="w"> </span><span class="s">"port=80x</span><span class="se">\n</span><span class="s">"</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">load_port</span><span class="p">(</span><span class="s">"good.conf"</span><span class="p">)</span><span class="o">?</span><span class="p">);</span></span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="p">[</span><span class="s">"bad.conf"</span><span class="p">,</span><span class="w"> </span><span class="s">"missing.conf"</span><span class="p">]</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">load_port</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">report</span><span class="p">(</span><span class="o">&amp;</span><span class="n">e</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"12a"</span><span class="p">.</span><span class="n">parse</span><span class="p">()</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{n}"</span><span class="p">);</span></span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span></span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>8080</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>error: line 1: port is not a number</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  caused by: invalid digit found in string</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>error: cannot read missing.conf</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>  caused by: No such file or directory (os error 2)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>Error: ParseIntError { kind: InvalidDigit }</span></code></pre></div>
+<p>and the exit status is 1. Three pieces make an error type complete.</p>
+<p><strong>An enum of failures with data.</strong> <code>ConfigError</code> has one variant per kind of
+failure, each carrying what's needed to explain it: the path, the line, the
+underlying error.</p>
+<p><strong><code>Display</code></strong>, for the message a user sees: <code>cannot read missing.conf</code>. It should
+describe <em>this</em> layer's failure and not repeat the cause.</p>
+<p><strong><code>std::error::Error</code></strong>, the standard trait for error types, whose <code>source()</code>
+method returns the underlying cause. That's how errors form a <strong>chain</strong>: the
+config error's source is the I/O error, whose message is the operating system's.
+<code>report</code> walks the chain with <code>source()</code>, which is the standard way to print a
+full explanation. (<code>&amp;(dyn Error + 'static)</code> is a trait object, chapter 18: "a
+reference to some error type".)</p>
+<h2 data-number="14.3" id="main-can-return-result"><span class="header-section-number">14.3</span> <code>main</code> can return <code>Result</code></h2>
+<p><code>fn main() -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt;</code> lets <code>?</code> work in <code>main</code>. If <code>main</code>
+returns <code>Err</code>, the program prints <code>Error:</code> and the error's <strong><code>Debug</code></strong>
+formatting, and exits with status 1, which is what happened with the last line,
+<code>"12a".parse()?</code>.</p>
+<p><code>Box&lt;dyn Error&gt;</code> is "any error type, on the heap". Any type implementing <code>Error</code>
+converts into it automatically, so <code>?</code> works on <code>io::Error</code>, <code>ParseIntError</code> and
+<code>ConfigError</code> alike in the same function. It's ideal for <code>main</code> and small
+programs, and too vague for libraries, whose callers need to <code>match</code> on specific
+errors.</p>
+<p>Because <code>main</code> prints <code>Debug</code>, which isn't meant for users, applications usually
+handle the error themselves for a friendly message and a chosen exit code:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">std</span><span class="p">::</span><span class="n">process</span><span class="p">::</span><span class="n">ExitCode</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">match</span><span class="w"> </span><span class="n">run</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Ok</span><span class="p">(())</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">process</span><span class="p">::</span><span class="n">ExitCode</span><span class="p">::</span><span class="n">SUCCESS</span><span class="p">,</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nb">Err</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">report</span><span class="p">(</span><span class="o">&amp;*</span><span class="n">e</span><span class="p">);</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">std</span><span class="p">::</span><span class="n">process</span><span class="p">::</span><span class="n">ExitCode</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<h2 data-number="14.4" id="and-from"><span class="header-section-number">14.4</span> <code>?</code> and <code>From</code></h2>
+<p><code>?</code> converts errors with the <code>From</code> trait: if the function returns
+<code>Result&lt;T, MyError&gt;</code> and there's an <code>impl From&lt;io::Error&gt; for MyError</code>, then <code>?</code> on
+an <code>io::Error</code> converts it automatically:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">impl</span><span class="w"> </span><span class="nb">From</span><span class="o">&lt;</span><span class="n">std</span><span class="p">::</span><span class="n">io</span><span class="p">::</span><span class="n">Error</span><span class="o">&gt;</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">AppError</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">from</span><span class="p">(</span><span class="n">e</span><span class="p">:</span><span class="w"> </span><span class="nc">std</span><span class="p">::</span><span class="n">io</span><span class="p">::</span><span class="n">Error</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">Self</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">AppError</span><span class="p">::</span><span class="n">Io</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="n">path</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="nb">String</span><span class="p">,</span><span class="w"> </span><span class="n">AppError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(</span><span class="n">std</span><span class="p">::</span><span class="n">fs</span><span class="p">::</span><span class="n">read_to_string</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">?</span><span class="p">)</span><span class="w">   </span><span class="c1">// io::Error -&gt; AppError via From</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>That's how one function can call several APIs with different error types and
+still use <code>?</code> everywhere. Use <code>From</code> when the conversion needs no extra context;
+use <code>map_err</code> when you want to add context (the path, the line), as
+<code>load_port</code> does.</p>
+<h2 data-number="14.5" id="thiserror-and-anyhow"><span class="header-section-number">14.5</span> <code>thiserror</code> and <code>anyhow</code></h2>
+<p>Writing <code>Display</code>, <code>Error</code> and <code>From</code> by hand is mechanical, and two crates do it
+for you. They're the de facto standard: <code>thiserror</code> for libraries (precise error
+enums), <code>anyhow</code> for applications (any error plus context).</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">anyhow</span><span class="p">::</span><span class="n">Context</span><span class="p">;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">thiserror</span><span class="p">::</span><span class="n">Error</span><span class="p">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#[derive(Debug, Error)]</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="k">enum</span><span class="w"> </span><span class="nc">ConfigError</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="cp">#[error(</span><span class="s">"line {line}: port is not a number"</span><span class="cp">)]</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">BadPort</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">line</span><span class="p">:</span><span class="w"> </span><span class="kt">usize</span><span class="p">,</span><span class="w"> </span><span class="cp">#[source]</span><span class="w"> </span><span class="n">source</span><span class="p">:</span><span class="w"> </span><span class="nc">std</span><span class="p">::</span><span class="n">num</span><span class="p">::</span><span class="n">ParseIntError</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="cp">#[error(</span><span class="s">"missing key `{0}`"</span><span class="cp">)]</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">Missing</span><span class="p">(</span><span class="o">&amp;'</span><span class="nb">static</span><span class="w"> </span><span class="kt">str</span><span class="p">),</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">parse_port</span><span class="p">(</span><span class="n">text</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">ConfigError</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">)</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">lines</span><span class="p">().</span><span class="n">enumerate</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">line</span><span class="p">.</span><span class="n">strip_prefix</span><span class="p">(</span><span class="s">"port="</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">trim</span><span class="p">().</span><span class="n">parse</span><span class="p">().</span><span class="n">map_err</span><span class="p">(</span><span class="o">|</span><span class="n">source</span><span class="o">|</span><span class="w"> </span><span class="n">ConfigError</span><span class="p">::</span><span class="n">BadPort</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">line</span><span class="p">:</span><span class="w"> </span><span class="nc">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Err</span><span class="p">(</span><span class="n">ConfigError</span><span class="p">::</span><span class="n">Missing</span><span class="p">(</span><span class="s">"port"</span><span class="p">))</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">anyhow</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fs</span><span class="p">::</span><span class="n">read_to_string</span><span class="p">(</span><span class="s">"app.conf"</span><span class="p">).</span><span class="n">context</span><span class="p">(</span><span class="s">"reading app.conf"</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_port</span><span class="p">(</span><span class="o">&amp;</span><span class="n">text</span><span class="p">).</span><span class="n">context</span><span class="p">(</span><span class="s">"parsing app.conf"</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"port {port}"</span><span class="p">);</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Ok</span><span class="p">(())</span></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>Error: parsing app.conf</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>Caused by:</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    0: line 1: port is not a number</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    1: invalid digit found in string</span></code></pre></div>
+<ul>
+<li><code>#[derive(Error)]</code> with <code>#[error("...")]</code> generates <code>Display</code> (with field
+  interpolation) and <code>Error</code>; <code>#[source]</code> (or a field named <code>source</code>) wires up the
+  chain; <code>#[from]</code> would generate a <code>From</code> impl.</li>
+<li><code>anyhow::Result&lt;T&gt;</code> is <code>Result&lt;T, anyhow::Error&gt;</code>, which holds any error.
+  <code>.context("...")</code> wraps an error with a message, building the chain, and
+  <code>main</code> returning <code>anyhow::Result</code> prints the whole chain readably.</li>
+</ul>
+<p>Add them with <code>cargo add thiserror anyhow</code>.</p>
+<div class="practice">
+<p class="practice-rule">Libraries return precise error types; applications add context.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">parse</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">Config</span><span class="p">,</span><span class="w"> </span><span class="nb">Box</span><span class="o">&lt;</span><span class="k">dyn</span><span class="w"> </span><span class="n">Error</span><span class="o">&gt;&gt;</span><span class="w">   </span><span class="c1">// callers can't match on what failed</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">parse</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">Config</span><span class="p">,</span><span class="w"> </span><span class="nb">String</span><span class="o">&gt;</span><span class="w">            </span><span class="c1">// no source chain, no structure</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#[derive(Debug, thiserror::Error)]</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="nc">ParseError</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">                                </span><span class="c1">// in the library</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="k">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">parse</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Result</span><span class="o">&lt;</span><span class="n">Config</span><span class="p">,</span><span class="w"> </span><span class="n">ParseError</span><span class="o">&gt;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">cfg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="o">&amp;</span><span class="n">text</span><span class="p">).</span><span class="n">with_context</span><span class="p">(</span><span class="o">||</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">"parsing {path}"</span><span class="p">))</span><span class="o">?</span><span class="p">;</span><span class="w">   </span><span class="c1">// in the application</span></span></code></pre></div></div>
+<p>A library's caller may need to handle <code>ParseError::MissingKey</code> differently from
+<code>ParseError::Io</code>, so it needs an enum. An application mostly needs to tell the user
+what happened and where, which is what context chains are for. The Rust API
+Guidelines (C-GOOD-ERR) ask for <code>Error + Send + Sync + 'static</code> error types with
+meaningful messages.</p>
+</div>
+<h2 data-number="14.6" id="panics"><span class="header-section-number">14.6</span> Panics</h2>
+<p>A <strong>panic</strong> is for bugs: violated invariants, impossible states, indexing out of
+bounds. <code>panic!("message")</code>, <code>unreachable!()</code>, <code>assert!</code>, <code>unwrap</code> and <code>expect</code> all
+panic. By default a panic <strong>unwinds</strong> the stack, running every <code>Drop</code> (so locks
+release and files close), then ends the thread with the message; a panic in
+<code>main</code>'s thread ends the program with status 101.</p>
+<p>Release builds can be configured to <strong>abort</strong> instead of unwinding
+(<code>panic = "abort"</code> in <code>[profile.release]</code>), for smaller binaries, and
+<code>std::panic::catch_unwind</code> exists for boundaries such as FFI (chapter 30), where
+a panic must not cross into C. Neither changes the rule: panics are for bugs.</p>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bad input, missing file, network failure</td>
+<td><code>Result</code></td>
+</tr>
+<tr>
+<td>a value is legitimately absent</td>
+<td><code>Option</code></td>
+</tr>
+<tr>
+<td>a bug: invariant broken, "can't happen"</td>
+<td><code>panic!</code>, <code>assert!</code>, <code>expect("why")</code></td>
+</tr>
+<tr>
+<td>prototypes and tests</td>
+<td><code>unwrap</code> is fine</td>
+</tr>
+</tbody>
+</table>
+<div class="std">
+<p>Rust libraries define error enums (usually with <code>thiserror</code>) implementing
+<code>Display</code>, <code>Debug</code> and <code>Error</code> with <code>source</code> chains; applications use <code>anyhow</code>
+(or <code>eyre</code>) with <code>.context()</code>, report the full chain at the top, and map errors to
+exit codes. Errors carry structured data, not just strings. Panics are reserved
+for bugs, and libraries document any function that can panic in a <code># Panics</code>
+doc section.</p>
+</div>
+<h2 data-number="14.7" id="summary"><span class="header-section-number">14.7</span> Summary</h2>
+<ul>
+<li>A good error type is an enum with data, <code>Display</code> for the message, and
+  <code>std::error::Error</code> with <code>source()</code> for the cause chain.</li>
+<li><code>main</code> can return <code>Result&lt;(), Box&lt;dyn Error&gt;&gt;</code>: errors print with <code>Debug</code> and exit
+  with status 1; return <code>ExitCode</code> for control over messages and codes.</li>
+<li><code>?</code> converts errors through <code>From</code>; use <code>map_err</code> to add context.</li>
+<li><code>thiserror</code> derives error types (libraries); <code>anyhow</code> holds any error with context
+  (applications).</li>
+<li>Panics are for bugs; they unwind (running <code>Drop</code>) or abort, by configuration.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Return <code>Err</code> from a <code>main</code> that returns <code>Result</code> and check the output and <code>echo $?</code>.</li>
+<li>Implement <code>Display</code> and <code>Error</code> for an enum, and print it with <code>{}</code> and <code>{:?}</code>.</li>
+<li>Walk a <code>source()</code> chain three levels deep.</li>
+<li>Add a <code>From</code> impl and replace a <code>map_err</code> with <code>?</code>.</li>
+<li><code>cargo add thiserror anyhow</code> in a scratch project and rewrite an error type with <code>#[derive(Error)]</code>.</li>
+<li>Set <code>panic = "abort"</code> in a release profile, panic, and compare the behavior with the default.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>Turn chapter 13's <code>iniparse</code> errors into an enum implementing <code>Error</code>, with <code>Display</code> messages that include the line.</li>
+<li>Write a <code>report(&amp;dyn Error)</code> that prints the chain and use it in three of your projects.</li>
+<li>A function that reads a file of numbers and returns <code>Result&lt;Vec&lt;i64&gt;, LoadError&gt;</code> with variants for I/O errors (with the path) and parse errors (with the line).</li>
+<li>Convert the same function to <code>anyhow::Result</code> with <code>.with_context(...)</code>, and compare the code and the messages.</li>
+<li>Find three <code>unwrap()</code> calls in your earlier projects and replace each with proper handling or an <code>expect</code> that explains why it can't fail.</li>
+</ol>
+<h3 class="project">Project: calc-rs, an expression calculator</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> the core of the roadmap's interpreter projects (#12); the Zig book's calc, ported, with Rust error types.</li>
+<li><strong>Teaches:</strong> a tokenizer and recursive-descent parser returning <code>Result</code>, an error type with positions implementing <code>Error</code>, a caret display, exit codes, a depth limit.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>calc '2 * (3 + 4) - 10 / 5'</code> prints 12; <code>i64</code> arithmetic with precedence, unary minus and parentheses.</li>
+<li><code>CalcError { kind: ErrorKind, position: usize }</code> implementing <code>Display</code> and <code>Error</code>, with kinds <code>UnexpectedChar(char)</code>, <code>UnexpectedToken</code>, <code>MissingParen</code>, <code>DivisionByZero</code>, <code>Overflow</code>, <code>TooDeep</code>.</li>
+<li>Errors print the expression with a caret under the position; exit codes 0, 1 (expression error), 2 (usage).</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new calc</code> with a library and binary, and the grammar in the README. <br/><span class="verify">Check: builds.</span></li>
+<li>Write the tokenizer returning <code>Result&lt;Vec&lt;Token&gt;, CalcError&gt;</code> with positions. <br/><span class="verify">Check: tests for numbers, operators and an invalid character at the right position.</span></li>
+<li>Write the parser (<code>expr</code>, <code>term</code>, <code>factor</code>) evaluating as it parses, with <code>?</code> everywhere. <br/><span class="verify">Check: precedence and associativity tests (<code>10 - 4 - 3</code> is 3).</span></li>
+<li>Add <code>checked_*</code> arithmetic and the errors, with positions at the operator. <br/><span class="verify">Check: <code>i64::MAX + 1</code> reports overflow at the <code>+</code>.</span></li>
+<li>Add a depth limit of 100 nested parentheses. <br/><span class="verify">Check: 1000 <code>(</code> reports <code>TooDeep</code>, not a stack overflow.</span></li>
+<li>Write <code>main</code> with <code>ExitCode</code>, the caret display and usage errors. <br/><span class="verify">Check: every error kind displays correctly; <code>echo $?</code> gives the right code.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Build a syntax tree (an enum, chapter 12, with <code>Box</code>ed children, chapter 22) and evaluate it separately.</li>
+<li>Variables: <code>x = 3; x * x</code>.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> precedence is tested, every error kind has a test checking its position, no input panics, and the README shows three example error messages.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="13-option-result.html" rel="prev" title="13. Option and Result">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="15-collections.html" rel="next" title="15. Collections">Next</a></span></div>
+</body></html>

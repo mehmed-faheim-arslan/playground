@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>10. Arrays, vector and span | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="09-strings.html" rel="prev" title="9. Strings and Formatting">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="11-classes.html" rel="next" title="11. Classes">Next</a></span></div><hr/>
+<h1 data-number="10" id="arrays-vector-and-span"><span class="header-section-number">10</span> Arrays, <code>vector</code> and <code>span</code></h1>
+<h2 data-number="10.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">10.1</span> What to expect from this chapter</h2>
+<p>C has one sequence type, the array, and it has three problems: it doesn't know
+its size, it decays to a pointer when passed to a function, and its size is
+fixed at compile time unless you <code>malloc</code>. C++ splits the job three ways:</p>
+<ul>
+<li><strong><code>std::array&lt;T, N&gt;</code></strong>: a fixed-size array that's a real value (copyable,
+  comparable, knows its size), with no overhead over a C array.</li>
+<li><strong><code>std::vector&lt;T&gt;</code></strong>: a growable array that manages its own heap memory. This
+  is the container you'll use most, by far.</li>
+<li><strong><code>std::span&lt;T&gt;</code></strong>: a non-owning view of any contiguous sequence, the
+  parameter type for "a function that works on some elements".</li>
+</ul>
+<p>That's Zig's <code>[N]T</code>, <code>ArrayList(T)</code> and <code>[]T</code>, in C++ clothing.</p>
+<h2 data-number="10.2" id="std-array"><span class="header-section-number">10.2</span> <code>std::array</code></h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="o">&gt;</span><span class="w"> </span><span class="n">a</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">};</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">;</span><span class="w">   </span><span class="c1">// copies all four elements</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">b</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">99</span><span class="p">;</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">);</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"equal? {}  size {}"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">size</span><span class="p">());</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>[1, 2, 3, 4] [99, 2, 3, 4]</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>equal? false  size 4</span></code></pre></div>
+<p>A <code>std::array</code> is a struct wrapping a C array, and behaves like a value: it
+copies, compares with <code>==</code>, is passed to and returned from functions whole, and
+<code>size()</code> is a compile-time constant. It never decays to a pointer. It costs
+nothing over the C array inside it; <code>sizeof(std::array&lt;int, 4&gt;)</code> is 16.</p>
+<p>Use it whenever the size is fixed and known at compile time: a 16-byte key,
+a 3×3 matrix, a lookup table, the CHIP-8's 16 registers.</p>
+<h2 data-number="10.3" id="std-vector"><span class="header-section-number">10.3</span> <code>std::vector</code></h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">;</span><span class="w">          </span><span class="c1">// empty</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="n">v</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="mi">3</span><span class="p">);</span><span class="w">              </span><span class="c1">// [3]</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="n">v</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span><span class="w">              </span><span class="c1">// [3, 1]</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">w</span><span class="p">{</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">};</span><span class="w"> </span><span class="c1">// from a list</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">z</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">   </span><span class="c1">// ten zeros (parentheses: chapter 3)</span></span></code></pre></div>
+<p>A <code>std::vector</code> holds its elements in one contiguous heap block, so it's as
+fast to index and loop over as a C array, and <code>v.data()</code> gives a pointer for C
+functions. It grows automatically, and frees its memory when it goes out of
+scope (chapter 12): no <code>malloc</code>, no <code>realloc</code>, no <code>free</code>, no leaks.</p>
+<p>The operations:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>push_back(x)</code>, <code>emplace_back(args...)</code></td>
+<td>add at the end (<code>emplace_back</code> builds the element in place)</td>
+</tr>
+<tr>
+<td><code>pop_back()</code></td>
+<td>remove the last (undefined if empty)</td>
+</tr>
+<tr>
+<td><code>v[i]</code>, <code>v.at(i)</code></td>
+<td>element <code>i</code>, unchecked / checked</td>
+</tr>
+<tr>
+<td><code>front()</code>, <code>back()</code></td>
+<td>first, last (undefined if empty)</td>
+</tr>
+<tr>
+<td><code>size()</code>, <code>empty()</code></td>
+<td>count, whether empty</td>
+</tr>
+<tr>
+<td><code>insert(pos, x)</code>, <code>erase(pos)</code></td>
+<td>in the middle (shifts: O(n))</td>
+</tr>
+<tr>
+<td><code>std::erase(v, x)</code>, <code>std::erase_if(v, pred)</code></td>
+<td>remove matching elements (C++20)</td>
+</tr>
+<tr>
+<td><code>reserve(n)</code>, <code>capacity()</code></td>
+<td>pre-allocate, current allocation</td>
+</tr>
+<tr>
+<td><code>clear()</code>, <code>resize(n)</code></td>
+<td>empty it, change the size</td>
+</tr>
+</tbody>
+</table>
+<h3 data-number="10.3.1" id="growth"><span class="header-section-number">10.3.1</span> Growth</h3>
+<p>A vector keeps spare capacity and grows geometrically when it runs out. With
+GCC's library, <code>push_back</code> on an empty vector gives capacities of:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>1 2 4 8 16 32</span></code></pre></div>
+<p>Each growth allocates a new block, moves the elements across and frees the old
+one, which is why references into a vector are invalidated by growth (chapter
+8). When you know the final size, <code>reserve</code> it once:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Result</span><span class="o">&gt;</span><span class="w"> </span><span class="n">results</span><span class="p">;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="n">results</span><span class="p">.</span><span class="n">reserve</span><span class="p">(</span><span class="n">inputs</span><span class="p">.</span><span class="n">size</span><span class="p">());</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">in</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">inputs</span><span class="p">)</span><span class="w"> </span><span class="n">results</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">process</span><span class="p">(</span><span class="n">in</span><span class="p">));</span></span></code></pre></div>
+<h3 data-number="10.3.2" id="removing-elements"><span class="header-section-number">10.3.2</span> Removing elements</h3>
+<p><code>std::erase_if</code> (C++20) removes every element matching a condition, in one
+pass:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">erase_if</span><span class="p">(</span><span class="n">v</span><span class="p">,</span><span class="w"> </span><span class="p">[](</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">});</span><span class="w">   </span><span class="c1">// remove even numbers</span></span></code></pre></div>
+<p>The <code>[](int x) { ... }</code> is a lambda, an inline function (chapter 23). Before
+C++20, the same took the "erase-remove idiom", which you'll still see in older
+code: <code>v.erase(std::remove_if(v.begin(), v.end(), pred), v.end());</code>.</p>
+<h3 data-number="10.3.3" id="vectors-of-structs"><span class="header-section-number">10.3.3</span> Vectors of structs</h3>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Point</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="p">;</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Point</span><span class="o">&gt;</span><span class="w"> </span><span class="n">points</span><span class="p">;</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="n">points</span><span class="p">.</span><span class="n">push_back</span><span class="p">({</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">});</span><span class="w">      </span><span class="c1">// build a Point, then copy it in</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="n">points</span><span class="p">.</span><span class="n">emplace_back</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span><span class="w">     </span><span class="c1">// build the Point directly inside the vector</span></span></code></pre></div>
+<h2 data-number="10.4" id="bounds-checking"><span class="header-section-number">10.4</span> Bounds checking</h2>
+<p><code>v[i]</code> is unchecked, as in C: an out-of-range index is undefined behavior.
+There are three ways to get checks.</p>
+<p><code>v.at(i)</code> checks every time, and throws <code>std::out_of_range</code> (chapter 18) if
+<code>i</code> is too big. Uncaught, the program stops:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>terminate called after throwing an instance of 'std::out_of_range'</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  what():  vector::_M_range_check: __n (which is 6) &gt;= this-&gt;size() (which is 3)</span></code></pre></div>
+<p><strong>Hardened mode</strong> turns on checks in <code>operator[]</code> and many other library
+functions, with no code changes. With GCC's library, define
+<code>_GLIBCXX_ASSERTIONS</code>:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>g++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>-D_GLIBCXX_ASSERTIONS<span class="w"> </span>-o<span class="w"> </span>prog<span class="w"> </span>prog.cpp<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./prog</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>.../stl_vector.h:1253:<span class="w"> </span>...<span class="w"> </span>operator<span class="o">[](</span>size_type<span class="o">)</span><span class="w"> </span>...:<span class="w"> </span>Assertion<span class="w"> </span><span class="s1">'__n &lt; this-&gt;size()'</span><span class="w"> </span>failed.</span></code></pre></div>
+<p>The cost is small (a comparison per access), and several Linux distributions
+build their packages this way. C++26 standardizes the idea as "hardened
+implementations".</p>
+<p><strong>AddressSanitizer</strong> catches out-of-bounds accesses on vectors and arrays in
+development builds too.</p>
+<div class="practice">
+<p class="practice-rule">Develop with hardened mode on, and consider shipping with it.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="n">i</span><span class="p">];</span><span class="w">   </span><span class="c1">// reads one past the end, silently</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w">   </span><span class="c1">// can't go out of bounds</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// and build with -D_GLIBCXX_ASSERTIONS so the remaining v[i] are checked</span></span></code></pre></div></div>
+<p>Most indexing can be replaced by range-for or algorithms (chapter 23), which
+can't go out of bounds. For the rest, hardened mode gives you Zig-style bounds
+checks for the price of a predictable branch. Core Guidelines ES.42 and the
+bounds profile (Bounds.1–4).</p>
+</div>
+<h2 data-number="10.5" id="std-span"><span class="header-section-number">10.5</span> <code>std::span</code></h2>
+<p>A function that should work on "some ints", whether they're in a vector, an
+array, a C array or part of one, takes a <code>std::span</code>:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">sum</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">xs</span><span class="p">)</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">xs</span><span class="p">)</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">total</span><span class="p">;</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="o">&gt;</span><span class="w"> </span><span class="n">a</span><span class="p">{</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">};</span></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">{</span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="mi">20</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="mi">40</span><span class="p">};</span></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">c_array</span><span class="p">[]{</span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="mi">7</span><span class="p">};</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="n">a</span><span class="p">),</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="n">v</span><span class="p">),</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="n">c_array</span><span class="p">));</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="p">(</span><span class="n">v</span><span class="p">).</span><span class="n">subspan</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)));</span><span class="w"> </span><span class="c1">// 20 + 30</span></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>10 100 18</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>50</span></code></pre></div>
+<p>A <code>std::span&lt;const int&gt;</code> is a pointer and a length, like a <code>std::string_view</code> for
+any element type, or Zig's <code>[]const i32</code>. It converts automatically from any
+contiguous container, doesn't own anything and costs nothing to pass.
+<code>subspan(offset, count)</code> views part of it, and <code>first(n)</code> and <code>last(n)</code> the
+ends. <code>std::span&lt;int&gt;</code> (without <code>const</code>) lets the function modify the elements.</p>
+<div class="practice">
+<p class="practice-rule">Take <code>std::span</code> instead of a pointer and a length, or a <code>const std::vector&amp;</code>.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="nf">mean</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">values</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">count</span><span class="p">);</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="nf">mean</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">values</span><span class="p">);</span><span class="w">   </span><span class="c1">// rejects arrays and parts of vectors</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kt">double</span><span class="w"> </span><span class="nf">mean</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">values</span><span class="p">);</span></span></code></pre></div></div>
+<p>A span can't get its pointer and length out of sync, accepts every contiguous
+sequence, and documents that the function doesn't own or resize it. Core
+Guidelines F.24: "Use a <code>span&lt;T&gt;</code> ... to designate a half-open sequence."</p>
+</div>
+<p>The same lifetime rule as <code>std::string_view</code> applies: a span doesn't keep its
+elements alive, and it's invalidated when the vector it views grows.</p>
+<h2 data-number="10.6" id="two-dimensional-data"><span class="header-section-number">10.6</span> Two-dimensional data</h2>
+<p>A vector of vectors works and is easy to write:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">grid</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="sc">'.'</span><span class="p">));</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="n">grid</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">'#'</span><span class="p">;</span></span></code></pre></div>
+<p>but each row is a separate allocation, which is slow for big grids. The usual
+alternative is one vector indexed by <code>row * width + col</code>, wrapped in a small
+class (chapter 11), or, when the size is fixed,
+<code>std::array&lt;std::array&lt;char, 4&gt;, 3&gt;</code>. C++23 adds <code>std::mdspan</code>, a
+multi-dimensional view over a flat buffer, but library support for it is still
+arriving.</p>
+<div class="std">
+<p>Professional C++ uses <code>std::vector</code> by default for sequences, <code>std::array</code> for
+fixed sizes, and <code>std::span</code>/<code>std::string_view</code> for parameters. Raw <code>new[]</code> and
+C arrays don't appear outside C interop. Builds for testing use sanitizers and
+hardened library modes; many projects ship with hardened mode on. Core
+Guidelines SL.con.1 ("Prefer using STL <code>array</code> or <code>vector</code> instead of a C
+array") and SL.con.2 ("Prefer using STL <code>vector</code> by default").</p>
+</div>
+<h2 data-number="10.7" id="summary"><span class="header-section-number">10.7</span> Summary</h2>
+<ul>
+<li><code>std::array&lt;T, N&gt;</code>: fixed size, a value type, <code>size()</code> known at compile time.</li>
+<li><code>std::vector&lt;T&gt;</code>: growable, contiguous, frees itself; <code>push_back</code>,
+  <code>emplace_back</code>, <code>reserve</code>, <code>std::erase_if</code>. Growth invalidates references.</li>
+<li><code>v[i]</code> is unchecked; <code>v.at(i)</code> throws; <code>-D_GLIBCXX_ASSERTIONS</code> checks
+  <code>operator[]</code> and more.</li>
+<li><code>std::span&lt;T&gt;</code> views any contiguous sequence; use it for parameters; it
+  doesn't own and can dangle.</li>
+<li>Big 2-D grids: one vector and <code>row * width + col</code>.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Copy a <code>std::array</code>, change the copy, and compare the two with <code>==</code>.</li>
+<li>Print a vector's <code>capacity()</code> after each of 100 <code>push_back</code>s, then with <code>reserve(100)</code> first.</li>
+<li>Index past the end with <code>[]</code>, with <code>.at()</code>, and with <code>[]</code> under <code>-D_GLIBCXX_ASSERTIONS</code>.</li>
+<li>Pass an array, a vector and a C array to one <code>std::span&lt;const int&gt;</code> function.</li>
+<li>Remove all negative numbers from a vector with <code>std::erase_if</code>.</li>
+<li>Print <code>sizeof</code> of <code>std::array&lt;int, 4&gt;</code>, <code>std::vector&lt;int&gt;</code> and <code>std::span&lt;int&gt;</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>std::vector&lt;int&gt; primes_below(int n)</code> with a sieve in a <code>std::vector&lt;bool&gt;</code> (and look up why <code>vector&lt;bool&gt;</code> is special).</li>
+<li><code>void rotate_grid(std::array&lt;std::array&lt;int, 3&gt;, 3&gt;&amp; m)</code> rotating 90° clockwise. Test four rotations return to the start.</li>
+<li><code>std::vector&lt;int&gt; merge_sorted(std::span&lt;const int&gt; a, std::span&lt;const int&gt; b)</code>.</li>
+<li>A <code>Matrix</code> stored as one <code>std::vector&lt;double&gt;</code> with <code>rows</code>, <code>cols</code> and an <code>at(r, c)</code> function, and matrix multiplication. Test with the identity.</li>
+<li><code>std::vector&lt;int&gt; unique_sorted(std::vector&lt;int&gt; v)</code> (taking it by value on purpose: why?) that sorts and removes duplicates.</li>
+</ol>
+<h3 class="project">Project: life++, Conway's Game of Life</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> #4, Game of Life, ported to C++.</li>
+<li><strong>Teaches:</strong> a flat <code>std::vector</code> grid, <code>std::span</code> parameters, <code>std::array</code> for fixed tables, value semantics for computing the next generation, terminal animation.</li>
+<li><strong>MVP:</strong><ul>
+<li>A <code>width × height</code> grid (default 60 × 24) that wraps at the edges, stored in one <code>std::vector&lt;std::uint8_t&gt;</code>.</li>
+<li>Built-in patterns (glider, blinker, R-pentomino, Gosper glider gun) as <code>std::array</code>s of coordinates, chosen by name.</li>
+<li>Animates in the terminal for N generations, then prints the live-cell count.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>life/</code> as in chapter 2 with a test target and README. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write <code>int neighbours(std::span&lt;const std::uint8_t&gt; cells, int w, int h, int r, int c)</code> with wrap-around (<code>(r + dr + h) % h</code>). <br/><span class="verify">Check: tests in the middle, at a corner, and at the opposite edge.</span></li>
+<li>Write <code>std::vector&lt;std::uint8_t&gt; step(std::span&lt;const std::uint8_t&gt; cells, int w, int h)</code> returning the next generation. <br/><span class="verify">Check: a blinker alternates and repeats after two steps.</span></li>
+<li>Store the patterns as <code>constexpr std::array&lt;std::pair&lt;int, int&gt;, N&gt;</code> and place one in the grid. <br/><span class="verify">Check: a glider moves one cell diagonally every four steps, also across the edges.</span></li>
+<li>Render with <code>\x1b[H</code> and one <code>std::print</code> per frame (build the frame in a <code>std::string</code> first), sleeping with <code>std::this_thread::sleep_for(std::chrono::milliseconds(80))</code>. <br/><span class="verify">Check: smooth animation without flicker.</span></li>
+<li>Read the pattern name and generation count from the arguments. <br/><span class="verify">Check: unknown pattern names print the list of known ones and exit with status 1.</span></li>
+<li>Build with <code>-O2 -D_GLIBCXX_ASSERTIONS</code> and time 10 000 generations of the glider gun. <br/><span class="verify">Check: the time is in the README, and the hardened build produces the same final count.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Load <code>.cells</code> pattern files (after chapter 26).</li>
+<li>Detect a stable or repeating state and stop.</li>
+<li>Compare the time against your C (and Zig) version.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> the blinker and glider tests pass, the gun runs for 10 000 generations under ASan without errors, and the README compares the C and C++ versions.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="09-strings.html" rel="prev" title="9. Strings and Formatting">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="11-classes.html" rel="next" title="11. Classes">Next</a></span></div>
+</body></html>

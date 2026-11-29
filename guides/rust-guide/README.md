@@ -7,8 +7,9 @@ Part of the learning bundles in `~/_dev/playground/guides/`. Hub:
 
 A locally written Rust book (edition 2024) for people who learned C first,
 in the voice of Beej's guides. Ownership, borrowing and lifetimes are taught
-against the C bugs they prevent. Every one of its 21 chapters ends with
-**Drills → Exercises → ⭐ Project**.
+against the C bugs they prevent. Every one of its 34 chapters has Good practice
+and Industry standard boxes and ends with **Drills → Exercises → ⭐ Project**,
+the project built step by step with a check after each step.
 
 ## Layout
 
@@ -34,10 +35,12 @@ toolchain is installed in mise but not activated in any config. Use
 
 ## The project ladder
 
-fortune → conv (#1) → Game of Life (#4) → hexview-rs (#2, the roadmap's Rust
-entry route) → wc (#3) → particles → brainfuck (#9) → csvq → markov →
-coreutils workspace (#6) → plotter → A* pathfinder → zero-copy JSON (#10) →
-L-systems → vfs → parallel grep (§12.2) → Huffman (#7) → redis-lite (#16) →
-arena + FFI bridge (§12.2) → Bitcask (#17).
+port journal → fortune-rs → units-rs → kata-rs → baseconv-rs (#1) → cal-rs →
+solver-rs → stack-rs (#5) → inplace-rs → csvsplit-rs → datekit-rs → stackvm-rs →
+iniparse → calc-rs (#12) → wordfreq-rs → hexkit workspace → vecmath (#14b) →
+ring-rs → lexer-rs (#10) → eventbus-rs → logscope → treemap-rs (#5) → guardkit →
+pgrep-rs (§12.2) → dupfind-rs (#8) → hexview-rs (#2, the roadmap's Rust entry
+route) → kvserver-rs (#16) → flagset → minivec → Rust inside C → wavtool →
+chat-rs → publish-ready crate → CHIP-8 emulator (#11).
 
 No solutions are included (roadmap rule #6).

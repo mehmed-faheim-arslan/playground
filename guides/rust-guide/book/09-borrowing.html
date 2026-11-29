@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>9. Borrowing and References | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="08-ownership.html" rel="prev" title="8. Ownership">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="10-slices-strings.html" rel="next" title="10. Slices and Strings">Next</a></span></div><hr/>
+<h1 data-number="9" id="borrowing-and-references"><span class="header-section-number">9</span> Borrowing and References</h1>
+<h2 data-number="9.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">9.1</span> What to expect from this chapter</h2>
+<p>Chapter 8's rules alone would make Rust tedious: every function that looks at a
+string would have to take it and give it back. <strong>Borrowing</strong> fixes that: a
+<strong>reference</strong> lets code use a value without owning it. References are Rust's
+pointers, and they're where the language's central safety guarantee lives. The
+compiler checks two rules at compile time, and those two rules eliminate
+dangling pointers, iterator invalidation and data races. This chapter covers
+shared and mutable references, the rules, the errors you'll meet, how the
+compiler tracks how long borrows last, and how to restructure code the borrow
+checker rejects.</p>
+<h2 data-number="9.2" id="shared-and-mutable-references"><span class="header-section-number">9.2</span> Shared and mutable references</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">total_len</span><span class="p">(</span><span class="n">words</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="nb">String</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">usize</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">words</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">map</span><span class="p">(</span><span class="o">|</span><span class="n">w</span><span class="o">|</span><span class="w"> </span><span class="n">w</span><span class="p">.</span><span class="n">len</span><span class="p">()).</span><span class="n">sum</span><span class="p">()</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">add_exclamation</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nc">mut</span><span class="w"> </span><span class="nb">String</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="sc">'!'</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">words</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"hello"</span><span class="p">),</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"world"</span><span class="p">)];</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">total_len</span><span class="p">(</span><span class="o">&amp;</span><span class="n">words</span><span class="p">));</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">add_exclamation</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]);</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{first}"</span><span class="p">);</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">words</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"again"</span><span class="p">));</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{words:?}"</span><span class="p">);</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">;</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">n</span><span class="p">;</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">*</span><span class="n">r</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{n}"</span><span class="p">);</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>10</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>hello!</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>["hello!", "world", "again"]</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>6</span></code></pre></div>
+<ul>
+<li><code>&amp;words</code> creates a <strong>shared reference</strong> (<code>&amp;[String]</code>, a slice, chapter 10).
+  The function can read through it, but not modify, and ownership stays with
+  <code>words</code>.</li>
+<li><code>&amp;mut words[0]</code> creates a <strong>mutable reference</strong> (<code>&amp;mut String</code>): the function
+  can modify the caller's string through it.</li>
+<li><code>*r += 1</code> dereferences explicitly, as in C. For method calls and field access,
+  Rust dereferences automatically (<code>s.push('!')</code> on a <code>&amp;mut String</code>).</li>
+<li>References are never null and always point to a valid value of their type.</li>
+</ul>
+<h2 data-number="9.3" id="the-two-rules"><span class="header-section-number">9.3</span> The two rules</h2>
+<p>At any point in the program, for any value:</p>
+<ol>
+<li><strong>Any number of shared references (<code>&amp;T</code>), or exactly one mutable reference
+   (<code>&amp;mut T</code>), but not both.</strong></li>
+<li><strong>A reference must not outlive the value it refers to.</strong></li>
+</ol>
+<p>Everything in this chapter follows from those two. The first prevents data
+races and iterator invalidation; the second prevents dangling pointers.</p>
+<h3 data-number="9.3.1" id="rule-1-readers-or-a-writer"><span class="header-section-number">9.3.1</span> Rule 1: readers or a writer</h3>
+<div class="sourceCode" id="cb6"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">];</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">v</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="mi">4</span><span class="p">);</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{first}"</span><span class="p">);</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>error[E0502]: cannot borrow `v` as mutable because it is also borrowed as immutable</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a> --&gt; src/main.rs:4:5</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>3 |     let first = &amp;v[0];</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>  |                  - immutable borrow occurs here</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>4 |     v.push(4);</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  |     ^^^^^^^^^ mutable borrow occurs here</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>5 |     println!("{first}");</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>  |                ----- immutable borrow later used here</span></code></pre></div>
+<p>This is the bug from chapter 10 of the C++ book and chapter 22 of the Zig book:
+<code>push</code> may reallocate the vector, and <code>first</code> would point to freed memory. In C++
+it compiles and corrupts memory silently; ASan catches it at runtime if a test
+happens to trigger the reallocation. In Rust it doesn't compile. The same rule
+rejects modifying a collection while iterating over it:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">vec!</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">];</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="o">&amp;</span><span class="n">v</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="o">*</span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="n">v</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="mi">4</span><span class="p">);</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">}</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>error[E0502]: cannot borrow `v` as mutable because it is also borrowed as immutable</span></code></pre></div>
+<p>Two mutable references at once are rejected too:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"x"</span><span class="p">);</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">s</span><span class="p">;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">s</span><span class="p">;</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">a</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="sc">'1'</span><span class="p">);</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">b</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="sc">'2'</span><span class="p">);</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>error[E0499]: cannot borrow `s` as mutable more than once at a time</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a> --&gt; src/main.rs:4:13</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>3 |     let a = &amp;mut s;</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>  |             ------ first mutable borrow occurs here</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>4 |     let b = &amp;mut s;</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>  |             ^^^^^^ second mutable borrow occurs here</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>5 |     a.push('1');</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>  |     - first borrow later used here</span></code></pre></div>
+<p>A <code>&amp;mut T</code> is guaranteed to be the only way to reach that value while it lives,
+so the compiler (and you) can assume nothing else changes it. That's C's
+<code>restrict</code>, checked instead of promised, and it's what lets chapter 24's threads
+share data without races.</p>
+<h3 data-number="9.3.2" id="borrows-last-until-their-last-use"><span class="header-section-number">9.3.2</span> Borrows last until their last use</h3>
+<p>Look again at the first program in this chapter: it takes <code>first = &amp;words[0]</code>,
+prints it, then pushes to <code>words</code>. That compiles, because a borrow lasts only
+until the <strong>last use</strong> of the reference, not to the end of its scope. After the
+<code>println!</code>, <code>first</code> is never used again, so the shared borrow is over and the
+<code>push</code> is allowed. This is called <strong>non-lexical lifetimes</strong>, and it's why moving
+a line of code up or down can fix (or cause) a borrow error.</p>
+<h3 data-number="9.3.3" id="rule-2-no-dangling-references"><span class="header-section-number">9.3.3</span> Rule 2: no dangling references</h3>
+<div class="sourceCode" id="cb9"><pre class="sourceCode numberSource rust numberLines err"><code class="sourceCode rust"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">dangle</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">'</span><span class="nb">static</span><span class="w"> </span><span class="kt">str</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">from</span><span class="p">(</span><span class="s">"hi"</span><span class="p">);</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="o">&amp;</span><span class="n">s</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">dangle</span><span class="p">();</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>error[E0515]: cannot return reference to local variable `s`</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  |</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>3 |     &amp;s</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>  |     ^^ returns a reference to data owned by the current function</span></code></pre></div>
+<p><code>s</code> is dropped when <code>dangle</code> returns, so a reference to it would dangle. Return
+the <code>String</code> itself (transferring ownership) instead. Without the <code>'static</code>, the
+compiler complains earlier, that a returned reference needs a <strong>lifetime</strong>
+(<code>error[E0106]: missing lifetime specifier</code>): it needs to know which input the
+result borrows from. That's chapter 19's subject; for now, the rule is that a
+returned reference must point into one of the function's inputs.</p>
+<h2 data-number="9.4" id="fixing-borrow-errors"><span class="header-section-number">9.4</span> Fixing borrow errors</h2>
+<p>The compiler's help is often exactly right. When it isn't, these
+restructurings solve most borrow errors:</p>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>holding a reference across a modification</td>
+<td>finish using it first, or copy the value out (<code>let first = v[0];</code> for <code>Copy</code> types)</td>
+</tr>
+<tr>
+<td>modifying a collection while iterating it</td>
+<td>collect the changes, apply them after the loop; or use <code>retain</code>, <code>iter_mut</code>, index ranges</td>
+</tr>
+<tr>
+<td>needing two mutable parts of one slice</td>
+<td><code>split_at_mut</code>, <code>iter_mut</code>, <code>swap</code></td>
+</tr>
+<tr>
+<td>a function that needs to read and write different fields</td>
+<td>borrow the fields separately (<code>&amp;mut self.a</code>, <code>&amp;self.b</code>), not the whole struct</td>
+</tr>
+<tr>
+<td>storing a reference in a long-lived struct</td>
+<td>store an owned value or an index instead</td>
+</tr>
+</tbody>
+</table>
+<div class="practice">
+<p class="practice-rule">Restructure around borrows; reach for <code>clone</code> last.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">clone</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w">          </span><span class="c1">// copies the whole vector to dodge E0502</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="mi">4</span><span class="p">);</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">extra</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">iter</span><span class="p">().</span><span class="n">filter</span><span class="p">(</span><span class="o">|&amp;&amp;</span><span class="n">x</span><span class="o">|</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="p">).</span><span class="n">count</span><span class="p">();</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="n">v</span><span class="p">.</span><span class="n">extend</span><span class="p">(</span><span class="n">std</span><span class="p">::</span><span class="n">iter</span><span class="p">::</span><span class="n">repeat</span><span class="p">(</span><span class="mi">4</span><span class="p">).</span><span class="n">take</span><span class="p">(</span><span class="n">extra</span><span class="p">));</span></span></code></pre></div></div>
+<p>A borrow error usually points at a real design question (what happens to an
+iteration when the collection changes?). Answering it is better than copying data
+to make the question go away.</p>
+</div>
+<h2 data-number="9.5" id="references-in-practice"><span class="header-section-number">9.5</span> References in practice</h2>
+<ul>
+<li><strong>Parameters</strong> take <code>&amp;T</code> to read and <code>&amp;mut T</code> to modify; prefer <code>&amp;str</code> over
+  <code>&amp;String</code> and <code>&amp;[T]</code> over <code>&amp;Vec&lt;T&gt;</code> (chapter 10), which accept more callers.</li>
+<li><strong>Return values</strong> may be references into a parameter (<code>fn first(v: &amp;[T]) -&gt;
+  &amp;T</code>), never into a local.</li>
+<li><strong>Struct fields</strong> can be references, with lifetime annotations (chapter 19),
+  but owned fields are simpler and usually right.</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Borrow in parameters; own in data structures.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Config</span><span class="o">&lt;'</span><span class="na">a</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="o">'</span><span class="na">a</span><span class="w"> </span><span class="kt">str</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// tied to some other string's lifetime forever</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">print</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="nb">String</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">          </span><span class="c1">// needlessly requires a String</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Config</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="nb">String</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">print</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">             </span><span class="c1">// accepts &amp;String, &amp;str literals and slices</span></span></code></pre></div></div>
+<p>Short-lived borrows in parameters are free and flexible; long-lived borrows in
+structs spread lifetime annotations through the program. Clippy's <code>ptr_arg</code> lint
+flags <code>&amp;String</code> and <code>&amp;Vec&lt;T&gt;</code> parameters.</p>
+</div>
+<div class="std">
+<p>Idiomatic Rust passes <code>&amp;T</code>/<code>&amp;mut T</code> (and <code>&amp;str</code>, <code>&amp;[T]</code>) parameters, returns owned
+values or references into parameters, keeps borrows short, and treats E0502, E0499
+and E0515 as design feedback. There's no runtime cost: references are plain
+pointers, and all checking happens at compile time.</p>
+</div>
+<h2 data-number="9.6" id="summary"><span class="header-section-number">9.6</span> Summary</h2>
+<ul>
+<li><code>&amp;T</code> borrows to read, <code>&amp;mut T</code> borrows to modify; ownership stays put;
+  references are never null or dangling.</li>
+<li>Rule 1: many <code>&amp;T</code> or one <code>&amp;mut T</code>, not both (<code>E0502</code>, <code>E0499</code>). This prevents
+  iterator invalidation and data races.</li>
+<li>Rule 2: a reference can't outlive its value (<code>E0515</code>); returned references point
+  into parameters (<code>E0106</code> asks which, chapter 19).</li>
+<li>Borrows end at their last use (non-lexical lifetimes).</li>
+<li>Fix borrow errors by restructuring: shorter borrows, collecting changes,
+  <code>split_at_mut</code>, field-level borrows, owned data in structs.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Hold <code>&amp;v[0]</code> across a <code>v.push</code>; then move the use before the push.</li>
+<li>Take two <code>&amp;mut</code> to one <code>String</code>; then use the first before creating the second.</li>
+<li>Push to a vector while iterating it; fix it by collecting first.</li>
+<li>Return a reference to a local <code>String</code>; change it to return the <code>String</code>.</li>
+<li>Pass <code>&amp;String</code> to a function taking <code>&amp;str</code>, and <code>&amp;Vec&lt;i32&gt;</code> to one taking <code>&amp;[i32]</code>.</li>
+<li>Try to get two <code>&amp;mut</code> elements of one array; then use <code>split_at_mut</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>fn longest_word(text: &amp;str) -&gt; &amp;str</code> returning a slice of the input.</li>
+<li><code>fn largest(v: &amp;[i32]) -&gt; Option&lt;&amp;i32&gt;</code>; then <code>fn largest_mut(v: &amp;mut [i32]) -&gt; Option&lt;&amp;mut i32&gt;</code>, and use it to zero the largest element.</li>
+<li><code>fn swap_ends(v: &amp;mut [i32])</code> without <code>swap</code>, using <code>split_at_mut</code> and <code>first_mut</code>/<code>last_mut</code>.</li>
+<li><code>fn remove_evens(v: &amp;mut Vec&lt;i32&gt;)</code> three ways: a manual loop over indices from the end, <code>retain</code>, and collecting into a new vector.</li>
+<li>A struct with two <code>Vec</code> fields and a method that reads one and pushes to the other; make it compile by borrowing the fields separately.</li>
+</ol>
+<h3 class="project">Project: inplace-rs</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> the C guide's in-place array algorithms, under the borrow checker; preparation for iterators (chapter 21).</li>
+<li><strong>Teaches:</strong> <code>&amp;mut [T]</code> parameters, <code>swap</code>, <code>split_at_mut</code>, returning references into inputs, the readers-or-writer rule in practice.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>reverse(&amp;mut [i32])</code>, <code>rotate_left(&amp;mut [i32], k: isize)</code> (any <code>k</code>), <code>partition(&amp;mut [i32], pivot) -&gt; usize</code>, <code>dutch_flag(&amp;mut [i32], low, high)</code>.</li>
+<li><code>min_max(&amp;[i32]) -&gt; Option&lt;(&amp;i32, &amp;i32)&gt;</code> returning references into the slice.</li>
+<li><code>merge_halves(&amp;mut [i32], mid: usize)</code> merging two sorted halves in place (with a temporary buffer), using <code>split_at_mut</code>.</li>
+<li>Each tested against a reference implementation using the standard library on copies.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new --lib inplace</code> with tests. <br/><span class="verify">Check: <code>cargo test</code> runs.</span></li>
+<li>Write <code>reverse</code> with two indices and <code>slice.swap(i, j)</code>. <br/><span class="verify">Check: empty, one, two and odd lengths, against <code>slice.reverse()</code> on a copy.</span></li>
+<li>Write <code>rotate_left</code> with three reversals, normalizing <code>k</code> with <code>rem_euclid</code>. <br/><span class="verify">Check: against <code>rotate_left</code>/<code>rotate_right</code> for <code>k</code> from -20 to 20.</span></li>
+<li>Write <code>partition</code> and <code>dutch_flag</code>. <br/><span class="verify">Check: region properties and the same multiset (sort copies and compare) on random input (a tiny LCG for randomness).</span></li>
+<li>Write <code>min_max</code> returning references. <br/><span class="verify">Check: a test that holds the returned references while reading the slice again, and a test that tries to modify the slice while holding them (in a comment: it must not compile; confirm by trying).</span></li>
+<li>Write <code>merge_halves</code> using <code>split_at_mut(mid)</code> to get both halves. <br/><span class="verify">Check: random sorted halves merge into a sorted whole.</span></li>
+<li>Run <code>cargo clippy</code>. <br/><span class="verify">Check: clean.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Make every function generic over <code>T: Ord</code> (chapter 18).</li>
+<li>Quicksort from <code>partition</code>, tested against <code>sort_unstable</code>.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every function matches its reference on random tests, and the README lists each borrow error you hit and how you restructured to fix it.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="08-ownership.html" rel="prev" title="8. Ownership">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="10-slices-strings.html" rel="next" title="10. Slices and Strings">Next</a></span></div>
+</body></html>

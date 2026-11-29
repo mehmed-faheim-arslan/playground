@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>9. Strings and Formatting | Modern C++ for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#3b5bdb; } @media (prefers-color-scheme: dark) { :root { --accent:#91a7ff; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="08-references-pointers.html" rel="prev" title="8. References and Pointers">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="10-arrays-vector-span.html" rel="next" title="10. Arrays, vector and span">Next</a></span></div><hr/>
+<h1 data-number="9" id="strings-and-formatting"><span class="header-section-number">9</span> Strings and Formatting</h1>
+<h2 data-number="9.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">9.1</span> What to expect from this chapter</h2>
+<p>C strings are arrays of <code>char</code> ending in a zero byte, and every operation on
+them (<code>strlen</code>, <code>strcpy</code>, <code>strcat</code>) is a chance to overflow a buffer or forget
+the terminator. C++ replaces them with two types. <strong><code>std::string</code></strong> owns its
+characters, grows as needed, knows its length and frees itself.
+<strong><code>std::string_view</code></strong> is a non-owning view of characters someone else owns,
+the C++ equivalent of Zig's <code>[]const u8</code>. Between them, and <code>std::format</code> for
+building text, you'll rarely touch a <code>char*</code> again except at the boundary with
+C.</p>
+<h2 data-number="9.2" id="std-string"><span class="header-section-number">9.2</span> <code>std::string</code></h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Hello"</span><span class="p">;</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">s</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">", World"</span><span class="p">;</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">s</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="s">"!"</span><span class="p">);</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} ({} chars)"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">size</span><span class="p">());</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"World is at {}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">find</span><span class="p">(</span><span class="s">"World"</span><span class="p">));</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">substr</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">));</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">starts_with</span><span class="p">(</span><span class="s">"Hell"</span><span class="p">),</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">contains</span><span class="p">(</span><span class="s">"lo, W"</span><span class="p">));</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s">"Hello, World!"</span><span class="p">);</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>Hello, World! (13 chars)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>World is at 7</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>World</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>true true</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>true</span></code></pre></div>
+<ul>
+<li><code>+=</code>, <code>+</code> and <code>append</code> concatenate, growing the string as needed. No buffer
+  sizes, no overflow.</li>
+<li><code>size()</code> is the length, stored, not computed by scanning.</li>
+<li><code>find</code> returns a position, or <code>std::string::npos</code> (the largest <code>size_t</code>) if
+  not found. Always compare with <code>npos</code>, not <code>-1</code>.</li>
+<li><code>substr(pos, count)</code> returns a <strong>new</strong> string (a copy).</li>
+<li><code>starts_with</code>, <code>ends_with</code> (C++20) and <code>contains</code> (C++23) do what they say.</li>
+<li><code>==</code>, <code>&lt;</code> and friends compare contents, like <code>strcmp</code> but readable.</li>
+</ul>
+<p>Characters are <code>char</code>, and <code>s[i]</code> indexes without bounds checking (like C);
+<code>s.at(i)</code> checks and throws an exception (chapter 18) if <code>i</code> is out of range.</p>
+<p>A <code>std::string</code> manages its own memory: it allocates when it grows and frees in
+its destructor (chapter 12). Short strings (up to 15 characters with GCC's
+library) are stored inside the <code>std::string</code> object itself, with no
+allocation at all; that's the <strong>small string optimization</strong>.</p>
+<h3 data-number="9.2.1" id="getting-a-c-string"><span class="header-section-number">9.2.1</span> Getting a C string</h3>
+<p>C functions want <code>const char*</code>. <code>s.c_str()</code> gives a pointer to the characters,
+null-terminated, valid until <code>s</code> is modified or destroyed:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="kt">FILE</span><span class="o">*</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fopen</span><span class="p">(</span><span class="n">path</span><span class="p">.</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="s">"r"</span><span class="p">);</span></span></code></pre></div>
+<h2 data-number="9.3" id="std-string-view"><span class="header-section-number">9.3</span> <code>std::string_view</code></h2>
+<p>A <code>std::string_view</code> is a pointer and a length referring to characters owned
+by something else: a <code>std::string</code>, a string literal, a buffer. Copying one is
+cheap (two words), and making a view of part of a string doesn't copy
+anything:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Hello, World!"</span><span class="p">;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="n">v</span><span class="p">.</span><span class="n">remove_prefix</span><span class="p">(</span><span class="mi">7</span><span class="p">);</span><span class="w">   </span><span class="c1">// v is now "World!", still pointing into s</span></span></code></pre></div>
+<p>That makes <code>std::string_view</code> the standard parameter type for "a function
+that reads text":</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">count_words</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">text</span><span class="p">);</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="n">count_words</span><span class="p">(</span><span class="s">"a literal"</span><span class="p">);</span><span class="w">     </span><span class="c1">// no std::string built</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="n">count_words</span><span class="p">(</span><span class="n">some_string</span><span class="p">);</span><span class="w">     </span><span class="c1">// no copy</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="n">count_words</span><span class="p">(</span><span class="n">line</span><span class="p">.</span><span class="n">substr</span><span class="p">(</span><span class="mi">4</span><span class="p">));</span><span class="w">  </span><span class="c1">// works too (though substr copies; v.substr doesn't)</span></span></code></pre></div>
+<p>It accepts literals, <code>std::string</code>s and other views without copying.
+<code>std::string_view::substr</code> returns a view, so slicing a view costs nothing.</p>
+<div class="practice">
+<p class="practice-rule">Take <code>std::string_view</code> for read-only text parameters.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">is_keyword</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">word</span><span class="p">);</span><span class="w">    </span><span class="c1">// a literal argument builds a std::string</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">is_keyword</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">word</span><span class="p">);</span><span class="w">           </span><span class="c1">// no length; can't take a substring</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kt">bool</span><span class="w"> </span><span class="nf">is_keyword</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">word</span><span class="p">);</span></span></code></pre></div></div>
+<p>A <code>string_view</code> parameter accepts every kind of string without allocation and
+carries its length. Pass it by value; it's two words. Core Guidelines SL.str.2:
+"Use <code>std::string_view</code> ... to refer to character sequences."</p>
+</div>
+<div class="watch">
+<p>A view doesn't keep anything alive (chapter 8). Two rules prevent almost every
+<code>string_view</code> bug: never return a view of a local or a temporary, and never
+store a view in a struct or container unless you can prove the owner outlives
+it. When in doubt, store a <code>std::string</code>. And a <code>string_view</code> isn't
+necessarily null-terminated, so you can't pass <code>v.data()</code> to a C function
+expecting a C string; make a <code>std::string(v)</code> first.</p>
+</div>
+<h2 data-number="9.4" id="formatting-with-std-format"><span class="header-section-number">9.4</span> Formatting with <code>std::format</code></h2>
+<p><code>std::format</code> returns a formatted <code>std::string</code>, with the same syntax as
+<code>std::println</code>:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;format&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">format</span><span class="p">(</span><span class="s">"{:&gt;8}|{:&lt;6}|{:^7}|{:08.3f}|{:+d}"</span><span class="p">,</span><span class="w"> </span><span class="s">"right"</span><span class="p">,</span><span class="w"> </span><span class="s">"left"</span><span class="p">,</span><span class="w"> </span><span class="s">"mid"</span><span class="p">,</span><span class="w"> </span><span class="mf">3.14159</span><span class="p">,</span><span class="w"> </span><span class="mi">42</span><span class="p">);</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{}"</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">);</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{:?}"</span><span class="p">,</span><span class="w"> </span><span class="s">"tab</span><span class="se">\t</span><span class="s">here"</span><span class="p">);</span><span class="w"> </span><span class="c1">// debug format: quotes and escapes</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>   right|left  |  mid  |0003.142|+42</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>"tab\there"</span></code></pre></div>
+<p>The format specification after the colon is <code>[fill][align][sign][#][0][width][.precision][type]</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Spec</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;</code>, <code>&gt;</code>, <code>^</code></td>
+<td>left, right, centre alignment</td>
+</tr>
+<tr>
+<td><code>*^10</code></td>
+<td>fill with <code>*</code>, centred, width 10</td>
+</tr>
+<tr>
+<td><code>+</code></td>
+<td>always show the sign</td>
+</tr>
+<tr>
+<td><code>#</code></td>
+<td>alternate form: <code>0x</code> for hex, <code>0b</code> for binary</td>
+</tr>
+<tr>
+<td><code>08</code></td>
+<td>pad numbers with zeros to width 8</td>
+</tr>
+<tr>
+<td><code>.3</code></td>
+<td>precision: digits after the point, or maximum string length</td>
+</tr>
+<tr>
+<td><code>d</code>, <code>x</code>, <code>X</code>, <code>b</code>, <code>o</code></td>
+<td>integer bases</td>
+</tr>
+<tr>
+<td><code>f</code>, <code>e</code>, <code>g</code></td>
+<td>fixed, scientific, general floats</td>
+</tr>
+<tr>
+<td><code>?</code></td>
+<td>debug: strings quoted and escaped (C++23)</td>
+</tr>
+<tr>
+<td><code>{0}</code>, <code>{1}</code></td>
+<td>argument by position</td>
+</tr>
+</tbody>
+</table>
+<p>Your own types can be formatted by specializing <code>std::formatter</code> (chapter 15).</p>
+<h2 data-number="9.5" id="numbers-to-text-and-back"><span class="header-section-number">9.5</span> Numbers to text and back</h2>
+<table>
+<thead>
+<tr>
+<th>Conversion</th>
+<th>Function</th>
+<th>On error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>text → int, fast, no exceptions</td>
+<td><code>std::from_chars</code></td>
+<td>returns an error code</td>
+</tr>
+<tr>
+<td>text → int, convenient</td>
+<td><code>std::stoi</code>, <code>std::stol</code>, <code>std::stod</code></td>
+<td>throws</td>
+</tr>
+<tr>
+<td>number → text</td>
+<td><code>std::format("{}", x)</code>, <code>std::to_string(x)</code></td>
+<td></td>
+</tr>
+<tr>
+<td>number → text into a buffer, no allocation</td>
+<td><code>std::to_chars</code></td>
+<td>returns an error code</td>
+</tr>
+</tbody>
+</table>
+<p><code>std::from_chars</code> is the one to know: it doesn't allocate, doesn't throw,
+doesn't depend on the locale, and tells you exactly how much it consumed:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode numberSource cpp numberLines"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;charconv&gt;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;print&gt;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"1234xyz"</span><span class="p">;</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">{};</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="p">[</span><span class="n">end</span><span class="p">,</span><span class="w"> </span><span class="n">ec</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">from_chars</span><span class="p">(</span><span class="n">text</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="n">n</span><span class="p">);</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">println</span><span class="p">(</span><span class="s">"{} (read {} chars, ok: {})"</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">ec</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">errc</span><span class="p">{});</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>1234 (read 4 chars, ok: true)</span></code></pre></div>
+<p>It stops at the first character that isn't part of the number and points <code>end</code>
+at it, so you can check whether the whole string was a number
+(<code>end == text.data() + text.size()</code>). <code>ec</code> is <code>std::errc::invalid_argument</code> if
+there was no number at all and <code>std::errc::result_out_of_range</code> if it didn't fit.
+That's the C++ version of chapter 5's careful parsing, with the work done.</p>
+<p><code>std::to_string(3.5)</code> gives <code>"3.500000"</code> (always six decimals); prefer
+<code>std::format("{}", 3.5)</code>, which gives <code>"3.5"</code>.</p>
+<h2 data-number="9.6" id="splitting-and-searching"><span class="header-section-number">9.6</span> Splitting and searching</h2>
+<p><code>std::views::split</code> (chapter 23 covers ranges) splits a view on a delimiter,
+keeping empty fields:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">part</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">views</span><span class="o">::</span><span class="n">split</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="p">{</span><span class="s">"a,b,,c"</span><span class="p">},</span><span class="w"> </span><span class="sc">','</span><span class="p">))</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="s">"[{}]"</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="p">{</span><span class="n">part</span><span class="p">});</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="c1">// [a][b][][c]</span></span></code></pre></div>
+<p>For whitespace-separated words, or anything more complex, a small loop with
+<code>find_first_of</code> and <code>find_first_not_of</code> is often clearest:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="o">&gt;</span><span class="w"> </span><span class="n">words</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">text</span><span class="p">)</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="o">&gt;</span><span class="w"> </span><span class="n">out</span><span class="p">;</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">find_first_not_of</span><span class="p">(</span><span class="sc">' '</span><span class="p">);</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">pos</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="o">::</span><span class="n">npos</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">find</span><span class="p">(</span><span class="sc">' '</span><span class="p">,</span><span class="w"> </span><span class="n">pos</span><span class="p">);</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">out</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">text</span><span class="p">.</span><span class="n">substr</span><span class="p">(</span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">pos</span><span class="p">));</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">text</span><span class="p">.</span><span class="n">find_first_not_of</span><span class="p">(</span><span class="sc">' '</span><span class="p">,</span><span class="w"> </span><span class="n">end</span><span class="p">);</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">out</span><span class="p">;</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>The returned views point into <code>text</code>, so they're valid as long as the text is.</p>
+<h2 data-number="9.7" id="reading-lines"><span class="header-section-number">9.7</span> Reading lines</h2>
+<div class="sourceCode" id="cb11"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">line</span><span class="p">;</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">getline</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">cin</span><span class="p">,</span><span class="w"> </span><span class="n">line</span><span class="p">))</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="c1">// line holds one line, without the '\n'</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p><code>std::getline</code> (in <code>&lt;string&gt;</code>, with <code>std::cin</code> from <code>&lt;iostream&gt;</code>) reads a line
+of any length into a <code>std::string</code>, growing it as needed; the loop ends at end
+of input. There's no <code>gets</code>-style overflow possible. Chapter 26 covers streams.</p>
+<h2 data-number="9.8" id="characters-and-unicode"><span class="header-section-number">9.8</span> Characters and Unicode</h2>
+<p>The <code>&lt;cctype&gt;</code> functions (<code>std::isdigit</code>, <code>std::toupper</code>, ...) are C's, with
+C's trap: passing a negative <code>char</code> (any non-ASCII byte, where <code>char</code> is
+signed) is undefined behavior. Cast first: <code>std::toupper(static_cast&lt;unsigned
+char&gt;(c))</code>.</p>
+<p>A <code>std::string</code> holds bytes. <code>"héllo"</code> is 6 bytes, because <code>é</code> is two bytes in
+UTF-8, and <code>size()</code> counts bytes. As with Zig, most text processing works on
+UTF-8 bytes as-is; for code points you need to decode UTF-8 yourself or use a
+library (ICU, utfcpp). C++20 added <code>char8_t</code> and <code>u8"..."</code> literals for UTF-8,
+but the standard library's support for them is thin, and most code keeps UTF-8
+in plain <code>std::string</code>.</p>
+<div class="std">
+<p>Professional C++ uses <code>std::string</code> for owned text, <code>std::string_view</code> for
+read-only parameters, <code>std::format</code>/<code>std::println</code> for building and printing,
+<code>std::from_chars</code>/<code>std::to_chars</code> for fast conversion, and <code>c_str()</code> only at C
+boundaries. Text is UTF-8 in <code>std::string</code>. Core Guidelines SL.str.1 ("Use
+<code>std::string</code> to own character sequences") and SL.str.2.</p>
+</div>
+<h2 data-number="9.9" id="summary"><span class="header-section-number">9.9</span> Summary</h2>
+<ul>
+<li><code>std::string</code> owns and grows; <code>size()</code>, <code>find</code> (compare with <code>npos</code>),
+  <code>substr</code> (copies), <code>starts_with</code>, <code>contains</code>, <code>==</code>.</li>
+<li><code>std::string_view</code> views characters owned elsewhere; take it by value for
+  read-only parameters; never let it outlive the owner; it may not be
+  null-terminated.</li>
+<li><code>std::format</code> builds strings with checked format specs; <code>{:?}</code> for debugging.</li>
+<li><code>std::from_chars</code> parses numbers without allocation or exceptions, reporting
+  how much it read.</li>
+<li><code>std::getline</code> reads lines safely; <code>&lt;cctype&gt;</code> needs <code>unsigned char</code>; strings
+  hold UTF-8 bytes.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Concatenate strings with <code>+</code> and print <code>size()</code> and <code>capacity()</code> as the string grows past 15 characters.</li>
+<li>Search for a missing substring and compare the result with <code>npos</code> and with <code>-1</code>.</li>
+<li>Make a <code>string_view</code> of a temporary <code>std::string</code> and print it under ASan.</li>
+<li>Format 3.14159 with <code>{}</code>, <code>{:.2f}</code>, <code>{:10.3f}</code>, <code>{:&lt;10}|</code> and <code>{:e}</code>.</li>
+<li>Parse <code>"42abc"</code>, <code>"abc"</code> and <code>"99999999999"</code> into an <code>int</code> with <code>std::from_chars</code> and print <code>ec</code> and the consumed length.</li>
+<li>Read lines from stdin with <code>std::getline</code> and print each with its length.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>bool is_palindrome(std::string_view s)</code> ignoring case and non-letters (careful with <code>&lt;cctype&gt;</code>).</li>
+<li><code>std::vector&lt;std::string_view&gt; split(std::string_view s, char sep)</code> keeping empty fields, tested against <code>std::views::split</code>.</li>
+<li><code>std::string replace_all(std::string_view s, std::string_view from, std::string_view to)</code>. What should <code>from == ""</code> do?</li>
+<li><code>std::optional&lt;int&gt; parse_int(std::string_view s)</code> with <code>std::from_chars</code> that rejects trailing characters and leading <code>+</code>.</li>
+<li><code>std::string title_case(std::string_view s)</code>.</li>
+</ol>
+<h3 class="project">Project: fmtpara, a paragraph formatter</h3>
+<ul>
+<li><strong>Time:</strong> 1–2 sessions.</li>
+<li><strong>Roadmap:</strong> text tools (the roadmap's <code>fmt</code>/<code>fold</code> family); the string skills every later parser uses.</li>
+<li><strong>Teaches:</strong> <code>std::getline</code>, <code>std::string_view</code> splitting without copies, building output with <code>std::format</code>, careful width arithmetic.</li>
+<li><strong>MVP:</strong><ul>
+<li>Reads text from stdin; paragraphs are separated by blank lines.</li>
+<li>Re-flows each paragraph to a width (default 72, <code>-w N</code> to change), one blank line between paragraphs.</li>
+<li><code>-j</code> justifies lines by spreading extra spaces between words (the last line of a paragraph stays ragged).</li>
+<li>Words longer than the width go on their own line, unbroken.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create <code>fmtpara/</code> as in chapter 2 with a test target and README. <br/><span class="verify">Check: <code>make test</code> runs.</span></li>
+<li>Write <code>std::vector&lt;std::string_view&gt; words(std::string_view text)</code>. <br/><span class="verify">Check: tests for multiple spaces, tabs, leading and trailing whitespace, and empty input.</span></li>
+<li>Write <code>std::vector&lt;std::string&gt; wrap(const std::vector&lt;std::string_view&gt;&amp; words, std::size_t width)</code>, greedy. <br/><span class="verify">Check: no line exceeds the width unless it's a single long word; test exact fits.</span></li>
+<li>Write <code>std::string justify(const std::vector&lt;std::string_view&gt;&amp; line, std::size_t width)</code>, distributing spaces with the extra ones on the left. <br/><span class="verify">Check: every justified line is exactly <code>width</code> long, and a one-word line is left as is.</span></li>
+<li>Read stdin with <code>std::getline</code>, collect paragraphs, and print. <br/><span class="verify">Check: <code>fmtpara -w 40 &lt; some.txt</code> looks right, and <code>fmt -w 40</code> agrees on the non-justified output.</span></li>
+<li>Parse <code>-w</code> with <code>std::from_chars</code>, rejecting zero and non-numbers. <br/><span class="verify">Check: <code>fmtpara -w 0</code> prints a message and exits with status 1.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Preserve indentation of the first line of each paragraph.</li>
+<li>Count width in UTF-8 code points instead of bytes, so accented text wraps correctly.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> output matches <code>fmt</code> for the plain mode on several texts, justified lines are exact, the tests are clean under the sanitizers, and no word is ever copied before output.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="08-references-pointers.html" rel="prev" title="8. References and Pointers">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="10-arrays-vector-span.html" rel="next" title="10. Arrays, vector and span">Next</a></span></div>
+</body></html>

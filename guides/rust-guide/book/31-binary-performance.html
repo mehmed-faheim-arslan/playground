@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>31. Binary Data and Performance | Rust for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#b4441b; } @media (prefers-color-scheme: dark) { :root { --accent:#ff9e6b; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="30-ffi.html" rel="prev" title="30. FFI: Calling C and Being Called">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="32-async.html" rel="next" title="32. Async Rust">Next</a></span></div><hr/>
+<h1 data-number="31" id="binary-data-and-performance"><span class="header-section-number">31</span> Binary Data and Performance</h1>
+<h2 data-number="31.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">31.1</span> What to expect from this chapter</h2>
+<p>Systems programs read and write binary formats (file headers, network packets,
+emulator ROMs) and care about speed. Rust handles both without <code>unsafe</code>: integers
+convert to and from bytes in an explicit byte order, slices convert to arrays with
+checked lengths, and struct layout is controllable with <code>#[repr]</code>. For performance,
+the rules are the same as in C++ and Zig (measure release builds, avoid needless
+allocation, keep data contiguous), with Rust-specific details about bounds checks,
+<code>clone</code>, and profiling. This chapter covers both halves.</p>
+<h2 data-number="31.2" id="the-tour"><span class="header-section-number">31.2</span> The tour</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource rust numberLines"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fmt</span><span class="p">::</span><span class="n">Write</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">_</span><span class="p">;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">hint</span><span class="p">::</span><span class="n">black_box</span><span class="p">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">mem</span><span class="p">::{</span><span class="n">align_of</span><span class="p">,</span><span class="w"> </span><span class="n">size_of</span><span class="p">};</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="k">use</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">time</span><span class="p">::</span><span class="n">Instant</span><span class="p">;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="cp">#[derive(Debug, PartialEq)]</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Header</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">magic</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="kt">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">4</span><span class="p">],</span><span class="w"> </span><span class="n">version</span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">count</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">parse_header</span><span class="p">(</span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">])</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="n">Header</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">;</span><span class="w"> </span><span class="mi">10</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">get</span><span class="p">(</span><span class="o">..</span><span class="mi">10</span><span class="p">)</span><span class="o">?</span><span class="p">.</span><span class="n">try_into</span><span class="p">().</span><span class="n">ok</span><span class="p">()</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nb">Some</span><span class="p">(</span><span class="n">Header</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">magic</span><span class="p">:</span><span class="w"> </span><span class="nc">b</span><span class="p">[</span><span class="mi">0</span><span class="o">..</span><span class="mi">4</span><span class="p">].</span><span class="n">try_into</span><span class="p">().</span><span class="n">ok</span><span class="p">()</span><span class="o">?</span><span class="p">,</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">version</span><span class="p">:</span><span class="w"> </span><span class="kt">u16</span><span class="p">::</span><span class="n">from_le_bytes</span><span class="p">([</span><span class="n">b</span><span class="p">[</span><span class="mi">4</span><span class="p">],</span><span class="w"> </span><span class="n">b</span><span class="p">[</span><span class="mi">5</span><span class="p">]]),</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">count</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">::</span><span class="n">from_be_bytes</span><span class="p">(</span><span class="n">b</span><span class="p">[</span><span class="mi">6</span><span class="o">..</span><span class="mi">10</span><span class="p">].</span><span class="n">try_into</span><span class="p">().</span><span class="n">ok</span><span class="p">()</span><span class="o">?</span><span class="p">),</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">})</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="cp">#[allow(dead_code)]</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">Loose</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="cp">#[allow(dead_code)]</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="cp">#[repr(C)]</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="k">struct</span><span class="w"> </span><span class="nc">LooseC</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">:</span><span class="w"> </span><span class="kt">u8</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="sc">b'B'</span><span class="p">,</span><span class="w"> </span><span class="sc">b'K'</span><span class="p">,</span><span class="w"> </span><span class="sc">b'0'</span><span class="p">,</span><span class="w"> </span><span class="sc">b'1'</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mh">0xff</span><span class="p">];</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">parse_header</span><span class="p">(</span><span class="o">&amp;</span><span class="n">bytes</span><span class="p">));</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{:?} {:?}"</span><span class="p">,</span><span class="w"> </span><span class="n">parse_header</span><span class="p">(</span><span class="o">&amp;</span><span class="n">bytes</span><span class="p">[</span><span class="o">..</span><span class="mi">5</span><span class="p">]),</span><span class="w"> </span><span class="mh">0x1234</span><span class="k">u16</span><span class="p">.</span><span class="n">to_be_bytes</span><span class="p">());</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"{} {} {} {}"</span><span class="p">,</span><span class="w"> </span><span class="n">size_of</span><span class="p">::</span><span class="o">&lt;</span><span class="n">Loose</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">size_of</span><span class="p">::</span><span class="o">&lt;</span><span class="n">LooseC</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">align_of</span><span class="p">::</span><span class="o">&lt;</span><span class="kt">u32</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">size_of</span><span class="p">::</span><span class="o">&lt;</span><span class="nb">Option</span><span class="o">&lt;</span><span class="nb">Box</span><span class="o">&lt;</span><span class="kt">u8</span><span class="o">&gt;&gt;&gt;</span><span class="p">());</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1_000_000</span><span class="p">;</span></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Instant</span><span class="p">::</span><span class="n">now</span><span class="p">();</span></span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="n">n</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kd">let</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">format!</span><span class="p">(</span><span class="s">"item-{i}"</span><span class="p">);</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">black_box</span><span class="p">(</span><span class="n">s</span><span class="p">).</span><span class="n">len</span><span class="p">();</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">alloc_each</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">elapsed</span><span class="p">();</span></span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Instant</span><span class="p">::</span><span class="n">now</span><span class="p">();</span></span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">::</span><span class="n">new</span><span class="p">();</span></span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">total2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="n">n</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">buf</span><span class="p">.</span><span class="n">clear</span><span class="p">();</span><span class="w"> </span><span class="fm">write!</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="s">"item-{i}"</span><span class="p">).</span><span class="n">unwrap</span><span class="p">();</span><span class="w"> </span><span class="n">total2</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">black_box</span><span class="p">(</span><span class="o">&amp;</span><span class="n">buf</span><span class="p">).</span><span class="n">len</span><span class="p">();</span><span class="w"> </span><span class="p">}</span></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">reuse</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">elapsed</span><span class="p">();</span></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"same result: {}"</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">total2</span><span class="p">);</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">"format! each time: {alloc_each:.1?}, reused buffer: {reuse:.1?}"</span><span class="p">);</span></span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>$ cargo run --release</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>Some(Header { magic: [66, 75, 48, 49], version: 2, count: 256 })</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>None [18, 52]</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>8 12 4 8</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>same result: true</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>format! each time: 24.6ms, reused buffer: 12.7ms</span></code></pre></div>
+<p>(The timings are from one machine; yours will differ, and the ratio is what
+matters.)</p>
+<h2 data-number="31.3" id="bytes-and-byte-order"><span class="header-section-number">31.3</span> Bytes and byte order</h2>
+<p>Every integer type has conversions to and from byte arrays in each byte order:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x.to_le_bytes()</code>, <code>x.to_be_bytes()</code>, <code>x.to_ne_bytes()</code></td>
+<td><code>u32</code> → <code>[u8; 4]</code>: little-endian, big-endian (network order), native</td>
+</tr>
+<tr>
+<td><code>u32::from_le_bytes(arr)</code>, <code>from_be_bytes</code>, <code>from_ne_bytes</code></td>
+<td><code>[u8; 4]</code> → <code>u32</code></td>
+</tr>
+<tr>
+<td><code>x.swap_bytes()</code>, <code>x.to_be()</code></td>
+<td>in-place reordering</td>
+</tr>
+</tbody>
+</table>
+<p>They compile to a single load (and a byte swap if needed), and make the byte order
+<strong>visible</strong> in the code, which is exactly what C's <code>*(uint32_t *)p</code> hides (along
+with its alignment and aliasing undefined behavior).</p>
+<h2 data-number="31.4" id="parsing-without-unsafe"><span class="header-section-number">31.4</span> Parsing without <code>unsafe</code></h2>
+<p><code>parse_header</code> parses a 10-byte header from a slice:</p>
+<ul>
+<li><code>b.get(..10)?</code> returns <code>None</code> if the input is too short, instead of panicking.</li>
+<li><code>.try_into()</code> converts <code>&amp;[u8]</code> to <code>&amp;[u8; 10]</code> or <code>[u8; 4]</code>, checking the length,
+  so the indexes inside are known in bounds and the compiler drops the checks.</li>
+<li><code>from_le_bytes</code>/<code>from_be_bytes</code> read each field with its declared byte order.</li>
+</ul>
+<p>Truncated input gives <code>None</code> (<code>parse_header(&amp;bytes[..5])</code>). For larger formats,
+the same style scales: a small cursor struct over <code>&amp;[u8]</code> with <code>read_u16_le</code>,
+<code>read_u32_be</code> and <code>take(n)</code> methods returning <code>Result</code>, or crates like <code>byteorder</code>,
+<code>nom</code> (parser combinators) and <code>zerocopy</code>/<code>bytemuck</code> (safe casting of byte slices to
+<code>#[repr(C)]</code> structs whose every bit pattern is valid).</p>
+<div class="practice">
+<p class="practice-rule">Parse fields explicitly; don't cast bytes to structs.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">header</span><span class="p">:</span><span class="w"> </span><span class="nc">Header</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">unsafe</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">ptr</span><span class="p">::</span><span class="n">read</span><span class="p">(</span><span class="n">bytes</span><span class="p">.</span><span class="n">as_ptr</span><span class="p">()</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="o">*</span><span class="k">const</span><span class="w"> </span><span class="n">Header</span><span class="p">)</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// unchecked length, host byte order, padding, invalid enum values: all UB risks</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">header</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_header</span><span class="p">(</span><span class="n">bytes</span><span class="p">).</span><span class="n">ok_or</span><span class="p">(</span><span class="n">Error</span><span class="p">::</span><span class="n">Truncated</span><span class="p">)</span><span class="o">?</span><span class="p">;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="c1">// lengths checked, byte order stated, no unsafe</span></span></code></pre></div></div>
+<p>Field-by-field parsing is as fast as the cast after optimization, is portable
+across byte orders and alignments, and rejects bad input. Reach for <code>zerocopy</code> or
+<code>bytemuck</code> when profiling shows the parse matters and the format really is a fixed
+<code>#[repr(C)]</code> layout.</p>
+</div>
+<h2 data-number="31.5" id="layout"><span class="header-section-number">31.5</span> Layout</h2>
+<p>By default, Rust may <strong>reorder struct fields</strong> to reduce padding: <code>Loose { a: u8,
+b: u32, c: u8 }</code> is 8 bytes, while the same fields with <code>#[repr(C)]</code> (C's layout:
+declaration order with padding) take 12. Use <code>#[repr(C)]</code> for FFI (chapter 30) and
+when the layout must be predictable; otherwise let the compiler choose.
+<code>#[repr(u8)]</code> sets an enum's discriminant type, <code>#[repr(transparent)]</code> makes a
+newtype have exactly its field's layout, and <code>#[repr(packed)]</code> removes padding
+(with restrictions: references to its fields aren't allowed, because they could be
+unaligned).</p>
+<p><strong>Niche optimization</strong>: <code>Option&lt;Box&lt;u8&gt;&gt;</code> is 8 bytes, the same as <code>Box&lt;u8&gt;</code>,
+because a <code>Box</code> is never null, so <code>None</code> is represented as null. The same applies
+to <code>Option&lt;&amp;T&gt;</code>, <code>Option&lt;NonZeroU32&gt;</code> and enums whose payloads have invalid bit
+patterns. <code>Option</code> around pointers is free.</p>
+<h2 data-number="31.6" id="performance"><span class="header-section-number">31.6</span> Performance</h2>
+<p>The rules from the other books apply unchanged: measure <strong>release</strong> builds (debug
+Rust is often many times slower), benchmark with realistic data, and fix algorithms and
+data layout before micro-optimizing. The Rust-specific points:</p>
+<ul>
+<li><strong>Allocation in loops.</strong> <code>format!</code> allocates a new <code>String</code> each time; reusing one
+  buffer with <code>clear()</code> and <code>write!</code> was about twice as fast above. The same goes for
+  <code>Vec</code>: <code>clear()</code> keeps the capacity, <code>with_capacity</code> avoids regrowth, and
+  <code>collect()</code> into a reused vector is <code>extend</code>.</li>
+<li><strong><code>clone()</code> is explicit cost.</strong> Every <code>.clone()</code> of a <code>String</code>, <code>Vec</code> or <code>HashMap</code>
+  copies it. When profiling shows clones, borrow instead (<code>&amp;str</code>, <code>&amp;[T]</code>), share
+  (<code>Rc</code>/<code>Arc</code>), or use <code>Cow</code> (borrowed until modified).</li>
+<li><strong>Bounds checks</strong> are usually cheap and often removed: iterators have none, and
+  <code>assert!(i + 3 &lt; v.len())</code> or a slice-to-array conversion before a loop lets the
+  optimizer drop the per-access checks. <code>get_unchecked</code> (chapter 29) is a last
+  resort, justified by a measurement.</li>
+<li><strong><code>HashMap</code>'s default hasher</strong> (SipHash) resists hash flooding but is slower than
+  necessary for trusted keys; <code>rustc-hash</code>'s <code>FxHashMap</code> or <code>ahash</code> are common
+  speedups (chapter 15).</li>
+<li><strong>Contiguous data</strong>: <code>Vec&lt;T&gt;</code> over <code>LinkedList</code> or <code>Vec&lt;Box&lt;T&gt;&gt;</code>; struct-of-arrays
+  for hot loops; small types (<code>u32</code> indexes instead of <code>usize</code> or pointers).</li>
+<li><strong>Build settings</strong>: <code>[profile.release]</code> with <code>lto = "fat"</code>, <code>codegen-units = 1</code> and
+  <code>panic = "abort"</code> can give a further gain (measure it); <code>-C target-cpu=native</code> for local builds.</li>
+</ul>
+<h3 data-number="31.6.1" id="measuring"><span class="header-section-number">31.6.1</span> Measuring</h3>
+<ul>
+<li><code>std::time::Instant</code> for quick timings, with <code>std::hint::black_box</code> to stop the
+  optimizer deleting the work, as in the example.</li>
+<li><strong>criterion</strong> (or the newer <code>divan</code>) for statistically sound benchmarks in
+  <code>benches/</code>, run with <code>cargo bench</code>.</li>
+<li><strong>Profilers</strong>: <code>perf record</code> and <code>cargo flamegraph</code> on Linux, with <code>debug = true</code> in
+  the release profile for symbols. A profile tells you where the time goes; guesses
+  usually don't.</li>
+<li><code>cargo asm</code> (cargo-show-asm) or Compiler Explorer to read the generated code.</li>
+</ul>
+<div class="std">
+<p>Performance work in Rust follows measure-first practice: criterion benchmarks
+committed with the code, flamegraphs before changes, release profiles tuned in
+<code>Cargo.toml</code>, allocation reduced by reusing buffers and borrowing, <code>#[inline]</code> only
+on small cross-crate functions that profiles show, and <code>unsafe</code> optimizations only
+with a benchmark proving the gain and a <code>SAFETY:</code> comment. Binary formats are parsed
+with explicit byte orders, using <code>nom</code>, <code>byteorder</code>, <code>zerocopy</code> or hand-written
+cursors.</p>
+</div>
+<h2 data-number="31.7" id="summary"><span class="header-section-number">31.7</span> Summary</h2>
+<ul>
+<li><code>to_le_bytes</code>/<code>from_be_bytes</code> and friends convert integers and bytes with explicit
+  byte order, at no cost.</li>
+<li>Parse with <code>get(..n)?</code>, <code>try_into()</code> to arrays, and field-by-field conversions; no
+  <code>unsafe</code> casts.</li>
+<li>Default struct layout may reorder fields; <code>#[repr(C)]</code>, <code>#[repr(u8)]</code>,
+  <code>#[repr(transparent)]</code> control it; <code>Option</code> of non-null pointers is free.</li>
+<li>Measure release builds; reuse buffers instead of allocating per item; watch
+  <code>clone()</code>; let iterators and up-front checks remove bounds checks.</li>
+<li><code>Instant</code> + <code>black_box</code> for quick timings, criterion for benchmarks, perf and
+  flamegraphs for profiles.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Print <code>0x12345678u32.to_le_bytes()</code> and <code>to_be_bytes()</code>.</li>
+<li>Convert a 3-byte slice to <code>[u8; 4]</code> with <code>try_into</code> and print the error.</li>
+<li>Print the sizes of a struct with and without <code>#[repr(C)]</code>, and of <code>Option&lt;&amp;u8&gt;</code> and <code>Option&lt;u8&gt;</code>.</li>
+<li>Time a loop in debug and release builds.</li>
+<li>Remove <code>black_box</code> from a timing loop and see whether the time drops to nothing.</li>
+<li>Replace a <code>format!</code> in a loop with a reused <code>String</code> and <code>write!</code>, and time both.</li>
+</ul>
+<h3>Exercises</h3>
+<ol>
+<li>A <code>ByteReader&lt;'a&gt;</code> cursor with <code>u8</code>, <code>u16_le</code>, <code>u32_be</code>, <code>bytes(n)</code> methods returning <code>Result&lt;_, Truncated&gt;</code>, tested on truncated inputs.</li>
+<li>Parse a BMP or WAV file header with the cursor, and print its fields; compare with <code>file</code> or <code>xxd</code>.</li>
+<li>Write a <code>u32</code> varint (LEB128) encoder and decoder, with round-trip tests and a check against known encodings.</li>
+<li>Benchmark <code>HashMap</code> with the default hasher against <code>FxHashMap</code> on a million <code>u64</code> keys with criterion.</li>
+<li>Profile a slow version of your logscope (chapter 21) with <code>perf</code> or <code>cargo flamegraph</code>, fix the top item, and record the before and after.</li>
+</ol>
+<h3 class="project">Project: wavtool, a WAV file inspector and editor</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> binary formats for the systems projects (the emulator's ROMs, the database's pages); compare with the Zig book's packed-struct parsing.</li>
+<li><strong>Teaches:</strong> parsing a RIFF container with explicit little-endian fields, chunk iteration, validation, writing binary files, processing samples efficiently, benchmarking.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>wavtool info FILE</code> prints format, channels, sample rate, bits per sample, duration and the list of chunks.</li>
+<li><code>wavtool gain FILE OUT -6dB</code> scales 16-bit PCM samples with clamping, writing a valid WAV.</li>
+<li><code>wavtool gen OUT --freq 440 --secs 2</code> writes a sine wave.</li>
+<li>Malformed files (bad magic, truncated chunks, unsupported formats) give errors, not panics.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li><code>cargo new wavtool</code> with a library; write the <code>ByteReader</code> from exercise 1. <br/><span class="verify">Check: tests for truncation.</span></li>
+<li>Parse the RIFF header and iterate chunks (<code>id</code>, <code>size</code>, data, padding to even sizes). <br/><span class="verify">Check: chunk list of a real WAV matches <code>ffprobe</code> or <code>sox --i</code>.</span></li>
+<li>Parse the <code>fmt</code> chunk into a struct; reject non-PCM formats with an error. <br/><span class="verify">Check: tests with hand-built headers.</span></li>
+<li>Write <code>gen</code> with a <code>ByteWriter</code> producing the header and samples (<code>i16::to_le_bytes</code>). <br/><span class="verify">Check: the file plays and <code>info</code> reads it back.</span></li>
+<li>Write <code>gain</code> with samples processed through <code>chunks_exact(2)</code> and <code>i16::from_le_bytes</code>, clamping with <code>clamp</code>. <br/><span class="verify">Check: -6 dB halves peak amplitude within rounding; clipping is clamped.</span></li>
+<li>Benchmark <code>gain</code> on a 100 MB file in release mode; remove allocations in the hot loop. <br/><span class="verify">Check: throughput in MB/s recorded in the README.</span></li>
+<li>Fuzz <code>info</code> with <code>cargo fuzz</code> (chapter 33) or random byte inputs in a test. <br/><span class="verify">Check: no panics on 100 000 random inputs.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>24-bit and 32-bit float formats.</li>
+<li>Mix two files; resample with linear interpolation.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> info matches an independent tool, generated files play, no input panics, and the README has the benchmark.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="30-ffi.html" rel="prev" title="30. FFI: Calling C and Being Called">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="32-async.html" rel="next" title="32. Async Rust">Next</a></span></div>
+</body></html>

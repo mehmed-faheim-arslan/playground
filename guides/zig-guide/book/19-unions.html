@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>19. Unions | Zig for C Programmers</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#9a5f0a; } @media (prefers-color-scheme: dark) { :root { --accent:#f5b955; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="18-enums.html" rel="prev" title="18. Enums">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="20-bits-binary.html" rel="next" title="20. Bits, Packed Structs and Binary Formats">Next</a></span></div><hr/>
+<h1 data-number="19" id="unions"><span class="header-section-number">19</span> Unions</h1>
+<h2 data-number="19.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">19.1</span> What to expect from this chapter</h2>
+<p>A union holds one of several types of value, sharing the same memory. C
+programmers use them in two ways: to save memory, and, paired with an enum
+saying which member is in use, to represent "one of these kinds of thing" (a
+token that's a number <em>or</em> an identifier, a message that's a login <em>or</em> a
+logout). The second use is a pattern every C codebase reinvents, and every
+copy has the same bug: nothing stops you reading the member that isn't there.</p>
+<p>Zig builds that pattern into the language as the <strong>tagged union</strong>, and makes
+it safe: the tag is managed for you, a <code>switch</code> over the union must handle
+every case, and each case gets its own payload with its own type. It's one of
+the features Zig programmers miss most in other languages. By the end of this
+chapter you'll use tagged unions to model data, and you'll build a small
+virtual machine whose instructions are one.</p>
+<h2 data-number="19.2" id="tagged-unions"><span class="header-section-number">19.2</span> Tagged unions</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">union</span><span class="p">(</span><span class="k">enum</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">circle</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="c1">// radius</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">rect</span><span class="o">:</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">w</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">point</span><span class="p">,</span><span class="w"> </span><span class="c1">// no payload</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">area</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="n">Shape</span><span class="p">)</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">circle</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="o">|</span><span class="n">r</span><span class="o">|</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">pi</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">r</span><span class="p">,</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">rect</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="o">|</span><span class="n">r</span><span class="o">|</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">w</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="n">h</span><span class="p">,</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">point</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">};</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">shapes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">_</span><span class="p">]</span><span class="n">Shape</span><span class="p">{</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">circle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">rect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">point</span><span class="p">,</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">};</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">shapes</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="n">s</span><span class="o">|</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{t}: {d:.2}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">area</span><span class="p">()</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>circle: 3.14</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>rect: 6.00</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>point: 0.00</span></code></pre></div>
+<p>Let's take it apart.</p>
+<ul>
+<li><code>union(enum) { ... }</code> declares a tagged union. Each field is a <strong>variant</strong>:
+  a name and the type of its <strong>payload</strong>. <code>circle</code> carries an <code>f64</code>, <code>rect</code>
+  carries a struct, and <code>point</code> carries nothing (its type is <code>void</code>, so you
+  can leave it out).</li>
+<li>The <code>(enum)</code> part tells the compiler to create an enum of the variant names
+  (<code>circle</code>, <code>rect</code>, <code>point</code>) and store one alongside the payload. That's the
+  <strong>tag</strong>.</li>
+<li>A value is created like a struct literal with exactly one field:
+  <code>.{ .circle = 1 }</code>. A variant with no payload is just its enum literal,
+  <code>.point</code>. Setting two fields at once is a compile error (<code>unions can only
+  have one active field</code>).</li>
+<li><code>switch (self)</code> dispatches on the tag, and each prong <strong>captures</strong> that
+  variant's payload, with that variant's type: in the <code>.circle</code> prong <code>r</code> is an
+  <code>f64</code>; in the <code>.rect</code> prong <code>r</code> is the struct.</li>
+</ul>
+<p>That last point is what C can't do. In C, <code>shape.u.rect.w</code> compiles whether or
+not the shape is a rectangle. In Zig, the only way to get at a payload is
+through a check of the tag, and the switch makes you handle every variant:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>error: switch must handle all possibilities</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>note: unhandled enumeration value: 'triangle'</span></code></pre></div>
+<p>Add a variant, and every switch over the union lists what's missing.</p>
+<h3 data-number="19.2.1" id="other-ways-to-look-inside"><span class="header-section-number">19.2.1</span> Other ways to look inside</h3>
+<p>Besides <code>switch</code>, you can compare a union with a tag, and read a payload
+directly when you know which variant it is:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">union</span><span class="p">(</span><span class="k">enum</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">circle</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">rect</span><span class="o">:</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">w</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="o">:</span><span class="w"> </span><span class="kt">f64</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">point</span><span class="p">,</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">s</span><span class="o">:</span><span class="w"> </span><span class="n">Shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">circle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">s</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="p">.</span><span class="n">circle</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"a circle of radius {d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">s</span><span class="p">.</span><span class="n">circle</span><span class="p">});</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">.</span><span class="n">circle</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="o">|*</span><span class="n">r</span><span class="o">|</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="o">*</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="c1">// capture a pointer to change the payload</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">else</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="p">{},</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{any}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">s</span><span class="p">});</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">point</span><span class="p">;</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="n">s</span><span class="p">.</span><span class="n">circle</span><span class="p">});</span><span class="w"> </span><span class="c1">// wrong variant</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>a circle of radius 2</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>.{ .circle = 4 }</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>thread 2196214 panic: access of union field 'circle' while field 'point' is active</span></code></pre></div>
+<ul>
+<li><code>s == .circle</code> compares the tag.</li>
+<li><code>s.circle</code> reads the payload directly. It's checked: reading a variant that
+  isn't active panics in safe builds. Use it only right after a check, as in the
+  <code>if</code> above; otherwise, switch.</li>
+<li><code>|*r|</code> captures a pointer to the payload, to change it in place.</li>
+<li>Assigning a whole new value (<code>s = .point</code>) changes the variant.</li>
+<li><code>std.meta.activeTag(s)</code> gives the tag as an enum value, when you need to
+  store or compare it.</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Model "one of these" as a tagged union, not a struct with optional fields.</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Event</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">kind</span><span class="o">:</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="n">click</span><span class="p">,</span><span class="w"> </span><span class="n">resize</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">key</span><span class="o">:</span><span class="w"> </span><span class="o">?</span><span class="kt">u8</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w">           </span><span class="c1">// only for .key</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="o">?</span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="o">?</span><span class="kt">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w">   </span><span class="c1">// only for .click</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">width</span><span class="o">:</span><span class="w"> </span><span class="o">?</span><span class="kt">u32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w">        </span><span class="c1">// only for .resize</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Event</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">union</span><span class="p">(</span><span class="k">enum</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">key</span><span class="o">:</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">click</span><span class="o">:</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">resize</span><span class="o">:</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">width</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">height</span><span class="o">:</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div></div>
+<p>The struct version allows nonsense (a <code>.key</code> event with a <code>width</code>, a <code>.click</code>
+with no <code>x</code>), and every reader must remember which fields go with which kind.
+The union makes those states impossible to construct, and the switch hands
+each case exactly its own data.</p>
+</div>
+<h2 data-number="19.3" id="using-an-existing-enum-as-the-tag"><span class="header-section-number">19.3</span> Using an existing enum as the tag</h2>
+<p><code>union(enum)</code> creates the tag enum for you. If you already have an enum, or
+need to name the tag type (to store tags separately, say), give it explicitly:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">TokenTag</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">enum</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">number</span><span class="p">,</span><span class="w"> </span><span class="n">ident</span><span class="p">,</span><span class="w"> </span><span class="n">plus</span><span class="p">,</span><span class="w"> </span><span class="n">eof</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Token</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">union</span><span class="p">(</span><span class="n">TokenTag</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">number</span><span class="o">:</span><span class="w"> </span><span class="kt">i64</span><span class="p">,</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">ident</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span><span class="kr">const</span><span class="w"> </span><span class="kt">u8</span><span class="p">,</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">plus</span><span class="p">,</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">eof</span><span class="p">,</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p>The union must then have exactly one variant per tag of the enum. Now
+<code>TokenTag</code> can be used on its own, for example in an
+<code>std.EnumArray(TokenTag, u32)</code> that counts tokens by kind.</p>
+<h2 data-number="19.4" id="methods"><span class="header-section-number">19.4</span> Methods</h2>
+<p>Tagged unions can have methods and declarations, like structs and enums. The
+<code>area</code> method above is typical: a function that switches over <code>self</code> and does
+the right thing for each variant. That puts the per-variant behavior in one
+place per operation, and the compiler checks each one is complete.</p>
+<p>The alternative design, a separate struct type per shape with function
+pointers for <code>area</code> and <code>perimeter</code> (the C and C++ "vtable" approach), groups
+the code by variant instead. Chapter 24 covers that shape, called an
+<em>interface</em>, which is the right choice when <em>other people</em> need to add
+variants without editing your code. When you own all the variants, a tagged
+union is simpler and faster.</p>
+<h2 data-number="19.5" id="what-a-tagged-union-costs"><span class="header-section-number">19.5</span> What a tagged union costs</h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="nb">@sizeOf</span><span class="p">(</span><span class="n">Shape</span><span class="p">)</span><span class="w"> </span><span class="c1">// 24 on x86-64</span></span></code></pre></div>
+<p>A tagged union is as big as its largest payload, plus the tag, plus padding for
+alignment. <code>Shape</code>'s largest payload is the <code>rect</code> struct (16 bytes), the tag
+fits in a byte, and alignment rounds the total up to 24. Every <code>Shape</code> is 24
+bytes, even a <code>.point</code>.</p>
+<p>If one variant is much bigger than the others and most values are small, store
+the big payload behind a pointer instead, so every value doesn't pay for the
+largest case.</p>
+<h2 data-number="19.6" id="bare-unions"><span class="header-section-number">19.6</span> Bare unions</h2>
+<p>A union without <code>(enum)</code> is a <strong>bare union</strong>: no tag, just shared memory.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">union</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">int</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">float</span><span class="o">:</span><span class="w"> </span><span class="kt">f32</span><span class="p">,</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">main</span><span class="p">()</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">var</span><span class="w"> </span><span class="n">n</span><span class="o">:</span><span class="w"> </span><span class="n">Number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="p">.</span><span class="n">float</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.5</span><span class="w"> </span><span class="p">};</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">std</span><span class="p">.</span><span class="n">debug</span><span class="p">.</span><span class="n">print</span><span class="p">(</span><span class="s">"{d}, {d} bytes</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="p">.{</span><span class="w"> </span><span class="n">n</span><span class="p">.</span><span class="n">float</span><span class="p">,</span><span class="w"> </span><span class="nb">@sizeOf</span><span class="p">(</span><span class="n">Number</span><span class="p">)</span><span class="w"> </span><span class="p">});</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<p>In Debug this prints <code>1.5, 8 bytes</code>. Eight, not four: in safe builds, Zig adds
+a hidden tag to bare unions, so that reading the wrong field still panics
+(<code>access of union field 'int' while field 'float' is active</code>). In ReleaseFast,
+the hidden tag is gone, the union is 4 bytes, and reading the wrong field
+gives you whatever the bits happen to mean.</p>
+<p>You can't <code>switch</code> on a bare union, because there's no tag to switch on. So
+in practice, bare unions are for two things: matching a C union's layout (use
+<code>extern union</code> for that, chapter 29) and saving memory where something else
+already records which field is active. For everything else, use a tagged union.</p>
+<div class="watch">
+<p>A bare union is <strong>not</strong> a way to reinterpret bits. Writing <code>.int</code> and reading
+<code>.float</code> is a bug that safe builds catch, not a conversion. To see a float's
+bits as an integer, use <code>@bitCast</code> (chapter 5): <code>const bits: u32 =
+@bitCast(@as(f32, 1.5));</code>. An <code>extern union</code> does allow type punning, as C's
+does, but <code>@bitCast</code> says what you mean.</p>
+</div>
+<h2 data-number="19.7" id="recursive-data"><span class="header-section-number">19.7</span> Recursive data</h2>
+<p>A tagged union can't contain itself directly (it would be infinitely large),
+but it can contain a pointer or an index to another value of its own type.
+That's how trees are built: an expression tree is a union where <code>.add</code> holds
+two pointers to child expressions and <code>.number</code> holds a value.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Expr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">union</span><span class="p">(</span><span class="k">enum</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">number</span><span class="o">:</span><span class="w"> </span><span class="kt">i64</span><span class="p">,</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">negate</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kr">const</span><span class="w"> </span><span class="n">Expr</span><span class="p">,</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">add</span><span class="o">:</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">left</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kr">const</span><span class="w"> </span><span class="n">Expr</span><span class="p">,</span><span class="w"> </span><span class="n">right</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kr">const</span><span class="w"> </span><span class="n">Expr</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">mul</span><span class="o">:</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">left</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kr">const</span><span class="w"> </span><span class="n">Expr</span><span class="p">,</span><span class="w"> </span><span class="n">right</span><span class="o">:</span><span class="w"> </span><span class="o">*</span><span class="kr">const</span><span class="w"> </span><span class="n">Expr</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">pub</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="n">eval</span><span class="p">(</span><span class="n">self</span><span class="o">:</span><span class="w"> </span><span class="n">Expr</span><span class="p">)</span><span class="w"> </span><span class="kt">i64</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">self</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">number</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="o">|</span><span class="n">n</span><span class="o">|</span><span class="w"> </span><span class="n">n</span><span class="p">,</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">negate</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="o">-</span><span class="n">e</span><span class="p">.</span><span class="n">eval</span><span class="p">(),</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">add</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="o">|</span><span class="n">b</span><span class="o">|</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">left</span><span class="p">.</span><span class="n">eval</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">right</span><span class="p">.</span><span class="n">eval</span><span class="p">(),</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a><span class="w">            </span><span class="p">.</span><span class="n">mul</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="o">|</span><span class="n">b</span><span class="o">|</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">left</span><span class="p">.</span><span class="n">eval</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">right</span><span class="p">.</span><span class="n">eval</span><span class="p">(),</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="p">};</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">}</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="p">};</span></span></code></pre></div>
+<p>Where the child nodes live is the allocation question that chapter 21 answers.
+For now, nodes can be stack variables or array elements, as in the exercises.</p>
+<div class="std">
+<p>Tagged unions are the standard way to model alternatives in Zig: tokens, AST
+nodes, instructions, messages, events, results with several kinds of payload.
+The compiler's own AST and intermediate representations are built on them.
+Bare unions appear almost only for C interop. As with enums, switches over a
+tagged union in reviewed code are exhaustive, and an <code>else</code> prong needs a
+reason.</p>
+</div>
+<h2 data-number="19.8" id="summary"><span class="header-section-number">19.8</span> Summary</h2>
+<ul>
+<li><code>union(enum) { a: T, b: U, c }</code> is a tagged union: one variant at a time,
+  with its own payload type; payload-less variants are just tags.</li>
+<li>Create values with <code>.{ .a = x }</code> or <code>.c</code>.</li>
+<li><code>switch</code> dispatches on the tag and captures the payload, with each prong's
+  own type; it must be exhaustive. <code>|*p|</code> captures a pointer.</li>
+<li><code>u == .a</code> tests the tag; <code>u.a</code> reads a payload, checked in safe builds.</li>
+<li><code>union(MyEnum)</code> uses an existing enum as the tag.</li>
+<li>Size is the largest payload plus the tag, rounded for alignment.</li>
+<li>Bare unions have no tag, can't be switched on, and are for C interop; use
+  <code>@bitCast</code> to reinterpret bits.</li>
+<li>Recursive data uses pointers to the same type.</li>
+</ul>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ul>
+<li>Create a union value with two fields set and read the error.</li>
+<li>Switch over a tagged union and leave out a variant.</li>
+<li>Read the wrong variant of a tagged union directly and read the panic.</li>
+<li>Change a payload in place with <code>|*p|</code>.</li>
+<li>Print <code>@sizeOf</code> of a bare union in Debug and ReleaseFast, and of the same union tagged.</li>
+<li>Build <code>Expr</code> values for <code>(2 + 3) * -4</code> as local variables and call <code>eval</code>.</li>
+</ul>
+<h3>Exercises</h3>
+<p>Test-first.</p>
+<ol>
+<li><code>Json = union(enum) { null, bool: bool, number: f64, string: []const u8 }</code> (no arrays or objects yet) with a <code>format</code> method that prints valid JSON, escaping quotes and backslashes in strings.</li>
+<li><code>Result = union(enum) { ok: u32, err: []const u8 }</code> and a function <code>parseAll(inputs: []const []const u8, out: []Result) void</code>. Then explain in a comment why Zig code normally uses error unions instead.</li>
+<li>Add <code>perimeter</code> to <code>Shape</code>, and a <code>triangle</code> variant with three side lengths (area by Heron's formula). Notice which code the compiler makes you update.</li>
+<li>A <code>Command</code> union for a text editor (<code>insert: struct { pos: usize, text: []const u8 }</code>, <code>delete: struct { pos: usize, len: usize }</code>, <code>undo</code>) and a function that applies a list of commands to a fixed buffer.</li>
+<li>Extend <code>Expr</code> with <code>.variable: u8</code> (a single-letter name) and an <code>eval</code> that takes an <code>EnumArray</code> or <code>[26]i64</code> of variable values.</li>
+</ol>
+<h3 class="project">Project: stackvm, a tiny virtual machine</h3>
+<ul>
+<li><strong>Time:</strong> 2–3 sessions.</li>
+<li><strong>Roadmap:</strong> Zig ladder step 6 (Enums and unions → interpreters); a warm-up for the custom ISA and emulator projects in the roadmap's Tier 1, and for chapter 34's CHIP-8 emulator.</li>
+<li><strong>Teaches:</strong> tagged unions as instructions, exhaustive dispatch with a labeled switch, an assembler that parses text into union values, errors with diagnostics, a bounded stack.</li>
+<li><strong>MVP:</strong><ul>
+<li><code>Instruction = union(enum)</code> with <code>push: i64</code>, <code>pop</code>, <code>add</code>, <code>sub</code>, <code>mul</code>, <code>div</code>, <code>dup</code>, <code>swap</code>, <code>jump: u16</code>, <code>jump_if_zero: u16</code>, <code>print</code> and <code>halt</code>.</li>
+<li><code>Vm</code> with a program (<code>[]const Instruction</code>), a program counter, and a 256-entry stack; <code>run()</code> executes until <code>halt</code>.</li>
+<li>An assembler: <code>assemble(source, out: []Instruction, diag) ![]Instruction</code> turning lines like <code>push 5</code> and <code>jump_if_zero 7</code> into instructions, with <code>;</code> comments.</li>
+<li>Runtime errors (stack underflow and overflow, division by zero, jumping outside the program) are reported with the program counter and the instruction.</li>
+</ul>
+</li>
+<li><strong>Build it step by step:</strong><ol>
+<li>Create the project with <code>make new PROJECT=stackvm KIND=zig</code> and a README with the instruction set (one line per instruction: what it pops, what it pushes) and your time estimate. <br/><span class="verify">Check: every instruction is documented.</span></li>
+<li>Declare <code>Instruction</code> and <code>Vm</code>, with <code>push(v) error{StackOverflow}!void</code> and <code>pop() error{StackUnderflow}!i64</code>. <br/><span class="verify">Check: tests for overflow at 257 pushes and underflow on an empty stack.</span></li>
+<li>Write <code>step()</code>, executing one instruction with a <code>switch</code> on the current instruction that captures payloads (<code>.push =&gt; |v| try self.push(v)</code>). <br/><span class="verify">Check: tests that <code>push 2, push 3, add</code> leaves 5 on the stack, and the same for each arithmetic instruction.</span></li>
+<li>Write <code>run()</code> as a loop over <code>step</code>, then rewrite it as a labeled switch that dispatches straight to the next instruction (chapter 8). Keep both and compare their speed on a long-running program. <br/><span class="verify">Check: a countdown loop from 1 000 000 to 0 runs, and you've recorded both timings in the README.</span></li>
+<li>Add jumps, with <code>error.BadJump</code> for targets outside the program. <br/><span class="verify">Check: a program that prints 10 down to 1 works.</span></li>
+<li>Write the assembler: split lines, strip comments, use <code>std.meta.stringToEnum(std.meta.Tag(Instruction), word)</code> to find the instruction, and parse the operand for <code>push</code> and the jumps. Fill <code>diag.line</code> on errors. <br/><span class="verify">Check: an unknown instruction and a missing operand each report the right line number.</span></li>
+<li>Write <code>main</code>, which assembles and runs a program from a multi-line string literal (or a file, after chapter 26), printing runtime errors with the program counter and instruction (<code>{any}</code>). <br/><span class="verify">Check: a program that computes 10! prints 3628800, and one that divides by zero reports the right instruction.</span></li>
+</ol>
+</li>
+<li><strong>Extensions:</strong><ul>
+<li>Labels in the assembler (<code>loop:</code> and <code>jump loop</code>), resolved in a second pass.</li>
+<li><code>call</code> and <code>ret</code> with a separate return stack, then a recursive Fibonacci program.</li>
+<li>Compile chapter 16's calculator expressions into stackvm code.</li>
+</ul>
+</li>
+<li><strong>Done when:</strong> every instruction has a test, every runtime and assembly error is reported with its location, the factorial program runs, and the README records the loop-versus-labeled-switch timings.</li>
+</ul>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="18-enums.html" rel="prev" title="18. Enums">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="20-bits-binary.html" rel="next" title="20. Bits, Packed Structs and Binary Formats">Next</a></span></div>
+</body></html>
