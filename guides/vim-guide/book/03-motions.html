@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>3. Motions: Moving Without the Arrow Keys | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="02-survival.html" rel="prev" title="2. Survival: Modes, Files, Help, Undo">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="04-operators.html" rel="next" title="4. The Grammar: Operators, Motions and the Dot Command">Next</a></span></div><hr/>
+<h1 data-number="3" id="motions-moving-without-the-arrow-keys"><span class="header-section-number">3</span> Motions: Moving Without the Arrow Keys</h1>
+<h2 data-number="3.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">3.1</span> What to expect from this chapter</h2>
+<p>Every way to move the cursor that you'll use daily, grouped by distance:
+within a line, by words, across lines, across the screen and across the file.
+Each motion here is also a <em>target</em> for the operators of chapter 4, so this
+chapter is really the vocabulary half of Vim's grammar.</p>
+<h2 data-number="3.2" id="counts"><span class="header-section-number">3.2</span> Counts</h2>
+<p>Almost every motion takes a count in front: <code>3w</code> is three words, <code>5j</code> five
+lines down, <code>2f,</code> the second comma. Turn on relative line numbers and counts
+for vertical moves become free to read off the screen:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">set</span> <span class="nb">number</span> <span class="nb">relativenumber</span></span></code></pre></div>
+<p>Now the line 7 lines below shows <code>7</code>, and <code>7j</code> gets you there.</p>
+<h2 data-number="3.3" id="within-a-line"><span class="header-section-number">3.3</span> Within a line</h2>
+<table>
+<thead>
+<tr>
+<th>Motion</th>
+<th>Moves to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>h</code> / <code>l</code></td>
+<td>one character left / right</td>
+</tr>
+<tr>
+<td><code>0</code></td>
+<td>column 0</td>
+</tr>
+<tr>
+<td><code>^</code></td>
+<td>first non-blank character (where code starts)</td>
+</tr>
+<tr>
+<td><code>$</code></td>
+<td>end of line</td>
+</tr>
+<tr>
+<td><code>g_</code></td>
+<td>last non-blank character</td>
+</tr>
+<tr>
+<td><code>f{c}</code> / <code>F{c}</code></td>
+<td><strong>f</strong>ind: onto the next / previous <code>{c}</code> on the line</td>
+</tr>
+<tr>
+<td><code>t{c}</code> / <code>T{c}</code></td>
+<td><strong>t</strong>ill: just before the next / just after the previous <code>{c}</code></td>
+</tr>
+<tr>
+<td><code>;</code> / <code>,</code></td>
+<td>repeat the last <code>f</code>/<code>t</code>/<code>F</code>/<code>T</code> forward / backward</td>
+</tr>
+<tr>
+<td><code>\|</code></td>
+<td>column N (with a count: <code>20\|</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><code>f</code> and <code>t</code> are the most underused motions in Vim. Look at where you want to
+be, pick a rare character there, <code>f</code> it. On <code>a,b,c,d</code> with the cursor on <code>a</code>,
+<code>f,;;</code> lands on the third comma.</p>
+<div class="practice">
+<p class="practice-rule">Jump to a character; don't walk there</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>llllllllllll     or     wwwww</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>f(          then  ;  to the next one if the first wasn't it</span></code></pre></div></div>
+<p>Holding <code>l</code> or tapping <code>w</code> five times is the arrow-key habit in disguise.
+<code>f</code>/<code>t</code> plus <code>;</code> gets you anywhere on a line in two or three keys, and it
+reads as intent, which matters once it's inside a <code>d</code> or <code>c</code> (chapter 4):
+<code>dt)</code> means "delete up to the paren" on any line, while <code>d5l</code> only works on
+the line you counted.</p>
+</div>
+<h2 data-number="3.4" id="words-and-words"><span class="header-section-number">3.4</span> Words and WORDS</h2>
+<table>
+<thead>
+<tr>
+<th>Motion</th>
+<th>Moves to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>w</code> / <code>b</code></td>
+<td>start of next / previous <strong>word</strong></td>
+</tr>
+<tr>
+<td><code>e</code> / <code>ge</code></td>
+<td>end of this-or-next / previous <strong>word</strong></td>
+</tr>
+<tr>
+<td><code>W</code> / <code>B</code> / <code>E</code> / <code>gE</code></td>
+<td>the same, for <strong>WORD</strong>s</td>
+</tr>
+</tbody>
+</table>
+<p>A <strong>word</strong> is a run of letters, digits and underscores, <em>or</em> a run of other
+non-blank characters. A <strong>WORD</strong> is any run of non-blanks. On this line:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>self.parse_header(buf);</span></code></pre></div>
+<p><code>w</code> stops at <code>self</code>, <code>.</code>, <code>parse_header</code>, <code>(</code>, <code>buf</code>, <code>);</code> (six stops), while
+<code>W</code> treats the whole thing as one WORD. Use <code>w</code> inside an expression and <code>W</code> to
+hop across one.</p>
+<h2 data-number="3.5" id="across-lines"><span class="header-section-number">3.5</span> Across lines</h2>
+<table>
+<thead>
+<tr>
+<th>Motion</th>
+<th>Moves to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>j</code> / <code>k</code></td>
+<td>down / up a line</td>
+</tr>
+<tr>
+<td><code>gj</code> / <code>gk</code></td>
+<td>down / up a <em>screen</em> line (when long lines wrap)</td>
+</tr>
+<tr>
+<td><code>+</code> / <code>-</code> (or <code>&lt;CR&gt;</code>)</td>
+<td>first non-blank of the next / previous line</td>
+</tr>
+<tr>
+<td><code>G</code> / <code>gg</code></td>
+<td>last / first line; <code>42G</code> or <code>42gg</code> is line 42</td>
+</tr>
+<tr>
+<td><code>}</code> / <code>{</code></td>
+<td>next / previous blank line (paragraph); in code, the next gap between blocks</td>
+</tr>
+<tr>
+<td><code>%</code></td>
+<td>the matching <code>(</code> <code>)</code>, <code>[</code> <code>]</code>, <code>{</code> <code>}</code> (also <code>#if</code>/<code>#else</code>/<code>#endif</code> and <code>/* */</code> in C)</td>
+</tr>
+<tr>
+<td><code>]]</code> / <code>[[</code></td>
+<td>next / previous <code>{</code> in column 0 (function starts in K&amp;R-style C)</td>
+</tr>
+<tr>
+<td><code>[{</code> / <code>]}</code></td>
+<td>the enclosing <code>{</code> / <code>}</code> from anywhere inside a block</td>
+</tr>
+<tr>
+<td><code>[(</code> / <code>])</code></td>
+<td>the enclosing <code>(</code> / <code>)</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>%</code> without a bracket under the cursor searches forward on the line for one,
+so <code>%</code> on <code>if (x == 1) {</code> jumps from <code>i</code> to the <code>)</code>.</p>
+<h2 data-number="3.6" id="across-the-screen"><span class="header-section-number">3.6</span> Across the screen</h2>
+<table>
+<thead>
+<tr>
+<th>Motion</th>
+<th>Moves to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>H</code> / <code>M</code> / <code>L</code></td>
+<td>top / middle / bottom line of the window</td>
+</tr>
+<tr>
+<td><code>&lt;C-d&gt;</code> / <code>&lt;C-u&gt;</code></td>
+<td>half a page down / up</td>
+</tr>
+<tr>
+<td><code>&lt;C-f&gt;</code> / <code>&lt;C-b&gt;</code></td>
+<td>a full page forward / back</td>
+</tr>
+<tr>
+<td><code>zz</code> / <code>zt</code> / <code>zb</code></td>
+<td><em>scroll</em> so the cursor line is centered / at top / at bottom (cursor stays)</td>
+</tr>
+<tr>
+<td><code>&lt;C-e&gt;</code> / <code>&lt;C-y&gt;</code></td>
+<td>scroll one line without moving the cursor</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="3.7" id="searching-as-a-motion"><span class="header-section-number">3.7</span> Searching as a motion</h2>
+<p><code>/pattern&lt;CR&gt;</code> moves to the next match, <code>?pattern&lt;CR&gt;</code> to the previous; <code>n</code> and
+<code>N</code> repeat. <code>*</code> and <code>#</code> search for the word under the cursor forward and
+backward. Chapter 8 covers searching properly. For now, notice that search
+is a motion like any other: it's the fastest way to go somewhere you can see but
+can't count to.</p>
+<div class="tip">
+<p>In Neovim, <code>/</code> highlights matches as you type (<code>incsearch</code>) and leaves them
+highlighted (<code>hlsearch</code>). <code>&lt;C-l&gt;</code> clears the highlight (Neovim maps it to
+<code>:nohlsearch</code> plus a redraw by default; in Vim it's only a redraw).</p>
+</div>
+<h2 data-number="3.8" id="exclusive-inclusive-linewise"><span class="header-section-number">3.8</span> Exclusive, inclusive, linewise</h2>
+<p>Motions have a type that only matters once an operator uses them, but it
+explains a lot of "why did that delete one character too many":</p>
+<ul>
+<li><strong>exclusive</strong>: the character under the destination isn't included. <code>w</code>,
+  <code>b</code>, <code>t</code>, <code>0</code>, <code>^</code>, <code>/search</code>. <code>dw</code> deletes up to (not including) the next
+  word.</li>
+<li><strong>inclusive</strong>: the destination character is included. <code>e</code>, <code>f</code>, <code>$</code>, <code>%</code>.
+  <code>dfw</code> on <code>hello world foo</code> deletes <code>hello w</code>, leaving <code>orld foo</code>; <code>dtw</code>
+  leaves <code>world foo</code>.</li>
+<li><strong>linewise</strong>: whole lines. <code>j</code>, <code>k</code>, <code>G</code>, <code>gg</code>, <code>+</code>, <code>-</code>. <code>dj</code> deletes this
+  line and the next, whatever column you're in.</li>
+</ul>
+<p><code>:help exclusive</code> explains the edge cases (and the one exception you'll trip
+over: <code>cw</code> acts like <code>ce</code>; see chapter 4).</p>
+<div class="std">
+<p>These motions are what "Vim mode" means everywhere else. IdeaVim, vscodevim,
+<code>less</code> (<code>/</code>, <code>n</code>, <code>G</code>, <code>g</code>), <code>man</code>, and readline in vi mode all support the
+word and line motions in this chapter. Text objects (chapter 5) and <code>f</code>/<code>t</code>
+are the next most widely supported.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>Open a C file. Put the cursor on a <code>{</code>, press <code>%</code>, press <code>%</code> again. Do it on
+   a <code>#ifdef</code>.</li>
+<li>On a long line of code, reach five different targets with <code>f</code>/<code>t</code> and <code>;</code>.
+   No <code>l</code>, no <code>w</code>.</li>
+<li><code>:set relativenumber</code>, then reach ten lines on screen with <code>{count}j</code>/<code>k</code>.</li>
+<li>Inside a function body, jump to the function's opening brace with <code>[{</code>,
+   then back with <code>&lt;C-o&gt;</code> (the jump list, chapter 13).</li>
+<li>Count <code>w</code> stops vs <code>W</code> stops across <code>printf("%d\n", arr[i]-&gt;len);</code>. Check by
+   pressing them.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 03</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li><em>Arrow-key detox.</em> Add to a scratch config file <code>nvim --clean -u
+   nomove.vim</code>, where <code>nomove.vim</code> contains
+   <code>nnoremap &lt;Up&gt; &lt;Nop&gt;</code>, the same for <code>&lt;Down&gt;</code>, <code>&lt;Left&gt;</code>, <code>&lt;Right&gt;</code>, and
+   <code>nnoremap &lt;PageUp&gt; &lt;Nop&gt;</code> / <code>&lt;PageDown&gt;</code>. Do a real editing session of 30
+   minutes with it.</li>
+<li>In <code>bash.txt</code>, find the section on <code>PROMPTING</code> by searching, read it by
+   paragraphs with <code>}</code>, and get back to where you started with <code>''</code> (two single
+   quotes: "back to the position before the last jump").</li>
+<li>Read <code>:help motion.txt</code> sections 1 to 5. Write the three motions you didn't
+   know into your cheat card.</li>
+</ol>
+<h3 class="project">Project: Motion golf</h3>
+<p>Vim golf is editing with the fewest keystrokes. Play it on your own code.</p>
+<ol>
+<li>Pick a 40-line C or Zig function from your practice corpus. Write ten
+   targets on paper, as "line, column, character" (for example "the <code>;</code> after
+   <code>len</code>"). <em>Check: targets are spread across the function, at least three
+   mid-line.</em></li>
+<li>For each target, starting from the top of the function, reach it with the
+   fewest keystrokes you can find. Write the sequence down. <em>Check: no target
+   takes more than five keystrokes.</em></li>
+<li>Repeat on a different day without looking at your list, and compare.
+   <br/><span class="verify">Check: your second-attempt average is no worse than the first.</span></li>
+<li>Install nothing, but look up <em>VimGolf</em> (vimgolf.com) and solve three of its
+   easiest challenges in <code>nvim --clean</code>. <em>Check: you can explain each
+   keystroke of your solution.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="02-survival.html" rel="prev" title="2. Survival: Modes, Files, Help, Undo">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="04-operators.html" rel="next" title="4. The Grammar: Operators, Motions and the Dot Command">Next</a></span></div>
+</body></html>

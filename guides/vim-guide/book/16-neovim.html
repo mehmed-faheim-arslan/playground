@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>16. From Vim to Neovim: What Changes | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="15-formatting-folds.html" rel="prev" title="15. Formatting, Folds, Spelling and Diff">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="17-lua-init.html" rel="next" title="17. Lua and init.lua From an Empty File">Next</a></span></div><hr/>
+<h1 data-number="16" id="from-vim-to-neovim-what-changes"><span class="header-section-number">16</span> From Vim to Neovim: What Changes</h1>
+<h2 data-number="16.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">16.1</span> What to expect from this chapter</h2>
+<p>Part II starts here. This chapter is the map: what Neovim kept from Vim, what
+it changed by default, what it added (Lua, a built-in LSP client,
+tree-sitter, a terminal, a plugin manager, an RPC API), and where everything
+lives on disk. After this you'll leave <code>--clean</code> behind and build a config.</p>
+<h2 data-number="16.2" id="same-editor-better-defaults"><span class="header-section-number">16.2</span> Same editor, better defaults</h2>
+<p>Everything in Part I is the same in Neovim. What differs first is the
+defaults: Neovim turns on most of what a <code>.vimrc</code> used to set by hand. A few
+(<code>:help nvim-defaults</code> has the full list):</p>
+<table>
+<thead>
+<tr>
+<th>Default in Neovim</th>
+<th>Vim's default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>filetype plugin indent on</code>, <code>syntax on</code></td>
+<td>off without a vimrc</td>
+</tr>
+<tr>
+<td><code>autoindent</code>, <code>autoread</code>, <code>hidden</code>, <code>incsearch</code>, <code>hlsearch</code></td>
+<td>mostly off</td>
+</tr>
+<tr>
+<td><code>backspace=indent,eol,start</code></td>
+<td>restrictive</td>
+</tr>
+<tr>
+<td><code>mouse=nvi</code></td>
+<td>off</td>
+</tr>
+<tr>
+<td><code>undodir</code>, <code>backupdir</code>, <code>directory</code> under <code>~/.local/state/nvim/</code></td>
+<td>the current directory</td>
+</tr>
+<tr>
+<td><code>ruler</code>, <code>showcmd</code>, <code>wildmenu</code>, <code>laststatus=2</code></td>
+<td>varies</td>
+</tr>
+<tr>
+<td><code>belloff=all</code></td>
+<td>beeps</td>
+</tr>
+<tr>
+<td><code>nocompatible</code> (Vi compatibility is gone entirely)</td>
+<td>depends on vimrc</td>
+</tr>
+</tbody>
+</table>
+<p>So a "sensible defaults" plugin or vimrc block isn't needed.</p>
+<h2 data-number="16.3" id="default-mappings-neovim-adds"><span class="header-section-number">16.3</span> Default mappings Neovim adds</h2>
+<p>Neovim also ships mappings (<code>:help default-mappings</code>). The ones you'll use:</p>
+<table>
+<thead>
+<tr>
+<th>Keys</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Y</code></td>
+<td>yank to end of line (like <code>D</code> and <code>C</code>; Vim's <code>Y</code> is <code>yy</code>)</td>
+</tr>
+<tr>
+<td><code>&lt;C-l&gt;</code></td>
+<td>clear search highlight and redraw</td>
+</tr>
+<tr>
+<td><code>&amp;</code></td>
+<td>repeat last <code>:s</code> with its flags</td>
+</tr>
+<tr>
+<td><code>gc</code> / <code>gcc</code></td>
+<td>comment toggling (chapter 15)</td>
+</tr>
+<tr>
+<td><code>*</code> / <code>#</code> in visual mode</td>
+<td>search for the selection</td>
+</tr>
+<tr>
+<td><code>[q</code> <code>]q</code> <code>[l</code> <code>]l</code> <code>[b</code> <code>]b</code> <code>[a</code> <code>]a</code> <code>[t</code> <code>]t</code></td>
+<td>previous/next quickfix, location, buffer, argument, tag</td>
+</tr>
+<tr>
+<td><code>[&lt;Space&gt;</code> / <code>]&lt;Space&gt;</code></td>
+<td>add a blank line above / below</td>
+</tr>
+<tr>
+<td><code>[d</code> / <code>]d</code> / <code>&lt;C-w&gt;d</code></td>
+<td>previous/next diagnostic, show diagnostic under cursor</td>
+</tr>
+<tr>
+<td><code>gx</code></td>
+<td>open the URL or path under the cursor with the system handler</td>
+</tr>
+<tr>
+<td><code>grn</code> <code>gra</code> <code>grr</code> <code>gri</code> <code>grt</code> <code>gO</code> <code>K</code></td>
+<td>LSP: rename, code action, references, implementation, type definition, symbols, hover (chapter 19)</td>
+</tr>
+<tr>
+<td><code>&lt;C-s&gt;</code> (insert)</td>
+<td>LSP signature help</td>
+</tr>
+<tr>
+<td><code>an</code> / <code>in</code> (visual)</td>
+<td>grow / shrink selection by syntax node (chapter 20)</td>
+</tr>
+</tbody>
+</table>
+<p><code>:help</code> on any of them explains it, and <code>:unmap</code> removes one if you disagree.</p>
+<h2 data-number="16.4" id="where-things-live"><span class="header-section-number">16.4</span> Where things live</h2>
+<p>Neovim follows the XDG base directories:</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Path</th>
+<th><code>stdpath()</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>config (your <code>init.lua</code>)</td>
+<td><code>~/.config/nvim/</code></td>
+<td><code>config</code></td>
+</tr>
+<tr>
+<td>data (plugins, spell files, parsers)</td>
+<td><code>~/.local/share/nvim/</code></td>
+<td><code>data</code></td>
+</tr>
+<tr>
+<td>state (undo, shada history, logs)</td>
+<td><code>~/.local/state/nvim/</code></td>
+<td><code>state</code></td>
+</tr>
+<tr>
+<td>cache</td>
+<td><code>~/.cache/nvim/</code></td>
+<td><code>cache</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>:echo stdpath('config')</code> prints one. The first config file found is
+<code>init.lua</code> or <code>init.vim</code> in the config directory (not both).</p>
+<p><strong><code>NVIM_APPNAME</code></strong> changes the directory name. <code>NVIM_APPNAME=nvim-mine nvim</code>
+uses <code>~/.config/nvim-mine/</code>, <code>~/.local/share/nvim-mine/</code> and so on: a
+completely separate install. That's how you'll build your own config in
+chapter 17 without touching LazyVim:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="nb">alias</span><span class="w"> </span><span class="nv">vm</span><span class="o">=</span><span class="s1">'NVIM_APPNAME=nvim-mine nvim'</span></span></code></pre></div>
+<h2 data-number="16.5" id="what-neovim-adds"><span class="header-section-number">16.5</span> What Neovim adds</h2>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>What it is</th>
+<th>Chapter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lua</td>
+<td>a real programming language for config and plugins, LuaJIT-fast, with <code>vim.*</code> APIs</td>
+<td>17</td>
+</tr>
+<tr>
+<td><code>vim.pack</code></td>
+<td>built-in plugin manager (new in 0.12) with a lockfile</td>
+<td>18</td>
+</tr>
+<tr>
+<td>LSP client</td>
+<td><code>vim.lsp.config()</code> / <code>vim.lsp.enable()</code>; go-to-definition, rename, diagnostics</td>
+<td>19</td>
+</tr>
+<tr>
+<td>tree-sitter</td>
+<td>incremental parsing for highlighting, folding, selection, text objects</td>
+<td>20</td>
+</tr>
+<tr>
+<td>completion</td>
+<td><code>vim.lsp.completion</code> and the <code>autocomplete</code> option, no plugin needed</td>
+<td>20</td>
+</tr>
+<tr>
+<td><code>:terminal</code></td>
+<td>a real terminal in a buffer, with normal-mode on its scrollback</td>
+<td>21</td>
+</tr>
+<tr>
+<td>diagnostics</td>
+<td><code>vim.diagnostic</code>: one framework for errors from LSP, linters, anything</td>
+<td>19</td>
+</tr>
+<tr>
+<td><code>:checkhealth</code></td>
+<td>checks your setup and tells you what's missing</td>
+<td>everywhere</td>
+</tr>
+<tr>
+<td>RPC API</td>
+<td>everything is scriptable from outside (<code>nvim --listen</code>, <code>--server</code>, GUIs)</td>
+<td>23</td>
+</tr>
+<tr>
+<td><code>:restart</code></td>
+<td>restart Neovim in place, keeping the window (0.12)</td>
+<td>17</td>
+</tr>
+<tr>
+<td><code>:Undotree</code>, <code>:DiffTool</code></td>
+<td>built-in optional plugins, loaded with <code>:packadd</code></td>
+<td>2, 15</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="16.6" id="vimscript-and-lua"><span class="header-section-number">16.6</span> Vimscript and Lua</h2>
+<p>Vimscript still works (and every <code>:</code> command is Vimscript), but Neovim's
+configuration and plugin ecosystem moved to Lua. From Lua you can do
+everything:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="nf">cmd</span><span class="p">(</span><span class="s2">"set number"</span><span class="p">)</span><span class="w">                    </span><span class="c1">-- run any Ex command</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">opt</span><span class="p">.</span><span class="py">number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">                    </span><span class="c1">-- the same, as Lua</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">fn</span><span class="p">.</span><span class="nf">expand</span><span class="p">(</span><span class="s2">"%"</span><span class="p">)</span><span class="w">                       </span><span class="c1">-- call any Vimscript function</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_buf_get_lines</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="c1">-- call the API directly</span></span></code></pre></div>
+<p>And from <code>:</code> you can run Lua: <code>:lua print(vim.fn.getcwd())</code> or <code>:=
+vim.fn.getcwd()</code> (<code>:=</code> prints the result of an expression).</p>
+<div class="practice">
+<p class="practice-rule">Check your environment with <code>:checkhealth</code></p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>googling "neovim clipboard not working" and pasting config until it works</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>:checkhealth vim.provider    :checkhealth vim.lsp    :checkhealth</span></code></pre></div></div>
+<p>Most "it doesn't work" problems are a missing external tool (clipboard
+provider, a language server, a C compiler for tree-sitter parsers, ripgrep).
+<code>:checkhealth</code> lists them with the fix.</p>
+</div>
+<div class="std">
+<p>Most people moving from Vim keep their muscle memory and Vimscript knowledge,
+write new config in Lua, and pick either a distribution (LazyVim, AstroNvim,
+NvChad) or a hand-written config, often starting from <code>kickstart.nvim</code>. This
+book does it by hand first, then shows you LazyVim with the understanding to
+change it.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>In <code>nvim --clean</code>, run <code>:checkhealth</code> and read every warning.</li>
+<li>Print the four <code>stdpath()</code> directories.</li>
+<li>Try <code>Y</code>, <code>[&lt;Space&gt;</code>, <code>gx</code> on a URL, and <code>&lt;C-l&gt;</code>.</li>
+<li>Run <code>:= vim.version()</code> and <code>:lua print(vim.o.shiftwidth)</code>.</li>
+<li><code>:packadd nvim.undotree</code>, make some edits and undos, open <code>:Undotree</code>.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 16</code> from <code>guides/vim-guide/</code> for this chapter's checks that test your <code>nvim-mine</code> config against this chapter's project.</p>
+<ol>
+<li>Read <code>:help vim-differences</code> (<code>:help nvim-features</code> section) and list
+   five things you didn't know Neovim did.</li>
+<li>Start <code>NVIM_APPNAME=nvim-scratch nvim</code>, make a one-line <code>init.lua</code> in
+   <code>~/.config/nvim-scratch/</code>, confirm it loads, and delete the directories
+   afterwards.</li>
+<li>Look at <code>~/.config/nvim/</code> (your LazyVim). Find <code>init.lua</code> and follow which
+   files it loads. Don't change anything yet.</li>
+</ol>
+<h3 class="project">Project: Two Neovims, side by side</h3>
+<ol>
+<li>Create <code>~/.config/nvim-mine/</code> with an empty <code>init.lua</code>. <em>Check:
+   <code>NVIM_APPNAME=nvim-mine nvim</code> starts with no plugins and <code>:echo
+   stdpath('config')</code> shows <code>nvim-mine</code>.</em></li>
+<li>Add the alias <code>vm</code> to your shell config. <em>Check: <code>vm</code> opens your config
+   and <code>nvim</code> still opens LazyVim.</em></li>
+<li>Put <code>~/.config/nvim-mine/</code> in a git repository (or a folder in your
+   dotfiles). <br/><span class="verify">Check: <code>git log</code> shows a first commit.</span></li>
+<li>Run <code>vm +checkhealth</code> and save the result to a file
+   (<code>:w ~/nvim-mine-health.txt</code>) so you can compare after Part II.
+   <br/><span class="verify">Check: file exists.</span></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="15-formatting-folds.html" rel="prev" title="15. Formatting, Folds, Spelling and Diff">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="17-lua-init.html" rel="next" title="17. Lua and init.lua From an Empty File">Next</a></span></div>
+</body></html>

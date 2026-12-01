@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>11. Ex Commands, Ranges and the Shell | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="10-macros.html" rel="prev" title="10. Macros: Recording Your Edits">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="12-buffers-windows-tabs.html" rel="next" title="12. Buffers, Windows and Tabs">Next</a></span></div><hr/>
+<h1 data-number="11" id="ex-commands-ranges-and-the-shell"><span class="header-section-number">11</span> Ex Commands, Ranges and the Shell</h1>
+<h2 data-number="11.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">11.1</span> What to expect from this chapter</h2>
+<p>Vim began as the visual mode of the line editor <code>ex</code>, and the <code>:</code> line is
+still a complete line editor. This chapter covers ranges (which lines a
+command applies to), the commands that move and copy lines, <code>:normal</code> on a
+range, sorting, and piping text through any Unix program: the feature that
+makes the shell your editor's standard library.</p>
+<h2 data-number="11.2" id="ranges"><span class="header-section-number">11.2</span> Ranges</h2>
+<p>Most <code>:</code> commands take a range in front. With none, the command uses the
+current line (<code>:s</code>, <code>:d</code>) or the whole file (<code>:w</code>, <code>:sort</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Range</th>
+<th>Lines</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>5</code></td>
+<td>line 5</td>
+</tr>
+<tr>
+<td><code>.</code></td>
+<td>the current line</td>
+</tr>
+<tr>
+<td><code>$</code></td>
+<td>the last line</td>
+</tr>
+<tr>
+<td><code>%</code></td>
+<td>every line (same as <code>1,$</code>)</td>
+</tr>
+<tr>
+<td><code>5,10</code></td>
+<td>lines 5 to 10</td>
+</tr>
+<tr>
+<td><code>.,$</code></td>
+<td>here to the end</td>
+</tr>
+<tr>
+<td><code>.,+3</code></td>
+<td>here and the next three</td>
+</tr>
+<tr>
+<td><code>'&lt;,'&gt;</code></td>
+<td>the last visual selection (typed for you when you press <code>:</code> in visual mode)</td>
+</tr>
+<tr>
+<td><code>'a,'b</code></td>
+<td>from mark <code>a</code> to mark <code>b</code></td>
+</tr>
+<tr>
+<td><code>/foo/</code></td>
+<td>the next line matching <code>foo</code></td>
+</tr>
+<tr>
+<td><code>/foo/,/bar/</code></td>
+<td>from the next <code>foo</code> to the next <code>bar</code> after the cursor</td>
+</tr>
+<tr>
+<td><code>2;+2</code></td>
+<td><code>;</code> makes the second address relative to the first: lines 2 to 4</td>
+</tr>
+</tbody>
+</table>
+<p>A count before <code>:</code> fills in a range: <code>5:</code> becomes <code>:.,.+4</code>.</p>
+<h2 data-number="11.3" id="line-editing-commands"><span class="header-section-number">11.3</span> Line-editing commands</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:d</code></td>
+<td>delete lines (<code>:5,10d</code>)</td>
+</tr>
+<tr>
+<td><code>:y</code></td>
+<td>yank lines</td>
+</tr>
+<tr>
+<td><code>:m {addr}</code></td>
+<td>move lines to after <code>{addr}</code>: <code>:2,3m0</code> moves lines 2–3 to the top</td>
+</tr>
+<tr>
+<td><code>:t {addr}</code> / <code>:co</code></td>
+<td>copy lines: <code>:1t$</code> duplicates line 1 at the end</td>
+</tr>
+<tr>
+<td><code>:j</code></td>
+<td>join lines</td>
+</tr>
+<tr>
+<td><code>:&gt;</code> / <code>:&lt;</code></td>
+<td>indent / de-indent</td>
+</tr>
+<tr>
+<td><code>:norm {keys}</code></td>
+<td>run normal-mode keys on each line</td>
+</tr>
+<tr>
+<td><code>:sort</code></td>
+<td>sort (<code>n</code> numeric, <code>u</code> unique, <code>!</code> reverse, <code>i</code> ignore case, <code>/pat/</code> sort by what follows the pattern)</td>
+</tr>
+<tr>
+<td><code>:r file</code></td>
+<td>read a file in below the cursor</td>
+</tr>
+<tr>
+<td><code>:w file</code> / <code>:w &gt;&gt; file</code></td>
+<td>write (the range) to / append to another file</td>
+</tr>
+</tbody>
+</table>
+<p><code>:t</code> and <code>:m</code> let you move code without leaving your place in the file:
+<code>:10,15t.</code> copies lines 10–15 to below the cursor, wherever the cursor is.</p>
+<h2 data-number="11.4" id="normal-everywhere"><span class="header-section-number">11.4</span> <code>:normal</code> everywhere</h2>
+<p><code>:normal</code> (short <code>:norm</code>) runs keystrokes as if typed in normal mode, once
+per line in its range:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>%norm A;             <span class="c">" append ; to every line</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="s1">'&lt;,'</span><span class="p">&gt;</span>norm I<span class="sr">//</span>        <span class="c">" comment the selection (no Esc needed: :norm ends insert mode for you)</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">g</span><span class="sr">/^func/</span>norm<span class="p">!</span> wcwfn  <span class="c">" on lines starting with func, change the next word to fn</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>%norm<span class="p">!</span> <span class="m">3</span>Ahi          <span class="c">" counts and inserts work too</span></span></code></pre></div>
+<p>Use <code>:norm!</code> (with the bang) in anything you keep, so your own mappings don't
+change what the keys mean.</p>
+<h2 data-number="11.5" id="filtering-through-the-shell"><span class="header-section-number">11.5</span> Filtering through the shell</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:!cmd</code></td>
+<td>run a shell command, show output (doesn't touch the buffer)</td>
+</tr>
+<tr>
+<td><code>:r !cmd</code></td>
+<td>insert a command's output below the cursor</td>
+</tr>
+<tr>
+<td><code>:{range}!cmd</code></td>
+<td><strong>replace</strong> the lines with the command's output, using them as input</td>
+</tr>
+<tr>
+<td><code>!{motion}cmd</code></td>
+<td>the same from normal mode: <code>!ipsort</code> sorts a paragraph</td>
+</tr>
+<tr>
+<td><code>:w !cmd</code></td>
+<td>send the buffer to a command's stdin, show output</td>
+</tr>
+</tbody>
+</table>
+<p>The filter is where Vim meets the rest of the system:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>%<span class="p">!</span><span class="k">sort</span> <span class="p">-</span><span class="k">u</span>            <span class="c">" sort and dedup the file</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>%<span class="p">!</span>jq .               <span class="c">" pretty-print JSON</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="s1">'&lt;,'</span><span class="p">&gt;!</span>column <span class="p">-</span><span class="k">t</span>      <span class="c">" align a selection into columns</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>%<span class="p">!</span>clang<span class="p">-</span>format       <span class="c">" format C/C++</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">r</span> <span class="p">!</span>date              <span class="c">" insert the date</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>.<span class="p">!</span><span class="k">sh</span>                 <span class="c">" run the current line as a shell command and replace it with the output</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">w</span> <span class="p">!</span>python3           <span class="c">" run the buffer through Python without saving it</span></span></code></pre></div>
+<p><code>int a = 1;</code> and <code>long bb = 22;</code> through <code>column -t</code> become two aligned rows.</p>
+<div class="practice">
+<p class="practice-rule">Reach for a Unix tool before writing Vimscript</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c">" a 20-line function to align columns or reformat JSON</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="s1">'&lt;,'</span><span class="p">&gt;!</span>column <span class="p">-</span><span class="k">t</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>%<span class="p">!</span>jq .</span></code></pre></div></div>
+<p>If a command-line tool already does the transformation, the filter is one
+line and it's the same tool you'd use in a pipeline. Write editor code only
+for things that need the editor's state.</p>
+</div>
+<h2 data-number="11.6" id="command-line-editing"><span class="header-section-number">11.6</span> Command-line editing</h2>
+<p>The <code>:</code> line has its own editing keys:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;Up&gt;</code> / <code>&lt;Down&gt;</code></td>
+<td>history matching what's typed so far</td>
+</tr>
+<tr>
+<td><code>&lt;C-r&gt;&lt;C-w&gt;</code></td>
+<td>insert the word under the cursor</td>
+</tr>
+<tr>
+<td><code>&lt;C-r&gt;{reg}</code></td>
+<td>insert a register</td>
+</tr>
+<tr>
+<td><code>&lt;Tab&gt;</code></td>
+<td>complete commands, options, files, help tags</td>
+</tr>
+<tr>
+<td><code>&lt;C-f&gt;</code></td>
+<td>open the command-line window: history as a buffer you can edit with Vim keys, <code>&lt;CR&gt;</code> runs a line (also <code>q:</code>, <code>q/</code>)</td>
+</tr>
+<tr>
+<td><code>@:</code></td>
+<td>rerun the last <code>:</code> command (then <code>@@</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><code>q:</code> by accident (meaning to type <code>:q</code>) is how most people discover the
+command-line window. <code>:q</code> or <code>&lt;C-c&gt;</code> gets out.</p>
+<div class="std">
+<p><code>:%!sort</code>, <code>:r !cmd</code>, <code>:%norm</code>, <code>:g</code>, <code>:t</code>/<code>:m</code> and <code>:sort u</code> are worth
+memorising: they're shared by Vim, Neovim and <code>ex</code>/<code>sed</code>-style tools, and they
+turn many "I'll write a script" moments into one line.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>Move lines 5–8 to the top with <code>:m</code>. Copy the current line to the end with
+   <code>:t$</code>.</li>
+<li>Sort a list of numbers numerically and uniquely.</li>
+<li>Comment out a selection with <code>:'&lt;,'&gt;norm I#</code>.</li>
+<li>Insert the output of <code>ls</code> with <code>:r !ls</code>. Replace it with only the <code>.md</code> files
+   by filtering through <code>grep md</code>.</li>
+<li>Rerun your last substitute on another range with <code>@:</code>.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 11</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>Pretty-print a minified JSON file with <code>jq</code>; then minify it again with
+   <code>jq -c</code>. Both as filters.</li>
+<li>In a Markdown file, sort only the bullet list you're in with <code>!ipsort</code>.</li>
+<li>Open the command-line window with <code>q:</code>, find a long command from your
+   history, edit it with normal-mode keys, and run it.</li>
+<li>Use <code>/pat/,/pat2/</code> as a range to delete a block between two markers.</li>
+</ol>
+<h3 class="project">Project: Text pipeline</h3>
+<ol>
+<li>Get a list of every installed package: <code>:r !pacman -Qq</code> (or <code>dpkg-query
+   -f '${binary:Package}\n' -W</code>, <code>brew list</code>). <br/><span class="verify">Check: hundreds of lines.</span></li>
+<li>Keep only packages whose name contains <code>lib</code>, using <code>:v</code>. <em>Check: every line
+   has <code>lib</code>.</em></li>
+<li>Add each package's size by filtering through a shell loop
+   (<code>while read p; do ...; done</code>), so lines become <code>size name</code>. <em>Check: one
+   number per line.</em></li>
+<li>Sort numerically descending and keep the top 20. <em>Check: <code>:sort! n</code>, then
+   <code>:21,$d</code>.</em></li>
+<li>Align into columns and save as <code>biggest-libs.txt</code>. <em>Check: <code>cat</code> shows two
+   tidy columns.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="10-macros.html" rel="prev" title="10. Macros: Recording Your Edits">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="12-buffers-windows-tabs.html" rel="next" title="12. Buffers, Windows and Tabs">Next</a></span></div>
+</body></html>

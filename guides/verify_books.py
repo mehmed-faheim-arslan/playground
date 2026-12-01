@@ -10,7 +10,8 @@ Tag suffixes:  -err      must FAIL to compile (the book shows it on purpose)
                -frag     skipped (a fragment, not a program)
 Blocks without an entry point and without a tag are reported as fragments.
 
-Usage: python3 verify_books.py [cpp|rust|zig ...]
+Usage: python3 verify_books.py [cpp|rust|zig|vim ...]
+       (vim: ```lua and ```vim blocks run in `nvim --clean --headless`)
        BOOK_SRC=src-next python3 verify_books.py zig   # check a rewrite in progress
 Rust is invoked through mise:  mise exec rust@1.100.1 -- rustc
 """
@@ -23,7 +24,12 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
-DIRS = {"cpp": "cpp-guide", "rust": "rust-guide", "zig": "zig-guide"}
+DIRS = {"cpp": "cpp-guide", "rust": "rust-guide", "zig": "zig-guide", "vim": "vim-guide"}
+# block languages checked per book (default: the book key itself)
+BLOCK_LANGS = {"vim": ("lua", "vim")}
+# Neovim config snippets run in a clean instance: Lua with -l, Vimscript sourced in silent Ex mode
+NVIM = {"lua": lambda f: ["nvim", "--clean", "--headless", "-l", str(f)],
+        "vim": lambda f: ["nvim", "--clean", "--headless", "-es", "-u", "NONE", "-S", str(f), "+qa!"]}
 FENCE = re.compile(r"^```([a-z]+)(?:-(err|nocheck|frag|avoid|prefer))?[ \t]*\n(.*?)^```", re.M | re.S)
 RUSTC = ["mise", "exec", "rust@1.100.1", "--", "rustc"]
 
@@ -31,13 +37,17 @@ RUSTC = ["mise", "exec", "rust@1.100.1", "--", "rustc"]
 def entry(lang, code):
     return {"cpp": "int main" in code,
             "rust": "fn main" in code or "#[test]" in code,
-            "zig": "pub fn main" in code or re.search(r'^test\s', code, re.M) is not None}.get(lang, False)
+            "zig": "pub fn main" in code or re.search(r'^test\s', code, re.M) is not None,
+            "lua": True, "vim": True}.get(lang, False)
 
 
 def check(job):
     lang, tag, code, where, tmp = job
     d = pathlib.Path(tempfile.mkdtemp(dir=tmp))
-    if lang == "cpp":
+    if lang in NVIM:
+        f = d / f"x.{lang}"; f.write_text(code)
+        cmd = NVIM[lang](f)
+    elif lang == "cpp":
         f = d / "x.cpp"; f.write_text(code)
         cmd = ["g++", "-std=c++23", "-Wall", "-Wextra", "-pthread", "-o", str(d / "x"), str(f)]
     elif lang == "rust":
@@ -80,14 +90,14 @@ def main():
             text = md.read_text()
             for m in FENCE.finditer(text):
                 blang, tag, code = m.group(1), m.group(2), m.group(3)
-                if blang != lang:
+                if blang not in BLOCK_LANGS.get(lang, (lang,)):
                     continue
                 line = text[:m.start()].count("\n") + 1
                 where = f"{md.relative_to(ROOT)}:{line}"
                 if tag in ("nocheck", "frag", "avoid", "prefer"):
                     skipped += 1
-                elif tag == "err" or entry(lang, code):
-                    jobs.append((lang, tag, code, where, tmp))
+                elif tag == "err" or entry(blang, code):
+                    jobs.append((blang, tag, code, where, tmp))
                 else:
                     frags += 1
     bad = 0

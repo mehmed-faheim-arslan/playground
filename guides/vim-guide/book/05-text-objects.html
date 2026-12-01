@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>5. Text Objects: Editing by Structure | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="04-operators.html" rel="prev" title="4. The Grammar: Operators, Motions and the Dot Command">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="06-insert-mode.html" rel="next" title="6. Insert Mode, Done Well">Next</a></span></div><hr/>
+<h1 data-number="5" id="text-objects-editing-by-structure"><span class="header-section-number">5</span> Text Objects: Editing by Structure</h1>
+<h2 data-number="5.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">5.1</span> What to expect from this chapter</h2>
+<p>Text objects are nouns that describe <em>structure</em> rather than distance: "this
+word", "inside these quotes", "this function body", "this paragraph". They
+only work after an operator (or in visual mode), and they don't care where
+inside the object your cursor is. They're the single biggest jump in editing
+speed after the basic grammar.</p>
+<h2 data-number="5.2" id="i-and-a"><span class="header-section-number">5.2</span> <code>i</code> and <code>a</code></h2>
+<p>Every text object comes in two flavours:</p>
+<ul>
+<li><code>i</code> = <strong>inner</strong>: the contents only.</li>
+<li><code>a</code> = <strong>a</strong> / around: the contents plus the delimiters (for brackets and
+  quotes) or plus surrounding white space (for words, sentences, paragraphs).</li>
+</ul>
+<p>On <code>call(a, (b + c), d);</code> with the cursor on <code>b</code>:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>ci(X&lt;Esc&gt;     call(a, (X), d);       inside the innermost ( )</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>ca(X&lt;Esc&gt;     call(a, X, d);         the parens go too</span></code></pre></div>
+<h2 data-number="5.3" id="the-full-list"><span class="header-section-number">5.3</span> The full list</h2>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th><code>i</code> selects</th>
+<th><code>a</code> selects</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>w</code> / <code>W</code></td>
+<td>the word / WORD</td>
+<td>the word plus trailing space</td>
+</tr>
+<tr>
+<td><code>s</code></td>
+<td>the sentence</td>
+<td>plus trailing space</td>
+</tr>
+<tr>
+<td><code>p</code></td>
+<td>the paragraph (lines up to a blank line)</td>
+<td>plus the blank line(s) after</td>
+</tr>
+<tr>
+<td><code>(</code> <code>)</code> <code>b</code></td>
+<td>inside parentheses</td>
+<td>including them</td>
+</tr>
+<tr>
+<td><code>{</code> <code>}</code> <code>B</code></td>
+<td>inside braces</td>
+<td>including them</td>
+</tr>
+<tr>
+<td><code>[</code> <code>]</code></td>
+<td>inside brackets</td>
+<td>including them</td>
+</tr>
+<tr>
+<td><code>&lt;</code> <code>&gt;</code></td>
+<td>inside angle brackets</td>
+<td>including them</td>
+</tr>
+<tr>
+<td><code>t</code></td>
+<td>inside an XML/HTML tag pair</td>
+<td>including the tags</td>
+</tr>
+<tr>
+<td><code>"</code> <code>'</code> <code>`</code></td>
+<td>inside the quotes</td>
+<td>the quotes plus trailing (or else leading) space</td>
+</tr>
+</tbody>
+</table>
+<p>So:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>ciw    change the word under the cursor (anywhere in it)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>daw    delete the word and one space: "one two three" -&gt; "one three"</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>ci"    change a string's contents</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>da"    delete a string and the space before it:  x = "hi"; -&gt; x =;</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>di{    empty a block (keeps the braces, on their own lines)</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>dap    delete a paragraph and the blank line after it</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>yi(    copy the arguments of a call</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>cit    change the text inside &lt;b&gt;...&lt;/b&gt;</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>&gt;i{    indent the body of a block</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>gUiw   uppercase a word</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>d2i(   delete inside the *second* enclosing pair: foo(bar(baz)) -&gt; foo()</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>=a{    re-indent a block including its braces</span></code></pre></div>
+<div class="practice">
+<p class="practice-rule">Use the object, not a counted motion</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>bdw     (if you're mid-word)      or     d3w  after counting words</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>daw     anywhere in the word      or     dt,  /  di(  by structure</span></code></pre></div></div>
+<p><code>bdw</code> fails when the cursor is already on the first letter (then <code>b</code> jumps to
+the <em>previous</em> word). <code>daw</code> works from any character in the word, so it's also
+repeatable with <code>.</code> from anywhere: <code>daw</code> <code>w.</code> <code>w.</code> deletes three words in
+three different places. Counted motions only repeat correctly where the count
+happens to be the same.</p>
+</div>
+<h2 data-number="5.4" id="seeking-forward"><span class="header-section-number">5.4</span> Seeking forward</h2>
+<p>Quote objects have always searched forward on the line: on
+<code>say "a" and "b"</code> with the cursor on <code>s</code>, <code>ci"</code> changes the <code>a</code>. In Neovim
+0.12 (and recent Vim) bracket objects do the same when the cursor isn't
+inside a pair: <code>di(</code> at the start of <code>x = foo(a, b) + 1;</code> empties <code>foo</code>'s
+arguments. That saves an <code>f(</code> but don't lean on it in Vim-emulation plugins
+(IdeaVim, vscodevim), which may not do it.</p>
+<h2 data-number="5.5" id="code-aware-objects-come-later"><span class="header-section-number">5.5</span> Code-aware objects come later</h2>
+<p>The built-in objects know brackets and quotes but not functions, classes,
+arguments or comment blocks. Part II adds those:</p>
+<ul>
+<li>Neovim 0.12's tree-sitter defaults give visual mode <code>an</code>/<code>in</code> ("select
+  around/inner <em>node</em>", grow and shrink the selection by syntax). Chapter 20.</li>
+<li>The <code>mini.ai</code> or <code>nvim-treesitter-textobjects</code> plugins add <code>af</code>/<code>if</code>
+  (function), <code>ac</code>/<code>ic</code> (class), <code>aa</code>/<code>ia</code> (argument). LazyVim has <code>mini.ai</code>
+  already. Chapters 18 and 22.</li>
+</ul>
+<p>Learn the built-in ones properly first: brackets, quotes and paragraphs
+cover most code editing.</p>
+<div class="std">
+<p><code>ciw</code>, <code>ci"</code>, <code>ci(</code>, <code>dap</code>, <code>yiw</code> and <code>dit</code> are the most-used text objects
+across every Vim emulation. The <em>surround</em> operations (<code>ys</code>, <code>cs</code>, <code>ds</code> from
+Tim Pope's vim-surround, or <code>sa</code>/<code>sr</code>/<code>sd</code> in mini.surround) extend the same
+idea to adding and replacing delimiters; you'll add one in chapter 18.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>In a C file, change the contents of five different string literals with
+   <code>ci"</code>. Start from a different position in the line each time.</li>
+<li>Delete three function-call argument lists with <code>di(</code> and undo. Then with
+   <code>da(</code>. Note the difference.</li>
+<li>Delete a whole function body with <code>di{</code> from somewhere inside it. Undo.
+   Re-indent it with <code>=i{</code>.</li>
+<li>Move through a Markdown file deleting paragraphs with <code>dap</code>, undoing each.</li>
+<li>On nested calls <code>f(g(h(x)))</code>, put the cursor on <code>x</code> and try <code>di(</code>, <code>d2i(</code>,
+   <code>d3i(</code>.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 05</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>In an HTML or Markdown-with-HTML file, rewrite the text inside five tags
+   with <code>cit</code>, then delete two whole elements with <code>dat</code>.</li>
+<li>Rename a local variable that appears four times by: <code>*</code> to find it, <code>ciw</code>
+   new name <code>&lt;Esc&gt;</code>, then <code>n.</code> three times.</li>
+<li>Write down which text objects you'd use for each of your three frequent
+   edits from chapter 1.</li>
+</ol>
+<h3 class="project">Project: Refactor by objects</h3>
+<ol>
+<li>Take a C program from your Beej exercises with at least five functions.
+   Commit it. <br/><span class="verify">Check: clean <code>git status</code>.</span></li>
+<li>Replace the body of one function with a <code>/* TODO */</code> comment using one
+   text-object command plus typing. <em>Check: braces untouched (<code>git diff</code> shows
+   only body lines removed).</em></li>
+<li>Swap the order of two arguments in a call using <code>di(</code>-style objects and
+   <code>p</code>/<code>P</code>, not retyping them. <br/><span class="verify">Check: the program still compiles.</span></li>
+<li>Change every string literal in one function to upper case with <code>gUi"</code> and
+   <code>.</code>. <br/><span class="verify">Check: <code>git diff</code> shows only string changes.</span></li>
+<li>Reset with <code>git checkout .</code> and do the whole project again, faster.
+   <br/><span class="verify">Check: no use of <code>x</code>, <code>h</code> or <code>l</code> to delete or move inside an object.</span></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="04-operators.html" rel="prev" title="4. The Grammar: Operators, Motions and the Dot Command">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="06-insert-mode.html" rel="next" title="6. Insert Mode, Done Well">Next</a></span></div>
+</body></html>

@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>15. Formatting, Folds, Spelling and Diff | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="14-options-mappings.html" rel="prev" title="14. Options, Mappings and Autocommands">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="16-neovim.html" rel="next" title="16. From Vim to Neovim: What Changes">Next</a></span></div><hr/>
+<h1 data-number="15" id="formatting-folds-spelling-and-diff"><span class="header-section-number">15</span> Formatting, Folds, Spelling and Diff</h1>
+<h2 data-number="15.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">15.1</span> What to expect from this chapter</h2>
+<p>The last chapter of Part I gathers the editing tools that aren't motions or
+operators: indenting and formatting code and prose, commenting, folding,
+spell checking, and comparing files with diff mode. After this you know the
+editor; Part II is about Neovim as a platform.</p>
+<h2 data-number="15.2" id="indenting"><span class="header-section-number">15.2</span> Indenting</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&gt;&gt;</code> / <code>&lt;&lt;</code></td>
+<td>indent / de-indent the line by <code>shiftwidth</code></td>
+</tr>
+<tr>
+<td><code>&gt;{motion}</code></td>
+<td>indent a range: <code>&gt;ip</code>, <code>&gt;i{</code>, <code>&gt;G</code></td>
+</tr>
+<tr>
+<td><code>={motion}</code></td>
+<td>re-indent using the filetype's rules: <code>=ip</code>, <code>=i{</code>, <code>gg=G</code> (the whole file)</td>
+</tr>
+<tr>
+<td><code>&lt;C-t&gt;</code> / <code>&lt;C-d&gt;</code></td>
+<td>the same in insert mode (chapter 6)</td>
+</tr>
+<tr>
+<td><code>:retab</code></td>
+<td>convert tabs to spaces (or back) according to <code>expandtab</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>=</code> uses Vim's indent scripts (or <code>indentexpr</code>, or tree-sitter or LSP if a
+config sets them up). They're decent; for a final word use a real formatter.</p>
+<h2 data-number="15.3" id="formatting-text"><span class="header-section-number">15.3</span> Formatting text</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gq{motion}</code></td>
+<td>format (wrap) text to <code>textwidth</code>: <code>gqip</code> reflows a paragraph</td>
+</tr>
+<tr>
+<td><code>gw{motion}</code></td>
+<td>the same but leave the cursor where it was</td>
+</tr>
+<tr>
+<td><code>gqq</code></td>
+<td>format the current line</td>
+</tr>
+<tr>
+<td><code>J</code> / <code>gJ</code></td>
+<td>join lines (with / without adding a space)</td>
+</tr>
+<tr>
+<td><code>:center</code> / <code>:right</code> / <code>:left</code></td>
+<td>align lines within a width</td>
+</tr>
+</tbody>
+</table>
+<p>With <code>:set textwidth=10</code>, <code>gqq</code> on <code>aaa bbb ccc ddd eee</code> gives three lines,
+<code>aaa bbb</code> / <code>ccc ddd</code> / <code>eee</code>. <code>gqip</code> on a paragraph of short lines joins
+them back into one, up to <code>textwidth</code>. <code>gq</code> also knows comment leaders: on a
+long <code>//</code> comment it rewraps and keeps <code>//</code> on every line.</p>
+<p><code>formatprg</code> and <code>formatexpr</code> change what <code>gq</code> does: <code>:setlocal
+formatprg=clang-format</code> makes <code>gq</code> run the formatter on the range. In Part II,
+LSP sets <code>formatexpr</code> so <code>gq</code> asks the language server.</p>
+<h2 data-number="15.4" id="commenting"><span class="header-section-number">15.4</span> Commenting</h2>
+<p>Neovim has commenting built in (Vim needs a plugin):</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gcc</code></td>
+<td>toggle comment on the current line</td>
+</tr>
+<tr>
+<td><code>gc{motion}</code></td>
+<td>toggle comments on a range: <code>gcip</code>, <code>gc3j</code>, <code>gcG</code></td>
+</tr>
+<tr>
+<td><code>gc</code> (visual)</td>
+<td>toggle comments on the selection</td>
+</tr>
+<tr>
+<td><code>gc</code> (as a text object)</td>
+<td><code>dgc</code> deletes a whole comment block</td>
+</tr>
+</tbody>
+</table>
+<p>It uses <code>commentstring</code>, which each filetype sets (<code>// %s</code> for C). In a
+buffer with no filetype it does nothing, so try it in a real <code>.c</code> file.</p>
+<h2 data-number="15.5" id="folding"><span class="header-section-number">15.5</span> Folding</h2>
+<p>A fold collapses a range of lines into one line on screen. The text isn't
+changed. How folds are made depends on <code>foldmethod</code>:</p>
+<table>
+<thead>
+<tr>
+<th><code>foldmethod</code></th>
+<th>Folds come from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>manual</code> (default)</td>
+<td>you, with <code>zf{motion}</code></td>
+</tr>
+<tr>
+<td><code>indent</code></td>
+<td>indentation levels</td>
+</tr>
+<tr>
+<td><code>syntax</code> / <code>expr</code></td>
+<td>syntax rules or an expression (tree-sitter: chapter 20)</td>
+</tr>
+<tr>
+<td><code>marker</code></td>
+<td><code>{{{</code> and <code>}}}</code> markers in the text</td>
+</tr>
+<tr>
+<td><code>diff</code></td>
+<td>unchanged regions in diff mode</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>zf{motion}</code></td>
+<td>create a fold (manual): <code>zfap</code>, <code>zf%</code></td>
+</tr>
+<tr>
+<td><code>za</code></td>
+<td>toggle the fold under the cursor</td>
+</tr>
+<tr>
+<td><code>zo</code> / <code>zc</code></td>
+<td>open / close one fold</td>
+</tr>
+<tr>
+<td><code>zR</code> / <code>zM</code></td>
+<td>open / close all folds</td>
+</tr>
+<tr>
+<td><code>zj</code> / <code>zk</code></td>
+<td>move to the next / previous fold</td>
+</tr>
+<tr>
+<td><code>zd</code> / <code>zE</code></td>
+<td>delete one fold / all folds (manual and marker)</td>
+</tr>
+</tbody>
+</table>
+<p><code>dd</code> on a closed fold deletes the whole fold; <code>yy</code> yanks it all. Folds are a
+navigation tool: <code>zM</code> to see the structure of a long file, then <code>zo</code> into
+the part you want.</p>
+<h2 data-number="15.6" id="spell-checking"><span class="header-section-number">15.6</span> Spell checking</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>setlocal <span class="k">spell</span> <span class="nb">spelllang</span><span class="p">=</span>en_us</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>]s</code> / <code>[s</code></td>
+<td>next / previous misspelled word</td>
+</tr>
+<tr>
+<td><code>z=</code></td>
+<td>suggestions for the word under the cursor (<code>1z=</code> takes the first)</td>
+</tr>
+<tr>
+<td><code>zg</code> / <code>zw</code></td>
+<td>mark a word good / wrong (adds to your spell file)</td>
+</tr>
+<tr>
+<td><code>&lt;C-x&gt;&lt;C-s&gt;</code></td>
+<td>spelling completion in insert mode</td>
+</tr>
+</tbody>
+</table>
+<p>Turn it on for prose filetypes only (Markdown, git commit messages) via
+<code>after/ftplugin</code> or <code>FileType</code> (chapter 14). Neovim asks to download a
+missing language's spell file the first time.</p>
+<h2 data-number="15.7" id="diff-mode"><span class="header-section-number">15.7</span> Diff mode</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>nvim<span class="w"> </span>-d<span class="w"> </span>old.c<span class="w"> </span>new.c<span class="w">      </span><span class="c1"># side-by-side diff</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>git<span class="w"> </span>difftool<span class="w"> </span>-t<span class="w"> </span>nvimdiff<span class="w"> </span><span class="c1"># as git's difftool</span></span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Key / command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>]c</code> / <code>[c</code></td>
+<td>next / previous change</td>
+</tr>
+<tr>
+<td><code>do</code></td>
+<td><strong>o</strong>btain: take the other window's version of this hunk</td>
+</tr>
+<tr>
+<td><code>dp</code></td>
+<td><strong>p</strong>ut: push this window's version to the other one</td>
+</tr>
+<tr>
+<td><code>:diffupdate</code></td>
+<td>recompute (after editing)</td>
+</tr>
+<tr>
+<td><code>:diffthis</code> / <code>:diffoff</code></td>
+<td>add / remove the current window from a diff</td>
+</tr>
+</tbody>
+</table>
+<p><code>:diffthis</code> in two windows compares any two buffers, including unsaved ones.
+Neovim 0.12 also ships <code>:DiffTool</code> (after <code>:packadd nvim.difftool</code>) to
+compare two <em>directories</em>.</p>
+<div class="practice">
+<p class="practice-rule">Let a formatter own layout, use Vim for the rest</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>hand-aligning code with spaces, then reflowing it again after every edit</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>:%!clang-format   (or LSP format, chapter 19)   once, on save or on demand</span></code></pre></div></div>
+<p>Code layout argued by hand is the same argument every week. Pick the
+project's formatter, run it from the editor, and keep <code>=</code>, <code>&gt;</code> and <code>gq</code> for
+the bits it doesn't cover (comments, prose, quick fixes).</p>
+</div>
+<div class="std">
+<p><code>gqip</code> for prose and comments, <code>gcc</code>/<code>gc</code> for comments, <code>zM</code>/<code>zR</code>/<code>za</code> for
+folds, <code>]s</code>/<code>z=</code> for spelling, and <code>nvim -d</code> with <code>do</code>/<code>dp</code> for merges are
+standard everywhere, and they all work in LazyVim unchanged.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>Set <code>textwidth=72</code> and reflow three paragraphs of a README with <code>gqip</code>.</li>
+<li>Comment out a function with <code>gcip</code> in a C file; uncomment it.</li>
+<li>With <code>foldmethod=indent</code>, close all folds with <code>zM</code> and open one with <code>zo</code>.</li>
+<li>Spell-check a Markdown file, fixing five words with <code>]s</code> and <code>1z=</code>.</li>
+<li><code>nvim -d</code> two versions of a file and move two hunks with <code>do</code>/<code>dp</code>.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 15</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>Re-indent a badly indented C file with <code>gg=G</code>. Compare with
+   <code>:%!clang-format</code>. Note the differences.</li>
+<li>Add <code>{{{1</code>-style markers to a long config file and use
+   <code>foldmethod=marker</code> to navigate it.</li>
+<li>Resolve a merge conflict in a throwaway repo with <code>git mergetool -t
+   nvimdiff</code> (three-way), using <code>]c</code> and <code>:diffget</code>.</li>
+</ol>
+<h3 class="project">Project: Prose and code hygiene</h3>
+<ol>
+<li>Write a 300-word README for one of your projects in Neovim with
+   <code>textwidth=80</code> and <code>spell</code> on. <br/><span class="verify">Check: no <code>]s</code> hits; no line over 80.</span></li>
+<li>Add a block comment to every function in a C file using <code>gc</code> and <code>gq</code> to
+   wrap long comment lines. <em>Check: <code>awk 'length &gt; 80' file.c</code> prints
+   nothing.</em></li>
+<li>Fold the file by indent and write down the outline you see with <code>zM</code>.
+   <br/><span class="verify">Check: matches the function list.</span></li>
+<li>Make a copy, change three functions, and review the changes with <code>nvim -d</code>.
+   Bring one change back with <code>do</code>. <em>Check: <code>diff</code> shows two changed
+   functions.</em></li>
+<li>Close Part I by redoing the chapter 4 project and timing it. <em>Check: faster
+   than the first time.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="14-options-mappings.html" rel="prev" title="14. Options, Mappings and Autocommands">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="16-neovim.html" rel="next" title="16. From Vim to Neovim: What Changes">Next</a></span></div>
+</body></html>

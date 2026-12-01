@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>21. Terminal, Builds and Git | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="20-treesitter-completion.html" rel="prev" title="20. Tree-sitter, Completion and Snippets">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="22-lazyvim.html" rel="next" title="22. Reading a Distribution: LazyVim">Next</a></span></div><hr/>
+<h1 data-number="21" id="terminal-builds-and-git"><span class="header-section-number">21</span> Terminal, Builds and Git</h1>
+<h2 data-number="21.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">21.1</span> What to expect from this chapter</h2>
+<p>Turning the editor into the place you build, test and commit from: the
+built-in terminal, <code>:make</code> with compiler plugins for C, Zig and Rust,
+asynchronous jobs with <code>vim.system</code>, and git from inside Neovim (built-in
+diffing, <code>gitsigns</code>, and a terminal running <code>lazygit</code> or <code>git</code> itself).</p>
+<h2 data-number="21.2" id="terminal"><span class="header-section-number">21.2</span> <code>:terminal</code></h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>terminal                <span class="c">" a shell in the current window</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>vert <span class="nb">term</span> make test     <span class="c">" a command in a vertical split (Vim spelling works too)</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">split</span> <span class="p">|</span> terminal        <span class="c">" the usual way: split, then terminal</span></span></code></pre></div>
+<p>A terminal buffer is a buffer. In <strong>terminal mode</strong> (<code>i</code> or <code>a</code> to enter)
+keys go to the program. <code>&lt;C-\&gt;&lt;C-n&gt;</code> returns to normal mode, where the
+scrollback is ordinary text: search it with <code>/</code>, yank compiler output, <code>gF</code>
+on a <code>file:line</code> to jump there.</p>
+<p>Two mappings make terminals pleasant:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">keymap</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="s2">"t"</span><span class="p">,</span><span class="w"> </span><span class="s2">"&lt;Esc&gt;&lt;Esc&gt;"</span><span class="p">,</span><span class="w"> </span><span class="s">[[&lt;C-\&gt;&lt;C-n&gt;]]</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Leave terminal mode"</span><span class="w"> </span><span class="p">})</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_create_autocmd</span><span class="p">(</span><span class="s2">"TermOpen"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">group</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_create_augroup</span><span class="p">(</span><span class="s2">"my.term"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">clear</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}),</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">callback</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kr">function</span><span class="p">()</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nv">vim</span><span class="p">.</span><span class="py">wo</span><span class="p">.</span><span class="py">number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nv">vim</span><span class="p">.</span><span class="py">wo</span><span class="p">.</span><span class="py">relativenumber</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nv">vim</span><span class="p">.</span><span class="py">cmd</span><span class="p">.</span><span class="nf">startinsert</span><span class="p">()</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kr">end</span><span class="p">,</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="p">})</span></span></code></pre></div>
+<p>(Double <code>&lt;Esc&gt;</code> rather than single, so programs that use <code>&lt;Esc&gt;</code> like a shell
+in vi mode or <code>lazygit</code> still get it.)</p>
+<h2 data-number="21.3" id="make-and-compiler-plugins"><span class="header-section-number">21.3</span> <code>:make</code> and compiler plugins</h2>
+<p><code>:make</code> runs <code>'makeprg'</code>, parses the output with <code>'errorformat'</code>, and fills
+the quickfix list (chapter 13). Neovim ships <strong>compiler plugins</strong> that set
+both for common tools:</p>
+<table>
+<thead>
+<tr>
+<th><code>:compiler</code></th>
+<th><code>makeprg</code></th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gcc</code></td>
+<td><code>make</code></td>
+<td>C projects with a Makefile</td>
+</tr>
+<tr>
+<td><code>cargo</code></td>
+<td><code>cargo $*</code></td>
+<td><code>:make build</code>, <code>:make test</code>, <code>:make clippy</code></td>
+</tr>
+<tr>
+<td><code>zig_build</code></td>
+<td><code>zig build $*</code></td>
+<td><code>:make</code>, <code>:make test</code></td>
+</tr>
+<tr>
+<td><code>zig_test</code></td>
+<td><code>zig test %</code></td>
+<td>single-file tests</td>
+</tr>
+</tbody>
+</table>
+<p>Set one per filetype:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="c1">-- after/ftplugin/rust.lua</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">cmd</span><span class="p">.</span><span class="nf">compiler</span><span class="p">(</span><span class="s2">"cargo"</span><span class="p">)</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="c1">-- after/ftplugin/zig.lua</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">cmd</span><span class="p">.</span><span class="nf">compiler</span><span class="p">(</span><span class="s2">"zig_build"</span><span class="p">)</span></span></code></pre></div>
+<p>Then the loop is: <code>:make</code> → <code>:copen</code> (or <code>]q</code>) → fix → <code>:make</code>.</p>
+<p><code>:make</code> blocks while the build runs. For long builds, run it in a terminal
+split, or asynchronously:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_create_user_command</span><span class="p">(</span><span class="s2">"Make"</span><span class="p">,</span><span class="w"> </span><span class="kr">function</span><span class="p">(</span><span class="nv">opts</span><span class="p">)</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">cmd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">fn</span><span class="p">.</span><span class="nf">expandcmd</span><span class="p">(</span><span class="nv">vim</span><span class="p">.</span><span class="py">o</span><span class="p">.</span><span class="py">makeprg</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="s2">" "</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="nv">opts</span><span class="p">.</span><span class="py">args</span><span class="p">)</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">vim</span><span class="p">.</span><span class="nf">system</span><span class="p">({</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">o</span><span class="p">.</span><span class="py">shell</span><span class="p">,</span><span class="w"> </span><span class="s2">"-c"</span><span class="p">,</span><span class="w"> </span><span class="nv">cmd</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="nf">schedule_wrap</span><span class="p">(</span><span class="kr">function</span><span class="p">(</span><span class="nv">r</span><span class="p">)</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">local</span><span class="w"> </span><span class="nv">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="nf">split</span><span class="p">((</span><span class="nv">r</span><span class="p">.</span><span class="py">stdout</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s2">""</span><span class="p">)</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">(</span><span class="nv">r</span><span class="p">.</span><span class="py">stderr</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s2">""</span><span class="p">),</span><span class="w"> </span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nv">vim</span><span class="p">.</span><span class="py">fn</span><span class="p">.</span><span class="nf">setqflist</span><span class="p">({},</span><span class="w"> </span><span class="s2">" "</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">cmd</span><span class="p">,</span><span class="w"> </span><span class="nv">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">lines</span><span class="p">,</span><span class="w"> </span><span class="nv">efm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">o</span><span class="p">.</span><span class="py">errorformat</span><span class="w"> </span><span class="p">})</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nv">vim</span><span class="p">.</span><span class="nf">notify</span><span class="p">(</span><span class="nv">cmd</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="p">(</span><span class="nv">r</span><span class="p">.</span><span class="py">code</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="s2">" ✓"</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s2">" ✗ ("</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="nv">r</span><span class="p">.</span><span class="py">code</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="s2">")"</span><span class="p">))</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kr">end</span><span class="p">))</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">nargs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"*"</span><span class="p">,</span><span class="w"> </span><span class="nv">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Asynchronous :make into quickfix"</span><span class="w"> </span><span class="p">})</span></span></code></pre></div>
+<p><code>vim.system</code> runs the process without blocking; <code>vim.schedule_wrap</code> brings
+the callback back onto the main loop where it's safe to touch the editor;
+<code>setqflist</code> with <code>lines</code> and <code>efm</code> parses the output the same way <code>:make</code>
+would.</p>
+<h2 data-number="21.4" id="git"><span class="header-section-number">21.4</span> Git</h2>
+<p>Three layers, use whichever fits the moment:</p>
+<ol>
+<li><strong>A terminal.</strong> <code>:term lazygit</code> (installed on Omarchy) or plain <code>git</code> in a
+   split. Nothing to learn.</li>
+<li><strong><code>gitsigns.nvim</code></strong> (chapter 18): signs in the gutter, <code>]h</code>/<code>[h</code> between
+   hunks, stage / reset / preview a hunk, <code>:Gitsigns blame_line</code>. The part of
+   git you do while editing.</li>
+<li><strong>Built-in diff.</strong> <code>nvim -d a b</code>, <code>:diffsplit</code>, and <code>:DiffTool</code> for whole
+   directories. In a diff: <code>]c</code>/<code>[c</code> next change, <code>do</code>/<code>dp</code> take or give a
+   hunk, <code>:diffupdate</code> after editing.</li>
+</ol>
+<p>Neovim as git's editor and merge tool:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>git<span class="w"> </span>config<span class="w"> </span>--global<span class="w"> </span>core.editor<span class="w"> </span>nvim</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>git<span class="w"> </span>config<span class="w"> </span>--global<span class="w"> </span>merge.tool<span class="w"> </span>nvimdiff</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>git<span class="w"> </span>mergetool<span class="w">        </span><span class="c1"># opens local / base / remote / merged in a 4-way diff</span></span></code></pre></div>
+<p>In the merge view, <code>:diffget LO</code>, <code>:diffget RE</code> or <code>:diffget BA</code> pulls a
+hunk from local, remote or base into the merged file.</p>
+<div class="practice">
+<p class="practice-rule">Keep build output in quickfix, not in your head</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>run cargo build in another terminal, read "src/parse.rs:88:14", alt-tab, :88, 14l</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>:compiler cargo  :make build   ]q ]q ]q</span></code></pre></div></div>
+<p>The error is a jump target, not something to copy by hand. Once <code>makeprg</code> is
+right, every build error in every language is one <code>]q</code> away.</p>
+</div>
+<div class="std">
+<p>Popular extras: <code>vim-fugitive</code> (<code>:Git</code> for everything, still the gold
+standard), <code>neogit</code> (Magit-style), <code>diffview.nvim</code>, and <code>overseer.nvim</code> for
+task running. LazyVim maps <code>lazygit</code> to <code>&lt;leader&gt;gg</code> through <code>snacks.nvim</code>.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li><code>:split | terminal</code>, run <code>ls</code>, <code>&lt;C-\&gt;&lt;C-n&gt;</code>, search the output, yank a
+   line.</li>
+<li><code>:compiler zig_build</code> in a Zig book project, <code>:make</code>, <code>:copen</code>.</li>
+<li>Break the build on purpose in two places; fix both with <code>]q</code>.</li>
+<li><code>nvim -d</code> two versions of a file; move a hunk each way with <code>do</code>/<code>dp</code>.</li>
+<li><code>:term lazygit</code> and stage a file, then <code>q</code>.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 21</code> from <code>guides/vim-guide/</code> for this chapter's checks that test your <code>nvim-mine</code> config against this chapter's project.</p>
+<ol>
+<li>Get <code>:compiler gcc</code> + <code>:make</code> working on a C book project. If the
+   <code>errorformat</code> misses a message shape, extend it with <code>:set efm+=</code>.</li>
+<li>Add the async <code>:Make</code> command to your config and map <code>&lt;leader&gt;m</code> to it.</li>
+<li>Make a mapping that toggles a terminal in a bottom split, reusing the same
+   terminal buffer each time.</li>
+</ol>
+<h3>Project: <code>init.lua</code>, part 5 (workflow)</h3>
+<ol>
+<li>Per-filetype <code>compiler</code> settings for C, Zig and Rust. <em>Check: <code>:make</code> in a
+   project from each book fills quickfix with real errors.</em></li>
+<li>Async <code>:Make</code> and <code>&lt;leader&gt;m</code>. <em>Check: you can keep editing while
+   <code>cargo build</code> runs.</em></li>
+<li>Terminal mappings and the <code>TermOpen</code> autocommand. <em>Check: <code>&lt;Esc&gt;&lt;Esc&gt;</code>
+   leaves terminal mode; <code>lazygit</code> still gets single <code>&lt;Esc&gt;</code>.</em></li>
+<li>Set <code>nvim</code> as git's editor and merge tool, then make and resolve a
+   conflict on a scratch branch. <br/><span class="verify">Check: <code>git log --graph</code> shows the merge.</span></li>
+<li>Commit. <br/><span class="verify">Check: you did step 4's commit from inside Neovim.</span></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="20-treesitter-completion.html" rel="prev" title="20. Tree-sitter, Completion and Snippets">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="22-lazyvim.html" rel="next" title="22. Reading a Distribution: LazyVim">Next</a></span></div>
+</body></html>

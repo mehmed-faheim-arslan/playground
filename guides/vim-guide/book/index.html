@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Contents | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><a href="index.html">Contents</a><span> | <a href="01-foreword.html" rel="next" title="1. Foreword: Why Modal Editing">Next</a></span></div><hr/>
+<h1>Vim to Neovim: A Practical Guide</h1>
+<p class='meta'>Modal editing from first keystroke to your own Neovim config. Verified against Neovim 0.12.6. <a href='../../index.html'>All guides</a> · <a href='../../../Programming%20%26%20Systems%20Roadmap%20v2.md'>Roadmap</a></p>
+<p>This book teaches you to edit text the Vim way, then turns that skill into a
+Neovim setup you understand line by line. It's written for programmers who
+already live in a terminal and write C, Zig, C++ or Rust, and who want an
+editor that gets faster the longer they use it.</p>
+<p>The book has two parts:</p>
+<ul>
+<li><strong>Part I (chapters 2–15): Vim, the language.</strong> Everything here works in
+  Vim, in Neovim, and in Vim emulation in other editors and shells: modes,
+  motions, operators, text objects, the dot command, registers, macros, the Ex
+  command line, buffers and windows, marks and jumps, the quickfix list,
+  formatting and folds. You practise it in <code>nvim --clean</code>, with no config and no
+  plugins, so you learn the editor and not someone's settings.</li>
+<li><strong>Part II (chapters 16–23): Neovim, the platform.</strong> What Neovim changes, Lua,
+  writing <code>init.lua</code> from an empty file, the built-in plugin manager
+  (<code>vim.pack</code>), the built-in LSP client, tree-sitter, completion, a day-to-day
+  workflow for your C/Zig/Rust projects, LazyVim (the distribution Omarchy
+  installed for you), and finally writing a plugin of your own.</li>
+</ul>
+<h2>How this book works</h2>
+<p>Every chapter ends with <strong>Exercises &amp; Projects</strong>:</p>
+<ul>
+<li><strong>Drills:</strong> a few minutes each, done in a scratch buffer. Repeat them on
+  different days until your fingers do them without you.</li>
+<li><strong>Exercises:</strong> 15–45 minutes. Real editing tasks on real files.</li>
+<li><strong>Project:</strong> an evening or a weekend. The Part II projects add up to your
+  own Neovim config, built step by step with a check after each step.</li>
+</ul>
+<p>Each chapter also has <strong>Good practice</strong> boxes (an <em>Avoid</em> and a <em>Prefer</em>
+keystroke sequence, with the reason) and <strong>Industry standard</strong> boxes that
+point at the convention or the <code>:help</code> tag the rest of the Vim world uses.</p>
+<p>The notation is the one <code>:help</code> uses:</p>
+<table>
+<thead>
+<tr>
+<th>Notation</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dw</code></td>
+<td>type <code>d</code> then <code>w</code></td>
+</tr>
+<tr>
+<td><code>&lt;C-r&gt;</code></td>
+<td>hold Ctrl, press <code>r</code></td>
+</tr>
+<tr>
+<td><code>&lt;Esc&gt;</code>, <code>&lt;CR&gt;</code>, <code>&lt;Tab&gt;</code>, <code>&lt;BS&gt;</code></td>
+<td>Escape, Enter, Tab, Backspace</td>
+</tr>
+<tr>
+<td><code>&lt;leader&gt;</code></td>
+<td>your leader key (Space in this book and in LazyVim)</td>
+</tr>
+<tr>
+<td><code>:s/a/b/&lt;CR&gt;</code></td>
+<td>type the command line, press Enter</td>
+</tr>
+<tr>
+<td><code>{motion}</code></td>
+<td>any motion from chapter 3</td>
+</tr>
+</tbody>
+</table>
+<p>Every keystroke example in Part I was replayed in <code>nvim --clean --headless</code>
+to confirm the result shown, and every complete Lua and Vimscript snippet in
+Part II runs without errors in a clean Neovim 0.12.6
+(<code>python3 ../verify_books.py vim</code> re-checks them). Snippets that need a plugin
+installed are marked as such.</p>
+<h2>The rules</h2>
+<ol>
+<li><strong>Practise in <code>nvim --clean</code> until chapter 16.</strong> Your LazyVim config adds
+   hundreds of mappings. Learn the editor underneath first; then you'll know
+   which of those mappings you actually want.</li>
+<li><strong>Never practise with the mouse or the arrow keys.</strong> The point is to keep
+   your hands on the home row. You're allowed to be slow for two weeks.</li>
+<li><strong>When you do something more than twice, stop and look for the better
+   way.</strong> That's the whole Vim learning method. <code>:help</code> and chapter 4's <em>dot
+   formula</em> are the usual answers.</li>
+<li><strong>Read <code>:help</code>.</strong> The book points at help tags in the form <code>:help
+   text-objects</code>. Typing them is part of the exercise.</li>
+<li><strong>No copied configs.</strong> In Part II you write your config from an empty file.
+   You may <em>read</em> other configs (LazyVim, kickstart.nvim); you may not paste
+   them.</li>
+</ol>
+<h2>Setup</h2>
+<p>You already have Neovim 0.12 (<code>nvim --version</code>). Vim itself isn't installed,
+and you don't need it: everything in Part I behaves the same in Neovim, and
+the few differences are called out in boxes.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>nvim<span class="w"> </span>--version<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-1<span class="w">          </span><span class="c1"># NVIM v0.12.x</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>~/vim-practice<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/vim-practice</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>nvim<span class="w"> </span>--clean<span class="w">                      </span><span class="c1"># no config, no plugins: the practice editor</span></span></code></pre></div>
+<p>Your real config (LazyVim, in <code>~/.config/nvim</code>) stays untouched until chapter
+22. In chapter 16 you'll set up a second config next to it and switch between
+them with <code>NVIM_APPNAME</code>, so nothing you have today breaks.</p>
+<h2>Hands-on exercises</h2>
+<p>Reading about Vim doesn't teach Vim, so the book ships 79 runnable exercises
+in <code>exercises/</code>. Run them from <code>guides/vim-guide/</code>:</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>python3<span class="w"> </span>exercises/practice.py<span class="w">          </span><span class="c1"># list them all</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>python3<span class="w"> </span>exercises/practice.py<span class="w"> </span><span class="m">04</span><span class="w">       </span><span class="c1"># chapter 4's exercises</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>python3<span class="w"> </span>exercises/practice.py<span class="w"> </span><span class="m">04</span>.4<span class="w">     </span><span class="c1"># do one</span></span></code></pre></div>
+<ul>
+<li><strong>Part I (chapters 2–15): editing exercises.</strong> You get a scratch file in
+  <code>nvim --clean</code> with the target in a read-only split on the right. Edit until
+  the left side matches, then <code>ZZ</code>. The runner checks the result (showing a diff
+  if it's wrong) and counts your keystrokes against <strong>par</strong>: the length of a
+  reference solution that only uses what the book has taught so far. Beating
+  par is possible and encouraged. Redo an exercise until you're at par
+  without thinking.</li>
+<li><strong>Part II (chapters 16–21): config checks.</strong> These start your <code>nvim-mine</code>
+  config headless and test the chapter project's requirements (options set,
+  mappings with descriptions, language servers enabled, zls attaching, and so
+  on), telling you exactly what's missing.</li>
+</ul>
+<p>The reference solutions aren't included (rule 1). If you're stuck, the
+exercise's task names the commands to use, and the chapter explains them.</p>
+<h2>Contents</h2>
+<nav id="TOC"><ul>
+<li><a href="01-foreword.html"><span class="toc-section-number">1</span> Foreword: Why Modal Editing</a><ul>
+<li><a href="01-foreword.html#what-to-expect-from-this-chapter"><span class="toc-section-number">1.1</span> What to expect from this chapter</a></li>
+<li><a href="01-foreword.html#the-problem-vim-solves"><span class="toc-section-number">1.2</span> The problem Vim solves</a></li>
+<li><a href="01-foreword.html#vi-vim-neovim"><span class="toc-section-number">1.3</span> Vi, Vim, Neovim</a></li>
+<li><a href="01-foreword.html#the-learning-curve-honestly"><span class="toc-section-number">1.4</span> The learning curve, honestly</a></li>
+<li><a href="01-foreword.html#why-not-just-use-lazyvim-as-it-came"><span class="toc-section-number">1.5</span> Why not just use LazyVim as it came?</a></li>
+<li><a href="01-foreword.html#the-practice-environment"><span class="toc-section-number">1.6</span> The practice environment</a></li>
+<li class="toc-project"><a href="01-foreword.html#exercises-projects">Project: A practice corpus</a></li>
+</ul></li>
+<li><a href="02-survival.html"><span class="toc-section-number">2</span> Survival: Modes, Files, Help, Undo</a><ul>
+<li><a href="02-survival.html#what-to-expect-from-this-chapter"><span class="toc-section-number">2.1</span> What to expect from this chapter</a></li>
+<li><a href="02-survival.html#the-modes"><span class="toc-section-number">2.2</span> The modes</a></li>
+<li><a href="02-survival.html#opening-saving-quitting"><span class="toc-section-number">2.3</span> Opening, saving, quitting</a></li>
+<li><a href="02-survival.html#undo-redo-and-the-undo-tree"><span class="toc-section-number">2.4</span> Undo, redo, and the undo tree</a></li>
+<li><a href="02-survival.html#help"><span class="toc-section-number">2.5</span> Help</a></li>
+<li><a href="02-survival.html#moving-the-bare-minimum"><span class="toc-section-number">2.6</span> Moving the bare minimum</a></li>
+<li class="toc-project"><a href="02-survival.html#exercises-projects">Project: Your cheat card</a></li>
+</ul></li>
+<li><a href="03-motions.html"><span class="toc-section-number">3</span> Motions: Moving Without the Arrow Keys</a><ul>
+<li><a href="03-motions.html#what-to-expect-from-this-chapter"><span class="toc-section-number">3.1</span> What to expect from this chapter</a></li>
+<li><a href="03-motions.html#counts"><span class="toc-section-number">3.2</span> Counts</a></li>
+<li><a href="03-motions.html#within-a-line"><span class="toc-section-number">3.3</span> Within a line</a></li>
+<li><a href="03-motions.html#words-and-words"><span class="toc-section-number">3.4</span> Words and WORDS</a></li>
+<li><a href="03-motions.html#across-lines"><span class="toc-section-number">3.5</span> Across lines</a></li>
+<li><a href="03-motions.html#across-the-screen"><span class="toc-section-number">3.6</span> Across the screen</a></li>
+<li><a href="03-motions.html#searching-as-a-motion"><span class="toc-section-number">3.7</span> Searching as a motion</a></li>
+<li><a href="03-motions.html#exclusive-inclusive-linewise"><span class="toc-section-number">3.8</span> Exclusive, inclusive, linewise</a></li>
+<li class="toc-project"><a href="03-motions.html#exercises-projects">Project: Motion golf</a></li>
+</ul></li>
+<li><a href="04-operators.html"><span class="toc-section-number">4</span> The Grammar: Operators, Motions and the Dot Command</a><ul>
+<li><a href="04-operators.html#what-to-expect-from-this-chapter"><span class="toc-section-number">4.1</span> What to expect from this chapter</a></li>
+<li><a href="04-operators.html#verb-noun"><span class="toc-section-number">4.2</span> Verb + noun</a></li>
+<li><a href="04-operators.html#doubling-the-current-line"><span class="toc-section-number">4.3</span> Doubling: the current line</a></li>
+<li><a href="04-operators.html#shorthands"><span class="toc-section-number">4.4</span> Shorthands</a></li>
+<li><a href="04-operators.html#paste"><span class="toc-section-number">4.5</span> Paste</a></li>
+<li><a href="04-operators.html#cw-is-special"><span class="toc-section-number">4.6</span> <code>cw</code> is special</a></li>
+<li><a href="04-operators.html#the-dot-command"><span class="toc-section-number">4.7</span> The dot command</a></li>
+<li class="toc-project"><a href="04-operators.html#exercises-projects">Project: The dot-formula kata</a></li>
+</ul></li>
+<li><a href="05-text-objects.html"><span class="toc-section-number">5</span> Text Objects: Editing by Structure</a><ul>
+<li><a href="05-text-objects.html#what-to-expect-from-this-chapter"><span class="toc-section-number">5.1</span> What to expect from this chapter</a></li>
+<li><a href="05-text-objects.html#i-and-a"><span class="toc-section-number">5.2</span> <code>i</code> and <code>a</code></a></li>
+<li><a href="05-text-objects.html#the-full-list"><span class="toc-section-number">5.3</span> The full list</a></li>
+<li><a href="05-text-objects.html#seeking-forward"><span class="toc-section-number">5.4</span> Seeking forward</a></li>
+<li><a href="05-text-objects.html#code-aware-objects-come-later"><span class="toc-section-number">5.5</span> Code-aware objects come later</a></li>
+<li class="toc-project"><a href="05-text-objects.html#exercises-projects">Project: Refactor by objects</a></li>
+</ul></li>
+<li><a href="06-insert-mode.html"><span class="toc-section-number">6</span> Insert Mode, Done Well</a><ul>
+<li><a href="06-insert-mode.html#what-to-expect-from-this-chapter"><span class="toc-section-number">6.1</span> What to expect from this chapter</a></li>
+<li><a href="06-insert-mode.html#ways-in"><span class="toc-section-number">6.2</span> Ways in</a></li>
+<li><a href="06-insert-mode.html#editing-without-leaving"><span class="toc-section-number">6.3</span> Editing without leaving</a></li>
+<li><a href="06-insert-mode.html#built-in-completion"><span class="toc-section-number">6.4</span> Built-in completion</a></li>
+<li><a href="06-insert-mode.html#pasting-from-outside"><span class="toc-section-number">6.5</span> Pasting from outside</a></li>
+<li class="toc-project"><a href="06-insert-mode.html#exercises-projects">Project: A file header generator, by hand</a></li>
+</ul></li>
+<li><a href="07-visual-mode.html"><span class="toc-section-number">7</span> Visual Mode: When You Need to See It</a><ul>
+<li><a href="07-visual-mode.html#what-to-expect-from-this-chapter"><span class="toc-section-number">7.1</span> What to expect from this chapter</a></li>
+<li><a href="07-visual-mode.html#three-kinds-of-selection"><span class="toc-section-number">7.2</span> Three kinds of selection</a></li>
+<li><a href="07-visual-mode.html#operators-on-a-selection"><span class="toc-section-number">7.3</span> Operators on a selection</a></li>
+<li><a href="07-visual-mode.html#block-mode"><span class="toc-section-number">7.4</span> Block mode</a></li>
+<li><a href="07-visual-mode.html#visual-mode-vs-operator-motion"><span class="toc-section-number">7.5</span> Visual mode vs operator + motion</a></li>
+<li class="toc-project"><a href="07-visual-mode.html#exercises-projects">Project: Table wrangler</a></li>
+</ul></li>
+<li><a href="08-search-substitute.html"><span class="toc-section-number">8</span> Search and Substitute</a><ul>
+<li><a href="08-search-substitute.html#what-to-expect-from-this-chapter"><span class="toc-section-number">8.1</span> What to expect from this chapter</a></li>
+<li><a href="08-search-substitute.html#searching"><span class="toc-section-number">8.2</span> Searching</a></li>
+<li><a href="08-search-substitute.html#vim-s-regex-dialect"><span class="toc-section-number">8.3</span> Vim's regex dialect</a></li>
+<li><a href="08-search-substitute.html#substitute"><span class="toc-section-number">8.4</span> Substitute</a></li>
+<li><a href="08-search-substitute.html#gn-search-change-repeat"><span class="toc-section-number">8.5</span> <code>gn</code>: search, change, repeat</a></li>
+<li><a href="08-search-substitute.html#the-global-command"><span class="toc-section-number">8.6</span> The global command</a></li>
+<li class="toc-project"><a href="08-search-substitute.html#exercises-projects">Project: Log surgeon</a></li>
+</ul></li>
+<li><a href="09-registers.html"><span class="toc-section-number">9</span> Registers and the Clipboard</a><ul>
+<li><a href="09-registers.html#what-to-expect-from-this-chapter"><span class="toc-section-number">9.1</span> What to expect from this chapter</a></li>
+<li><a href="09-registers.html#registers-are-named-clipboards"><span class="toc-section-number">9.2</span> Registers are named clipboards</a></li>
+<li><a href="09-registers.html#the-registers-you-get-for-free"><span class="toc-section-number">9.3</span> The registers you get for free</a></li>
+<li><a href="09-registers.html#the-classic-surprise"><span class="toc-section-number">9.4</span> The classic surprise</a></li>
+<li><a href="09-registers.html#deletes-rotate-through-1-9"><span class="toc-section-number">9.5</span> Deletes rotate through <code>"1</code>–<code>"9</code></a></li>
+<li><a href="09-registers.html#the-system-clipboard"><span class="toc-section-number">9.6</span> The system clipboard</a></li>
+<li><a href="09-registers.html#registers-in-insert-and-command-line-mode"><span class="toc-section-number">9.7</span> Registers in insert and command-line mode</a></li>
+<li class="toc-project"><a href="09-registers.html#exercises-projects">Project: Clipboard that works everywhere</a></li>
+</ul></li>
+<li><a href="10-macros.html"><span class="toc-section-number">10</span> Macros: Recording Your Edits</a><ul>
+<li><a href="10-macros.html#what-to-expect-from-this-chapter"><span class="toc-section-number">10.1</span> What to expect from this chapter</a></li>
+<li><a href="10-macros.html#record-replay"><span class="toc-section-number">10.2</span> Record, replay</a></li>
+<li><a href="10-macros.html#write-macros-that-generalise"><span class="toc-section-number">10.3</span> Write macros that generalise</a></li>
+<li><a href="10-macros.html#running-on-a-range"><span class="toc-section-number">10.4</span> Running on a range</a></li>
+<li><a href="10-macros.html#counters"><span class="toc-section-number">10.5</span> Counters</a></li>
+<li><a href="10-macros.html#editing-a-macro"><span class="toc-section-number">10.6</span> Editing a macro</a></li>
+<li><a href="10-macros.html#recursive-macros"><span class="toc-section-number">10.7</span> Recursive macros</a></li>
+<li class="toc-project"><a href="10-macros.html#exercises-projects">Project: CSV to C structs</a></li>
+</ul></li>
+<li><a href="11-ex-commands.html"><span class="toc-section-number">11</span> Ex Commands, Ranges and the Shell</a><ul>
+<li><a href="11-ex-commands.html#what-to-expect-from-this-chapter"><span class="toc-section-number">11.1</span> What to expect from this chapter</a></li>
+<li><a href="11-ex-commands.html#ranges"><span class="toc-section-number">11.2</span> Ranges</a></li>
+<li><a href="11-ex-commands.html#line-editing-commands"><span class="toc-section-number">11.3</span> Line-editing commands</a></li>
+<li><a href="11-ex-commands.html#normal-everywhere"><span class="toc-section-number">11.4</span> <code>:normal</code> everywhere</a></li>
+<li><a href="11-ex-commands.html#filtering-through-the-shell"><span class="toc-section-number">11.5</span> Filtering through the shell</a></li>
+<li><a href="11-ex-commands.html#command-line-editing"><span class="toc-section-number">11.6</span> Command-line editing</a></li>
+<li class="toc-project"><a href="11-ex-commands.html#exercises-projects">Project: Text pipeline</a></li>
+</ul></li>
+<li><a href="12-buffers-windows-tabs.html"><span class="toc-section-number">12</span> Buffers, Windows and Tabs</a><ul>
+<li><a href="12-buffers-windows-tabs.html#what-to-expect-from-this-chapter"><span class="toc-section-number">12.1</span> What to expect from this chapter</a></li>
+<li><a href="12-buffers-windows-tabs.html#the-model"><span class="toc-section-number">12.2</span> The model</a></li>
+<li><a href="12-buffers-windows-tabs.html#buffers"><span class="toc-section-number">12.3</span> Buffers</a></li>
+<li><a href="12-buffers-windows-tabs.html#finding-files-without-plugins"><span class="toc-section-number">12.4</span> Finding files without plugins</a></li>
+<li><a href="12-buffers-windows-tabs.html#windows"><span class="toc-section-number">12.5</span> Windows</a></li>
+<li><a href="12-buffers-windows-tabs.html#tab-pages"><span class="toc-section-number">12.6</span> Tab pages</a></li>
+<li><a href="12-buffers-windows-tabs.html#the-argument-list-editing-many-files-the-same-way"><span class="toc-section-number">12.7</span> The argument list: editing many files the same way</a></li>
+<li class="toc-project"><a href="12-buffers-windows-tabs.html#exercises-projects">Project: Two-pane C workflow</a></li>
+</ul></li>
+<li><a href="13-marks-jumps-quickfix.html"><span class="toc-section-number">13</span> Marks, Jumps and the Quickfix List</a><ul>
+<li><a href="13-marks-jumps-quickfix.html#what-to-expect-from-this-chapter"><span class="toc-section-number">13.1</span> What to expect from this chapter</a></li>
+<li><a href="13-marks-jumps-quickfix.html#marks"><span class="toc-section-number">13.2</span> Marks</a></li>
+<li><a href="13-marks-jumps-quickfix.html#the-jump-list-and-the-change-list"><span class="toc-section-number">13.3</span> The jump list and the change list</a></li>
+<li><a href="13-marks-jumps-quickfix.html#the-quickfix-list"><span class="toc-section-number">13.4</span> The quickfix list</a></li>
+<li><a href="13-marks-jumps-quickfix.html#search-and-replace-across-a-project"><span class="toc-section-number">13.5</span> Search and replace across a project</a></li>
+<li><a href="13-marks-jumps-quickfix.html#the-compile-fix-loop"><span class="toc-section-number">13.6</span> The compile-fix loop</a></li>
+<li class="toc-project"><a href="13-marks-jumps-quickfix.html#exercises-projects">Project: A bug hunt without leaving Vim</a></li>
+</ul></li>
+<li><a href="14-options-mappings.html"><span class="toc-section-number">14</span> Options, Mappings and Autocommands</a><ul>
+<li><a href="14-options-mappings.html#what-to-expect-from-this-chapter"><span class="toc-section-number">14.1</span> What to expect from this chapter</a></li>
+<li><a href="14-options-mappings.html#options"><span class="toc-section-number">14.2</span> Options</a></li>
+<li><a href="14-options-mappings.html#mappings"><span class="toc-section-number">14.3</span> Mappings</a></li>
+<li><a href="14-options-mappings.html#autocommands"><span class="toc-section-number">14.4</span> Autocommands</a></li>
+<li><a href="14-options-mappings.html#filetype-settings"><span class="toc-section-number">14.5</span> Filetype settings</a></li>
+<li><a href="14-options-mappings.html#user-commands"><span class="toc-section-number">14.6</span> User commands</a></li>
+<li class="toc-project"><a href="14-options-mappings.html#exercises-projects">Project: A minimal vimrc</a></li>
+</ul></li>
+<li><a href="15-formatting-folds.html"><span class="toc-section-number">15</span> Formatting, Folds, Spelling and Diff</a><ul>
+<li><a href="15-formatting-folds.html#what-to-expect-from-this-chapter"><span class="toc-section-number">15.1</span> What to expect from this chapter</a></li>
+<li><a href="15-formatting-folds.html#indenting"><span class="toc-section-number">15.2</span> Indenting</a></li>
+<li><a href="15-formatting-folds.html#formatting-text"><span class="toc-section-number">15.3</span> Formatting text</a></li>
+<li><a href="15-formatting-folds.html#commenting"><span class="toc-section-number">15.4</span> Commenting</a></li>
+<li><a href="15-formatting-folds.html#folding"><span class="toc-section-number">15.5</span> Folding</a></li>
+<li><a href="15-formatting-folds.html#spell-checking"><span class="toc-section-number">15.6</span> Spell checking</a></li>
+<li><a href="15-formatting-folds.html#diff-mode"><span class="toc-section-number">15.7</span> Diff mode</a></li>
+<li class="toc-project"><a href="15-formatting-folds.html#exercises-projects">Project: Prose and code hygiene</a></li>
+</ul></li>
+<li><a href="16-neovim.html"><span class="toc-section-number">16</span> From Vim to Neovim: What Changes</a><ul>
+<li><a href="16-neovim.html#what-to-expect-from-this-chapter"><span class="toc-section-number">16.1</span> What to expect from this chapter</a></li>
+<li><a href="16-neovim.html#same-editor-better-defaults"><span class="toc-section-number">16.2</span> Same editor, better defaults</a></li>
+<li><a href="16-neovim.html#default-mappings-neovim-adds"><span class="toc-section-number">16.3</span> Default mappings Neovim adds</a></li>
+<li><a href="16-neovim.html#where-things-live"><span class="toc-section-number">16.4</span> Where things live</a></li>
+<li><a href="16-neovim.html#what-neovim-adds"><span class="toc-section-number">16.5</span> What Neovim adds</a></li>
+<li><a href="16-neovim.html#vimscript-and-lua"><span class="toc-section-number">16.6</span> Vimscript and Lua</a></li>
+<li class="toc-project"><a href="16-neovim.html#exercises-projects">Project: Two Neovims, side by side</a></li>
+</ul></li>
+<li><a href="17-lua-init.html"><span class="toc-section-number">17</span> Lua and <code>init.lua</code> From an Empty File</a><ul>
+<li><a href="17-lua-init.html#what-to-expect-from-this-chapter"><span class="toc-section-number">17.1</span> What to expect from this chapter</a></li>
+<li><a href="17-lua-init.html#lua-in-ten-minutes"><span class="toc-section-number">17.2</span> Lua in ten minutes</a></li>
+<li><a href="17-lua-init.html#running-lua-in-neovim"><span class="toc-section-number">17.3</span> Running Lua in Neovim</a></li>
+<li><a href="17-lua-init.html#the-config-apis"><span class="toc-section-number">17.4</span> The config APIs</a></li>
+<li><a href="17-lua-init.html#config-layout"><span class="toc-section-number">17.5</span> Config layout</a></li>
+<li class="toc-project"><a href="17-lua-init.html#exercises-projects">Project: `init.lua`, part 1 (options, keys, autocommands)</a></li>
+</ul></li>
+<li><a href="18-plugins.html"><span class="toc-section-number">18</span> Plugins with <code>vim.pack</code></a><ul>
+<li><a href="18-plugins.html#what-to-expect-from-this-chapter"><span class="toc-section-number">18.1</span> What to expect from this chapter</a></li>
+<li><a href="18-plugins.html#what-a-plugin-is"><span class="toc-section-number">18.2</span> What a plugin is</a></li>
+<li><a href="18-plugins.html#vim-pack"><span class="toc-section-number">18.3</span> <code>vim.pack</code></a></li>
+<li><a href="18-plugins.html#configuring-a-plugin"><span class="toc-section-number">18.4</span> Configuring a plugin</a></li>
+<li><a href="18-plugins.html#choosing-plugins"><span class="toc-section-number">18.5</span> Choosing plugins</a></li>
+<li class="toc-project"><a href="18-plugins.html#exercises-projects">Project: `init.lua`, part 2 (plugins)</a></li>
+</ul></li>
+<li><a href="19-lsp.html"><span class="toc-section-number">19</span> LSP and Diagnostics</a><ul>
+<li><a href="19-lsp.html#what-to-expect-from-this-chapter"><span class="toc-section-number">19.1</span> What to expect from this chapter</a></li>
+<li><a href="19-lsp.html#the-model"><span class="toc-section-number">19.2</span> The model</a></li>
+<li><a href="19-lsp.html#configure-and-enable"><span class="toc-section-number">19.3</span> Configure and enable</a></li>
+<li><a href="19-lsp.html#default-keys"><span class="toc-section-number">19.4</span> Default keys</a></li>
+<li><a href="19-lsp.html#diagnostics"><span class="toc-section-number">19.5</span> Diagnostics</a></li>
+<li><a href="19-lsp.html#format-on-save"><span class="toc-section-number">19.6</span> Format on save</a></li>
+<li class="toc-project"><a href="19-lsp.html#exercises-projects">Project: `init.lua`, part 3 (LSP)</a></li>
+</ul></li>
+<li><a href="20-treesitter-completion.html"><span class="toc-section-number">20</span> Tree-sitter, Completion and Snippets</a><ul>
+<li><a href="20-treesitter-completion.html#what-to-expect-from-this-chapter"><span class="toc-section-number">20.1</span> What to expect from this chapter</a></li>
+<li><a href="20-treesitter-completion.html#tree-sitter"><span class="toc-section-number">20.2</span> Tree-sitter</a></li>
+<li><a href="20-treesitter-completion.html#completion"><span class="toc-section-number">20.3</span> Completion</a></li>
+<li class="toc-project"><a href="20-treesitter-completion.html#exercises-projects">Project: `init.lua`, part 4 (syntax and completion)</a></li>
+</ul></li>
+<li><a href="21-terminal-build-git.html"><span class="toc-section-number">21</span> Terminal, Builds and Git</a><ul>
+<li><a href="21-terminal-build-git.html#what-to-expect-from-this-chapter"><span class="toc-section-number">21.1</span> What to expect from this chapter</a></li>
+<li><a href="21-terminal-build-git.html#terminal"><span class="toc-section-number">21.2</span> <code>:terminal</code></a></li>
+<li><a href="21-terminal-build-git.html#make-and-compiler-plugins"><span class="toc-section-number">21.3</span> <code>:make</code> and compiler plugins</a></li>
+<li><a href="21-terminal-build-git.html#git"><span class="toc-section-number">21.4</span> Git</a></li>
+<li class="toc-project"><a href="21-terminal-build-git.html#exercises-projects">Project: `init.lua`, part 5 (workflow)</a></li>
+</ul></li>
+<li><a href="22-lazyvim.html"><span class="toc-section-number">22</span> Reading a Distribution: LazyVim</a><ul>
+<li><a href="22-lazyvim.html#what-to-expect-from-this-chapter"><span class="toc-section-number">22.1</span> What to expect from this chapter</a></li>
+<li><a href="22-lazyvim.html#how-it-s-put-together"><span class="toc-section-number">22.2</span> How it's put together</a></li>
+<li><a href="22-lazyvim.html#lazy-nvim-specs"><span class="toc-section-number">22.3</span> lazy.nvim specs</a></li>
+<li><a href="22-lazyvim.html#finding-your-way-around"><span class="toc-section-number">22.4</span> Finding your way around</a></li>
+<li class="toc-project"><a href="22-lazyvim.html#exercises-projects">Project: Decide, then make it yours</a></li>
+</ul></li>
+<li><a href="23-plugin-capstone.html"><span class="toc-section-number">23</span> Capstone: Write Your Own Plugin</a><ul>
+<li><a href="23-plugin-capstone.html#what-to-expect-from-this-chapter"><span class="toc-section-number">23.1</span> What to expect from this chapter</a></li>
+<li><a href="23-plugin-capstone.html#plugin-layout"><span class="toc-section-number">23.2</span> Plugin layout</a></li>
+<li><a href="23-plugin-capstone.html#the-module"><span class="toc-section-number">23.3</span> The module</a></li>
+<li><a href="23-plugin-capstone.html#the-command"><span class="toc-section-number">23.4</span> The command</a></li>
+<li><a href="23-plugin-capstone.html#highlighting-with-extmarks"><span class="toc-section-number">23.5</span> Highlighting with extmarks</a></li>
+<li><a href="23-plugin-capstone.html#help-and-health"><span class="toc-section-number">23.6</span> Help and health</a></li>
+<li><a href="23-plugin-capstone.html#testing"><span class="toc-section-number">23.7</span> Testing</a></li>
+<li class="toc-project"><a href="23-plugin-capstone.html#exercises-projects">Project: Your own plugin</a></li>
+</ul></li>
+</ul></nav>
+<p class="meta">After the last chapter: <a href="projects.html">Project catalog</a> · <a href="map.html">Exercise map</a></p>
+<hr/><div style="text-align:center"><a href="index.html">Contents</a><span> | <a href="01-foreword.html" rel="next" title="1. Foreword: Why Modal Editing">Next</a></span></div>
+</body></html>

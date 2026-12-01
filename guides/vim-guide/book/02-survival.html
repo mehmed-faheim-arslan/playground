@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>2. Survival: Modes, Files, Help, Undo | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="01-foreword.html" rel="prev" title="1. Foreword: Why Modal Editing">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="03-motions.html" rel="next" title="3. Motions: Moving Without the Arrow Keys">Next</a></span></div><hr/>
+<h1 data-number="2" id="survival-modes-files-help-undo"><span class="header-section-number">2</span> Survival: Modes, Files, Help, Undo</h1>
+<h2 data-number="2.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">2.1</span> What to expect from this chapter</h2>
+<p>Enough to do real work slowly: the modes and how to switch between them,
+opening, saving and quitting, undo and redo, and how to find answers in
+<code>:help</code> without leaving the editor.</p>
+<h2 data-number="2.2" id="the-modes"><span class="header-section-number">2.2</span> The modes</h2>
+<p>Vim has more modes than this, but these four are the ones you'll be in 99% of
+the time:</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>You get there with</th>
+<th>Keys do</th>
+<th>Leave with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Normal</td>
+<td><code>&lt;Esc&gt;</code> from anywhere</td>
+<td>commands</td>
+<td>(home base)</td>
+</tr>
+<tr>
+<td>Insert</td>
+<td><code>i</code>, <code>a</code>, <code>o</code> and friends</td>
+<td>type text</td>
+<td><code>&lt;Esc&gt;</code></td>
+</tr>
+<tr>
+<td>Visual</td>
+<td><code>v</code>, <code>V</code>, <code>&lt;C-v&gt;</code></td>
+<td>extend a selection</td>
+<td><code>&lt;Esc&gt;</code></td>
+</tr>
+<tr>
+<td>Command-line</td>
+<td><code>:</code>, <code>/</code>, <code>?</code></td>
+<td>type a command or pattern</td>
+<td><code>&lt;CR&gt;</code> runs, <code>&lt;Esc&gt;</code> cancels</td>
+</tr>
+</tbody>
+</table>
+<p>The bottom line of the screen shows <code>-- INSERT --</code> or <code>-- VISUAL --</code> when
+you're not in normal mode. If you're ever lost, press <code>&lt;Esc&gt;</code> twice: you're
+now in normal mode, guaranteed.</p>
+<div class="practice">
+<p class="practice-rule">Return to normal mode as soon as you've finished typing</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>i  type a word, arrow right, arrow down, type more, arrow up ...</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>i  type a word  &lt;Esc&gt;   move with normal-mode motions   a / i / o  type more  &lt;Esc&gt;</span></code></pre></div></div>
+<p>Insert mode is for inserting. Every movement in insert mode breaks your
+change into undo steps you didn't intend, and the <code>.</code> command can only repeat
+the last <em>insert</em>, not a wandering session. Think "normal mode is the resting
+state; I visit insert mode to type one thing".</p>
+</div>
+<div class="tip">
+<p><code>&lt;Esc&gt;</code> is far from the home row. Most Vim users remap Caps Lock to Escape (or
+to Ctrl when held, Escape when tapped) at the OS level. On Omarchy that's a
+one-line Hyprland <code>kb_options</code> change (<code>caps:escape</code>). <code>&lt;C-[&gt;</code> is also
+Escape on every terminal, and works today.</p>
+</div>
+<h2 data-number="2.3" id="opening-saving-quitting"><span class="header-section-number">2.3</span> Opening, saving, quitting</h2>
+<p>From the shell:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>nvim<span class="w"> </span>file.c<span class="w">               </span><span class="c1"># open a file</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>nvim<span class="w"> </span>a.c<span class="w"> </span>b.c<span class="w">              </span><span class="c1"># open two (the second is in the argument list, chapter 12)</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>nvim<span class="w"> </span>+42<span class="w"> </span>file.c<span class="w">           </span><span class="c1"># open at line 42</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>nvim<span class="w"> </span>+/main<span class="w"> </span>file.c<span class="w">        </span><span class="c1"># open at the first match of "main"</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>nvim<span class="w"> </span>-O<span class="w"> </span>a.c<span class="w"> </span>b.c<span class="w">           </span><span class="c1"># side by side</span></span></code></pre></div>
+<p>Inside Vim:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:w</code></td>
+<td>write (save)</td>
+</tr>
+<tr>
+<td><code>:w newname.c</code></td>
+<td>write to another file (buffer keeps its own name)</td>
+</tr>
+<tr>
+<td><code>:sav newname.c</code></td>
+<td>save as: write and switch to the new name</td>
+</tr>
+<tr>
+<td><code>:q</code></td>
+<td>quit the window (refuses if there are unsaved changes)</td>
+</tr>
+<tr>
+<td><code>:q!</code></td>
+<td>quit, throw away changes</td>
+</tr>
+<tr>
+<td><code>:wq</code> or <code>:x</code> or <code>ZZ</code></td>
+<td>write if needed and quit</td>
+</tr>
+<tr>
+<td><code>:qa</code> / <code>:qa!</code> / <code>:wqa</code></td>
+<td>quit all / quit all discarding / write all and quit</td>
+</tr>
+<tr>
+<td><code>:e other.c</code></td>
+<td>edit another file</td>
+</tr>
+<tr>
+<td><code>:e!</code></td>
+<td>reload the file from disk, discarding changes</td>
+</tr>
+<tr>
+<td><code>:e .</code></td>
+<td>browse the current directory (netrw, the built-in file browser)</td>
+</tr>
+</tbody>
+</table>
+<div class="watch">
+<p><code>:x</code> and <code>ZZ</code> only write when the buffer changed; <code>:wq</code> always writes and
+updates the file's modification time. If a <code>make</code> rule depends on timestamps,
+prefer <code>:x</code>.</p>
+</div>
+<h2 data-number="2.4" id="undo-redo-and-the-undo-tree"><span class="header-section-number">2.4</span> Undo, redo, and the undo tree</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>u</code></td>
+<td>undo the last change</td>
+</tr>
+<tr>
+<td><code>&lt;C-r&gt;</code></td>
+<td>redo</td>
+</tr>
+<tr>
+<td><code>U</code></td>
+<td>undo all changes on the last changed line (itself undoable; rarely useful)</td>
+</tr>
+<tr>
+<td><code>:earlier 10m</code> / <code>:later 10m</code></td>
+<td>travel in time</td>
+</tr>
+<tr>
+<td><code>:earlier 1f</code></td>
+<td>back to the state at the last write</td>
+</tr>
+</tbody>
+</table>
+<p>One "change" is everything from entering insert mode to leaving it, or one
+normal-mode command. So <code>ihello world&lt;Esc&gt;</code> is undone by a single <code>u</code>. That's
+another reason to leave insert mode often: your undo steps become the size you
+want.</p>
+<p>Vim keeps <strong>every</strong> state, not just a linear history. If you undo three times
+and then type something, the old redo branch isn't lost; it's in the undo tree.
+Neovim 0.12 ships a viewer for it:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">packadd</span> nvim.<span class="k">undotree</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>Undotree</span></code></pre></div>
+<p>Move in the tree window and the buffer follows. <code>g-</code> and <code>g+</code> walk through
+states by time, across branches, without opening anything.</p>
+<div class="std">
+<p>Persistent undo (<code>:set undofile</code>) keeps the tree across sessions, in
+<code>~/.local/state/nvim/undo/</code> in Neovim. Almost every Neovim config turns it on;
+you'll do it in chapter 17.</p>
+</div>
+<h2 data-number="2.5" id="help"><span class="header-section-number">2.5</span> Help</h2>
+<p><code>:help</code> is a 7000-page manual with hyperlinks, and it's very good.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:help w</code></td>
+<td>help for normal-mode <code>w</code></td>
+</tr>
+<tr>
+<td><code>:help i_CTRL-W</code></td>
+<td><code>&lt;C-w&gt;</code> in insert mode (prefixes: <code>i_</code> insert, <code>v_</code> visual, <code>c_</code> command line, <code>:</code> ex command, <code>'</code> option)</td>
+</tr>
+<tr>
+<td><code>:help :s</code></td>
+<td>the <code>:s</code> command</td>
+</tr>
+<tr>
+<td><code>:help 'number'</code></td>
+<td>the <code>number</code> option</td>
+</tr>
+<tr>
+<td><code>:help text-objects</code></td>
+<td>a topic</td>
+</tr>
+<tr>
+<td><code>:help user-manual</code></td>
+<td>the 45-chapter user manual (<code>usr_01.txt</code> …)</td>
+</tr>
+<tr>
+<td><code>:helpgrep pattern</code></td>
+<td>search all help files (results in the quickfix list, chapter 13)</td>
+</tr>
+</tbody>
+</table>
+<p>Inside help, <code>&lt;C-]&gt;</code> follows a link (the text between <code>|bars|</code>), <code>&lt;C-o&gt;</code> goes
+back, <code>&lt;C-i&gt;</code> forward. <code>:help</code> tab-completes: type <code>:help text&lt;Tab&gt;</code> and cycle
+with <code>&lt;Tab&gt;</code>, or <code>&lt;C-d&gt;</code> to list all matches.</p>
+<div class="practice">
+<p class="practice-rule">Ask <code>:help</code> before asking the internet</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>search the web for "vim delete to end of line", copy the first answer</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>:help d&lt;Tab&gt;   or   :help motion.txt   then search with /end of line</span></code></pre></div></div>
+<p>Web answers are often for a different Vim, a different version, or a plugin.
+<code>:help</code> describes exactly the binary you're running, and following its links
+teaches you the neighbouring commands you didn't know to ask about.</p>
+</div>
+<h2 data-number="2.6" id="moving-the-bare-minimum"><span class="header-section-number">2.6</span> Moving the bare minimum</h2>
+<p>Chapter 3 is all about motions; for now:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>        k</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    h       l       left / down / up / right</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>        j</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>w / b     next / previous word</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>0 / $     start / end of line</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>gg / G    first / last line</span></code></pre></div>
+<p>And to put text in:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>i   insert before the cursor        a   append after the cursor</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>I   insert at line start            A   append at line end</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>o   open a line below               O   open a line above</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>x   delete the character            dd  delete the line</span></code></pre></div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>Open <code>bash.txt</code> from your practice corpus. Go to the last line (<code>G</code>), the
+   first line (<code>gg</code>), line 500 (<code>500G</code> or <code>:500&lt;CR&gt;</code>).</li>
+<li>Type three lines in insert mode, <code>&lt;Esc&gt;</code>, undo with <code>u</code>, redo with <code>&lt;C-r&gt;</code>.
+   Count how many <code>u</code> presses it took.</li>
+<li>Look up <code>:help x</code>, <code>:help i_CTRL-W</code>, <code>:help 'hidden'</code>, <code>:help :wq</code>. Follow
+   one link in each and come back with <code>&lt;C-o&gt;</code>.</li>
+<li>Make a change, <code>:w</code>, make three more changes, <code>:earlier 1f</code>. Then
+   <code>:later 1f</code>.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 02</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>Write a 20-line C "hello world with argument parsing" from scratch in <code>nvim
+   --clean</code>, using only <code>hjkl</code>, <code>w</code>, <code>b</code>, <code>0</code>, <code>$</code>, <code>i</code>, <code>a</code>, <code>o</code>, <code>O</code>, <code>x</code>,
+   <code>dd</code>, <code>u</code>. Compile it from the shell. Time yourself; write the time down.</li>
+<li>Make three different edits, undo two, make a fourth edit. Now open
+   <code>:packadd nvim.undotree | Undotree</code> and find the branch you abandoned.
+   Restore it.</li>
+<li>Read <code>:help usr_02.txt</code> ("The first steps in Vim"). It's short.</li>
+</ol>
+<h3 class="project">Project: Your cheat card</h3>
+<p>Make a one-page cheat card you'll keep extending through Part I.</p>
+<ol>
+<li>Create <code>~/vim-practice/cheat.md</code> in Neovim, with a heading per mode.
+   <br/><span class="verify">Check: written with <code>:w</code>, not your old editor.</span></li>
+<li>Add every command from this chapter that you used in the drills, in your
+   own words. <br/><span class="verify">Check: each line fits in 60 characters.</span></li>
+<li>Add a "help tags" section listing the five most useful <code>:help</code> topics you
+   found. <br/><span class="verify">Check: each tag opens with <code>:help &lt;tag&gt;</code>.</span></li>
+<li>Commit it. At the end of each chapter, add what you actually use, and
+   delete what you've stopped needing to look up. <em>Check: <code>git log
+   cheat.md</code> will grow one commit per chapter.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="01-foreword.html" rel="prev" title="1. Foreword: Why Modal Editing">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="03-motions.html" rel="next" title="3. Motions: Moving Without the Arrow Keys">Next</a></span></div>
+</body></html>

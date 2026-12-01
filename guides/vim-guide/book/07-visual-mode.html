@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>7. Visual Mode: When You Need to See It | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="06-insert-mode.html" rel="prev" title="6. Insert Mode, Done Well">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="08-search-substitute.html" rel="next" title="8. Search and Substitute">Next</a></span></div><hr/>
+<h1 data-number="7" id="visual-mode-when-you-need-to-see-it"><span class="header-section-number">7</span> Visual Mode: When You Need to See It</h1>
+<h2 data-number="7.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">7.1</span> What to expect from this chapter</h2>
+<p>The three visual modes (characterwise, linewise, blockwise), the operators
+that work on a selection, the block-mode tricks that edit columns of text,
+and the honest advice on when <em>not</em> to use visual mode.</p>
+<h2 data-number="7.2" id="three-kinds-of-selection"><span class="header-section-number">7.2</span> Three kinds of selection</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Selects</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>v</code></td>
+<td>characters</td>
+<td>an odd-shaped range inside lines</td>
+</tr>
+<tr>
+<td><code>V</code></td>
+<td>whole lines</td>
+<td>moving, indenting, filtering line ranges</td>
+</tr>
+<tr>
+<td><code>&lt;C-v&gt;</code></td>
+<td>a rectangle (block)</td>
+<td>columns: prefixes, suffixes, aligned edits</td>
+</tr>
+</tbody>
+</table>
+<p>Once in visual mode, every motion and text object from chapters 3 and 5
+extends the selection: <code>vi(</code> selects inside parens, <code>vap</code> a paragraph,
+<code>V}</code> to the next blank line, <code>v/foo&lt;CR&gt;</code> up to a match. <code>o</code> jumps the cursor to
+the other end of the selection so you can extend it in the other direction.
+<code>gv</code> reselects the last selection; <code>&lt;Esc&gt;</code> leaves.</p>
+<h2 data-number="7.3" id="operators-on-a-selection"><span class="header-section-number">7.3</span> Operators on a selection</h2>
+<p>In visual mode you name the target first and the verb second:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does to the selection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>d</code> / <code>x</code></td>
+<td>delete</td>
+</tr>
+<tr>
+<td><code>c</code> / <code>s</code></td>
+<td>change</td>
+</tr>
+<tr>
+<td><code>y</code></td>
+<td>yank</td>
+</tr>
+<tr>
+<td><code>&gt;</code> / <code>&lt;</code></td>
+<td>indent / de-indent (<code>3&gt;</code> three levels)</td>
+</tr>
+<tr>
+<td><code>=</code></td>
+<td>re-indent</td>
+</tr>
+<tr>
+<td><code>u</code> / <code>U</code> / <code>~</code></td>
+<td>lowercase / uppercase / toggle case</td>
+</tr>
+<tr>
+<td><code>J</code></td>
+<td>join lines</td>
+</tr>
+<tr>
+<td><code>gq</code></td>
+<td>format</td>
+</tr>
+<tr>
+<td><code>r{c}</code></td>
+<td>replace every character with <code>{c}</code></td>
+</tr>
+<tr>
+<td><code>p</code> / <code>P</code></td>
+<td>replace with the register (<code>p</code> swaps the replaced text into the register; <code>P</code> doesn't)</td>
+</tr>
+<tr>
+<td><code>:</code></td>
+<td>run an Ex command on the selected lines (opens <code>:'&lt;,'&gt;</code>, chapter 11)</td>
+</tr>
+<tr>
+<td><code>gc</code></td>
+<td>toggle comments (Neovim built-in)</td>
+</tr>
+<tr>
+<td><code>g&lt;C-a&gt;</code></td>
+<td>increment numbers as a sequence: three lines of <code>1</code> become <code>2</code>, <code>3</code>, <code>4</code></td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="7.4" id="block-mode"><span class="header-section-number">7.4</span> Block mode</h2>
+<p>Blockwise visual (<code>&lt;C-v&gt;</code>) is how Vim edits columns:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>&lt;C-v&gt;jjI// &lt;Esc&gt;      prefix three lines with "// "</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>&lt;C-v&gt;jj$A;&lt;Esc&gt;       append ";" to three lines of different lengths ($ = ragged right edge)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>&lt;C-v&gt;jjc// &lt;Esc&gt;      replace a column with "// " on every line</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>&lt;C-v&gt;jlr-             fill a rectangle with "-"</span></code></pre></div>
+<p><code>I</code> and <code>A</code> in block mode type on the first line only while you're typing;
+the text appears on the other lines when you press <code>&lt;Esc&gt;</code>. That's normal.
+(<code>&lt;C-c&gt;</code> instead of <code>&lt;Esc&gt;</code> throws the copies away, which is occasionally
+how people "lose" block edits.)</p>
+<h2 data-number="7.5" id="visual-mode-vs-operator-motion"><span class="header-section-number">7.5</span> Visual mode vs operator + motion</h2>
+<div class="practice">
+<p class="practice-rule">Prefer operator + motion when you can name the target</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>vjjjd      vey     vi"c</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>d3j  (or  4dd)     ye      ci"</span></code></pre></div></div>
+<p>The two do the same thing once. But <code>.</code> after a visual operation repeats it
+on <em>the same number of characters or lines</em> from the cursor, not on "the
+next word" or "inside the next quotes". <code>ci"</code> + <code>.</code> works on any string;
+<code>vi"c</code> + <code>.</code> works on strings of exactly the same length. Use visual mode when
+you can't name the target in one motion, or when you want to <em>see</em> it first
+(a large block, an odd range), and for block editing.</p>
+</div>
+<div class="tip">
+<p>In visual mode, <code>*</code> and <code>#</code> search for the <em>selected text</em> (Neovim default
+mappings; plain Vim searches for the word under the cursor). Select
+<code>foo-&gt;bar</code>, press <code>*</code>, and <code>n</code> finds the next <code>foo-&gt;bar</code>.</p>
+</div>
+<div class="std">
+<p><code>V</code> then <code>&gt;</code>/<code>&lt;</code> (and <code>gv</code> to reselect) for indenting, <code>&lt;C-v&gt;</code> + <code>I</code> for
+prefixing lines, and <code>gc</code> for commenting are the visual-mode actions you'll see
+in every pair-programming session with a Vim user.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>Select a paragraph with <code>vap</code>, extend it backward with <code>o</code> and <code>{</code>. Yank.</li>
+<li>Comment out five lines of C with <code>&lt;C-v&gt;4jI// &lt;Esc&gt;</code>; uncomment with
+   <code>&lt;C-v&gt;4jlld</code> (or <code>gc</code> in Neovim).</li>
+<li>Append <code>,</code> to the end of six lines of different lengths with block mode and
+   <code>$A</code>.</li>
+<li>Select three lines of <code>0</code> and turn them into <code>1 2 3</code> with <code>g&lt;C-a&gt;</code>.</li>
+<li>Indent a block three levels with <code>V</code> + motion + <code>3&gt;</code>; undo; redo with
+   <code>&gt;</code> and <code>.</code> twice.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 07</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>Turn a list of 10 words, one per line, into a C array initializer:
+   <code>"word",</code> on each line, then wrap with <code>{</code>/<code>}</code> lines. Use block mode for
+   the quotes and comma.</li>
+<li>Align a column: given <code>int a = 1;</code> / <code>long bb = 2;</code> / <code>char ccc = 3;</code>, get
+   the <code>=</code> signs in one column using block-mode inserts of spaces.
+   (Chapter 11 shows the <code>:!column -t</code> way.)</li>
+<li>Swap two words using visual <code>p</code>: yank the first, select the second, <code>p</code>,
+   go back, select the first, <code>p</code>.</li>
+</ol>
+<h3 class="project">Project: Table wrangler</h3>
+<ol>
+<li>Generate a 20-row whitespace-separated table: `ls -l /usr/bin | head -21<blockquote>
+<p>table.txt`. <br/><span class="verify">Check: 21 lines.</span></p>
+</blockquote>
+</li>
+<li>Delete the permissions column with one block-mode selection.
+   <br/><span class="verify">Check: no line starts with <code>-rwx</code>.</span></li>
+<li>Turn the table into Markdown: <code>|</code> at the start of every line, <code>|</code> at the
+   end, and a separator row below the header. <em>Check: it renders as a table
+   on GitHub or in <code>glow</code>.</em></li>
+<li>Number the rows 1..20 in a new first column using <code>0</code> on every row plus
+   <code>g&lt;C-a&gt;</code>. <br/><span class="verify">Check: last row says 20.</span></li>
+<li>Do steps 2–4 again on a fresh table using operator + motion wherever you
+   used visual mode unnecessarily the first time. <em>Check: you can name each
+   remaining visual step's reason.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="06-insert-mode.html" rel="prev" title="6. Insert Mode, Done Well">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="08-search-substitute.html" rel="next" title="8. Search and Substitute">Next</a></span></div>
+</body></html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>9. Registers and the Clipboard | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="08-search-substitute.html" rel="prev" title="8. Search and Substitute">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="10-macros.html" rel="next" title="10. Macros: Recording Your Edits">Next</a></span></div><hr/>
+<h1 data-number="9" id="registers-and-the-clipboard"><span class="header-section-number">9</span> Registers and the Clipboard</h1>
+<h2 data-number="9.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">9.1</span> What to expect from this chapter</h2>
+<p>Where yanked and deleted text actually goes, why <code>p</code> sometimes pastes the
+"wrong" thing, the registers that fix that, and how to connect Vim to the
+system clipboard on Linux (Wayland and X11), macOS and over SSH.</p>
+<h2 data-number="9.2" id="registers-are-named-clipboards"><span class="header-section-number">9.2</span> Registers are named clipboards</h2>
+<p>Every yank, delete and change writes to a <strong>register</strong>. You choose which with
+<code>"{reg}</code> before the command:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>"ayiw     yank a word into register a</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>"ap       paste register a</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>"Ayy      APPEND a line to register a (uppercase = append)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>:reg      show all registers   (:reg a b  just those)</span></code></pre></div>
+<h2 data-number="9.3" id="the-registers-you-get-for-free"><span class="header-section-number">9.3</span> The registers you get for free</h2>
+<table>
+<thead>
+<tr>
+<th>Register</th>
+<th>Contains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>""</code> unnamed</td>
+<td>the last yank <em>or</em> delete: what plain <code>p</code> pastes</td>
+</tr>
+<tr>
+<td><code>"0</code></td>
+<td>the last <strong>yank</strong> (not touched by deletes)</td>
+</tr>
+<tr>
+<td><code>"1</code> … <code>"9</code></td>
+<td>the last nine <em>line-sized or bigger</em> deletes, newest in <code>"1</code></td>
+</tr>
+<tr>
+<td><code>"-</code></td>
+<td>the last delete smaller than a line</td>
+</tr>
+<tr>
+<td><code>"a</code>–<code>"z</code></td>
+<td>yours; uppercase appends</td>
+</tr>
+<tr>
+<td><code>"_</code></td>
+<td>the black hole: write here and the text is gone, nothing overwritten</td>
+</tr>
+<tr>
+<td><code>"+</code> / <code>"*</code></td>
+<td>the system clipboard / the X11 primary selection</td>
+</tr>
+<tr>
+<td><code>".</code></td>
+<td>the last inserted text (read-only)</td>
+</tr>
+<tr>
+<td><code>"%</code></td>
+<td>the current file name (read-only)</td>
+</tr>
+<tr>
+<td><code>":</code></td>
+<td>the last Ex command (<code>@:</code> reruns it)</td>
+</tr>
+<tr>
+<td><code>"/</code></td>
+<td>the last search pattern</td>
+</tr>
+<tr>
+<td><code>"=</code></td>
+<td>the expression register: <code>"=6*7&lt;CR&gt;p</code> pastes <code>42</code></td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="9.4" id="the-classic-surprise"><span class="header-section-number">9.4</span> The classic surprise</h2>
+<p>You yank a line, move to another line, delete it with <code>dd</code>, then <code>p</code> to paste
+your yank... and get the line you just deleted, because <code>dd</code> also wrote to
+<code>""</code>. Three fixes, all common:</p>
+<ol>
+<li>Paste from <code>"0</code>, which only yanks touch: <code>"0p</code>.</li>
+<li>Delete into the black hole so nothing is overwritten: <code>"_dd</code>.</li>
+<li>In visual mode, replace with <code>P</code> instead of <code>p</code>: <code>P</code> leaves the register
+   alone so you can paste the same text over several selections.</li>
+</ol>
+<div class="practice">
+<p class="practice-rule">Yank once, paste over several targets</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>yiw  (go)  viwp  (go)  viwp      the second paste puts back the first target</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>yiw  (go)  viwP  (go)  viwP      or "0p / ciw&lt;C-r&gt;0&lt;Esc&gt; + .</span></code></pre></div></div>
+<p><code>ciw&lt;C-r&gt;0&lt;Esc&gt;</code> is the most repeatable form: <code>.</code> reruns the whole change
+with the yanked text, on any word you move to.</p>
+</div>
+<h2 data-number="9.5" id="deletes-rotate-through-1-9"><span class="header-section-number">9.5</span> Deletes rotate through <code>"1</code>–<code>"9</code></h2>
+<p>Line-sized deletes shift down the numbered registers. After <code>dd</code> on <code>l1</code> and
+then <code>dd</code> on <code>l2</code>, <code>"1</code> holds <code>l2</code> and <code>"2</code> holds <code>l1</code>. To dig back through
+old deletes: <code>"1p</code>, then <code>u.</code> repeatedly; each <code>.</code> after <code>"1p</code> increments the
+register number, so <code>"1pu.u.u.</code> walks back through history until you find
+the one you want.</p>
+<h2 data-number="9.6" id="the-system-clipboard"><span class="header-section-number">9.6</span> The system clipboard</h2>
+<p><code>"+</code> is the clipboard (Ctrl+C/Ctrl+V in other apps). <code>"*</code> is X11's "primary
+selection", the middle-click buffer; on macOS and Windows they're the same.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>"+yy    copy a line to the clipboard</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>"+p     paste from the clipboard</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>"+yiw   copy a word</span></code></pre></div>
+<p>Neovim talks to the clipboard through an external tool. Run
+<code>:checkhealth vim.provider</code> (or just try <code>"+yy</code>) to see which one it found:
+<code>wl-copy</code>/<code>wl-paste</code> on Wayland (the <code>wl-clipboard</code> package), <code>xclip</code> or <code>xsel</code>
+on X11, <code>pbcopy</code> on macOS. Over SSH with no display, Neovim uses OSC 52
+terminal escape codes to copy to the <em>local</em> clipboard if your terminal
+supports it (most modern ones do).</p>
+<p>Plain Vim needs to be built with <code>+clipboard</code> (<code>vim --version | grep
+clipboard</code>); many distribution <code>vim</code> packages aren't, which is one of the
+first things people notice when they move to Neovim.</p>
+<p>Many people make the clipboard the default register:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">opt</span><span class="p">.</span><span class="py">clipboard</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"unnamedplus"</span></span></code></pre></div>
+<div class="watch">
+<p>With <code>clipboard=unnamedplus</code>, every <code>x</code>, <code>dd</code> and <code>ciw</code> overwrites your
+system clipboard. Some people love it; others copy a URL in the browser, delete
+a line in Vim, and lose the URL. Try it for a week. The alternative is to
+leave it off and use <code>"+y</code>/<code>"+p</code> (or a <code>&lt;leader&gt;y</code> mapping) when you mean the
+clipboard.</p>
+</div>
+<h2 data-number="9.7" id="registers-in-insert-and-command-line-mode"><span class="header-section-number">9.7</span> Registers in insert and command-line mode</h2>
+<p><code>&lt;C-r&gt;{reg}</code> pastes a register while typing, both in insert mode and on the
+<code>:</code> line. Some combinations you'll use constantly:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>:%s/&lt;C-r&gt;&lt;C-w&gt;/new/g      put the word under the cursor into a substitute</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>:e &lt;C-r&gt;%                 edit a path based on the current file name</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>/&lt;C-r&gt;0                   search for what you just yanked (escape specials yourself)</span></code></pre></div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>Yank a line, delete another with <code>dd</code>, then paste the yank with <code>"0p</code>.</li>
+<li>Delete a line into <code>"_</code> and confirm with <code>:reg</code> that <code>""</code> didn't change.</li>
+<li>Collect three separate lines into register <code>a</code> with <code>"ayy</code> then <code>"Ayy</code>
+   twice, and paste them all at once.</li>
+<li>Copy a word to the system clipboard and paste it into your browser.</li>
+<li><code>"=</code> paste <code>strftime('%c')</code>.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 09</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>Delete five separate lines, then recover the third one using <code>"1p</code> and
+   <code>u.</code>.</li>
+<li>Replace five different words with the same yanked word using
+   <code>ciw&lt;C-r&gt;0&lt;Esc&gt;</code> and <code>.</code>. Compare with <code>viwp</code> five times.</li>
+<li>Look at <code>:reg</code> after an hour of editing and explain every register shown.</li>
+</ol>
+<h3 class="project">Project: Clipboard that works everywhere</h3>
+<ol>
+<li>In your terminal, make Neovim's clipboard work: install the provider your
+   session needs. <em>Check: <code>:checkhealth vim.provider</code> shows a clipboard tool
+   and <code>"+yy</code> then pasting in another app works.</em></li>
+<li>SSH to another machine (or a container) running Neovim and copy text from
+   it to your local clipboard. <em>Check: works with no X/Wayland forwarding (OSC
+   52). If it doesn't, note which terminal feature is missing.</em></li>
+<li>Decide between <code>clipboard=unnamedplus</code> and explicit <code>"+</code>. Write the
+   decision and why in a comment in your config (chapter 17). <em>Check: the
+   comment exists.</em></li>
+<li>Add <code>&lt;leader&gt;y</code> / <code>&lt;leader&gt;p</code> mappings for the clipboard if you chose
+   explicit (chapter 14 shows how). <em>Check: they work in normal and visual
+   mode.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="08-search-substitute.html" rel="prev" title="8. Search and Substitute">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="10-macros.html" rel="next" title="10. Macros: Recording Your Edits">Next</a></span></div>
+</body></html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>10. Macros: Recording Your Edits | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="09-registers.html" rel="prev" title="9. Registers and the Clipboard">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="11-ex-commands.html" rel="next" title="11. Ex Commands, Ranges and the Shell">Next</a></span></div><hr/>
+<h1 data-number="10" id="macros-recording-your-edits"><span class="header-section-number">10</span> Macros: Recording Your Edits</h1>
+<h2 data-number="10.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">10.1</span> What to expect from this chapter</h2>
+<p>Recording keystrokes into a register and replaying them, how to write macros
+that work on every line instead of only the first, running them across a
+range or a whole file, fixing a recorded macro without re-recording it, and
+when <code>:s</code> or <code>:g</code> is the better tool.</p>
+<h2 data-number="10.2" id="record-replay"><span class="header-section-number">10.2</span> Record, replay</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>qa        start recording into register a (the status line says "recording @a")</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>...       do the edit</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>q         stop</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>@a        replay it</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>@@        replay the last-used macro again</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>5@a       replay five times</span></code></pre></div>
+<p>A macro is just the keys, stored as text in a register. <code>"ap</code> pastes it so
+you can read it; <code>:reg a</code> shows it.</p>
+<h2 data-number="10.3" id="write-macros-that-generalise"><span class="header-section-number">10.3</span> Write macros that generalise</h2>
+<p>A macro that worked once often fails on the next line because it depended on
+where the cursor happened to be. Four rules make macros robust:</p>
+<ol>
+<li><strong>Start by normalising the position</strong>: <code>0</code>, <code>^</code> or <code>$</code> first, so it
+   doesn't matter where in the line the replay starts.</li>
+<li><strong>Move by structure, not by count</strong>: <code>f,</code>, <code>t)</code>, <code>w</code>, <code>/pattern&lt;CR&gt;</code>
+   instead of <code>llll</code>. Lines are different lengths.</li>
+<li><strong>End by moving to the next target</strong>: <code>j</code> or <code>n</code> as the last key, so <code>@a</code>
+   then <code>@@</code> (or a count) walks down the file.</li>
+<li><strong>Let failure stop it</strong>: when a motion fails (no <code>f,</code> on this line, no
+   more search matches), the macro aborts. That's how <code>100@a</code> safely means
+   "until it stops working".</li>
+</ol>
+<p>For example, on three lines <code>x 1</code>, <code>x 2</code>, <code>x 3</code>: <code>qq0f D&lt;Esc&gt;jq</code> deletes
+everything after the first space and moves down; <code>@q@@</code> finishes the other
+two. On four lines <code>v1</code>..<code>v4</code>, <code>qaA,&lt;Esc&gt;jq100@a</code> appends commas to all of
+them and stops at the end of the file.</p>
+<div class="practice">
+<p class="practice-rule">Make the last key move to the next target</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>qaI- &lt;Esc&gt;q    then  j@a  j@a  j@a</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>qaI- &lt;Esc&gt;jq   then  3@a   (or 100@a)</span></code></pre></div></div>
+<p>Each replay should leave the cursor where the next one should begin. Then
+counts, <code>@@</code>, and "until it fails" all just work.</p>
+</div>
+<h2 data-number="10.4" id="running-on-a-range"><span class="header-section-number">10.4</span> Running on a range</h2>
+<p><code>:normal</code> runs normal-mode keys on every line of a range, and it accepts <code>@a</code>:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="m">2</span><span class="p">,</span><span class="m">4</span>normal @<span class="k">a</span>        <span class="c">" run macro a once on lines 2-4</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="s1">'&lt;,'</span><span class="p">&gt;</span>normal @<span class="k">a</span>      <span class="c">" on a visual selection</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">g</span><span class="sr">/TODO/</span>normal @<span class="k">a</span>    <span class="c">" on every line that matches</span></span></code></pre></div>
+<p>Each line starts with the cursor at column 1, so a macro used this way
+shouldn't move to the next line itself (rule 3 is for count-style replays).
+Running in parallel like this is also more forgiving: a failure on one line
+doesn't stop the others.</p>
+<h2 data-number="10.5" id="counters"><span class="header-section-number">10.5</span> Counters</h2>
+<p>The expression register makes incrementing macros easy:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>:let i = 1&lt;CR&gt;</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>qa0cwitem&lt;C-r&gt;=i&lt;CR&gt;&lt;Esc&gt;:let i += 1&lt;CR&gt;jq</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>2@a</span></code></pre></div>
+<p>Three lines of <code>item</code> become <code>item1</code>, <code>item2</code>, <code>item3</code>. For plain numbers,
+<code>&lt;C-a&gt;</code> in a macro, or <code>g&lt;C-a&gt;</code> in visual mode (chapter 7), is simpler.</p>
+<h2 data-number="10.6" id="editing-a-macro"><span class="header-section-number">10.6</span> Editing a macro</h2>
+<p>Because a macro is a register, you can fix it as text:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>:put a              paste the macro onto a new line</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>(edit it like any text)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>0"ay$               yank it back into a (without the newline)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>dd</span></code></pre></div>
+<p>or in one Ex command: <code>:let @a = 'I- ' . "\&lt;Esc&gt;j"</code>. Uppercase appends:
+<code>qA</code> adds keystrokes to the end of macro <code>a</code>.</p>
+<h2 data-number="10.7" id="recursive-macros"><span class="header-section-number">10.7</span> Recursive macros</h2>
+<p>A macro can call itself so you don't need a count. Clear the register first
+(<code>qaq</code> records nothing into <code>a</code>), then record with <code>@a</code> as the last step:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>qaq                 empty register a</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>qa ... j@aq         record, ending with a call to itself</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>@a                  runs until a motion fails</span></code></pre></div>
+<p><code>100@a</code> does the same with less cleverness; use whichever reads clearer.</p>
+<div class="std">
+<p>The usual rule of thumb: for one pattern-shaped change, <code>:s</code>; for "do this
+to every line that matches", <code>:g</code> with <code>:normal</code>; for a multi-step edit that
+needs motions and inserts, a macro run with a count or <code>:normal @q</code>. Most
+people record into <code>q</code> (<code>qq</code>) because it's fast to type.</p>
+</div>
+<div class="watch">
+<p>Macros record <em>keys</em>, so a mapping or plugin that changes what a key does
+(auto-pairs inserting <code>)</code>, completion popping up) is replayed too, and may
+behave differently on replay. If a macro misbehaves, look at it with <code>:reg q</code>
+and check for surprise keystrokes.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>Record a macro that wraps a line in <code>"..."</code>, and replay it on 10 lines with
+   a count.</li>
+<li>Same macro, but run with <code>:normal @q</code> on a visual selection.</li>
+<li>Paste a macro with <code>"qp</code>, edit it, and yank it back.</li>
+<li>Append a step to an existing macro with <code>qQ</code>.</li>
+<li>Number 20 lines <code>1.</code> .. <code>20.</code> with a counter macro.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 10</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>Convert a 10-line <code>KEY=value</code> env file to JSON lines
+   <code>"key": "value",</code> (lowercased key) with one macro. Make it robust to lines
+   of different lengths.</li>
+<li>Turn a list of C function declarations into empty function stubs: copy
+   the line, remove <code>;</code>, add <code>{</code> / <code>}</code> lines. One macro, <code>:g/;$/normal @q</code>.</li>
+<li>Write the same transformation as Exercise 1 using <code>:%s</code> with groups and
+   <code>\L</code>. Which one was faster to get right?</li>
+</ol>
+<h3 class="project">Project: CSV to C structs</h3>
+<ol>
+<li>Make <code>people.csv</code> with 15 lines <code>name,age,city</code>. <em>Check: 15 lines, no
+   header.</em></li>
+<li>Record one macro that turns a line into
+   <code>{ .name = "Ada", .age = 36, .city = "London" },</code>. <em>Check: works on the
+   first line.</em></li>
+<li>Apply it to all remaining lines in one command. <em>Check: no line still
+   contains a raw comma-separated row.</em></li>
+<li>Wrap the result in <code>struct person people[] = {</code> ... <code>};</code> and add the struct
+   definition. <em>Check: the file compiles as part of a C program with
+   <code>cc -c</code>.</em></li>
+<li>Add one more CSV line with an extra-long city name and rerun the macro on it
+   alone. <br/><span class="verify">Check: it still works (your macro didn't depend on lengths).</span></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="09-registers.html" rel="prev" title="9. Registers and the Clipboard">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="11-ex-commands.html" rel="next" title="11. Ex Commands, Ranges and the Shell">Next</a></span></div>
+</body></html>

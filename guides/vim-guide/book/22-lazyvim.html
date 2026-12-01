@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>22. Reading a Distribution: LazyVim | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="21-terminal-build-git.html" rel="prev" title="21. Terminal, Builds and Git">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="23-plugin-capstone.html" rel="next" title="23. Capstone: Write Your Own Plugin">Next</a></span></div><hr/>
+<h1 data-number="22" id="reading-a-distribution-lazyvim"><span class="header-section-number">22</span> Reading a Distribution: LazyVim</h1>
+<h2 data-number="22.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">22.1</span> What to expect from this chapter</h2>
+<p>You now know every layer a distribution is built from. This chapter opens the
+LazyVim config Omarchy installed in <code>~/.config/nvim</code>, explains how lazy.nvim
+specs work, and shows how to change, override or remove anything in it.
+Then you decide: keep LazyVim, keep your own config, or take parts of each.</p>
+<h2 data-number="22.2" id="how-it-s-put-together"><span class="header-section-number">22.2</span> How it's put together</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>~/.config/nvim/</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>├── init.lua              require("config.lazy")</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>├── lazyvim.json          which LazyVim "extras" are enabled</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>├── lazy-lock.json        lazy.nvim's lockfile (commit it)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>└── lua/</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    ├── config/</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    │   ├── lazy.lua      bootstraps lazy.nvim, imports LazyVim + your plugins</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    │   ├── options.lua   your options (loaded before plugins)</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    │   ├── keymaps.lua   your mappings (loaded on VeryLazy)</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    │   └── autocmds.lua  your autocommands</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    └── plugins/          your specs: every file here is imported</span></code></pre></div>
+<p><code>config/lazy.lua</code> is the core. It clones lazy.nvim if missing, then:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="nb">require</span><span class="p">(</span><span class="s2">"lazy"</span><span class="p">).</span><span class="nf">setup</span><span class="p">({</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">spec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="s2">"LazyVim/LazyVim"</span><span class="p">,</span><span class="w"> </span><span class="nv">import</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"lazyvim.plugins"</span><span class="w"> </span><span class="p">},</span><span class="w">  </span><span class="c1">-- LazyVim's specs</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nv">import</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"plugins"</span><span class="w"> </span><span class="p">},</span><span class="w">                              </span><span class="c1">-- yours, merged on top</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="p">},</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="p">})</span></span></code></pre></div>
+<p>LazyVim's own code (its default options, keymaps and ~40 plugin specs) is in
+<code>~/.local/share/nvim/lazy/LazyVim/lua/lazyvim/</code>. Read it there: <code>config/options.lua</code>,
+<code>config/keymaps.lua</code>, and <code>plugins/*.lua</code>. Everything you've learnt applies:
+it's <code>vim.opt</code>, <code>vim.keymap.set</code>, <code>vim.lsp</code>, autocommands.</p>
+<h2 data-number="22.3" id="lazy-nvim-specs"><span class="header-section-number">22.3</span> lazy.nvim specs</h2>
+<p>A spec is a table describing one plugin:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kr">return</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="p">{</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="s2">"stevearc/oil.nvim"</span><span class="p">,</span><span class="w">                 </span><span class="c1">-- GitHub short name</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nv">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"*"</span><span class="p">,</span><span class="w">                       </span><span class="c1">-- latest semver tag</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nv">dependencies</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">"nvim-mini/mini.icons"</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nv">cmd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Oil"</span><span class="p">,</span><span class="w">                         </span><span class="c1">-- lazy-load on this command</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nv">keys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w">                             </span><span class="c1">-- ...or these keys (also creates them)</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="w">      </span><span class="p">{</span><span class="w"> </span><span class="s2">"-"</span><span class="p">,</span><span class="w"> </span><span class="s2">"&lt;Cmd&gt;Oil&lt;CR&gt;"</span><span class="p">,</span><span class="w"> </span><span class="nv">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Open parent directory"</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">},</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nv">opts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">view_options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">show_hidden</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span><span class="w">  </span><span class="c1">-- passed to require("oil").setup()</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="p">},</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>opts</code></td>
+<td>the table for <code>setup()</code>; <strong>merged</strong> with LazyVim's if it already configures the plugin</td>
+</tr>
+<tr>
+<td><code>opts = function(_, opts) ... end</code></td>
+<td>modify LazyVim's options in place instead of merging</td>
+</tr>
+<tr>
+<td><code>config = function(_, opts) ... end</code></td>
+<td>replace the setup call entirely</td>
+</tr>
+<tr>
+<td><code>event</code>, <code>cmd</code>, <code>ft</code>, <code>keys</code></td>
+<td>lazy-load triggers</td>
+</tr>
+<tr>
+<td><code>enabled = false</code></td>
+<td>turn a LazyVim plugin off</td>
+</tr>
+<tr>
+<td><code>dependencies</code></td>
+<td>other plugins it needs</td>
+</tr>
+</tbody>
+</table>
+<p>Because specs with the same name merge, overriding LazyVim is writing a spec
+for the plugin it already has:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="c1">-- lua/plugins/overrides.lua</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="kr">return</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="s2">"folke/flash.nvim"</span><span class="p">,</span><span class="w"> </span><span class="nv">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">},</span><span class="w">                  </span><span class="c1">-- remove a plugin</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="s2">"nvim-mini/mini.pairs"</span><span class="p">,</span><span class="w"> </span><span class="nv">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">},</span><span class="w">              </span><span class="c1">-- no auto pairs</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="p">{</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="s2">"neovim/nvim-lspconfig"</span><span class="p">,</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nv">opts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">servers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">zls</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="nv">clangd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">cmd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">"clangd"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--clang-tidy"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="p">},</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="p">{</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="s2">"folke/snacks.nvim"</span><span class="p">,</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="nv">opts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">scroll</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="p">},</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
+<h2 data-number="22.4" id="finding-your-way-around"><span class="header-section-number">22.4</span> Finding your way around</h2>
+<table>
+<thead>
+<tr>
+<th>You want</th>
+<th>Do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>what does <code>&lt;leader&gt;x</code> do?</td>
+<td>press <code>&lt;leader&gt;</code> and wait (which-key), or <code>:map &lt;leader&gt;x</code></td>
+</tr>
+<tr>
+<td>where was this key / option set?</td>
+<td><code>:verbose map &lt;leader&gt;x</code>, <code>:verbose set sw?</code></td>
+</tr>
+<tr>
+<td>plugin status, profiling, updates</td>
+<td><code>:Lazy</code> (<code>U</code> update, <code>P</code> profile, <code>X</code> clean)</td>
+</tr>
+<tr>
+<td>language extras (Zig, Rust, clangd, Markdown...)</td>
+<td><code>:LazyExtras</code>, toggle with <code>x</code></td>
+</tr>
+<tr>
+<td>server install status</td>
+<td><code>:Mason</code></td>
+</tr>
+<tr>
+<td>LazyVim's own news / changes</td>
+<td><code>:LazyVim</code> / <code>:LazyHealth</code></td>
+</tr>
+<tr>
+<td>what LazyVim's keymaps are</td>
+<td><code>~/.local/share/nvim/lazy/LazyVim/lua/lazyvim/config/keymaps.lua</code></td>
+</tr>
+</tbody>
+</table>
+<p>Omarchy adds its own files in <code>lua/plugins/</code> (theme switching and hot
+reloading). Leave those, or Omarchy's theme commands stop updating Neovim.</p>
+<div class="practice">
+<p class="practice-rule">Change LazyVim through your own specs, never in its directory</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>editing ~/.local/share/nvim/lazy/LazyVim/lua/lazyvim/plugins/editor.lua</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>-- ~/.config/nvim/lua/plugins/overrides.lua</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>return { { "folke/flash.nvim", enabled = false } }</span></code></pre></div></div>
+<p><code>:Lazy update</code> resets anything under <code>~/.local/share/nvim/lazy/</code>. Your
+<code>lua/plugins/</code> and <code>lua/config/</code> files survive updates and live in git.</p>
+</div>
+<div class="std">
+<p>Distributions trade understanding for speed: LazyVim, AstroNvim, NvChad and
+kickstart.nvim (a single commented file, meant to be read and owned) are the
+common starting points. Plenty of experienced users keep a distribution and
+override it; plenty keep a few hundred lines of their own. After this book
+either is an informed choice.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li><code>:Lazy</code>, then <code>P</code> to profile startup. Which plugin loads slowest?</li>
+<li><code>:verbose map &lt;leader&gt;ff</code> and open the file it names.</li>
+<li><code>:LazyExtras</code> and read the list; note which languages you'd enable.</li>
+<li>Read LazyVim's <code>config/options.lua</code> and compare with your own from
+   chapter 17.</li>
+</ol>
+<h3>Exercises</h3>
+<ol>
+<li>Find three LazyVim keymaps that conflict with something you set in your
+   own config, and decide which binding wins in each case.</li>
+<li>Enable the <code>lang.zig</code>, <code>lang.rust</code> and <code>lang.clangd</code> extras and see what
+   they add with <code>:Lazy</code>.</li>
+<li>Disable one LazyVim plugin you don't use, restart, confirm it's gone.</li>
+</ol>
+<h3 class="project">Project: Decide, then make it yours</h3>
+<ol>
+<li>Use LazyVim (<code>nvim</code>) for two days of real work, then your config (<code>vm</code>)
+   for two days. Write down what you missed from each. <em>Check: a list of at
+   least five items per side.</em></li>
+<li>Pick one config as the main one. <em>Check: <code>nvim</code> opens it (either keep
+   LazyVim, or move <code>nvim-mine</code> to <code>~/.config/nvim</code> after backing LazyVim up
+   with <code>mv ~/.config/nvim ~/.config/nvim-lazyvim</code>).</em></li>
+<li>Port the items you missed into the one you kept. In LazyVim that's specs
+   in <code>lua/plugins/</code>; in yours it's <code>vim.pack</code> + config. <em>Check: every item
+   from step 1 is either ported or crossed out with a reason.</em></li>
+<li>Commit the config and its lockfile to your dotfiles. <em>Check: a fresh clone
+   on a new user account installs and starts with no errors.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="21-terminal-build-git.html" rel="prev" title="21. Terminal, Builds and Git">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="23-plugin-capstone.html" rel="next" title="23. Capstone: Write Your Own Plugin">Next</a></span></div>
+</body></html>

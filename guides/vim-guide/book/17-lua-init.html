@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>17. Lua and init.lua From an Empty File | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="16-neovim.html" rel="prev" title="16. From Vim to Neovim: What Changes">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="18-plugins.html" rel="next" title="18. Plugins with vim.pack">Next</a></span></div><hr/>
+<h1 data-number="17" id="lua-and-init-lua-from-an-empty-file"><span class="header-section-number">17</span> Lua and <code>init.lua</code> From an Empty File</h1>
+<h2 data-number="17.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">17.1</span> What to expect from this chapter</h2>
+<p>Just enough Lua to read and write any Neovim config, the four <code>vim.*</code> APIs a
+config is made of (<code>vim.opt</code>, <code>vim.keymap</code>, <code>vim.api</code> autocommands and user
+commands), how to split a config into modules, and then the project: your
+own <code>init.lua</code>, written line by line in <code>~/.config/nvim-mine/</code>.</p>
+<h2 data-number="17.2" id="lua-in-ten-minutes"><span class="header-section-number">17.2</span> Lua in ten minutes</h2>
+<p>Lua is small. If you know C and a scripting language, this is most of it:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kd">local</span><span class="w"> </span><span class="nv">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span><span class="w">                  </span><span class="c1">-- local variable (always use local)</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="kd">local</span><span class="w"> </span><span class="nv">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"text"</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="nv">n</span><span class="w">         </span><span class="c1">-- .. concatenates; numbers convert</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="kd">local</span><span class="w"> </span><span class="nv">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="p">}</span><span class="w">         </span><span class="c1">-- a table used as an array: indexes start at 1</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="kd">local</span><span class="w"> </span><span class="nv">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"x"</span><span class="p">,</span><span class="w"> </span><span class="nv">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="c1">-- a table used as a map</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="nv">m</span><span class="p">.</span><span class="py">extra</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">                </span><span class="c1">-- add a field</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="nb">print</span><span class="p">(</span><span class="o">#</span><span class="nv">t</span><span class="p">,</span><span class="w"> </span><span class="nv">m</span><span class="p">.</span><span class="py">name</span><span class="p">,</span><span class="w"> </span><span class="nv">t</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span><span class="w">       </span><span class="c1">-- # is length</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="kd">local</span><span class="w"> </span><span class="kr">function</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="nv">a</span><span class="p">,</span><span class="w"> </span><span class="nv">b</span><span class="p">)</span><span class="w">      </span><span class="c1">-- functions are values</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kr">return</span><span class="w"> </span><span class="nv">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nv">b</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="kr">for</span><span class="w"> </span><span class="nv">i</span><span class="p">,</span><span class="w"> </span><span class="nv">v</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="nb">ipairs</span><span class="p">(</span><span class="nv">t</span><span class="p">)</span><span class="w"> </span><span class="kr">do</span><span class="w">      </span><span class="c1">-- arrays: ipairs, in order</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nb">print</span><span class="p">(</span><span class="nv">i</span><span class="p">,</span><span class="w"> </span><span class="nv">v</span><span class="p">)</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="kr">for</span><span class="w"> </span><span class="nv">k</span><span class="p">,</span><span class="w"> </span><span class="nv">v</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="nb">pairs</span><span class="p">(</span><span class="nv">m</span><span class="p">)</span><span class="w"> </span><span class="kr">do</span><span class="w">       </span><span class="c1">-- maps: pairs, any order</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nb">print</span><span class="p">(</span><span class="nv">k</span><span class="p">,</span><span class="w"> </span><span class="nv">v</span><span class="p">)</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="kr">if</span><span class="w"> </span><span class="nv">n</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">10</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nv">s</span><span class="w"> </span><span class="o">~=</span><span class="w"> </span><span class="s2">""</span><span class="w"> </span><span class="kr">then</span><span class="w">    </span><span class="c1">-- ~= is "not equal"; and/or/not are words</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nb">print</span><span class="p">(</span><span class="nf">add</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">))</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a><span class="kr">elseif</span><span class="w"> </span><span class="nv">n</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="kr">then</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nb">print</span><span class="p">(</span><span class="s2">"zero"</span><span class="p">)</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="kd">local</span><span class="w"> </span><span class="nv">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">nil</span><span class="w">                </span><span class="c1">-- only nil and false are falsy (0 and "" are true!)</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="nb">print</span><span class="p">(</span><span class="nv">ok</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s2">"default"</span><span class="p">)</span><span class="w">        </span><span class="c1">-- the "or default" idiom</span></span></code></pre></div>
+<p>Things that surprise C programmers: indexes start at 1, <code>0</code> is true, <code>~=</code> is
+not-equal, there's no <code>continue</code> (use <code>goto continue</code> or restructure), and a
+variable without <code>local</code> is global. <code>:help lua-guide</code> and <code>:help luaref</code> are
+the references.</p>
+<h2 data-number="17.3" id="running-lua-in-neovim"><span class="header-section-number">17.3</span> Running Lua in Neovim</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>lua print<span class="p">(</span><span class="s2">"hello"</span><span class="p">)</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="p">:=</span> <span class="m">1</span> <span class="p">+</span> <span class="m">2</span>                    <span class="c">" evaluate and print</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="p">:=</span> vim.<span class="k">opt</span>.<span class="nb">tabstop</span>:<span class="k">get</span><span class="p">()</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>lua vim.print<span class="p">(</span>vim.<span class="nb">lsp</span>.get_clients<span class="p">())</span>  <span class="c">" vim.print pretty-prints tables</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>source %                   <span class="c">" run the current Lua file</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>luafile <span class="p">~</span>/<span class="k">x</span>.lua</span></code></pre></div>
+<h2 data-number="17.4" id="the-config-apis"><span class="header-section-number">17.4</span> The config APIs</h2>
+<h3 data-number="17.4.1" id="options-vim-opt-and-vim-o"><span class="header-section-number">17.4.1</span> Options: <code>vim.opt</code> and <code>vim.o</code></h3>
+<div class="sourceCode" id="cb5"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">opt</span><span class="p">.</span><span class="py">number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">opt</span><span class="p">.</span><span class="py">shiftwidth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">opt</span><span class="p">.</span><span class="py">listchars</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">tab</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"» "</span><span class="p">,</span><span class="w"> </span><span class="nv">trail</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"·"</span><span class="p">,</span><span class="w"> </span><span class="nv">nbsp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"␣"</span><span class="w"> </span><span class="p">}</span><span class="w">  </span><span class="c1">-- tables for list options</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">opt</span><span class="p">.</span><span class="py">shortmess</span><span class="p">:</span><span class="nf">append</span><span class="p">(</span><span class="s2">"c"</span><span class="p">)</span><span class="w">                                </span><span class="c1">-- like :set shortmess+=c</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">o</span><span class="p">.</span><span class="py">scrolloff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="w">           </span><span class="c1">-- vim.o: plain value access (strings for lists)</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">bo</span><span class="p">.</span><span class="py">expandtab</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">       </span><span class="c1">-- buffer-local (like :setlocal)</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">wo</span><span class="p">.</span><span class="py">wrap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w">           </span><span class="c1">-- window-local</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">g</span><span class="p">.</span><span class="py">mapleader</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">" "</span><span class="w">         </span><span class="c1">-- global variables (g:mapleader)</span></span></code></pre></div>
+<h3 data-number="17.4.2" id="mappings-vim-keymap-set"><span class="header-section-number">17.4.2</span> Mappings: <code>vim.keymap.set</code></h3>
+<div class="sourceCode" id="cb6"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">g</span><span class="p">.</span><span class="py">mapleader</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">" "</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">keymap</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="s2">"n"</span><span class="p">,</span><span class="w"> </span><span class="s2">"&lt;leader&gt;w"</span><span class="p">,</span><span class="w"> </span><span class="s2">"&lt;Cmd&gt;write&lt;CR&gt;"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Write file"</span><span class="w"> </span><span class="p">})</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">keymap</span><span class="p">.</span><span class="nf">set</span><span class="p">({</span><span class="w"> </span><span class="s2">"n"</span><span class="p">,</span><span class="w"> </span><span class="s2">"x"</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="s2">"&lt;leader&gt;y"</span><span class="p">,</span><span class="w"> </span><span class="s1">'"+y'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Yank to clipboard"</span><span class="w"> </span><span class="p">})</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">keymap</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="s2">"n"</span><span class="p">,</span><span class="w"> </span><span class="s2">"&lt;leader&gt;x"</span><span class="p">,</span><span class="w"> </span><span class="kr">function</span><span class="p">()</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nb">print</span><span class="p">(</span><span class="s2">"a Lua function as the right-hand side"</span><span class="p">)</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Demo"</span><span class="w"> </span><span class="p">})</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">keymap</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="s2">"n"</span><span class="p">,</span><span class="w"> </span><span class="s2">"&lt;leader&gt;q"</span><span class="p">,</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">diagnostic</span><span class="p">.</span><span class="py">setqflist</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Diagnostics to quickfix"</span><span class="w"> </span><span class="p">})</span></span></code></pre></div>
+<p><code>vim.keymap.set</code> is non-recursive by default (like <code>noremap</code>), takes several
+modes at once, and accepts Lua functions. Always give a <code>desc</code>: it shows up in
+<code>:map</code> and in which-key-style popups.</p>
+<h3 data-number="17.4.3" id="autocommands-and-user-commands"><span class="header-section-number">17.4.3</span> Autocommands and user commands</h3>
+<div class="sourceCode" id="cb7"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kd">local</span><span class="w"> </span><span class="nv">group</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_create_augroup</span><span class="p">(</span><span class="s2">"mine"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">clear</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">})</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_create_autocmd</span><span class="p">(</span><span class="s2">"TextYankPost"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">group</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">group</span><span class="p">,</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Briefly highlight yanked text"</span><span class="p">,</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">callback</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kr">function</span><span class="p">()</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">hl</span><span class="p">.</span><span class="nf">on_yank</span><span class="p">()</span><span class="w"> </span><span class="kr">end</span><span class="p">,</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="p">})</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_create_autocmd</span><span class="p">(</span><span class="s2">"FileType"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">group</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">group</span><span class="p">,</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">pattern</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">"c"</span><span class="p">,</span><span class="w"> </span><span class="s2">"cpp"</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">callback</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kr">function</span><span class="p">()</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">bo</span><span class="p">.</span><span class="py">shiftwidth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="w"> </span><span class="kr">end</span><span class="p">,</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="p">})</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_create_user_command</span><span class="p">(</span><span class="s2">"Trim"</span><span class="p">,</span><span class="w"> </span><span class="kr">function</span><span class="p">()</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">view</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">fn</span><span class="p">.</span><span class="nf">winsaveview</span><span class="p">()</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">vim</span><span class="p">.</span><span class="nf">cmd</span><span class="p">([[</span><span class="nv">keeppatterns</span><span class="w"> </span><span class="o">%</span><span class="nv">s</span><span class="o">/</span><span class="err">\</span><span class="nv">s</span><span class="err">\</span><span class="o">+</span><span class="err">$</span><span class="o">//</span><span class="nv">e</span><span class="p">]])</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">vim</span><span class="p">.</span><span class="py">fn</span><span class="p">.</span><span class="nf">winrestview</span><span class="p">(</span><span class="nv">view</span><span class="p">)</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Strip trailing white space"</span><span class="w"> </span><span class="p">})</span></span></code></pre></div>
+<p><code>{ clear = true }</code> is Lua's <code>autocmd!</code>: reloading the file doesn't duplicate
+autocommands.</p>
+<h3 data-number="17.4.4" id="calling-everything-else"><span class="header-section-number">17.4.4</span> Calling everything else</h3>
+<table>
+<thead>
+<tr>
+<th>From Lua</th>
+<th>Reaches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vim.cmd("...")</code> / <code>vim.cmd.write()</code></td>
+<td>any Ex command</td>
+</tr>
+<tr>
+<td><code>vim.fn.name(...)</code></td>
+<td>any Vimscript function: <code>vim.fn.expand("%:p")</code></td>
+</tr>
+<tr>
+<td><code>vim.api.nvim_*</code></td>
+<td>the C API: buffers, windows, extmarks... (<code>:help api</code>)</td>
+</tr>
+<tr>
+<td><code>vim.uv</code></td>
+<td>libuv: files, timers, processes</td>
+</tr>
+<tr>
+<td><code>vim.system({ "cmd" })</code></td>
+<td>run a process (sync with <code>:wait()</code>, or async with a callback)</td>
+</tr>
+<tr>
+<td><code>vim.notify</code>, <code>vim.ui.select</code>, <code>vim.ui.input</code></td>
+<td>messages and simple UI</td>
+</tr>
+<tr>
+<td><code>vim.fs</code></td>
+<td>paths: <code>vim.fs.root(0, ".git")</code> finds the project root</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="17.5" id="config-layout"><span class="header-section-number">17.5</span> Config layout</h2>
+<p><code>init.lua</code> is loaded first. Anything in <code>lua/</code> can be <code>require</code>d:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>~/.config/nvim-mine/</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>├── init.lua              require("config.options") ... in order</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>├── lua/config/</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>│   ├── options.lua</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>│   ├── keymaps.lua</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>│   └── autocmds.lua</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>├── after/ftplugin/       per-filetype settings (c.lua, markdown.lua)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>├── plugin/               every file here is sourced automatically at startup</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>└── lsp/                  LSP server configs (chapter 19)</span></code></pre></div>
+<p><code>require("config.options")</code> loads <code>lua/config/options.lua</code> once (it's cached;
+reloading needs <code>package.loaded["config.options"] = nil</code> or a restart).
+Neovim 0.12's <code>:restart</code> restarts the editor in place, which is the easiest
+way to test a config change.</p>
+<div class="practice">
+<p class="practice-rule">Start from the smallest config that you understand</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1">-- 400 lines pasted from someone's dotfiles, half of it for plugins you don't have</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="c1">-- options.lua: 20 lines, each one with a comment saying why it's there</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">opt</span><span class="p">.</span><span class="py">number</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">          </span><span class="c1">-- line numbers for :N jumps and error messages</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">opt</span><span class="p">.</span><span class="py">relativenumber</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">  </span><span class="c1">-- counts for 5j / d3k at a glance</span></span></code></pre></div></div>
+<p>You'll debug this file for years. Every line you can't explain is a line you
+can't fix when an upgrade breaks it.</p>
+</div>
+<div class="std">
+<p><code>vim.opt</code> for options, <code>vim.keymap.set</code> with <code>desc</code>, named augroups with
+<code>clear = true</code>, and <code>lua/&lt;name&gt;/*.lua</code> modules required from <code>init.lua</code> is the
+structure of kickstart.nvim, LazyVim and almost every config you'll read. A
+<code>.luarc.json</code> or <code>lazydev.nvim</code> gives the Lua language server Neovim's API
+types so you get completion for <code>vim.*</code> while editing the config itself.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>In <code>:lua</code>, build a table of three file names and print them with <code>ipairs</code>.</li>
+<li>Set <code>relativenumber</code> with <code>vim.opt</code> from the command line; read it back
+   with <code>:= vim.o.relativenumber</code>.</li>
+<li>Map <code>&lt;leader&gt;h</code> to a Lua function that prints the current file's full path
+   (<code>vim.fn.expand("%:p")</code>).</li>
+<li>Create a <code>TextYankPost</code> autocommand in a group; yank something; see the
+   highlight.</li>
+<li>Run <code>:lua vim.print(vim.system({ "date" }):wait())</code>.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 17</code> from <code>guides/vim-guide/</code> for this chapter's checks that test your <code>nvim-mine</code> config against this chapter's project.</p>
+<ol>
+<li>Write <code>:Scratch</code> (chapter 14) as a Lua user command using
+   <code>vim.api.nvim_create_buf(false, true)</code>.</li>
+<li>Write a function that toggles <code>number</code> and <code>relativenumber</code> together, and
+   map it.</li>
+<li>Find the project root of the current file with <code>vim.fs.root</code> and <code>:cd</code>
+   into it with a mapping.</li>
+</ol>
+<h3>Project: <code>init.lua</code>, part 1 (options, keys, autocommands)</h3>
+<p>Working in <code>~/.config/nvim-mine/</code> with your <code>vm</code> alias from chapter 16.</p>
+<ol>
+<li>Create <code>init.lua</code> that sets the leader and requires three modules. Create
+   the three empty files. <br/><span class="verify">Check: <code>vm</code> starts without errors.</span></li>
+<li><code>lua/config/options.lua</code>: port the <code>mini.vim</code> settings from chapter 14
+   plus <code>undofile</code>, <code>ignorecase</code>/<code>smartcase</code>, <code>scrolloff</code>, <code>signcolumn</code>,
+   <code>splitright</code>/<code>splitbelow</code>, <code>list</code>/<code>listchars</code>. One comment per line.
+   <br/><span class="verify">Check: <code>:verbose set undofile?</code> points at your file.</span></li>
+<li><code>lua/config/keymaps.lua</code>: window navigation on <code>&lt;C-h/j/k/l&gt;</code>, <code>&lt;leader&gt;w</code>
+   save, your clipboard decision from chapter 9, <code>&lt;Esc&gt;</code> to clear search, all
+   with <code>desc</code>. <br/><span class="verify">Check: <code>:map &lt;leader&gt;</code> lists them with descriptions.</span></li>
+<li><code>lua/config/autocmds.lua</code>: highlight on yank, restore the cursor to the
+   last position when opening a file (use the <code>"</code> mark and <code>BufReadPost</code>),
+   and <code>:Trim</code>. <br/><span class="verify">Check: reopen a file and the cursor is where you left it.</span></li>
+<li><code>after/ftplugin/c.lua</code> with your C indent settings, and a
+   <code>markdown.lua</code> with <code>wrap</code>, <code>linebreak</code>, <code>spell</code>. <em>Check: <code>:set sw?</code> in a
+   <code>.c</code> file shows your value.</em></li>
+<li>Commit. <br/><span class="verify">Check: <code>git log --oneline</code> shows "init.lua part 1".</span></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="16-neovim.html" rel="prev" title="16. From Vim to Neovim: What Changes">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="18-plugins.html" rel="next" title="18. Plugins with vim.pack">Next</a></span></div>
+</body></html>

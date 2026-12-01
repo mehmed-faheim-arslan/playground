@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>8. Search and Substitute | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="07-visual-mode.html" rel="prev" title="7. Visual Mode: When You Need to See It">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="09-registers.html" rel="next" title="9. Registers and the Clipboard">Next</a></span></div><hr/>
+<h1 data-number="8" id="search-and-substitute"><span class="header-section-number">8</span> Search and Substitute</h1>
+<h2 data-number="8.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">8.1</span> What to expect from this chapter</h2>
+<p>Searching as navigation, Vim's regular-expression dialect (and the "very
+magic" switch that makes it look like the regexes you know), the <code>:s</code>
+command with its flags and special replacements, the <code>gn</code> object that makes
+search-and-change repeatable, and the global command <code>:g</code> that runs any
+command on every matching line.</p>
+<h2 data-number="8.2" id="searching"><span class="header-section-number">8.2</span> Searching</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/pat&lt;CR&gt;</code> / <code>?pat&lt;CR&gt;</code></td>
+<td>search forward / backward</td>
+</tr>
+<tr>
+<td><code>n</code> / <code>N</code></td>
+<td>next / previous match in the search's direction</td>
+</tr>
+<tr>
+<td><code>*</code> / <code>#</code></td>
+<td>search forward / backward for the whole word under the cursor</td>
+</tr>
+<tr>
+<td><code>g*</code> / <code>g#</code></td>
+<td>the same without word boundaries (<code>foo</code> also finds <code>foobar</code>)</td>
+</tr>
+<tr>
+<td><code>/&lt;Up&gt;</code></td>
+<td>recall earlier searches (or <code>/</code> then <code>&lt;C-p&gt;</code>)</td>
+</tr>
+<tr>
+<td><code>/&lt;C-r&gt;&lt;C-w&gt;</code></td>
+<td>put the word under the cursor into the search line to edit it</td>
+</tr>
+<tr>
+<td><code>:noh</code></td>
+<td>turn off the highlight until the next search (<code>&lt;C-l&gt;</code> in Neovim)</td>
+</tr>
+<tr>
+<td><code>/pat/e</code></td>
+<td>land on the <em>end</em> of the match; <code>/pat/+1</code> one line below it</td>
+</tr>
+</tbody>
+</table>
+<p>Case: Neovim's default is case-sensitive. Most people set
+<code>ignorecase smartcase</code>: lowercase patterns ignore case, any uppercase letter
+makes it sensitive. <code>\c</code> anywhere in a pattern forces case-insensitive, <code>\C</code>
+forces sensitive.</p>
+<h2 data-number="8.3" id="vim-s-regex-dialect"><span class="header-section-number">8.3</span> Vim's regex dialect</h2>
+<p>Vim's default regex mode is "magic", which is like POSIX basic regex: <code>.</code> <code>*</code>
+<code>[]</code> <code>^</code> <code>$</code> are special, but <code>+</code> <code>?</code> <code>|</code> <code>(</code> <code>)</code> <code>{</code> need a backslash. Starting
+a pattern with <code>\v</code> ("very magic") makes everything except letters, digits and
+<code>_</code> special, so it reads like Perl/PCRE:</p>
+<table>
+<thead>
+<tr>
+<th>Want</th>
+<th>magic (default)</th>
+<th>very magic <code>\v</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>one or more digits</td>
+<td><code>\d\+</code></td>
+<td><code>\v\d+</code></td>
+</tr>
+<tr>
+<td>optional <code>s</code></td>
+<td><code>colou\?r</code></td>
+<td><code>\vcolou?r</code></td>
+</tr>
+<tr>
+<td>group and alternative</td>
+<td><code>\(foo\|bar\)</code></td>
+<td><code>\v(foo\|bar)</code></td>
+</tr>
+<tr>
+<td>exactly 3</td>
+<td><code>x\{3}</code></td>
+<td><code>\vx{3}</code></td>
+</tr>
+<tr>
+<td>word boundaries</td>
+<td><code>\&lt;foo\&gt;</code></td>
+<td><code>\v&lt;foo&gt;</code></td>
+</tr>
+<tr>
+<td>literal text, nothing special</td>
+<td><code>\V</code> ("very nomagic")</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Vim-specific atoms you'll use:</p>
+<table>
+<thead>
+<tr>
+<th>Atom</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>\&lt;</code> <code>\&gt;</code></td>
+<td>start / end of a word</td>
+</tr>
+<tr>
+<td><code>\zs</code> <code>\ze</code></td>
+<td>start / end of the <em>match</em> (everything outside is context): <code>\d\+\zspx</code> matches only <code>px</code> after digits</td>
+</tr>
+<tr>
+<td><code>\_s</code> <code>\n</code></td>
+<td>white space including newline / a newline (multi-line patterns)</td>
+</tr>
+<tr>
+<td><code>\{-}</code></td>
+<td>non-greedy <code>*</code>: <code>".\{-}"</code> matches the shortest quoted string</td>
+</tr>
+<tr>
+<td><code>\w</code> <code>\d</code> <code>\s</code> <code>\a</code> <code>\u</code> <code>\l</code></td>
+<td>word char, digit, space, letter, uppercase, lowercase</td>
+</tr>
+<tr>
+<td><code>%V</code></td>
+<td>inside the last visual selection</td>
+</tr>
+</tbody>
+</table>
+<div class="practice">
+<p class="practice-rule">Use <code>\v</code> once a pattern has groups or quantifiers</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>%s<span class="sr">/\(get\|set\)_\(\w\+\)/</span>\<span class="m">2</span>_\<span class="m">1</span>/<span class="k">g</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>%s<span class="sr">/\v(get|set)_(\w+)/</span>\<span class="m">2</span>_\<span class="m">1</span>/<span class="k">g</span></span></code></pre></div></div>
+<p>Both work. The second can be read and fixed by someone who knows regex from
+any other tool. For plain words, skip both and use <code>*</code> or a literal pattern.</p>
+</div>
+<h2 data-number="8.4" id="substitute"><span class="header-section-number">8.4</span> Substitute</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>[<span class="k">range</span>]s<span class="sr">/pattern/</span>replacement/[flags]</span></code></pre></div>
+<p>Without a range it works on the current line; <code>%</code> means the whole file;
+<code>'&lt;,'&gt;</code> (what <code>:</code> gives you in visual mode) is the selection. Ranges in detail
+are chapter 11.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>g</code></td>
+<td>every match on the line, not just the first</td>
+</tr>
+<tr>
+<td><code>c</code></td>
+<td>confirm each one (<code>y</code>/<code>n</code>/<code>a</code> all/<code>q</code> quit/<code>l</code> this one then quit)</td>
+</tr>
+<tr>
+<td><code>i</code> / <code>I</code></td>
+<td>ignore / respect case</td>
+</tr>
+<tr>
+<td><code>n</code></td>
+<td>count matches, change nothing: <code>:%s/foo//gn</code></td>
+</tr>
+<tr>
+<td><code>e</code></td>
+<td>no error when there's no match (useful in macros and scripts)</td>
+</tr>
+</tbody>
+</table>
+<p>In the replacement:</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Inserts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&amp;</code> or <code>\0</code></td>
+<td>the whole match</td>
+</tr>
+<tr>
+<td><code>\1</code> … <code>\9</code></td>
+<td>capture groups</td>
+</tr>
+<tr>
+<td><code>\u</code> / <code>\l</code></td>
+<td>uppercase / lowercase the next character</td>
+</tr>
+<tr>
+<td><code>\U</code> … <code>\E</code></td>
+<td>uppercase until <code>\E</code></td>
+</tr>
+<tr>
+<td><code>\r</code></td>
+<td>a newline (<code>\n</code> inserts a NUL; a classic trap)</td>
+</tr>
+<tr>
+<td><code>\=expr</code></td>
+<td>the result of a Vimscript expression</td>
+</tr>
+</tbody>
+</table>
+<p>Examples, each checked on the text in the comment:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="c">" foo_bar foo foobar  -&gt;  foo_bar X foobar</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>s<span class="sr">/\&lt;foo\&gt;/</span>X/<span class="k">g</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="c">" getName getAge  -&gt;  setName setAge</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>s<span class="sr">/\vget(\w)/</span><span class="k">set</span>\<span class="k">u</span>\<span class="m">1</span>/<span class="k">g</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="c">" width: 10px; height: 20px  -&gt;  width: 10em; height: 20em</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>s<span class="sr">/\d\+\zspx/</span><span class="k">em</span>/<span class="k">g</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="c">" 1 2 3  -&gt;  10 20 30</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>s<span class="sr">/\d\+/</span>\<span class="p">=</span><span class="k">submatch</span><span class="p">(</span><span class="m">0</span><span class="p">)</span>*<span class="m">10</span>/<span class="k">g</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="c">" path/to/file  -&gt;  path::to::file   (any delimiter works; # avoids escaping /)</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>s#/#::#<span class="k">g</span></span></code></pre></div>
+<p>Leave the pattern empty to reuse the last search: search for something with
+<code>/</code> (or <code>*</code>), watch the highlights, then <code>:%s//new/g</code>. That's the
+standard way to build a substitute safely.</p>
+<p><code>:&amp;&amp;</code> repeats the last <code>:s</code> with its flags on the current line, and <code>g&amp;</code> runs
+it again on every line in the file.</p>
+<h2 data-number="8.5" id="gn-search-change-repeat"><span class="header-section-number">8.5</span> <code>gn</code>: search, change, repeat</h2>
+<p><code>gn</code> is a text object meaning "the next search match". Combined with <code>.</code> it
+gives you a confirm-each-one replace with normal-mode keys:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>/let&lt;CR&gt;       find the first "let"</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>cgnconst&lt;Esc&gt;  change it</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>.              change the next match (no n needed)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>.              and the next; use n to skip one</span></code></pre></div>
+<p>On three lines <code>let a = 1;</code>, <code>let b = 2;</code>, <code>let c = 3;</code>, that's <code>/let&lt;CR&gt;</code>,
+<code>cgnconst&lt;Esc&gt;</code>, <code>..</code>, and every <code>let</code> is now <code>const</code>.</p>
+<div class="practice">
+<p class="practice-rule">Prefer <code>cgn</code> + <code>.</code> for a handful of replacements</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>:%s/old/new/gc    then y y n y y y n ...</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>*   cgnnew&lt;Esc&gt;   .   .   n   .</span></code></pre></div></div>
+<p>For five matches you'd have to read the confirm prompt five times anyway, and
+with <code>cgn</code> you see each match in context and can skip with <code>n</code>. For hundreds
+of matches, or anything needing capture groups, use <code>:%s</code>.</p>
+</div>
+<h2 data-number="8.6" id="the-global-command"><span class="header-section-number">8.6</span> The global command</h2>
+<div class="sourceCode" id="cb8"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>[<span class="k">range</span>]<span class="k">g</span><span class="sr">/pattern/</span>command      run command <span class="k">on</span> every <span class="k">line</span> that matches</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>[<span class="k">range</span>]<span class="k">v</span><span class="sr">/pattern/</span>command      ... <span class="k">on</span> every <span class="k">line</span> that does NOT <span class="k">match</span> <span class="p">(</span>also :<span class="k">g</span><span class="p">!)</span></span></code></pre></div>
+<p>The command is an Ex command, and the default is <code>p</code> (print). Some of the
+most useful one-liners in Vim:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">g</span><span class="sr">/TODO/</span>                   <span class="c">" list matching lines (like grep inside the buffer)</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">g</span><span class="sr">/^\s*$/</span>d                 <span class="c">" delete blank lines</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">v</span><span class="sr">/error/</span>d                 <span class="s2">" keep only lines containing "</span>error"</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">g</span><span class="sr">/^#include/</span>m0            <span class="c">" move all includes to the top (they end up in reverse order)</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">g</span><span class="sr">/^/</span>m0                    <span class="c">" reverse the whole file</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">g</span><span class="sr">/pattern/</span>normal A;       <span class="c">" append ; to every matching line (normal mode keys!)</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">g</span><span class="sr">/^func/</span><span class="p">+</span><span class="m">1</span>d               <span class="s2">" delete the line after each "</span>func" <span class="k">line</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">g</span><span class="sr">/DEBUG/</span>s<span class="sr">/print/</span><span class="k">log</span>/      <span class="c">" substitute only on lines that contain DEBUG</span></span></code></pre></div>
+<p><code>:g</code> + <code>:normal</code> is chapter 11's power tool; keep it in mind.</p>
+<div class="std">
+<p>Vim's regex flavour is its own. Tools you'll pair it with differ: <code>grep</code> is
+POSIX BRE (like Vim's magic), <code>grep -E</code>/<code>awk</code> is ERE, and <code>rg</code> (ripgrep) and
+most languages are PCRE-like (like <code>\v</code>). When you copy a pattern between
+Vim and <code>rg</code>, convert at the boundary: <code>\&lt;foo\&gt;</code> in Vim is <code>\bfoo\b</code> in <code>rg</code>.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li><code>*</code> on an identifier, <code>n</code> through all uses, <code>N</code> back.</li>
+<li>Count the <code>malloc</code> calls in a C file without changing anything:
+   <code>:%s/malloc//gn</code>.</li>
+<li>Delete every blank line in a file with <code>:g</code>. Undo. Delete every line <em>not</em>
+   containing <code>return</code>. Undo.</li>
+<li>Replace <code>let</code> with <code>const</code> three times with <code>cgn</code> and <code>.</code>.</li>
+<li>Search <code>/\v(int|char)\s+\w+</code> in a C file and watch the highlights.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 08</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>Convert <code>snake_case</code> identifiers to <code>camelCase</code> in a file with one <code>:s</code>
+   using <code>\u</code>. (Hint: <code>\v_(\l)</code> → <code>\u\1</code>.) Restrict it to a visual selection.</li>
+<li>Swap the two sides of every <code>a = b;</code> assignment in a selection with a
+   capture-group substitute.</li>
+<li>With <code>\=</code>, number every line that starts with <code>-</code> as <code>1.</code>, <code>2.</code>, …
+   (look up <code>line('.')</code> in <code>:help</code>, or use a counter variable).</li>
+<li>Use <code>:g/^}/normal o</code> to put a blank line after every closing brace in
+   column 0. Explain why it's <code>normal o</code> and not <code>normal o&lt;Esc&gt;</code>.</li>
+</ol>
+<h3 class="project">Project: Log surgeon</h3>
+<ol>
+<li>Make a fake log: <code>journalctl -n 2000 --no-pager &gt; sys.log</code> (or any big log
+   you have). <br/><span class="verify">Check: 2000 lines.</span></li>
+<li>Keep only lines from one service with <code>:v</code>. <em>Check: <code>:%s/&lt;service&gt;//gn</code>
+   count equals the line count.</em></li>
+<li>Strip the timestamp and host prefix from every line with one <code>:s</code> using
+   <code>\zs</code> or a group. <br/><span class="verify">Check: lines start with the service name.</span></li>
+<li>Highlight (search) every IP address or PID with a <code>\v</code> pattern.
+   <br/><span class="verify">Check: <code>n</code> cycles only through the numbers you meant.</span></li>
+<li>Collapse the file to one line per distinct message: <code>:sort u</code> (chapter
+   11) after removing the variable parts with <code>:s</code>. <em>Check: the line count
+   fell; you can explain every remaining line.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="07-visual-mode.html" rel="prev" title="7. Visual Mode: When You Need to See It">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="09-registers.html" rel="next" title="9. Registers and the Clipboard">Next</a></span></div>
+</body></html>

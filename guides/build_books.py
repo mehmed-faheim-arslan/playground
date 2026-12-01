@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the tutorial books (C++, Rust, Zig) from Markdown.
+"""Build the tutorial books (C++, Rust, Zig, Vim) from Markdown.
 
 Layout per book (see BOOKS below):
     <dir>/src/index.md          front page text (intro, how to use the book)
@@ -44,6 +44,9 @@ BOOKS = {
     "zig": dict(dir="zig-guide", title="Zig for C Programmers",
                 short="Zig", accent=("#9a5f0a", "#f5b955"),
                 blurb="Zig 0.17.1 for people who learned C first. Every complete example compile-verified."),
+    "vim": dict(dir="vim-guide", title="Vim to Neovim: A Practical Guide",
+                short="Vim", accent=("#1f7a3a", "#6fd48a"),
+                blurb="Modal editing from first keystroke to your own Neovim config. Verified against Neovim 0.12.6."),
 }
 
 CALLOUT_RE = re.compile(r"^:::(why|watch|tip|std)\s*$(.*?)^:::\s*$", re.M | re.S)

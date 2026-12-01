@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>13. Marks, Jumps and the Quickfix List | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="12-buffers-windows-tabs.html" rel="prev" title="12. Buffers, Windows and Tabs">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="14-options-mappings.html" rel="next" title="14. Options, Mappings and Autocommands">Next</a></span></div><hr/>
+<h1 data-number="13" id="marks-jumps-and-the-quickfix-list"><span class="header-section-number">13</span> Marks, Jumps and the Quickfix List</h1>
+<h2 data-number="13.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">13.1</span> What to expect from this chapter</h2>
+<p>How to get back to where you were: marks you set, marks Vim sets for you, the
+jump list and change list. Then the quickfix list, Vim's built-in "list of
+places" that connects the editor to compilers, <code>grep</code>, linters and LSP, and
+that turns multi-file search-and-replace into two commands.</p>
+<h2 data-number="13.2" id="marks"><span class="header-section-number">13.2</span> Marks</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>m{a-z}</code></td>
+<td>set a mark local to this buffer</td>
+</tr>
+<tr>
+<td><code>m{A-Z}</code></td>
+<td>set a global mark (remembers the file too: <code>mC</code> in your config, <code>'C</code> from anywhere)</td>
+</tr>
+<tr>
+<td><code>'{mark}</code></td>
+<td>jump to the mark's <em>line</em> (first non-blank)</td>
+</tr>
+<tr>
+<td><code>`{mark}</code></td>
+<td>jump to the mark's exact <em>position</em></td>
+</tr>
+<tr>
+<td><code>:marks</code></td>
+<td>list them</td>
+</tr>
+<tr>
+<td><code>:delm a</code> / <code>:delm!</code></td>
+<td>delete a mark / all lowercase marks</td>
+</tr>
+</tbody>
+</table>
+<p>Marks are also motions: <code>d'a</code> deletes from here to mark <code>a</code>'s line, <code>y`a</code>
+yanks to the exact spot, and <code>:'a,'bd</code> deletes between two marks.</p>
+<p>Vim sets some marks for you:</p>
+<table>
+<thead>
+<tr>
+<th>Mark</th>
+<th>Position</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code></code> <code>` /</code>''`</td>
+<td>where you were before the last jump</td>
+</tr>
+<tr>
+<td><code>`.</code></td>
+<td>where the last change was made</td>
+</tr>
+<tr>
+<td><code>`^</code></td>
+<td>where insert mode was last left (<code>gi</code> uses it)</td>
+</tr>
+<tr>
+<td><code>`[</code> <code>`]</code></td>
+<td>start and end of the last yank, change or paste</td>
+</tr>
+<tr>
+<td><code>`&lt;</code> <code>`&gt;</code></td>
+<td>start and end of the last visual selection</td>
+</tr>
+<tr>
+<td><code>`"</code></td>
+<td>where you were when you last left this file</td>
+</tr>
+<tr>
+<td><code>`0</code></td>
+<td>where you were when you last quit Neovim (<code>nvim</code> then <code>`0</code> resumes work)</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="13.3" id="the-jump-list-and-the-change-list"><span class="header-section-number">13.3</span> The jump list and the change list</h2>
+<p>A <strong>jump</strong> is any motion that can move far: <code>G</code>, <code>gg</code>, <code>/</code>, <code>n</code>, <code>%</code>, <code>(</code>,
+<code>{</code>, <code>*</code>, <code>'a</code>, <code>gd</code>, <code>:5</code>, opening a file. Neovim records them per window:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;C-o&gt;</code></td>
+<td>back to the previous jump position (across files)</td>
+</tr>
+<tr>
+<td><code>&lt;C-i&gt;</code> / <code>&lt;Tab&gt;</code></td>
+<td>forward again</td>
+</tr>
+<tr>
+<td><code>:jumps</code></td>
+<td>show the list</td>
+</tr>
+<tr>
+<td><code>g;</code> / <code>g,</code></td>
+<td>back / forward through the <strong>change list</strong> (places you edited)</td>
+</tr>
+</tbody>
+</table>
+<p><code>&lt;C-o&gt;</code> is the "back button" of Vim: after <code>gd</code> to a definition, <code>gf</code> into a
+header, or a search, <code>&lt;C-o&gt;</code> takes you back. <code>g;</code> is "where was I just
+typing?"</p>
+<div class="practice">
+<p class="practice-rule">Move by jumps, then come back with <code>&lt;C-o&gt;</code></p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>ma  /foo&lt;CR&gt;  (look)  'a</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>/foo&lt;CR&gt;  (look)  &lt;C-o&gt;        or ``  for a single hop</span></code></pre></div></div>
+<p>Searches and <code>G</code> are already jumps, so you don't need a mark to return. Save
+marks for places you'll come back to many times, or across files (uppercase).</p>
+</div>
+<h2 data-number="13.4" id="the-quickfix-list"><span class="header-section-number">13.4</span> The quickfix list</h2>
+<p>The <strong>quickfix list</strong> is a list of file/line/column/message entries shared by
+the whole editor. Many commands fill it:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Fills it with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:make</code></td>
+<td>compiler errors (runs <code>makeprg</code>, default <code>make</code>; parses output with <code>errorformat</code>)</td>
+</tr>
+<tr>
+<td><code>:grep pat</code></td>
+<td>matches from <code>grepprg</code> (Neovim uses <code>rg --vimgrep</code> if ripgrep is installed)</td>
+</tr>
+<tr>
+<td><code>:vimgrep /pat/ **/*.c</code></td>
+<td>matches using Vim's own regex engine (slower, no external tool)</td>
+</tr>
+<tr>
+<td><code>:helpgrep pat</code></td>
+<td>matching help lines</td>
+</tr>
+<tr>
+<td><code>:cexpr system('cmd')</code></td>
+<td>parse any command's output</td>
+</tr>
+<tr>
+<td><code>vim.diagnostic.setqflist()</code></td>
+<td>LSP diagnostics (chapter 19)</td>
+</tr>
+</tbody>
+</table>
+<p>And you navigate it the same way whatever filled it:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:copen</code> / <code>:cclose</code></td>
+<td>open / close the quickfix window (<code>&lt;CR&gt;</code> on a line jumps)</td>
+</tr>
+<tr>
+<td><code>]q</code> / <code>[q</code></td>
+<td>next / previous entry (<code>:cnext</code> / <code>:cprev</code>; Neovim default mappings)</td>
+</tr>
+<tr>
+<td><code>]Q</code> / <code>[Q</code></td>
+<td>last / first entry</td>
+</tr>
+<tr>
+<td><code>:colder</code> / <code>:cnewer</code></td>
+<td>go to an older / newer list (the last ten are kept)</td>
+</tr>
+<tr>
+<td><code>:cdo cmd</code></td>
+<td>run <code>cmd</code> on every entry</td>
+</tr>
+<tr>
+<td><code>:cfdo cmd</code></td>
+<td>run <code>cmd</code> once in every <em>file</em> in the list</td>
+</tr>
+</tbody>
+</table>
+<p>Each window can also have a <strong>location list</strong>: the same thing but local,
+with <code>l</code> instead of <code>c</code> (<code>:lopen</code>, <code>]l</code>, <code>:lgrep</code>, <code>:ldo</code>). LSP diagnostics for
+one file usually go there.</p>
+<h2 data-number="13.5" id="search-and-replace-across-a-project"><span class="header-section-number">13.5</span> Search and replace across a project</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>grep <span class="p">-</span><span class="k">w</span> old_name                       <span class="c">" fill quickfix with every use</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">copen</span>                                  <span class="c">" look at them</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>cdo s<span class="sr">/\&lt;old_name\&gt;/</span>new_name/<span class="k">g</span> <span class="p">|</span> <span class="k">update</span> <span class="c">" change each one and save</span></span></code></pre></div>
+<p>Because you saw the list first, you control exactly what changes; delete
+lines from the quickfix window (with <code>Cfilter</code> or by building a narrower
+search) to exclude matches. This is the Vim answer to "find and replace in
+files", and LSP rename (chapter 19) is the semantic version.</p>
+<h2 data-number="13.6" id="the-compile-fix-loop"><span class="header-section-number">13.6</span> The compile-fix loop</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">set</span> <span class="nb">makeprg</span><span class="p">=</span><span class="k">cc</span>\ <span class="p">-</span>Wall\ <span class="p">-</span>Wextra\ <span class="p">-</span><span class="k">o</span>\ %<span class="p">&lt;</span>\ %</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>make</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">copen</span></span></code></pre></div>
+<p><code>:make</code> runs the compiler, <code>]q</code> walks you through the errors in order, you fix
+each, and <code>:make</code> again. With a <code>Makefile</code> (or <code>zig build</code>, <code>cargo build</code>)
+you only need <code>:make</code> or <code>:set makeprg=zig\ build</code>. Neovim ships compiler
+settings for many tools: <code>:compiler cargo</code>, <code>:compiler gcc</code>, <code>:compiler zig</code>
+(<code>:help :compiler</code> and <code>:compiler &lt;Tab&gt;</code> list them).</p>
+<div class="std">
+<p><code>:grep</code> + <code>:cdo</code> for project-wide edits, <code>:make</code> + <code>]q</code> for builds, and
+<code>&lt;C-o&gt;</code>/<code>&lt;C-i&gt;</code> for navigation history are the core of a plugin-free Vim
+workflow. Pickers and LSP UIs in Part II are faster front ends to the same
+lists; they mostly <em>send</em> their results to the quickfix list (<code>&lt;C-q&gt;</code> in most
+pickers) so <code>:cdo</code> still works.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>Set marks <code>a</code> and <code>b</code> in a file, jump between them, then delete from <code>a</code> to
+   <code>b</code> with <code>:'a,'bd</code>. Undo.</li>
+<li>Set global mark <code>V</code> in some file, open another file, jump back with <code>'V</code>.</li>
+<li>Search for three things in a row, then walk back with <code>&lt;C-o&gt;</code> three times
+   and forward with <code>&lt;C-i&gt;</code>.</li>
+<li>Make five edits in different places, then <code>g;</code> back through them.</li>
+<li><code>:grep main</code> in a project, <code>:copen</code>, <code>]q</code> through the results.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 13</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>Introduce three compile errors into a C file. Set <code>makeprg</code>, <code>:make</code>, and
+   fix them using only <code>]q</code> to navigate.</li>
+<li>Rename a widely used identifier in a project with <code>:grep</code> and <code>:cdo</code>. Then
+   undo the whole thing with <code>git checkout .</code> and do it with <code>:cfdo %s</code>.</li>
+<li>Run <code>:compiler &lt;Tab&gt;</code> and find the compiler plugin for each of your
+   languages (C, Zig, Rust). Use one with <code>:make</code>.</li>
+</ol>
+<h3 class="project">Project: A bug hunt without leaving Vim</h3>
+<ol>
+<li>Clone a mid-sized C project (or use your Beej exercises directory). <em>Check:
+   it builds with <code>make</code>.</em></li>
+<li>Find every call to an unsafe function (<code>strcpy</code>, <code>sprintf</code>, <code>gets</code>) with
+   <code>:grep</code> and review each from the quickfix window. <em>Check: <code>:copen</code> shows
+   the list.</em></li>
+<li>Replace them with safer versions using <code>:cdo</code> plus by-hand fixes where the
+   arguments need to change. Use <code>:colder</code> to get back to the list after
+   other searches. <br/><span class="verify">Check: <code>:grep</code> for them finds nothing.</span></li>
+<li>Build with <code>:make</code>, fix every warning via <code>]q</code>. <em>Check: <code>:make</code> finishes
+   with an empty quickfix list.</em></li>
+<li>Write a one-paragraph note of the commands you used most. <em>Check: it's in
+   your notes.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="12-buffers-windows-tabs.html" rel="prev" title="12. Buffers, Windows and Tabs">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="14-options-mappings.html" rel="next" title="14. Options, Mappings and Autocommands">Next</a></span></div>
+</body></html>

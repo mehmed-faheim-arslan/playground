@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>23. Capstone: Write Your Own Plugin | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="22-lazyvim.html" rel="prev" title="22. Reading a Distribution: LazyVim">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="projects.html" rel="next" title="Project catalog">Next</a></span></div><hr/>
+<h1 data-number="23" id="capstone-write-your-own-plugin"><span class="header-section-number">23</span> Capstone: Write Your Own Plugin</h1>
+<h2 data-number="23.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">23.1</span> What to expect from this chapter</h2>
+<p>The last step from "user" to "owner": a small but real Neovim plugin in Lua,
+with the structure plugins on GitHub use (<code>plugin/</code>, <code>lua/</code>, <code>doc/</code>), state
+kept in buffers and extmarks, a user command, a <code>setup()</code> function, help
+text and a health check. The example is a TODO list collector. Build it,
+then build your own idea the same way.</p>
+<h2 data-number="23.2" id="plugin-layout"><span class="header-section-number">23.2</span> Plugin layout</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>todo.nvim/</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>├── plugin/todo.lua          runs at startup: defines :Todo (cheap, no require of heavy code)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>├── lua/todo/init.lua        the module: setup(), collect(), open()</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>├── lua/todo/health.lua      :checkhealth todo</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>└── doc/todo.txt             :help todo</span></code></pre></div>
+<p>During development, add it to the runtime path from your config:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">opt</span><span class="p">.</span><span class="py">runtimepath</span><span class="p">:</span><span class="nf">prepend</span><span class="p">(</span><span class="s2">"~/code/todo.nvim"</span><span class="p">)</span></span></code></pre></div>
+<h2 data-number="23.3" id="the-module"><span class="header-section-number">23.3</span> The module</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="c1">-- lua/todo/init.lua</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="kd">local</span><span class="w"> </span><span class="nv">M</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="nv">M</span><span class="p">.</span><span class="py">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">keywords</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">"TODO"</span><span class="p">,</span><span class="w"> </span><span class="s2">"FIXME"</span><span class="p">,</span><span class="w"> </span><span class="s2">"HACK"</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="kr">function</span><span class="w"> </span><span class="nc">M</span><span class="p">.</span><span class="nf">setup</span><span class="p">(</span><span class="nv">opts</span><span class="p">)</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">M</span><span class="p">.</span><span class="py">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="nf">tbl_deep_extend</span><span class="p">(</span><span class="s2">"force"</span><span class="p">,</span><span class="w"> </span><span class="nv">M</span><span class="p">.</span><span class="py">config</span><span class="p">,</span><span class="w"> </span><span class="nv">opts</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="p">{})</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="c1">-- Collect matches from every listed buffer into quickfix items.</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="kr">function</span><span class="w"> </span><span class="nc">M</span><span class="p">.</span><span class="nf">collect</span><span class="p">()</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">pattern</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">[[\v&lt;(]]</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="nb">table.concat</span><span class="p">(</span><span class="nv">M</span><span class="p">.</span><span class="py">config</span><span class="p">.</span><span class="py">keywords</span><span class="p">,</span><span class="w"> </span><span class="s2">"|"</span><span class="p">)</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="s">[[)&gt;]]</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kr">for</span><span class="w"> </span><span class="nv">_</span><span class="p">,</span><span class="w"> </span><span class="nv">buf</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="nb">ipairs</span><span class="p">(</span><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_list_bufs</span><span class="p">())</span><span class="w"> </span><span class="kr">do</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">if</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">bo</span><span class="p">[</span><span class="nv">buf</span><span class="p">].</span><span class="nv">buflisted</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_buf_is_loaded</span><span class="p">(</span><span class="nv">buf</span><span class="p">)</span><span class="w"> </span><span class="kr">then</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a><span class="w">      </span><span class="kr">for</span><span class="w"> </span><span class="nv">lnum</span><span class="p">,</span><span class="w"> </span><span class="nv">line</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="nb">ipairs</span><span class="p">(</span><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_buf_get_lines</span><span class="p">(</span><span class="nv">buf</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">))</span><span class="w"> </span><span class="kr">do</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kd">local</span><span class="w"> </span><span class="nv">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">fn</span><span class="p">.</span><span class="nf">match</span><span class="p">(</span><span class="nv">line</span><span class="p">,</span><span class="w"> </span><span class="nv">pattern</span><span class="p">)</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">if</span><span class="w"> </span><span class="nv">col</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="kr">then</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="w">          </span><span class="nb">table.insert</span><span class="p">(</span><span class="nv">items</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">bufnr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">buf</span><span class="p">,</span><span class="w"> </span><span class="nv">lnum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">lnum</span><span class="p">,</span><span class="w"> </span><span class="nv">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">col</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nv">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="nf">trim</span><span class="p">(</span><span class="nv">line</span><span class="p">)</span><span class="w"> </span><span class="p">})</span></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="kr">end</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a><span class="w">      </span><span class="kr">end</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">end</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kr">end</span></span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kr">return</span><span class="w"> </span><span class="nv">items</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="kr">function</span><span class="w"> </span><span class="nc">M</span><span class="p">.</span><span class="nf">open</span><span class="p">()</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">M</span><span class="p">.</span><span class="nf">collect</span><span class="p">()</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">vim</span><span class="p">.</span><span class="py">fn</span><span class="p">.</span><span class="nf">setqflist</span><span class="p">({},</span><span class="w"> </span><span class="s2">" "</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"TODOs"</span><span class="p">,</span><span class="w"> </span><span class="nv">items</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">items</span><span class="w"> </span><span class="p">})</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kr">if</span><span class="w"> </span><span class="o">#</span><span class="nv">items</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="kr">then</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">cmd</span><span class="p">.</span><span class="nf">copen</span><span class="p">()</span><span class="w"> </span><span class="kr">else</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="nf">notify</span><span class="p">(</span><span class="s2">"No TODOs"</span><span class="p">)</span><span class="w"> </span><span class="kr">end</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="kr">return</span><span class="w"> </span><span class="nv">M</span></span></code></pre></div>
+<h2 data-number="23.4" id="the-command"><span class="header-section-number">23.4</span> The command</h2>
+<div class="sourceCode" id="cb6"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="c1">-- plugin/todo.lua</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="kr">if</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">g</span><span class="p">.</span><span class="py">loaded_todo</span><span class="w"> </span><span class="kr">then</span><span class="w"> </span><span class="kr">return</span><span class="w"> </span><span class="kr">end</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">g</span><span class="p">.</span><span class="py">loaded_todo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_create_user_command</span><span class="p">(</span><span class="s2">"Todo"</span><span class="p">,</span><span class="w"> </span><span class="kr">function</span><span class="p">()</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nb">require</span><span class="p">(</span><span class="s2">"todo"</span><span class="p">).</span><span class="nf">open</span><span class="p">()</span><span class="w">        </span><span class="c1">-- require only when used: startup stays fast</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"List TODO/FIXME/HACK in open buffers"</span><span class="w"> </span><span class="p">})</span></span></code></pre></div>
+<h2 data-number="23.5" id="highlighting-with-extmarks"><span class="header-section-number">23.5</span> Highlighting with extmarks</h2>
+<p>Extmarks are positions Neovim tracks as text changes: the basis of
+diagnostics, inlay hints, git signs. Highlight every keyword in the current
+buffer:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kd">local</span><span class="w"> </span><span class="nv">ns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_create_namespace</span><span class="p">(</span><span class="s2">"todo"</span><span class="p">)</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kr">function</span><span class="w"> </span><span class="nc">M</span><span class="p">.</span><span class="nf">highlight</span><span class="p">(</span><span class="nv">buf</span><span class="p">)</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">buf</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="mi">0</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_buf_clear_namespace</span><span class="p">(</span><span class="nv">buf</span><span class="p">,</span><span class="w"> </span><span class="nv">ns</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mi">1</span><span class="p">)</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kr">for</span><span class="w"> </span><span class="nv">_</span><span class="p">,</span><span class="w"> </span><span class="nv">item</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="nb">ipairs</span><span class="p">(</span><span class="nv">M</span><span class="p">.</span><span class="nf">collect</span><span class="p">())</span><span class="w"> </span><span class="kr">do</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">if</span><span class="w"> </span><span class="nv">item</span><span class="p">.</span><span class="py">bufnr</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_get_current_buf</span><span class="p">()</span><span class="w"> </span><span class="kr">then</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="w">      </span><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_buf_set_extmark</span><span class="p">(</span><span class="nv">buf</span><span class="p">,</span><span class="w"> </span><span class="nv">ns</span><span class="p">,</span><span class="w"> </span><span class="nv">item</span><span class="p">.</span><span class="py">lnum</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nv">item</span><span class="p">.</span><span class="py">col</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nv">end_col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">item</span><span class="p">.</span><span class="py">col</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="o">#</span><span class="nv">vim</span><span class="p">.</span><span class="py">fn</span><span class="p">.</span><span class="nf">matchstr</span><span class="p">(</span><span class="nv">item</span><span class="p">.</span><span class="py">text</span><span class="p">,</span><span class="w"> </span><span class="s">[[\v\u+]]</span><span class="p">),</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nv">hl_group</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Todo"</span><span class="p">,</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="w">        </span><span class="nv">sign_text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"T"</span><span class="p">,</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="w">      </span><span class="p">})</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">end</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kr">end</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span></span></code></pre></div>
+<p>Call it from a <code>BufWritePost</code> autocommand created in <code>setup()</code>.</p>
+<h2 data-number="23.6" id="help-and-health"><span class="header-section-number">23.6</span> Help and health</h2>
+<div class="sourceCode" id="cb8"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>-- doc/todo.txt</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>*todo.txt*  Collect TODO comments into quickfix</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>:Todo                                                    *:Todo*</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    List every TODO, FIXME and HACK in listed buffers.</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>setup({opts})                                            *todo.setup()*</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    {opts}.keywords  (string[])  words to collect.</span></code></pre></div>
+<p><code>:helptags ~/code/todo.nvim/doc</code> builds the tag index so <code>:help :Todo</code> works.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="c1">-- lua/todo/health.lua</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="kd">local</span><span class="w"> </span><span class="nv">M</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{}</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kr">function</span><span class="w"> </span><span class="nc">M</span><span class="p">.</span><span class="nf">check</span><span class="p">()</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">vim</span><span class="p">.</span><span class="py">health</span><span class="p">.</span><span class="nf">start</span><span class="p">(</span><span class="s2">"todo.nvim"</span><span class="p">)</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kd">local</span><span class="w"> </span><span class="nv">kw</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">require</span><span class="p">(</span><span class="s2">"todo"</span><span class="p">).</span><span class="nv">config</span><span class="p">.</span><span class="py">keywords</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kr">if</span><span class="w"> </span><span class="o">#</span><span class="nv">kw</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="kr">then</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">health</span><span class="p">.</span><span class="nf">ok</span><span class="p">(</span><span class="o">#</span><span class="nv">kw</span><span class="w"> </span><span class="o">..</span><span class="w"> </span><span class="s2">" keywords configured"</span><span class="p">)</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kr">else</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">health</span><span class="p">.</span><span class="nf">warn</span><span class="p">(</span><span class="s2">"no keywords: :Todo will find nothing"</span><span class="p">)</span><span class="w"> </span><span class="kr">end</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="kr">end</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="kr">return</span><span class="w"> </span><span class="nv">M</span></span></code></pre></div>
+<p><code>:checkhealth todo</code> now runs it.</p>
+<h2 data-number="23.7" id="testing"><span class="header-section-number">23.7</span> Testing</h2>
+<p>The simplest test harness is Neovim itself, headless:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>nvim<span class="w"> </span>--clean<span class="w"> </span>--headless<span class="w"> </span>-u<span class="w"> </span>NONE<span class="w"> </span><span class="se">\</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="w">  </span>--cmd<span class="w"> </span><span class="s2">"set rtp+=."</span><span class="w"> </span><span class="se">\</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="w">  </span>-c<span class="w"> </span><span class="s2">"edit test/fixture.c"</span><span class="w"> </span><span class="se">\</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="w">  </span>-c<span class="w"> </span><span class="s2">"lua assert(#require('todo').collect() == 3)"</span><span class="w"> </span><span class="se">\</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="w">  </span>-c<span class="w"> </span><span class="s2">"qa!"</span></span></code></pre></div>
+<p>A non-zero exit means a failed <code>assert</code>. For larger plugins, <code>mini.test</code> or
+<code>busted</code> with <code>nlua</code> give you test files and reporting.</p>
+<div class="practice">
+<p class="practice-rule">Keep startup work in <code>plugin/</code> tiny</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="c1">-- plugin/todo.lua</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kd">local</span><span class="w"> </span><span class="nv">todo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">require</span><span class="p">(</span><span class="s2">"todo"</span><span class="p">)</span><span class="w">   </span><span class="c1">-- loads the whole module at every startup</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="nv">todo</span><span class="p">.</span><span class="nf">setup</span><span class="p">()</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_create_user_command</span><span class="p">(</span><span class="s2">"Todo"</span><span class="p">,</span><span class="w"> </span><span class="kr">function</span><span class="p">()</span><span class="w"> </span><span class="nb">require</span><span class="p">(</span><span class="s2">"todo"</span><span class="p">).</span><span class="nf">open</span><span class="p">()</span><span class="w"> </span><span class="kr">end</span><span class="p">,</span><span class="w"> </span><span class="p">{})</span></span></code></pre></div></div>
+<p>Every installed plugin's <code>plugin/</code> files run on every start. Define commands
+and mappings there; <code>require</code> the real code inside them.</p>
+</div>
+<div class="std">
+<p>Well-behaved plugins have <code>:help</code> docs, a <code>setup()</code> (or <code>vim.g</code> options) with
+sane defaults, no mappings unless asked (or <code>&lt;Plug&gt;</code> mappings the user binds),
+a health check, and lazy <code>require</code>s. Publishing is just a public git
+repository with that layout; <code>vim.pack.add</code> and lazy.nvim install from it
+directly.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>Create the layout above, add it to <code>rtp</code>, and run <code>:Todo</code> on a file with
+   two TODOs.</li>
+<li><code>:lua vim.print(require("todo").collect())</code>.</li>
+<li>Write <code>doc/todo.txt</code>, run <code>:helptags</code>, and open <code>:help :Todo</code>.</li>
+<li>Run the headless test command and make it fail on purpose.</li>
+</ol>
+<h3>Exercises</h3>
+<ol>
+<li>Add <code>M.setup()</code> to create the highlight autocommand and accept a
+   <code>highlight = false</code> option.</li>
+<li>Search the whole project instead of open buffers, using <code>vim.system</code> with
+   <code>rg --vimgrep</code> and parsing the output.</li>
+<li>Add a <code>:Todo!</code> variant (use <code>bang = true</code>) that searches only the current
+   buffer.</li>
+</ol>
+<h3 class="project">Project: Your own plugin</h3>
+<p>Choose a small annoyance from your own editing in the last 22 chapters
+(examples: open the matching header/source file; run the test under the
+cursor for Zig or Rust; insert the next chapter number in these books;
+toggle between <code>.c</code> and its compiled output).</p>
+<ol>
+<li>Write a five-line spec in <code>README.md</code>: the command(s), options and
+   behaviour. <br/><span class="verify">Check: someone else could implement it from the spec.</span></li>
+<li>Implement it with the <code>plugin/</code> + <code>lua/</code> layout. <em>Check: <code>--startuptime</code>
+   shows its <code>plugin/</code> file under 1 ms.</em></li>
+<li>Write <code>doc/&lt;name&gt;.txt</code> and a health check. <em>Check: <code>:help &lt;name&gt;</code> and
+   <code>:checkhealth &lt;name&gt;</code> both work.</em></li>
+<li>Add at least three headless tests. <em>Check: a script runs them and exits
+   non-zero on failure.</em></li>
+<li>Install it in your main config with <code>vim.pack.add</code> (or a lazy.nvim spec)
+   from its git URL. <em>Check: you use it on real work for a week and fix one
+   thing you find.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="22-lazyvim.html" rel="prev" title="22. Reading a Distribution: LazyVim">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="projects.html" rel="next" title="Project catalog">Next</a></span></div>
+</body></html>

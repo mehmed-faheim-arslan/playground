@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>6. Insert Mode, Done Well | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="05-text-objects.html" rel="prev" title="5. Text Objects: Editing by Structure">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="07-visual-mode.html" rel="next" title="7. Visual Mode: When You Need to See It">Next</a></span></div><hr/>
+<h1 data-number="6" id="insert-mode-done-well"><span class="header-section-number">6</span> Insert Mode, Done Well</h1>
+<h2 data-number="6.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">6.1</span> What to expect from this chapter</h2>
+<p>The ways into insert mode and why picking the right one matters for <code>.</code>, the
+editing keys that work <em>inside</em> insert mode (so you don't need to leave it
+for small fixes), pasting registers and computed values while typing, and the
+built-in completion that works before any plugin is installed.</p>
+<h2 data-number="6.2" id="ways-in"><span class="header-section-number">6.2</span> Ways in</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Inserts</th>
+<th>Repeat-friendly because</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>i</code> / <code>a</code></td>
+<td>before / after the cursor</td>
+<td></td>
+</tr>
+<tr>
+<td><code>I</code> / <code>A</code></td>
+<td>at the first non-blank / end of line</td>
+<td>includes the movement</td>
+</tr>
+<tr>
+<td><code>o</code> / <code>O</code></td>
+<td>on a new line below / above, auto-indented</td>
+<td>includes the new line</td>
+</tr>
+<tr>
+<td><code>gi</code></td>
+<td>where you last left insert mode</td>
+<td>resumes interrupted typing</td>
+</tr>
+<tr>
+<td><code>gI</code></td>
+<td>at column 0 (even before indentation)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>c{motion}</code>, <code>s</code>, <code>S</code>, <code>C</code></td>
+<td>after deleting something</td>
+<td>delete + insert is one change</td>
+</tr>
+</tbody>
+</table>
+<p>A count repeats the insertion: <code>3ihey &lt;Esc&gt;</code> types <code>hey hey hey</code>, and
+<code>80i-&lt;Esc&gt;</code> draws a line of 80 dashes. <code>5o</code> + text + <code>&lt;Esc&gt;</code> makes five
+identical lines.</p>
+<h2 data-number="6.3" id="editing-without-leaving"><span class="header-section-number">6.3</span> Editing without leaving</h2>
+<p>These work in insert mode (and most of them in the command line too):</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;C-w&gt;</code></td>
+<td>delete the word before the cursor</td>
+</tr>
+<tr>
+<td><code>&lt;C-u&gt;</code></td>
+<td>delete everything typed on this line in this insert (Neovim makes it undoable on its own)</td>
+</tr>
+<tr>
+<td><code>&lt;C-h&gt;</code></td>
+<td>backspace</td>
+</tr>
+<tr>
+<td><code>&lt;C-t&gt;</code> / <code>&lt;C-d&gt;</code></td>
+<td>indent / de-indent the current line by <code>shiftwidth</code></td>
+</tr>
+<tr>
+<td><code>&lt;C-o&gt;{cmd}</code></td>
+<td>run <em>one</em> normal-mode command, then come back: <code>&lt;C-o&gt;zz</code>, <code>&lt;C-o&gt;0</code>, <code>&lt;C-o&gt;D</code></td>
+</tr>
+<tr>
+<td><code>&lt;C-r&gt;{reg}</code></td>
+<td>insert the contents of a register: <code>&lt;C-r&gt;0</code> last yank, <code>&lt;C-r&gt;+</code> clipboard, <code>&lt;C-r&gt;%</code> file name</td>
+</tr>
+<tr>
+<td><code>&lt;C-r&gt;=</code></td>
+<td>insert the result of an expression: <code>&lt;C-r&gt;=6*7&lt;CR&gt;</code> types <code>42</code></td>
+</tr>
+<tr>
+<td><code>&lt;C-v&gt;{key}</code></td>
+<td>insert a key literally: <code>&lt;C-v&gt;&lt;Tab&gt;</code> a real tab even with <code>expandtab</code>; <code>&lt;C-v&gt;u00e9</code> types <code>é</code></td>
+</tr>
+<tr>
+<td><code>&lt;C-k&gt;{a}{b}</code></td>
+<td>insert a digraph: <code>&lt;C-k&gt;e:</code> is <code>ë</code>, <code>&lt;C-k&gt;-&gt;</code> is <code>→</code> (<code>:digraphs</code> lists them)</td>
+</tr>
+<tr>
+<td><code>&lt;C-a&gt;</code></td>
+<td>insert the text you typed last time</td>
+</tr>
+</tbody>
+</table>
+<p><code>&lt;C-w&gt;</code> and <code>&lt;C-u&gt;</code> also work in your shell, so you're learning two tools at
+once.</p>
+<div class="practice">
+<p class="practice-rule">Fix typos with <code>&lt;C-w&gt;</code>, not a trip through normal mode</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>typo&lt;Esc&gt;bcw   or holding backspace</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>typo&lt;C-w&gt;   then retype the word</span></code></pre></div></div>
+<p>Leaving insert mode to fix one word splits your change in two, so <code>.</code> will
+only repeat the second half. <code>&lt;C-w&gt;</code> keeps the whole insert as one change.
+The reverse is also true: for anything bigger than a word, <code>&lt;Esc&gt;</code> and use a
+real motion.</p>
+</div>
+<div class="watch">
+<p><code>&lt;C-o&gt;</code> and the arrow keys inside insert mode also break the insert into
+two undo steps and confuse <code>.</code>. Use them for a scroll (<code>&lt;C-o&gt;zz</code>) or a quick
+look, not for editing in several places in one insert.</p>
+</div>
+<h2 data-number="6.4" id="built-in-completion"><span class="header-section-number">6.4</span> Built-in completion</h2>
+<p>No plugin needed. Each of these opens a popup menu; <code>&lt;C-n&gt;</code>/<code>&lt;C-p&gt;</code> move
+through it, <code>&lt;C-y&gt;</code> accepts, <code>&lt;C-e&gt;</code> cancels.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Completes from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;C-n&gt;</code> / <code>&lt;C-p&gt;</code></td>
+<td>words in open buffers, included files, tags (the <code>complete</code> option)</td>
+</tr>
+<tr>
+<td><code>&lt;C-x&gt;&lt;C-l&gt;</code></td>
+<td>whole lines</td>
+</tr>
+<tr>
+<td><code>&lt;C-x&gt;&lt;C-f&gt;</code></td>
+<td>file names, relative to the current directory</td>
+</tr>
+<tr>
+<td><code>&lt;C-x&gt;&lt;C-o&gt;</code></td>
+<td>omni-completion: filetype-aware, and LSP when attached (chapter 19)</td>
+</tr>
+<tr>
+<td><code>&lt;C-x&gt;&lt;C-]&gt;</code></td>
+<td>tags from a <code>tags</code> file (<code>ctags -R</code>)</td>
+</tr>
+<tr>
+<td><code>&lt;C-x&gt;&lt;C-k&gt;</code></td>
+<td>dictionary words (<code>:set dictionary=/usr/share/dict/words</code>)</td>
+</tr>
+<tr>
+<td><code>&lt;C-x&gt;&lt;C-s&gt;</code></td>
+<td>spelling suggestions (with <code>:set spell</code>)</td>
+</tr>
+<tr>
+<td><code>&lt;C-x&gt;&lt;C-v&gt;</code></td>
+<td>Vim commands (handy when writing Vimscript)</td>
+</tr>
+</tbody>
+</table>
+<p>Neovim 0.12 also has an <code>autocomplete</code> option that pops the menu up as you
+type, without a plugin:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">set</span> <span class="nb">autocomplete</span></span></code></pre></div>
+<p>Try it in <code>--clean</code> and decide if you like it; chapter 20 builds completion
+properly on top of LSP.</p>
+<div class="std">
+<p><code>completeopt=menu,popup,fuzzy</code> (or similar) is common in modern configs:
+always show the menu, show documentation in a popup, and match fuzzily.
+Neovim's default is <code>menu,popup</code>. See <code>:help 'completeopt'</code>.</p>
+</div>
+<h2 data-number="6.5" id="pasting-from-outside"><span class="header-section-number">6.5</span> Pasting from outside</h2>
+<p>In a terminal, pasting with the terminal's own shortcut (Ctrl+Shift+V) feeds
+characters into insert mode as if typed. Neovim detects this ("bracketed
+paste") and turns auto-indent off for it, so pasted code keeps its shape. If you
+ever see a staircase of increasing indentation after a paste, you're in an old
+Vim over a terminal without bracketed paste: use <code>:set paste</code> while
+pasting, or better, paste from the clipboard register with <code>"+p</code> (chapter 9).</p>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>Draw a comment line of exactly 72 <code>=</code> with one count and one insert.</li>
+<li>Type a sentence with a typo in the last word; fix it with <code>&lt;C-w&gt;</code> without
+   leaving insert mode.</li>
+<li>Yank a word, then in insert mode paste it twice with <code>&lt;C-r&gt;0</code>.</li>
+<li>In insert mode, compute <code>&lt;C-r&gt;=1024*64&lt;CR&gt;</code>.</li>
+<li>Complete a long identifier from the same file with <code>&lt;C-n&gt;</code>, and a path with
+   <code>&lt;C-x&gt;&lt;C-f&gt;</code>.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 06</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>Write a new 30-line C function from scratch using only <code>&lt;C-n&gt;</code> for every
+   identifier after its first use. Count how many identifiers you didn't have
+   to type fully.</li>
+<li>Insert today's date with <code>&lt;C-r&gt;=strftime('%F')&lt;CR&gt;</code>. Then look up
+   <code>:help strftime()</code> and insert the time.</li>
+<li>Use <code>&lt;C-x&gt;&lt;C-l&gt;</code> to duplicate a line you remember the start of from
+   elsewhere in the file.</li>
+</ol>
+<h3 class="project">Project: A file header generator, by hand</h3>
+<p>You'll automate this in chapter 17; first do it with what you know.</p>
+<ol>
+<li>In a new <code>x.c</code>, type a header comment with the file name (<code>&lt;C-r&gt;%</code>), the
+   date (<code>&lt;C-r&gt;=strftime('%F')&lt;CR&gt;</code>) and your name. <em>Check: one insert-mode
+   session, no <code>&lt;Esc&gt;</code> until the end.</em></li>
+<li>Below it, add an include guard for a header file <code>x.h</code> using <code>&lt;C-r&gt;%</code> and
+   then <code>gU</code> to uppercase the macro name. <em>Check: <code>#ifndef X_H</code> / <code>#define
+   X_H</code> / <code>#endif</code> are correct.</em></li>
+<li>Make the 72-character separator line from Drill 1 above each section.
+   <em>Check: <code>:echo strlen(getline('.'))</code> on it prints 72 (after the comment
+   characters are accounted for).</em></li>
+<li>Repeat steps 1–3 in a fresh file in under a minute. <br/><span class="verify">Check: timed.</span></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="05-text-objects.html" rel="prev" title="5. Text Objects: Editing by Structure">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="07-visual-mode.html" rel="next" title="7. Visual Mode: When You Need to See It">Next</a></span></div>
+</body></html>

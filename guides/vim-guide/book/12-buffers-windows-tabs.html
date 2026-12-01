@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>12. Buffers, Windows and Tabs | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="11-ex-commands.html" rel="prev" title="11. Ex Commands, Ranges and the Shell">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="13-marks-jumps-quickfix.html" rel="next" title="13. Marks, Jumps and the Quickfix List">Next</a></span></div><hr/>
+<h1 data-number="12" id="buffers-windows-and-tabs"><span class="header-section-number">12</span> Buffers, Windows and Tabs</h1>
+<h2 data-number="12.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">12.1</span> What to expect from this chapter</h2>
+<p>Vim's three layers for working with many files (buffers hold files, windows
+show buffers, tab pages hold layouts of windows), the commands for each, the
+argument list for batch edits across files, and why "one tab per file" is
+the habit to unlearn.</p>
+<h2 data-number="12.2" id="the-model"><span class="header-section-number">12.2</span> The model</h2>
+<ul>
+<li>A <strong>buffer</strong> is a file loaded in memory. Opening a file creates one; it
+  stays loaded (hidden) when you switch away. <code>:ls</code> lists them.</li>
+<li>A <strong>window</strong> is a viewport onto a buffer. Several windows can show the
+  same buffer, or different ones.</li>
+<li>A <strong>tab page</strong> is a layout: a collection of windows. It's closer to a
+  "workspace" or "virtual desktop" than to a browser tab.</li>
+</ul>
+<p>So the browser-tab habit, one file per tab, fights the model. Most Vim users
+keep many buffers, one or two windows, and tab pages only for genuinely
+separate tasks (a diff review, a different project directory).</p>
+<h2 data-number="12.3" id="buffers"><span class="header-section-number">12.3</span> Buffers</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:e file</code></td>
+<td>edit a file (<code>:e .</code> opens a directory listing)</td>
+</tr>
+<tr>
+<td><code>:ls</code></td>
+<td>list buffers: <code>%</code> current, <code>#</code> alternate, <code>a</code> active (shown), <code>h</code> hidden, <code>+</code> modified</td>
+</tr>
+<tr>
+<td><code>:b 3</code> / <code>:b name</code></td>
+<td>switch to buffer 3 / to the buffer whose name contains <code>name</code> (<code>&lt;Tab&gt;</code> completes)</td>
+</tr>
+<tr>
+<td><code>:bn</code> / <code>:bp</code></td>
+<td>next / previous buffer (<code>]b</code> / <code>[b</code> in Neovim)</td>
+</tr>
+<tr>
+<td><code>&lt;C-^&gt;</code></td>
+<td>switch to the alternate buffer (the previous one), the most useful buffer key</td>
+</tr>
+<tr>
+<td><code>:bd</code></td>
+<td>delete (unload) a buffer; the window stays if other buffers exist</td>
+</tr>
+<tr>
+<td><code>:w</code> / <code>:wa</code></td>
+<td>write current / all modified buffers</td>
+</tr>
+<tr>
+<td><code>:e!</code></td>
+<td>throw away changes and reload from disk</td>
+</tr>
+</tbody>
+</table>
+<p><code>:b</code> with partial names is fast: <code>:b pars&lt;Tab&gt;</code> finds <code>parser.c</code>. <code>:b
+*test&lt;Tab&gt;</code> completes from anywhere in the name.</p>
+<p>Neovim sets <code>hidden</code> by default, so you can switch away from a modified
+buffer without saving; <code>:qa</code> warns you if any are still unsaved.</p>
+<h2 data-number="12.4" id="finding-files-without-plugins"><span class="header-section-number">12.4</span> Finding files without plugins</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">set</span> <span class="nb">path</span><span class="p">+=</span>**        <span class="c">" search subdirectories (set it in your config)</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>find pars<span class="p">&lt;</span>Tab<span class="p">&gt;</span>      <span class="c">" open by partial name from anywhere below the current directory</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">e</span> **/*pars<span class="p">&lt;</span>Tab<span class="p">&gt;</span>     <span class="c">" the same with a glob</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>gf                   <span class="s2">" open the file name under the cursor (#include "</span>parser.h"<span class="p">)</span></span></code></pre></div>
+<p>A fuzzy finder plugin (chapter 18) does this faster, but <code>:find</code> and <code>gf</code> work
+everywhere, including on a server with a bare Neovim.</p>
+<h2 data-number="12.5" id="windows"><span class="header-section-number">12.5</span> Windows</h2>
+<p>All window commands start with <code>&lt;C-w&gt;</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;C-w&gt;s</code> / <code>:sp file</code></td>
+<td>split horizontally</td>
+</tr>
+<tr>
+<td><code>&lt;C-w&gt;v</code> / <code>:vs file</code></td>
+<td>split vertically</td>
+</tr>
+<tr>
+<td><code>&lt;C-w&gt;h/j/k/l</code></td>
+<td>move to the window left/down/up/right</td>
+</tr>
+<tr>
+<td><code>&lt;C-w&gt;w</code></td>
+<td>cycle through windows</td>
+</tr>
+<tr>
+<td><code>&lt;C-w&gt;c</code> / <code>:q</code></td>
+<td>close this window</td>
+</tr>
+<tr>
+<td><code>&lt;C-w&gt;o</code> / <code>:only</code></td>
+<td>close all the other windows</td>
+</tr>
+<tr>
+<td><code>&lt;C-w&gt;=</code></td>
+<td>make all windows equal size</td>
+</tr>
+<tr>
+<td><code>&lt;C-w&gt;_</code> / <code>&lt;C-w&gt;\|</code></td>
+<td>maximise height / width</td>
+</tr>
+<tr>
+<td><code>&lt;C-w&gt;+</code> / <code>&lt;C-w&gt;-</code> / <code>&lt;C-w&gt;&lt;</code> / <code>&lt;C-w&gt;&gt;</code></td>
+<td>resize (with a count: <code>10&lt;C-w&gt;&gt;</code>)</td>
+</tr>
+<tr>
+<td><code>&lt;C-w&gt;H/J/K/L</code></td>
+<td>move this window to the far left/bottom/top/right</td>
+</tr>
+<tr>
+<td><code>&lt;C-w&gt;T</code></td>
+<td>move this window to a new tab page</td>
+</tr>
+<tr>
+<td><code>&lt;C-w&gt;x</code></td>
+<td>swap with the next window</td>
+</tr>
+</tbody>
+</table>
+<div class="tip">
+<p>Almost every Neovim config maps <code>&lt;C-h&gt;</code>/<code>&lt;C-j&gt;</code>/<code>&lt;C-k&gt;</code>/<code>&lt;C-l&gt;</code> to
+<code>&lt;C-w&gt;h</code>/<code>j</code>/<code>k</code>/<code>l</code>, which saves a key on the most common window action.
+LazyVim does. You'll add it yourself in chapter 17.</p>
+</div>
+<h2 data-number="12.6" id="tab-pages"><span class="header-section-number">12.6</span> Tab pages</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:tabnew</code> / <code>:tabe file</code></td>
+<td>new tab page (empty / with a file)</td>
+</tr>
+<tr>
+<td><code>gt</code> / <code>gT</code></td>
+<td>next / previous tab page (<code>3gt</code> go to tab 3)</td>
+</tr>
+<tr>
+<td><code>:tabc</code> / <code>:tabo</code></td>
+<td>close this tab / close all others</td>
+</tr>
+<tr>
+<td><code>:tab split</code></td>
+<td>open the current buffer in a new tab (useful to "zoom" a window)</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="12.7" id="the-argument-list-editing-many-files-the-same-way"><span class="header-section-number">12.7</span> The argument list: editing many files the same way</h2>
+<p>The <strong>argument list</strong> is the set of files you opened with (<code>nvim *.c</code>), and you
+can replace it any time:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>args src<span class="sr">/**/</span>*.c              <span class="c">" set the arglist to every .c file below src</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>argdo %s<span class="sr">/old_name/</span>new_name/ge <span class="p">|</span> <span class="k">update</span></span></code></pre></div>
+<p><code>:argdo</code> runs a command in each file; <code>update</code> writes only if changed; the <code>e</code>
+flag stops <code>:s</code> from erroring in files without a match. <code>:bufdo</code> and <code>:windo</code>
+do the same over all buffers or windows. (Chapter 13 shows <code>:cdo</code>, which is
+the same idea driven by search results, and usually better.)</p>
+<div class="practice">
+<p class="practice-rule">Use buffers and <code>&lt;C-^&gt;</code>, not a tab per file</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>:tabe a.c   :tabe b.c   :tabe c.c    then gt gt gt to find one</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>:e a.c   :e b.c   then  &lt;C-^&gt;  :b c&lt;Tab&gt;  (or a fuzzy finder)</span></code></pre></div></div>
+<p>Tabs are fixed layouts; buffers are random-access. Switching by name is
+<code>O(1)</code> in keystrokes; cycling tabs is <code>O(n)</code>.</p>
+</div>
+<div class="std">
+<p>Workflows you'll see: two vertical splits (code and its header or test),
+<code>&lt;C-^&gt;</code> between the last two files, a fuzzy finder for everything else, and a
+terminal or <code>:make</code> output in a bottom split (chapter 21). Some people use a
+tab page per project directory, with <code>:tcd</code> giving each tab its own working
+directory.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>Open three files, list them with <code>:ls</code>, switch by number and by partial name.</li>
+<li><code>&lt;C-^&gt;</code> back and forth ten times between two files.</li>
+<li>Split vertically, open a different file in the right window, move between
+   them with <code>&lt;C-w&gt;l</code>/<code>&lt;C-w&gt;h</code>, swap them with <code>&lt;C-w&gt;x</code>, close one with
+   <code>&lt;C-w&gt;c</code>.</li>
+<li><code>gf</code> on an <code>#include "..."</code> line, <code>&lt;C-^&gt;</code> back.</li>
+<li>Zoom a window into its own tab with <code>&lt;C-w&gt;T</code>, close the tab with <code>:tabc</code>.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 12</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>With <code>:set path+=**</code>, open five files in a project by name with <code>:find</code> in
+   under 30 seconds total.</li>
+<li>Rename a function across every <code>.c</code> file in a project with <code>:args</code> and
+   <code>:argdo</code>. Check with <code>git diff</code>.</li>
+<li>Arrange four windows in a 2×2 grid and then resize them so one gets 70% of
+   the width.</li>
+</ol>
+<h3 class="project">Project: Two-pane C workflow</h3>
+<ol>
+<li>Open a C project with a <code>.c</code> file and its <code>.h</code>. Put them side by side.
+   <br/><span class="verify">Check: <code>:echo winnr('$')</code> prints 2.</span></li>
+<li>Open a third file (a test or a caller) in the left window without losing
+   the right one. <br/><span class="verify">Check: <code>:ls</code> shows three buffers, two active.</span></li>
+<li>Rename a struct member used in all three files using <code>:bufdo</code> (then
+   <code>:wa</code>). <br/><span class="verify">Check: <code>cc</code> builds without errors.</span></li>
+<li>Do the same rename in a fresh checkout using <code>:args **/*.[ch]</code> and
+   <code>:argdo</code>. Note which approach you'd rather use for 50 files. <em>Check: same
+   <code>git diff</code> both times.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="11-ex-commands.html" rel="prev" title="11. Ex Commands, Ranges and the Shell">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="13-marks-jumps-quickfix.html" rel="next" title="13. Marks, Jumps and the Quickfix List">Next</a></span></div>
+</body></html>

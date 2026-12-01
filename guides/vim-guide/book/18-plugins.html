@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>18. Plugins with vim.pack | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="17-lua-init.html" rel="prev" title="17. Lua and init.lua From an Empty File">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="19-lsp.html" rel="next" title="19. LSP and Diagnostics">Next</a></span></div><hr/>
+<h1 data-number="18" id="plugins-with-vim-pack"><span class="header-section-number">18</span> Plugins with <code>vim.pack</code></h1>
+<h2 data-number="18.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">18.1</span> What to expect from this chapter</h2>
+<p>How Neovim finds plugins (the runtime path and packages), the built-in plugin
+manager <code>vim.pack</code> that arrived in 0.12, updating and pinning with its
+lockfile, and how to choose plugins. You'll add a small, deliberate set to
+your config. lazy.nvim, the manager LazyVim uses, comes in chapter 22.</p>
+<h2 data-number="18.2" id="what-a-plugin-is"><span class="header-section-number">18.2</span> What a plugin is</h2>
+<p>A plugin is a directory with the same layout as your config: <code>plugin/</code> files
+run at startup, <code>lua/</code> modules can be <code>require</code>d, <code>ftplugin/</code> runs per
+filetype, <code>doc/</code> holds help. Neovim looks for these in every directory on
+<code>'runtimepath'</code> (<code>:set rtp?</code>).</p>
+<p><strong>Packages</strong> add directories to that path for you. Anything in
+<code>~/.local/share/nvim/site/pack/*/start/&lt;name&gt;</code> loads at startup; anything in
+<code>.../opt/&lt;name&gt;</code> loads when you run <code>:packadd &lt;name&gt;</code>. That's all a plugin
+manager has to do: clone git repositories into one of those folders, keep
+them updated, and run <code>:packadd</code>.</p>
+<h2 data-number="18.3" id="vim-pack"><span class="header-section-number">18.3</span> <code>vim.pack</code></h2>
+<p>Neovim 0.12 ships one. In your <code>init.lua</code>:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">pack</span><span class="p">.</span><span class="nf">add</span><span class="p">({</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="s2">"https://github.com/echasnovski/mini.nvim"</span><span class="p">,</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nv">src</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://github.com/stevearc/oil.nvim"</span><span class="p">,</span><span class="w"> </span><span class="nv">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"v2.15.0"</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="p">})</span></span></code></pre></div>
+<p>On first start <code>vim.pack.add</code> clones the missing repositories (in parallel,
+into <code>stdpath("data")/site/pack/core/opt/</code>), then <code>:packadd</code>s each one. On
+later starts the plugins are already on disk and it just loads them. A spec
+is either a URL string or a table with <code>src</code>, optional <code>name</code> and optional
+<code>version</code> (a branch, tag, commit, or <code>vim.version.range("1.*")</code> for
+"highest matching semver tag").</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>install</td>
+<td>add the spec to <code>vim.pack.add</code>, then <code>:restart</code></td>
+</tr>
+<tr>
+<td>update all</td>
+<td><code>:lua vim.pack.update()</code>: shows a confirmation buffer with the changes; <code>:write</code> to apply</td>
+</tr>
+<tr>
+<td>update one</td>
+<td><code>:lua vim.pack.update({ "oil.nvim" })</code></td>
+</tr>
+<tr>
+<td>pin</td>
+<td>set <code>version</code> to a tag or commit</td>
+</tr>
+<tr>
+<td>remove</td>
+<td>delete the spec, <code>:restart</code>, then <code>:lua vim.pack.del({ "oil.nvim" })</code></td>
+</tr>
+<tr>
+<td>see what's installed</td>
+<td><code>:lua vim.print(vim.pack.get())</code></td>
+</tr>
+</tbody>
+</table>
+<h3 data-number="18.3.1" id="the-lockfile"><span class="header-section-number">18.3.1</span> The lockfile</h3>
+<p><code>vim.pack</code> writes <code>nvim-pack-lock.json</code> next to your <code>init.lua</code> with the
+exact commit of every plugin. Commit it with your config. On a new machine
+the same config installs the same commits; after a bad update,
+<code>git checkout -- nvim-pack-lock.json</code> and
+<code>:lua vim.pack.update(nil, { target = "lockfile" })</code> puts you back.</p>
+<h3 data-number="18.3.2" id="build-steps"><span class="header-section-number">18.3.2</span> Build steps</h3>
+<p>Some plugins need a build command after install or update. <code>vim.pack</code> fires
+a <code>PackChanged</code> autocommand; define it <strong>before</strong> the <code>vim.pack.add</code> call:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">api</span><span class="p">.</span><span class="nf">nvim_create_autocmd</span><span class="p">(</span><span class="s2">"PackChanged"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">callback</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kr">function</span><span class="p">(</span><span class="nv">ev</span><span class="p">)</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kd">local</span><span class="w"> </span><span class="nv">name</span><span class="p">,</span><span class="w"> </span><span class="nv">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nv">ev</span><span class="p">.</span><span class="py">data</span><span class="p">.</span><span class="py">spec</span><span class="p">.</span><span class="py">name</span><span class="p">,</span><span class="w"> </span><span class="nv">ev</span><span class="p">.</span><span class="py">data</span><span class="p">.</span><span class="py">kind</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">if</span><span class="w"> </span><span class="nv">name</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"nvim-treesitter"</span><span class="w"> </span><span class="ow">and</span><span class="w"> </span><span class="p">(</span><span class="nv">kind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"install"</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="nv">kind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"update"</span><span class="p">)</span><span class="w"> </span><span class="kr">then</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="w">      </span><span class="kr">if</span><span class="w"> </span><span class="ow">not</span><span class="w"> </span><span class="nv">ev</span><span class="p">.</span><span class="py">data</span><span class="p">.</span><span class="py">active</span><span class="w"> </span><span class="kr">then</span><span class="w"> </span><span class="nv">vim</span><span class="p">.</span><span class="py">cmd</span><span class="p">.</span><span class="nf">packadd</span><span class="p">(</span><span class="s2">"nvim-treesitter"</span><span class="p">)</span><span class="w"> </span><span class="kr">end</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="w">      </span><span class="nv">vim</span><span class="p">.</span><span class="nf">cmd</span><span class="p">(</span><span class="s2">"TSUpdate"</span><span class="p">)</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">end</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="kr">end</span><span class="p">,</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="p">})</span></span></code></pre></div>
+<h2 data-number="18.4" id="configuring-a-plugin"><span class="header-section-number">18.4</span> Configuring a plugin</h2>
+<p>Most Lua plugins have a <code>setup()</code> function that takes an options table. Put
+each plugin's setup in its own file so it's easy to remove:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="c1">-- lua/plugins/oil.lua</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="nb">require</span><span class="p">(</span><span class="s2">"oil"</span><span class="p">).</span><span class="nf">setup</span><span class="p">({</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="nv">view_options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">show_hidden</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">},</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="p">})</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">keymap</span><span class="p">.</span><span class="nf">set</span><span class="p">(</span><span class="s2">"n"</span><span class="p">,</span><span class="w"> </span><span class="s2">"-"</span><span class="p">,</span><span class="w"> </span><span class="s2">"&lt;Cmd&gt;Oil&lt;CR&gt;"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nv">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Open parent directory"</span><span class="w"> </span><span class="p">})</span></span></code></pre></div>
+<p>and <code>require("plugins.oil")</code> from <code>init.lua</code> after <code>vim.pack.add</code>. Read the
+plugin's <code>:help</code> (it's in <code>doc/</code>) before its README: it's versioned with the
+code you actually have.</p>
+<h2 data-number="18.5" id="choosing-plugins"><span class="header-section-number">18.5</span> Choosing plugins</h2>
+<p>Every plugin is code you run with your user's permissions and a dependency
+that can break on update. Before adding one, ask:</p>
+<ol>
+<li><strong>Is it built in?</strong> Commenting (<code>gc</code>), LSP, completion, snippets
+   (<code>vim.snippet</code>), diagnostics, a terminal, an undotree, diff tools and file
+   browsing (netrw) all ship with 0.12.</li>
+<li><strong>Can I do it in ten lines of Lua?</strong> Trimming whitespace, restoring the
+   cursor, toggling options, running <code>make</code>: yes.</li>
+<li><strong>Is it maintained, small, and documented in <code>:help</code>?</strong></li>
+</ol>
+<p>A reasonable small set for a C/Zig/Rust workflow:</p>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Plugin</th>
+<th>Why not built in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fuzzy finding files, grep, buffers, help</td>
+<td><code>mini.pick</code> (part of <code>mini.nvim</code>) or <code>fzf-lua</code> or <code>telescope.nvim</code></td>
+<td>Neovim has no fuzzy finder</td>
+</tr>
+<tr>
+<td>editing directories as buffers</td>
+<td><code>oil.nvim</code> (or keep netrw)</td>
+<td>netrw works but is clunky</td>
+</tr>
+<tr>
+<td>surround (<code>ds"</code>, <code>cs"'</code>, <code>ys</code>)</td>
+<td><code>mini.surround</code> or <code>nvim-surround</code></td>
+<td>not built in</td>
+</tr>
+<tr>
+<td>git signs in the gutter, hunk staging</td>
+<td><code>gitsigns.nvim</code></td>
+<td>not built in</td>
+</tr>
+<tr>
+<td>tree-sitter parsers for your languages</td>
+<td><code>nvim-treesitter</code></td>
+<td>Neovim ships only C, Lua, Vimscript, help, markdown, query parsers</td>
+</tr>
+<tr>
+<td>server configs</td>
+<td><code>nvim-lspconfig</code> (optional: it only provides <code>lsp/*.lua</code> files)</td>
+<td>you can write them yourself (chapter 19)</td>
+</tr>
+<tr>
+<td>colours</td>
+<td>any colour scheme</td>
+<td>the default is fine; pick one you like</td>
+</tr>
+</tbody>
+</table>
+<div class="practice">
+<p class="practice-rule">One plugin at a time, each with a reason</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">pack</span><span class="p">.</span><span class="nf">add</span><span class="p">({</span><span class="w"> </span><span class="c1">-- 35 plugins from a "best neovim plugins 2026" list</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode lua"><code class="sourceCode lua"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="nv">vim</span><span class="p">.</span><span class="py">pack</span><span class="p">.</span><span class="nf">add</span><span class="p">({</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="s2">"https://github.com/echasnovski/mini.nvim"</span><span class="p">,</span><span class="w">   </span><span class="c1">-- pick + surround: I use both daily</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="w">  </span><span class="s2">"https://github.com/lewis6991/gitsigns.nvim"</span><span class="p">,</span><span class="w"> </span><span class="c1">-- hunk staging without leaving the file</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="p">})</span></span></code></pre></div></div>
+<p>When something breaks after an update you'll know what each plugin does and
+which one to suspect. Start with nothing and add a plugin when you notice you
+keep wanting it.</p>
+</div>
+<div class="std">
+<p>In 2026 lazy.nvim is still the most common manager (LazyVim, most dotfiles);
+<code>vim.pack</code> is the built-in choice for new hand-written configs because it has
+no bootstrap code and a lockfile in core. Both put plugins under
+<code>~/.local/share/&lt;appname&gt;/</code>, so <code>NVIM_APPNAME</code> configs never share plugins.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li><code>:set rtp?</code> and find your config directory and the runtime directory in it.</li>
+<li><code>:packadd nvim.difftool</code> and run <code>:DiffTool dirA dirB</code> on two copies of a
+   folder.</li>
+<li><code>:lua vim.print(vim.pack.get())</code> before and after adding a plugin.</li>
+<li>Read <code>:help vim.pack</code> from the top to "Remove plugins from disk".</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 18</code> from <code>guides/vim-guide/</code> for this chapter's checks that test your <code>nvim-mine</code> config against this chapter's project.</p>
+<ol>
+<li>Install <code>mini.nvim</code>, set up only <code>mini.pick</code>, and map <code>&lt;leader&gt;f</code> to
+   <code>MiniPick.builtin.files()</code> and <code>&lt;leader&gt;/</code> to <code>MiniPick.builtin.grep_live()</code>.</li>
+<li>Install <code>oil.nvim</code> pinned to a tag. Update it to a newer tag with
+   <code>vim.pack.update</code>, read the confirmation buffer, then roll it back with
+   the lockfile.</li>
+<li>Remove a plugin completely and confirm its directory is gone from
+   <code>stdpath("data")</code>.</li>
+</ol>
+<h3>Project: <code>init.lua</code>, part 2 (plugins)</h3>
+<ol>
+<li>Create <code>lua/plugins/</code> and one file per plugin. Add <code>mini.nvim</code> (pick and
+   surround), <code>gitsigns.nvim</code>, and one colour scheme. <em>Check: <code>vm</code> starts,
+   <code>:lua vim.print(vim.pack.get())</code> lists exactly those.</em></li>
+<li>Map picker keys: files, grep, buffers, help tags, all with <code>desc</code>.
+   <br/><span class="verify">Check: <code>&lt;leader&gt;f</code> finds a file in this repository in under a second.</span></li>
+<li>Map gitsigns' hunk navigation to <code>]h</code>/<code>[h</code> and stage/reset hunk to
+   <code>&lt;leader&gt;hs</code>/<code>&lt;leader&gt;hr</code>. <em>Check: edit a tracked file, stage one hunk,
+   <code>git diff --cached</code> shows only that hunk.</em></li>
+<li>Commit <code>nvim-pack-lock.json</code>. <br/><span class="verify">Check: <code>git show --stat</code> includes it.</span></li>
+<li>On another machine or user (or delete <code>~/.local/share/nvim-mine/</code>), start
+   <code>vm</code> and confirm the same plugins install at the same commits. <em>Check:
+   the lockfile has no diff afterwards.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="17-lua-init.html" rel="prev" title="17. Lua and init.lua From an Empty File">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="19-lsp.html" rel="next" title="19. LSP and Diagnostics">Next</a></span></div>
+</body></html>

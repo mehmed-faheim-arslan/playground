@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>14. Options, Mappings and Autocommands | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="13-marks-jumps-quickfix.html" rel="prev" title="13. Marks, Jumps and the Quickfix List">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="15-formatting-folds.html" rel="next" title="15. Formatting, Folds, Spelling and Diff">Next</a></span></div><hr/>
+<h1 data-number="14" id="options-mappings-and-autocommands"><span class="header-section-number">14</span> Options, Mappings and Autocommands</h1>
+<h2 data-number="14.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">14.1</span> What to expect from this chapter</h2>
+<p>The three things every config is made of: <strong>options</strong> (settings), <strong>mappings</strong>
+(your own keys) and <strong>autocommands</strong> (do X when Y happens), plus user
+commands. Here they're written in Vimscript, at the <code>:</code> line, so you can try
+each one live in <code>nvim --clean</code>. Chapter 17 writes the same ideas in Lua in a
+real <code>init.lua</code>.</p>
+<h2 data-number="14.2" id="options"><span class="header-section-number">14.2</span> Options</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">set</span> <span class="nb">number</span>           <span class="c">" turn a boolean option on</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">set</span> <span class="nb">nonumber</span>         <span class="c">" off</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">set</span> <span class="nb">number</span><span class="p">!</span>          <span class="c">" toggle</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">set</span> <span class="nb">number</span>?          <span class="c">" show the current value</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">set</span> <span class="k">shiftwidth</span><span class="p">=</span><span class="m">4</span>     <span class="c">" set a value</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">set</span> <span class="nb">path</span><span class="p">+=</span>**         <span class="c">" add to a list option (also -=, ^=)</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">set</span> <span class="nb">tabstop</span>&amp;         <span class="c">" reset to the default</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>setlocal <span class="k">spell</span>       <span class="c">" only in this buffer/window</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="nb">verbose</span> <span class="k">set</span> <span class="nb">tabstop</span>? <span class="c">" also show WHICH script last set it (essential for debugging configs)</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>options              <span class="c">" a browsable window of every option</span></span></code></pre></div>
+<p>Options are global, local to a window, or local to a buffer (<code>:help
+local-options</code>). <code>:setlocal</code> changes only this buffer or window; <code>:set</code> on a
+local option changes this one <em>and</em> the default for new ones.</p>
+<p>The options most people change, with Neovim's defaults:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Neovim default</th>
+<th>Common choice</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>number</code> / <code>relativenumber</code></td>
+<td>off</td>
+<td>on</td>
+<td>relative numbers show the count for <code>5j</code></td>
+</tr>
+<tr>
+<td><code>ignorecase</code> + <code>smartcase</code></td>
+<td>off</td>
+<td>on</td>
+<td>case-insensitive search unless you type a capital</td>
+</tr>
+<tr>
+<td><code>expandtab</code> <code>shiftwidth</code> <code>tabstop</code></td>
+<td>tabs, 8</td>
+<td>per language</td>
+<td>usually set per filetype</td>
+</tr>
+<tr>
+<td><code>scrolloff</code></td>
+<td>0</td>
+<td>8</td>
+<td>keep context lines above/below the cursor</td>
+</tr>
+<tr>
+<td><code>undofile</code></td>
+<td>off</td>
+<td>on</td>
+<td>undo survives restarts (chapter 2)</td>
+</tr>
+<tr>
+<td><code>signcolumn</code></td>
+<td>auto</td>
+<td>yes</td>
+<td>stops text jumping when diagnostics appear</td>
+</tr>
+<tr>
+<td><code>clipboard</code></td>
+<td>""</td>
+<td>maybe <code>unnamedplus</code></td>
+<td>chapter 9</td>
+</tr>
+<tr>
+<td><code>splitright</code> / <code>splitbelow</code></td>
+<td>off</td>
+<td>on</td>
+<td>new splits open where you'd expect</td>
+</tr>
+<tr>
+<td><code>list</code> + <code>listchars</code></td>
+<td>off</td>
+<td>on</td>
+<td>show tabs and trailing spaces</td>
+</tr>
+<tr>
+<td><code>wrap</code></td>
+<td>on</td>
+<td>taste</td>
+<td>long-line soft wrap</td>
+</tr>
+<tr>
+<td><code>termguicolors</code></td>
+<td>detected</td>
+<td>on</td>
+<td>24-bit colour themes</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="14.3" id="mappings"><span class="header-section-number">14.3</span> Mappings</h2>
+<p>A mapping makes a key sequence do something else:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="k">nnoremap</span> <span class="p">&lt;</span>leader<span class="p">&gt;</span><span class="k">w</span> <span class="p">&lt;</span>Cmd<span class="p">&gt;</span><span class="nb">write</span><span class="p">&lt;</span>CR<span class="p">&gt;</span></span></code></pre></div>
+<p>Parts:</p>
+<ul>
+<li><strong>Mode</strong>: <code>n</code> normal, <code>i</code> insert, <code>v</code> visual+select, <code>x</code> visual only, <code>o</code>
+  operator-pending (after <code>d</code>, <code>c</code>...), <code>c</code> command line, <code>t</code> terminal. No
+  prefix (<code>map</code>) means normal+visual+operator-pending.</li>
+<li><strong><code>nore</code></strong>: non-recursive. The right-hand side uses Vim's <em>built-in</em>
+  meaning of keys, not other mappings. Always use it unless you specifically
+  want recursion.</li>
+<li><strong>lhs</strong>: the keys you'll press. <code>&lt;leader&gt;</code> is replaced by <code>mapleader</code>
+  (set it <em>before</em> defining mappings: <code>let mapleader = " "</code>).</li>
+<li><strong>rhs</strong>: what they do. <code>&lt;Cmd&gt;...&lt;CR&gt;</code> runs a command without changing mode
+  or touching the command line; prefer it over <code>:...&lt;CR&gt;</code>.</li>
+</ul>
+<div class="sourceCode" id="cb7"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="k">nmap</span>                 <span class="c">" list normal-mode mappings</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="p">:</span><span class="nb">verbose</span> <span class="k">nmap</span> <span class="p">&lt;</span>leader<span class="p">&gt;</span><span class="k">w</span>   <span class="c">" and where each was defined</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="p">:</span>nunmap <span class="p">&lt;</span>leader<span class="p">&gt;</span><span class="k">w</span>     <span class="c">" remove</span></span></code></pre></div>
+<div class="practice">
+<p class="practice-rule">Always use the non-recursive forms</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">nmap</span> j gj</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="k">nmap</span> gj j</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="k">nnoremap</span> j gj</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="k">nnoremap</span> gj j</span></code></pre></div></div>
+<p>With <code>nmap</code>, <code>j</code> maps to <code>gj</code> which maps back to <code>j</code>: infinite recursion
+(Vim stops it with an error). <code>nnoremap</code> means "the built-in <code>gj</code>", which is
+what you meant. In Lua, <code>vim.keymap.set</code> is non-recursive by default.</p>
+</div>
+<p>Good first mappings are ones that shorten things you do all the time, not
+ones that replace built-in keys you haven't learned yet:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="k">let</span> mapleader <span class="p">=</span> <span class="s2">" "</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="k">nnoremap</span> <span class="p">&lt;</span>leader<span class="p">&gt;</span><span class="k">w</span> <span class="p">&lt;</span>Cmd<span class="p">&gt;</span><span class="nb">write</span><span class="p">&lt;</span>CR<span class="p">&gt;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="k">nnoremap</span> <span class="p">&lt;</span>Esc<span class="p">&gt;</span> <span class="p">&lt;</span>Cmd<span class="p">&gt;</span><span class="k">nohlsearch</span><span class="p">&lt;</span>CR<span class="p">&gt;&lt;</span>Esc<span class="p">&gt;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="k">nnoremap</span> <span class="p">&lt;</span>C<span class="p">-</span>h<span class="p">&gt;</span> <span class="p">&lt;</span>C<span class="p">-</span><span class="k">w</span><span class="p">&gt;</span>h</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a><span class="k">nnoremap</span> <span class="p">&lt;</span>C<span class="p">-</span><span class="k">l</span><span class="p">&gt;</span> <span class="p">&lt;</span>C<span class="p">-</span><span class="k">w</span><span class="p">&gt;</span><span class="k">l</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="k">xnoremap</span> <span class="p">&lt;</span>leader<span class="p">&gt;</span><span class="k">y</span> <span class="c">"+y</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="k">nnoremap</span> <span class="p">&lt;</span>leader<span class="p">&gt;</span><span class="k">y</span> <span class="c">"+y</span></span></code></pre></div>
+<div class="watch">
+<p>Before mapping a key, check what it already does: <code>:help &lt;C-l&gt;</code> (in Neovim
+<code>&lt;C-l&gt;</code> already clears search highlighting) or <code>:verbose nmap &lt;C-l&gt;</code>.
+Overriding a key you didn't know about is how configs slowly fight the
+built-ins.</p>
+</div>
+<h2 data-number="14.4" id="autocommands"><span class="header-section-number">14.4</span> Autocommands</h2>
+<p>An autocommand runs a command when an <strong>event</strong> happens to files matching a
+<strong>pattern</strong>:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>augroup my_c</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  autocmd<span class="p">!</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  autocmd <span class="nb">FileType</span> c setlocal <span class="k">shiftwidth</span><span class="p">=</span><span class="m">8</span> <span class="nb">noexpandtab</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>augroup END</span></code></pre></div>
+<ul>
+<li><code>augroup</code> names a group; <code>autocmd!</code> inside it first clears the group, so
+  sourcing the file again doesn't register a second copy.</li>
+<li>Common events: <code>FileType</code> (a buffer's language was detected), <code>BufWritePre</code>
+  (just before saving), <code>BufEnter</code>, <code>TextYankPost</code>, <code>VimEnter</code>,
+  <code>InsertLeave</code>, <code>LspAttach</code> (chapter 19). <code>:help autocmd-events</code> lists
+  them all.</li>
+</ul>
+<div class="practice">
+<p class="practice-rule">Put every autocommand in a group that clears itself</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb3"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>autocmd <span class="nb">BufWritePre</span> * %s<span class="sr">/\s\+$/</span>/<span class="k">e</span></span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb4"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>augroup trim_ws</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  autocmd<span class="p">!</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  autocmd <span class="nb">BufWritePre</span> * %s<span class="sr">/\s\+$/</span>/<span class="k">e</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>augroup END</span></code></pre></div></div>
+<p>Without the group, every <code>:source $MYVIMRC</code> adds another copy, and after a few
+reloads the command runs five times per save.</p>
+</div>
+<h2 data-number="14.5" id="filetype-settings"><span class="header-section-number">14.5</span> Filetype settings</h2>
+<p>For per-language settings there's a cleaner place than autocommands: a file
+named after the filetype in <code>after/ftplugin/</code> inside your config:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>~/.config/nvim/after/ftplugin/c.vim       " or c.lua</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    setlocal shiftwidth=8 noexpandtab</span></code></pre></div>
+<p>Neovim sources it every time a C buffer opens. <code>:set filetype?</code> shows what
+was detected.</p>
+<h2 data-number="14.6" id="user-commands"><span class="header-section-number">14.6</span> User commands</h2>
+<div class="sourceCode" id="cb11"><pre class="sourceCode vim"><code class="sourceCode vim"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>command<span class="p">!</span> Trim %s<span class="sr">/\s\+$/</span>/<span class="k">e</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>command<span class="p">!</span> <span class="p">-</span>nargs<span class="p">=</span><span class="m">1</span> Grepw grep <span class="p">-</span><span class="k">w</span> <span class="p">&lt;</span>args<span class="p">&gt;</span></span></code></pre></div>
+<p><code>:Trim</code> then strips trailing white space; <code>:Grepw foo</code> searches for a whole
+word. User commands must start with a capital letter. <code>-nargs</code>, <code>-range</code>,
+<code>-bang</code> and <code>-complete</code> control the arguments (<code>:help :command</code>).</p>
+<div class="std">
+<p>A typical config, in either language, is: leader key first, then options,
+then mappings, then autocommands in named groups, then per-filetype files in
+<code>after/ftplugin/</code>. Keep each mapping on one line with a comment saying <em>why</em>.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>Toggle <code>number</code>, <code>relativenumber</code> and <code>list</code> from the command line; check
+   each with <code>?</code>.</li>
+<li>Find out which script set <code>shiftwidth</code> in a buffer with <code>:verbose set sw?</code>.</li>
+<li>Map <code>&lt;leader&gt;w</code> to save, live, and use it. Remove it with <code>:nunmap</code>.</li>
+<li>Add a <code>TextYankPost</code> autocommand that echoes "yanked" and test it. Then
+   remove it with <code>:autocmd! &lt;group&gt;</code>.</li>
+<li>Define <code>:Trim</code> and run it on a file with trailing spaces.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 14</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>Write five mappings you'd actually use. For each, check with <code>:help</code> that
+   you're not hiding something useful.</li>
+<li>Make Markdown buffers use <code>wrap linebreak spell</code> automatically with an
+   <code>after/ftplugin/markdown.vim</code> file in a throwaway config directory
+   (<code>NVIM_APPNAME</code>, chapter 17), or with a grouped <code>FileType</code> autocommand.</li>
+<li>Write a user command <code>:Scratch</code> that opens a new empty buffer with
+   <code>buftype=nofile</code>.</li>
+</ol>
+<h3 class="project">Project: A minimal vimrc</h3>
+<p>You'll write the real config in Lua in chapter 17. First prove the ideas with
+twenty lines of Vimscript.</p>
+<ol>
+<li>Make <code>~/vim-practice/mini.vim</code>. Set leader, and the options from the table
+   you agree with. <em>Check: <code>nvim --clean -u ~/vim-practice/mini.vim</code> starts
+   without errors.</em></li>
+<li>Add three mappings and one grouped autocommand. <em>Check: <code>:verbose nmap
+   &lt;leader&gt;w</code> points at <code>mini.vim</code>.</em></li>
+<li>Add a <code>:Trim</code> command and an <code>after/ftplugin</code>-style <code>FileType</code> autocommand
+   for C. <br/><span class="verify">Check: a <code>.c</code> file gets <code>shiftwidth=8</code>; a <code>.py</code> file doesn't.</span></li>
+<li>Source the file twice (<code>:source %</code> while editing it) and confirm nothing
+   doubles up. <br/><span class="verify">Check: <code>:autocmd my_c</code> shows one entry.</span></li>
+<li>Use only this config for two days of real work. <em>Check: write down any
+   setting you missed; those go into chapter 17.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="13-marks-jumps-quickfix.html" rel="prev" title="13. Marks, Jumps and the Quickfix List">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="15-formatting-folds.html" rel="next" title="15. Formatting, Folds, Spelling and Diff">Next</a></span></div>
+</body></html>

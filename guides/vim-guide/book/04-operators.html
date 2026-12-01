@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>4. The Grammar: Operators, Motions and the Dot Command | Vim to Neovim: A Practical Guide</title>
+<link rel="stylesheet" href="../../assets/guide.css"/>
+<style>:root { --accent:#1f7a3a; } @media (prefers-color-scheme: dark) { :root { --accent:#6fd48a; } }</style>
+</head><body class="g-page">
+<div style="text-align:center"><span><a href="03-motions.html" rel="prev" title="3. Motions: Moving Without the Arrow Keys">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="05-text-objects.html" rel="next" title="5. Text Objects: Editing by Structure">Next</a></span></div><hr/>
+<h1 data-number="4" id="the-grammar-operators-motions-and-the-dot-command"><span class="header-section-number">4</span> The Grammar: Operators, Motions and the Dot Command</h1>
+<h2 data-number="4.1" id="what-to-expect-from-this-chapter"><span class="header-section-number">4.1</span> What to expect from this chapter</h2>
+<p>The idea the rest of Vim is built on. An <strong>operator</strong> (verb) followed by a
+<strong>motion</strong> (noun) is a command: <code>d</code> + <code>w</code> deletes a word. You'll learn the
+operators, the doubled-operator shortcut for whole lines, the handful of
+one-key shorthands, and the dot command <code>.</code>, which repeats your last change
+and turns many edits into one keystroke each.</p>
+<h2 data-number="4.2" id="verb-noun"><span class="header-section-number">4.2</span> Verb + noun</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>{count}{operator}{count}{motion}</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Operator</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>d</code></td>
+<td>delete (into a register, so it's also "cut")</td>
+</tr>
+<tr>
+<td><code>c</code></td>
+<td>change: delete, then enter insert mode</td>
+</tr>
+<tr>
+<td><code>y</code></td>
+<td>yank (copy)</td>
+</tr>
+<tr>
+<td><code>&gt;</code> / <code>&lt;</code></td>
+<td>shift right / left (indent)</td>
+</tr>
+<tr>
+<td><code>=</code></td>
+<td>re-indent using the filetype's indent rules</td>
+</tr>
+<tr>
+<td><code>gu</code> / <code>gU</code> / <code>g~</code></td>
+<td>lowercase / uppercase / toggle case</td>
+</tr>
+<tr>
+<td><code>gq</code></td>
+<td>format (wrap) text to <code>textwidth</code></td>
+</tr>
+<tr>
+<td><code>!</code></td>
+<td>filter through an external program (chapter 11)</td>
+</tr>
+<tr>
+<td><code>gc</code></td>
+<td>toggle comment (Neovim built-in; chapter 16)</td>
+</tr>
+<tr>
+<td><code>zf</code></td>
+<td>create a fold (chapter 15)</td>
+</tr>
+</tbody>
+</table>
+<p>Combine with any motion from chapter 3:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>dw     delete to next word          d$   delete to end of line</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>dt)    delete up to the ")"         d/x  delete up to the next "x" match</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>c2w    change two words             cf;  change through the ";"</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>y}     yank to end of paragraph     yG   yank to end of file</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>&gt;j     indent this and next line    =G   re-indent to end of file</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>gUe    uppercase to end of word     d%   delete through the matching bracket</span></code></pre></div>
+<p>On <code>foo(a, b);</code> with the cursor on the <code>a</code>, <code>dt)</code> leaves <code>foo();</code>.</p>
+<h2 data-number="4.3" id="doubling-the-current-line"><span class="header-section-number">4.3</span> Doubling: the current line</h2>
+<p>An operator typed twice acts on the current line (with a count, on that many
+lines):</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>dd   delete line      3dd  delete three lines</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>cc   change line      yy   yank line</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>&gt;&gt;   indent line      ==   re-indent line</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>gUU  uppercase line   g~~  toggle case of line (also g~g~)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>gcc  toggle comment on line</span></code></pre></div>
+<h2 data-number="4.4" id="shorthands"><span class="header-section-number">4.4</span> Shorthands</h2>
+<p>A few common combinations have a single key. They're worth learning because
+the dot command repeats them as one unit:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Same as</th>
+<th>Mnemonic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>x</code></td>
+<td><code>dl</code></td>
+<td>delete character</td>
+</tr>
+<tr>
+<td><code>X</code></td>
+<td><code>dh</code></td>
+<td>delete character before</td>
+</tr>
+<tr>
+<td><code>D</code></td>
+<td><code>d$</code></td>
+<td>delete to end of line</td>
+</tr>
+<tr>
+<td><code>C</code></td>
+<td><code>c$</code></td>
+<td>change to end of line</td>
+</tr>
+<tr>
+<td><code>s</code></td>
+<td><code>cl</code></td>
+<td>substitute a character</td>
+</tr>
+<tr>
+<td><code>S</code></td>
+<td><code>cc</code></td>
+<td>substitute a line</td>
+</tr>
+<tr>
+<td><code>Y</code></td>
+<td><code>y$</code></td>
+<td>yank to end of line (Neovim's default; in Vim <code>Y</code> is <code>yy</code>)</td>
+</tr>
+<tr>
+<td><code>J</code></td>
+<td></td>
+<td>join the next line onto this one (with a space); <code>gJ</code> joins without</td>
+</tr>
+<tr>
+<td><code>~</code></td>
+<td></td>
+<td>toggle case of the character, move right</td>
+</tr>
+<tr>
+<td><code>r{c}</code></td>
+<td></td>
+<td>replace one character with <code>{c}</code>, stay in normal mode</td>
+</tr>
+<tr>
+<td><code>R</code></td>
+<td></td>
+<td>Replace mode: overtype until <code>&lt;Esc&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<p>Three idioms built from these come up daily:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>xp     swap two characters ("teh" -&gt; "the" with the cursor on e)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>ddp    swap this line with the next</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>yyp    duplicate a line</span></code></pre></div>
+<p><code>&lt;C-a&gt;</code> and <code>&lt;C-x&gt;</code> add or subtract from the number under (or after) the
+cursor: <code>5&lt;C-a&gt;</code> on <code>count 7</code> gives <code>count 12</code>. They understand hex (<code>0x1f</code>)
+and, with <code>:set nrformats+=alpha</code>, letters.</p>
+<h2 data-number="4.5" id="paste"><span class="header-section-number">4.5</span> Paste</h2>
+<p><code>p</code> pastes after the cursor (or below the line, for linewise text), <code>P</code> before
+(or above). What was deleted with <code>dd</code> pastes as whole lines; what was deleted
+with <code>dw</code> pastes into the line. Chapter 9 covers where the text actually goes.</p>
+<h2 data-number="4.6" id="cw-is-special"><span class="header-section-number">4.6</span> <code>cw</code> is special</h2>
+<p><code>cw</code> on a word behaves like <code>ce</code>: it changes to the <em>end</em> of the word and
+leaves the following space alone. This is historical vi behaviour and it's
+what you want: <code>cwnew&lt;Esc&gt;</code> on <code>old value</code> gives <code>new value</code>. (<code>dw</code> <em>does</em>
+take the space.) <code>:help cw</code> if you're curious.</p>
+<h2 data-number="4.7" id="the-dot-command"><span class="header-section-number">4.7</span> The dot command</h2>
+<p><code>.</code> repeats the last change: the last operator + motion, or everything you
+typed from entering insert mode to leaving it. This is the most important
+key in Vim.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>x = 1;              A // set&lt;Esc&gt;      x = 1; // set</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>y = 2;          j   .                  y = 2; // set</span></code></pre></div>
+<p><code>A // set&lt;Esc&gt;</code> is one change, so <code>j.</code> appends the same comment on the next
+line. <code>dw</code> then <code>2.</code> deletes two more words. <code>&gt;&gt;</code> then <code>j.</code> indents the next
+line.</p>
+<p>Drew Neil's <em>Practical Vim</em> calls the pattern the <strong>dot formula</strong>: one
+keystroke to move, one keystroke to execute. Structure your edits so that
+the repeated part is a single change and the movement is a single motion:</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Change (once)</th>
+<th>Repeat</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>append <code>;</code> to several lines</td>
+<td><code>A;&lt;Esc&gt;</code></td>
+<td><code>j.</code></td>
+</tr>
+<tr>
+<td>add spaces around <code>+</code></td>
+<td><code>f+s + &lt;Esc&gt;</code></td>
+<td><code>;.</code></td>
+</tr>
+<tr>
+<td>replace a word in several places</td>
+<td><code>*</code> then <code>cwnew&lt;Esc&gt;</code></td>
+<td><code>n.</code></td>
+</tr>
+<tr>
+<td>indent a few blocks</td>
+<td><code>&gt;ip</code></td>
+<td><code>}.</code> (next paragraph)</td>
+</tr>
+</tbody>
+</table>
+<div class="practice">
+<p class="practice-rule">Make the change repeatable, then repeat it</p>
+<div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>$a;&lt;Esc&gt;   j$a;&lt;Esc&gt;   j$a;&lt;Esc&gt;</span></code></pre></div></div>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><div class="sourceCode" id="cb2"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>A;&lt;Esc&gt;    j.    j.</span></code></pre></div></div>
+<p><code>$a</code> is two commands (a motion and an insert), so <code>.</code> only repeats the <code>a;</code>
+part and you'd have to retype <code>$</code> every time. <code>A</code> is one change that
+includes its own movement, so <code>.</code> carries the whole thing to the next line.
+The same reasoning picks <code>C</code> over <code>c$</code>, <code>S</code> over <code>^C</code>, <code>o</code> over <code>A&lt;CR&gt;</code> and
+<code>I</code> over <code>^i</code>.</p>
+</div>
+<div class="why">
+<p>Vim counts on you thinking in changes. Every time you're about to do the same
+thing twice, ask: "what's the smallest change that, repeated with <code>.</code>, does
+this?" Most of the time the answer is a better motion (<code>A</code> instead of <code>$a</code>) or
+a text object (chapter 5) instead of a counted motion.</p>
+</div>
+<div class="watch">
+<p><code>.</code> doesn't repeat motions, searches, or yanks; it repeats <em>changes</em>. <code>j</code> is
+not repeatable, <code>yy</code> is not repeatable, <code>dd</code> is. Undoing a <code>.</code> is one <code>u</code>,
+just like the original.</p>
+</div>
+<section class="ex">
+<h2 id="exercises-projects">Exercises &amp; Projects</h2>
+<h3>Drills</h3>
+<ol>
+<li>On ten lines of text, append <code>;</code> to every other line with <code>A;&lt;Esc&gt;</code> then
+   <code>jj.</code> (and get used to how fast that is).</li>
+<li>Swap two characters with <code>xp</code>, two lines with <code>ddp</code>, duplicate a line with
+   <code>yyp</code>, join three lines with <code>3J</code>.</li>
+<li>Delete to the next <code>,</code> with <code>dt,</code>, through it with <code>df,</code>, and backward to
+   the previous <code>(</code> with <code>dT(</code>.</li>
+<li><code>gUiw</code> a word (preview of chapter 5), <code>g~~</code> a line, <code>5&lt;C-a&gt;</code> a number.</li>
+</ol>
+<h3>Exercises</h3>
+<p><strong>Hands-on:</strong> run <code>python3 exercises/practice.py 04</code> from <code>guides/vim-guide/</code> for this chapter's editing exercises with a target to match and a keystroke par.</p>
+<ol>
+<li>Take a C file and re-indent the whole thing with <code>gg=G</code>. <code>git diff</code> to see
+   what changed. (Undo it if your file had its own style.)</li>
+<li>In a list of 20 <code>#define FOO_x 1</code> lines, change every <code>1</code> to <code>0</code> using a
+   search, one change and <code>n.</code> repeats only.</li>
+<li>Rewrite your three most frequent edits from chapter 1's exercise as
+   operator + motion commands, if you can already.</li>
+</ol>
+<h3 class="project">Project: The dot-formula kata</h3>
+<ol>
+<li>Create <code>kata.c</code> with 30 lines like <code>int value_17 = compute(17)</code> (no
+   semicolons, inconsistent indentation). Generate it with a shell loop.
+   <br/><span class="verify">Check: <code>wc -l kata.c</code> prints 30.</span></li>
+<li>Add a <code>;</code> to every line using exactly one change plus <code>j.</code> repeats.
+   <br/><span class="verify">Check: <code>grep -c ';$' kata.c</code> prints 30.</span></li>
+<li>Re-indent everything with one <code>=</code> command. <em>Check: every line starts at
+   the same column.</em></li>
+<li>Rename <code>compute</code> to <code>evaluate</code> on every line with <code>*</code>, one <code>cw</code>, and <code>n.</code>.
+   <br/><span class="verify">Check: <code>grep -c evaluate kata.c</code> prints 30.</span></li>
+<li>Undo everything to the original with one command (<code>:earlier</code> or <code>u</code> with
+   a count) and repeat the whole kata. Aim for under 90 seconds. <em>Check:
+   <code>git diff --stat</code> after the second run matches the first.</em></li>
+</ol>
+</section>
+
+<hr/><div style="text-align:center"><span><a href="03-motions.html" rel="prev" title="3. Motions: Moving Without the Arrow Keys">Prev</a> | </span><a href="index.html">Contents</a><span> | <a href="05-text-objects.html" rel="next" title="5. Text Objects: Editing by Structure">Next</a></span></div>
+</body></html>
