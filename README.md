@@ -27,6 +27,7 @@ play new c hexdump          # languages: c, cpp, zig, rust
 
 play run wordcount -- -n 3  # build and run; the language is found from the name
 play test wordcount         # unit tests
+play debug wordcount        # build and open in gdb (rust-gdb for Rust)
 play limit wordcount        # run under the limits in its constraints file
 
 play list                   # all projects, grouped by language
@@ -35,13 +36,13 @@ play clean                  # remove bin/, zig-out/, .zig-cache/, Rust target/
 mise tasks                  # every task; `mise run <task> --help` for details
 ```
 
-Project names are unique across languages, so `run`, `test` and
-`limit` need only the name. mise completes task arguments in your
+Project names are unique across languages, so `run`, `test`,
+`debug` and `limit` need only the name. mise completes task arguments in your
 shell once its completions are set up (`mise completion --help`).
 
 `make` still works as a thin wrapper for the same tasks:
 `make new PROJECT=<name> KIND=<lang>` (default `KIND=c`), `make
-run|test|limit PROJECT=<name>`, `make list`, `make clean`. The
+run|test|debug|limit PROJECT=<name>`, `make list`, `make clean`. The
 variable is `KIND`, not `LANG`: `LANG` is the locale variable, which
 make reads from your environment and would pass on to every compiler.
 
@@ -75,8 +76,8 @@ because of that, the template folders themselves are not buildable.
 
 | Language | Project layout | `play test` | Native commands |
 |---|---|---|---|
-| C | every `*.c` is linked; `-std=c11 -Wall -Wextra -O2` | builds every `*.c` except `main.c`, plus `tests/*.c`, and runs it | — |
-| C++ | every `*.cpp` is linked; the C++ book's flags: `-std=c++23 -Wall -Wextra -Wpedantic -Wconversion -g -fsanitize=address,undefined` | as C, with `*.cpp` | — |
+| C | every `*.c` is linked; `-std=c17` and the C guide's warning set | builds every `*.c` except `main.c`, plus `tests/*.c`, and runs it | — |
+| C++ | every `*.cpp` is linked; `-std=c++23` and the C++ book's warnings | as C, with `*.cpp` | — |
 | Zig | `main.zig` (+ any files it imports) | `zig build test -Dtry=<name>` | `zig build run -Dtry=<name>` from the root |
 | Rust | a normal Cargo package | `cargo test` | `cargo run`, `cargo test` inside the project |
 
@@ -84,6 +85,43 @@ For C and C++ the project directory is first on the include path, then
 `include/` at the root (create it when you have headers to share
 between projects). A C/C++ test is a
 program with its own `main()` that exits non-zero on failure.
+
+## Debugging
+
+Every project builds for debugging by default, so bugs show up where
+they happen rather than as wrong output later:
+
+| Language | `play run` / `test` / `debug` build | What a bug looks like |
+|---|---|---|
+| C, C++ | `-O0 -g3 -fno-omit-frame-pointer -fsanitize=address,undefined` | AddressSanitizer stops at the bad read/write (out of bounds, use after free, double free) with file:line; LeakSanitizer reports leaks at exit; undefined behaviour (signed overflow, null deref, bad shift) stops the program with a stack trace |
+| Zig | `Debug` mode (the `zig build` default) | safety checks panic on overflow, out-of-bounds and `unreachable`, with a stack trace |
+| Rust | Cargo's `dev` profile | overflow and bounds checks panic, with a backtrace (`RUST_BACKTRACE=1`) |
+
+- **Warnings.** C uses the C guide's set (`-Wall -Wextra -Wpedantic
+  -Wshadow -Wconversion -Wsign-conversion -Wstrict-prototypes
+  -Wmissing-prototypes -Wformat=2 -Wcast-align -Wnull-dereference
+  -Wdouble-promotion -Wvla`, see `guides/beej-c-guide/c-standards.md`);
+  C++ uses the C++ book's (`-Wall -Wextra -Wpedantic -Wconversion`).
+  Treat every warning as a bug to fix.
+- **gdb.** `play debug <name> [-- args]` builds and opens the program
+  in gdb (`rust-gdb` for Rust, which prints `Vec`, `String` and friends
+  readably). Start with `break main`, `run`, `next`, `step`,
+  `info locals`, `print <expr>`, `bt`. `-g3` keeps macros, so
+  `print MAX_MEMORY` works in C and C++. Leak checks are off under the
+  debugger (LeakSanitizer cannot run there); `play run` still does them.
+- **Loud failures.** `mise.toml` sets `UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1`
+  (undefined behaviour stops the program and fails the test instead of
+  printing and carrying on) and `RUST_BACKTRACE=1`. These apply to every
+  `play` command, and to `cargo` and your binaries in any shell where
+  mise is active.
+- **Editor.** C/C++ builds (and `play new`) write
+  `src/<lang>/<name>/compile_commands.json`, so clangd in any editor
+  uses the same standard, warnings and constraint macros as the build;
+  without it `MAX_MEMORY` would show as undeclared. It is git-ignored.
+  Zig and Rust need nothing extra: zls reads `build.zig`, and
+  rust-analyzer reads each project's `Cargo.toml`.
+- **Speed.** `play limit` builds C and C++ optimised (`-O2 -g`, no
+  sanitizers) when you want to see real performance.
 
 ## Resource Constraints
 
@@ -138,8 +176,8 @@ to the program, e.g. `play limit hexdump -- big.bin`.
 
 ```text
 .
-├── mise.toml            # pinned toolchains (Zig, Rust)
-├── mise-tasks/          # the commands: new, run, test, limit, build, list, clean, install
+├── mise.toml            # pinned toolchains (Zig, Rust), debugging environment
+├── mise-tasks/          # the commands: new, run, test, debug, limit, build, list, clean, install
 │   └── _lib.sh          # shared helpers: project lookup, constraints parsing, C/C++ builds
 ├── play                 # `play <task>` = `mise run <task>` here, from any directory
 ├── Makefile             # thin wrapper over the tasks
@@ -167,6 +205,9 @@ to the program, e.g. `play limit hexdump -- big.bin`.
   documented 64 KB limit was really 64 MiB. It also reported "PASSED"
   when the program ran out of memory, because it only checked for exit
   code 137. Both are fixed; `LIMIT=` is gone (edit `MAX_MEMORY`).
+- C builds were `-std=c11 -Wall -Wextra -O2`: optimised, no debug
+  info, no sanitizers. They are now debug builds with the C guide's
+  flags (see Debugging); `play limit` keeps an optimised build.
 - The existing projects (`conv`, `constraints_demo`, `demo`) are
   migrated.
 

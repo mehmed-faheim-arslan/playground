@@ -353,11 +353,12 @@ Everyday tries live in **`~/_dev/playground`**, one folder for C, C++, Zig and R
 - `play run <name>` builds and runs a project of any language (found by name)
 - `play test <name>` runs the project's unit tests (C/C++: `tests/*.c(pp)`; Zig: `zig build test`; Rust: `cargo test`)
 - `play limit <name>` runs the program under the virtual-memory budget in its `constraints` file (`MAX_MEMORY`, default 16 MiB). The same file's values are constants in the code of every language (`MAX_MEMORY` in C/C++, `constraints.max_memory` in Zig, `constraints::MAX_MEMORY` in Rust).
+- `play debug <name>` builds and opens it in gdb (`rust-gdb` for Rust)
 - `play list` shows all projects; `play build` builds everything; `play clean` removes build output
 
 Two things to know:
 
-1. **Playground builds use `-std=c11 -Wall -Wextra -O2`.** That's for fast iteration. For finished deliverables and any bug-hunting session, compile with the strict flags from §3, including `-g -fsanitize=address,undefined`.
+1. **Playground builds are debug builds with the strict flags from §3:** `-std=c17`, the full warning set, `-O0 -g3` and `-fsanitize=address,undefined`, so memory errors and undefined behaviour stop the program with a stack trace. `play debug <name>` opens the program in gdb; `play limit <name>` uses an optimised `-O2` build.
 2. **Tries graduate.** Stage projects that outgrow a try — CHIP-8, clox, Game Boy — get their own repo under `~/_dev/c/` (like `shell` and `creative`), with the layout below. The playground is for practice pieces and challenge-sized builds, not long-lived projects.
 
 ### Project layout template
