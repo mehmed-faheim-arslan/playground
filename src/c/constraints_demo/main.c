@@ -1,6 +1,6 @@
 #include <stdio.h>
 
-int main() {
+int main(void) {
   printf("Max memory: %d bytes\n", MAX_MEMORY);
   printf("Max buffer: %d bytes\n", MAX_BUFFER);
 

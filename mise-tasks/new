@@ -17,8 +17,11 @@ dir=src/$lang/$name
 mkdir -p "$dir"
 cp -R templates/"$lang"/. templates/constraints templates/README.md "$dir"/
 grep -rl '{{name}}' "$dir" | xargs -r sed -i "s/{{name}}/$name/g"
+# So clangd understands the project before its first build.
+[[ $lang == c || $lang == cpp ]] && write_compile_commands "$lang" "$name"
 
 echo "Created $lang project '$name' in $dir/"
 echo "  play run $name     build and run"
 echo "  play test $name    unit tests"
+echo "  play debug $name   build and open in gdb"
 echo "  play limit $name   run under the limits in $dir/constraints"

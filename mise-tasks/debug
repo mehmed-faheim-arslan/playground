@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#MISE description="Build a project and open it in gdb (rust-gdb for Rust)"
+#USAGE arg "<name>" help="Project to debug"
+#USAGE arg "[args]..." help="Arguments for the program" var=#true double_dash="automatic"
+#USAGE complete "name" run="find src -mindepth 2 -maxdepth 2 -type d -printf \"%f\\n\""
+source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
+
+name=${1:-}
+bin=$(build_project "$name")
+debugger=gdb
+[[ $(project_lang "$name") == rust ]] && debugger=rust-gdb
+
+# LeakSanitizer cannot run under a debugger (ptrace), so leak checks are off
+# here; `play run` and `play test` still report leaks.
+export ASAN_OPTIONS=${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=0
+exec "$debugger" -q --args "$bin" "${@:2}"
