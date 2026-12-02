@@ -387,7 +387,7 @@ Test-first, with `expectApproxEqAbs` where floats are involved.
   - Two implementations of the schedule: one in `f64` throughout, one in `i64` cents that rounds each month's interest to the nearest cent.
   - Prints how far apart the two final balances are, and which one a bank would accept.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=amort KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=amort` runs the template.*
+  1. Create the project with `play new zig amort` and a README with the spec and your time estimate. *Check: `play run amort` runs the template.*
   2. Write `monthlyPayment(principal: f64, annual_rate: f64, years: u32) f64` with the standard formula `P·r / (1 − (1 + r)^−n)`, where `r` is the monthly rate and `n` the number of months (`std.math.pow(f64, ...)`). *Check: a test that 250 000 at 4.5% over 30 years gives 1266.71 to within 0.005.*
   3. Write the `f64` schedule: loop over the months as an integer, compute interest, principal and new balance each month, and print one line per year with `{d:>12.2}`. *Check: the final balance is within a few cents of zero.*
   4. Write the cents version, with the balance as `i64` cents and each month's interest computed in `f64`, then rounded to whole cents with `@intFromFloat(@round(...))`. *Check: a test that the first month's interest is exactly 93750 cents.*

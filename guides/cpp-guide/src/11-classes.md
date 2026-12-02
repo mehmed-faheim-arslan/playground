@@ -325,7 +325,7 @@ Test-first.
   - Named constructors `Date::parse("2026-11-29")` and `Date::from_days(long)` (days since 1 January 1).
   - A `to_string()` producing ISO 8601 (`2026-11-29`).
 - **Build it step by step:**
-  1. Create `datekit/` with `date.hpp`, `date.cpp`, `main.cpp` and tests, as in chapters 2 and 4. *Check: `make test` runs.*
+  1. Create `datekit/` with `date.hpp`, `date.cpp`, `main.cpp` and tests, as in chapters 2 and 4. *Check: `play test datekit` runs.*
   2. Write the constructor with validation, reusing chapter 6's leap-year and days-in-month logic as private static helpers. *Check: tests that 29 February 2024 is accepted, 29 February 2023 and 31 April are rejected, and year 0 is rejected.*
   3. Store the date as a day count internally (days since 1 January 1), computing year, month and day in the accessors, or store y/m/d and convert when needed. Write down your choice and the trade-off. *Check: the accessors return what the constructor received, for 10 000 random valid dates.*
   4. Write `from_days` and the private conversion to days. *Check: `from_days(d.to_days()) == d` field by field for every day of 2024, and day 0 is 1 January 1.*

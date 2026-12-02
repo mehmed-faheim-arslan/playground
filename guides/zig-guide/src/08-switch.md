@@ -402,7 +402,7 @@ Test-first.
   - Range 1 to 3999. Invalid numerals (`IIII`, `VX`, `MMMM`, `IC`, lower case is fine) are rejected with a message that says what's wrong.
   - The command word (`to`/`from`) goes through `std.meta.stringToEnum` and an exhaustive switch.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=roman KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=roman` runs the template.*
+  1. Create the project with `play new zig roman` and a README with the spec and your time estimate. *Check: `play run roman` runs the template.*
   2. Write `letterValue(c: u8) ?u16` with a switch on the letter, accepting upper and lower case in the same prongs. *Check: tests for `'I'`, `'m'` and `'Q'` (null) pass.*
   3. Write `toRoman(n: u16, buf: []u8) []const u8`. For each decimal digit (thousands, hundreds, tens, ones), switch on the digit (`0`, `1...3`, `4`, `5...8`, `9`) to write its letters. *Check: tests for 1, 4, 9, 14, 40, 90, 400, 1994 and 3999 pass.*
   4. Write a lenient `fromRoman(s: []const u8) !u16` that adds each letter's value, subtracting when a smaller letter comes before a larger one. *Check: `fromRoman("MCMXCIV")` is 1994.*

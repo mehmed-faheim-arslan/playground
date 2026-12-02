@@ -274,7 +274,7 @@ Guidelines C.120–C.153.
   - A REPL: `x = 3`, `y = x * 2 + 1`, `sqrt(y)`; `to_string()` prints the parsed tree fully parenthesized.
   - Errors for unknown variables, unknown functions, wrong argument counts and division by zero.
 - **Build it step by step:**
-  1. Create `exprlang/` as in chapter 2 with tests. *Check: `make test` runs.*
+  1. Create the project with `play new cpp exprlang` with tests. *Check: `play test exprlang` runs.*
   2. Write `Expr`, `Number` and `Binary`, and build `(1 + 2) * 3` by hand with `std::make_unique`. *Check: it evaluates to 9 and prints `((1 + 2) * 3)`.*
   3. Write the tokenizer (chapter 9's string tools, a `std::vector<Token>`). *Check: tests for numbers, names, operators and an invalid character with its column.*
   4. Write the parser with precedence (expression, term, factor, power, unary, primary), returning `std::unique_ptr<Expr>` and reporting errors. *Check: precedence and associativity tests (`2 ^ 3 ^ 2` is right-associative: 512).*

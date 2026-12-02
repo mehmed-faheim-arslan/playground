@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#MISE description="Build one project, or every project"
+#USAGE arg "[name]" help="Project to build (default: all)"
+#USAGE complete "name" run="find src -mindepth 2 -maxdepth 2 -type d -printf \"%f\\n\""
+source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
+
+if [[ -n ${1:-} ]]; then
+  build_project "$1"
+  exit
+fi
+while read -r lang name; do
+  echo "== $lang/$name"
+  build_project "$name"
+done < <(all_projects)

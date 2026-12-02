@@ -290,7 +290,7 @@ Test-first.
   - `bool min_max(const std::vector<int>& v, int* min_out, int* max_out)`, where each output pointer may be null if the caller doesn't need it.
   - Each function tested against a reference implementation using copies and the standard library.
 - **Build it step by step:**
-  1. Create `inplace/` as in chapter 2 with a test target. *Check: `make test` runs.*
+  1. Create the project with `play new cpp inplace` with a test target. *Check: `play test inplace` runs.*
   2. Write `reverse` with two indexes and `std::swap`. *Check: tests for empty, one, two and odd lengths.*
   3. Write `rotate_left` with three reversals. *Check: compared with `std::rotate` on a copy, for `k` from -20 to 20 and several lengths.*
   4. Write `partition` (Lomuto or Hoare). *Check: every element before the returned index is less than `pivot`, every element after is not, and the vector holds the same multiset (sort copies and compare).*

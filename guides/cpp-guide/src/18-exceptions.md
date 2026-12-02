@@ -295,7 +295,7 @@ top-level handler in `main`.
   - A fault-injection hook (`std::function<void()>` called before each deposit, which tests make throw) to prove the guarantee at every step.
   - The total of all balances never changes.
 - **Build it step by step:**
-  1. Create `ledger/` as in chapter 2 with tests. *Check: `make test` runs.*
+  1. Create the project with `play new cpp ledger` with tests. *Check: `play test ledger` runs.*
   2. Write the exception hierarchy and `Account`. *Check: tests that each error is thrown with the right account id in the message, and caught as `LedgerError` and as `std::exception`.*
   3. Write `transfer` naively (withdraw, then deposit) and write a test where the deposit throws. *Check: the test fails: money vanished. Keep the failing test.*
   4. Fix `transfer` with copy-and-swap on the two accounts (or validate everything before changing anything). *Check: the test from step 3 passes.*

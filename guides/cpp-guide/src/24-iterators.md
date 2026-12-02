@@ -270,7 +270,7 @@ algorithms, never raw `malloc` and placement `new` scattered through the code.
   - All five special members, with deep copy and `noexcept` move.
   - Growth that moves elements when `T`'s move constructor is `noexcept` and copies otherwise (`std::move_if_noexcept`), leaving the vector unchanged if construction throws.
 - **Build it step by step:**
-  1. Create `vec/` as in chapter 2 with tests and a `Counted` test type that counts constructions, copies, moves and destructions in static counters. *Check: `make test` runs.*
+  1. Create the project with `play new cpp vec` with tests and a `Counted` test type that counts constructions, copies, moves and destructions in static counters. *Check: `play test vec` runs.*
   2. Write storage, `reserve` (allocate, move elements over with `std::uninitialized_move` or a loop of `construct_at`, destroy the old ones, deallocate), destructor and `push_back`. *Check: after pushing 100 `Counted`s and destroying the `Vec`, constructions equal destructions.*
   3. Write `emplace_back` with a variadic template (chapter 19) forwarding its arguments (`std::forward<Args>(args)...`). *Check: emplacing constructs exactly once, with no copy or move.*
   4. Write copy and move construction and assignment. *Check: copies are deep and independent; a move transfers the buffer (no element constructions); self-assignment is safe.*

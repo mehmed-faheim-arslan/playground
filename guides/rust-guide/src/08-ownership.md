@@ -309,7 +309,7 @@ errors every Rust programmer learns to read, and the fixes are almost always
   - `push(&mut self, value: String)`, `pop(&mut self) -> Option<String>`, `peek(&self) -> Option<&str>`, `len`, `is_empty`.
   - An iterative `Drop` so that dropping a stack of 1 000 000 nodes doesn't overflow the stack.
 - **Build it step by step:**
-  1. `cargo new --lib stack` with tests. *Check: `cargo test` runs.*
+  1. `play new rust stack` and add `src/lib.rs` with tests. *Check: `cargo test` runs.*
   2. Write `push` with `self.head.take()` (which moves the old head out and leaves `None`) and `Box::new(Node { value, next: old_head })`. *Check: after three pushes, `len()` is 3.*
   3. Write `pop` with `self.head.take()` and `map` (or `match`), moving the value out of the box. *Check: push 1, 2, 3 then pop returns 3, 2, 1, then `None`.*
   4. Write `peek` returning `self.head.as_ref().map(|n| n.value.as_str())`. *Check: `peek` doesn't change the length; on an empty stack it's `None`.*

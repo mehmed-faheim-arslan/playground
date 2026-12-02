@@ -241,7 +241,7 @@ Test-first, without index loops.
   - Filters: `--level ERROR`, `--since 10:00`, `--grep TEXT`.
   - Malformed lines are counted and skipped, not fatal.
 - **Build it step by step:**
-  1. `cargo new logscope` with a library, a binary, and a generated sample log (write a small generator, or a script). *Check: builds; the sample log has thousands of lines.*
+  1. `play new rust logscope` with a library, a binary, and a generated sample log (write a small generator, or a script). *Check: builds; the sample log has thousands of lines.*
   2. Write `fn parse_line(line: &str) -> Option<Entry<'_>>` with `Entry` holding borrowed slices (time, level, component, message). *Check: tests for valid lines and several malformed ones.*
   3. Write `fn entries(text: &str) -> impl Iterator<Item = Entry<'_>>` with `lines().filter_map(parse_line)`. *Check: the count matches `wc -l` minus malformed lines.*
   4. Write the reports as chains: counts per level into a `BTreeMap`, top messages with the entry API and a sort, events per hour by slicing the timestamp. *Check: tests against a small fixed log.*

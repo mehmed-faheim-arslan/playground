@@ -1,4 +1,4 @@
-# <project>
+# {{name}}
 
 ## Spec
 
@@ -6,9 +6,11 @@
 
 ## Build & run
 
-From the playground root:
+From anywhere (or `make run PROJECT={{name}}` from the playground root):
 
-    make run PROJECT=<project>
+    play run {{name}}      # build and run
+    play test {{name}}     # unit tests
+    play limit {{name}}    # run under the limits in ./constraints
 
 ## Test plan
 

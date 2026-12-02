@@ -327,7 +327,7 @@ destructor must not fail"), E.6 ("Use RAII to prevent leaks").
   - Every class acquires in its constructor, throws `std::system_error` (with `errno`) on failure, and releases in its destructor; none is copyable.
   - A demo program that copies one file to another through a temporary directory and reports the time, with every resource released on every path.
 - **Build it step by step:**
-  1. Create `raii-kit/` as in chapter 2, with a test target. *Check: `make test` runs.*
+  1. Create the project with `play new cpp raii-kit`, with a test target. *Check: `play test raii-kit` runs.*
   2. Write `File` with `read_line` and `write`, throwing `std::system_error{errno, std::generic_category(), path}` on open failure. *Check: a test that opening a missing file throws, and the message names the file.*
   3. Write `Fd`. Make the destructor tolerate a failed `close` (ignore it; why?). *Check: a test opens and reads `/etc/hostname` (or any file) with `::read`.*
   4. Write `TempDir` with `path()`. *Check: the directory exists inside the scope and is gone after it, even when the test throws inside the scope.*

@@ -367,7 +367,7 @@ Test-first.
   - A type can customize its output by declaring `pub fn toJson(self, out: *std.ArrayList(u8), gpa) !void`, which `stringify` uses when `@hasDecl` finds it.
   - Unsupported types (functions, raw pointers to unknown lengths) fail at compile time with a message naming the type.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=tojson KIND=zig` and a README with the spec and a table of Zig types and their JSON forms. *Check: every row has an example.*
+  1. Create the project with `play new zig tojson` and a README with the spec and a table of Zig types and their JSON forms. *Check: every row has an example.*
   2. Write `write(out: *std.ArrayList(u8), gpa, value: anytype) !void` with a `switch (@typeInfo(@TypeOf(value)))` handling `.int`, `.float` and `.bool`. *Check: tests for `42`, `-1.5` and `true`.*
   3. Add strings: detect `[]const u8` (and string literals, which are pointers to arrays of `u8`), and escape `"`, `\` and control characters. *Check: a test that the three characters `a`, `"` and a newline come out as `"a\"\n"`, with the quote and the newline escaped.*
   4. Add optionals, arrays, slices and enums. *Check: `?u8` null and present, `[3]i32`, `[]const bool`, and an enum value.*

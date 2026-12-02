@@ -1,5 +1,3 @@
-#include "constraints.h"
-
 #include <stdio.h>
 
 int main() {

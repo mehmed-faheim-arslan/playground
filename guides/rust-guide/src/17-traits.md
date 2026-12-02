@@ -248,7 +248,7 @@ Test-first.
   - `Mat3 { m: [[f64; 3]; 3] }` with `Mul<Vec3>`, `Mul<Mat3>`, `Index<(usize, usize)>`, `IndexMut`, `identity()`, `transpose()`, `Display`.
   - Tests of identities: `a.cross(b)` is perpendicular to both, `(A * B)ᵀ = Bᵀ * Aᵀ`, `I * v = v`, with a tolerance.
 - **Build it step by step:**
-  1. `cargo new --lib vecmath`. *Check: tests run.*
+  1. `play new rust vecmath` and add `src/lib.rs`. *Check: tests run.*
   2. Write `Vec3` with the operators, one test each. *Check: `Vec3::new(1.,2.,3.) + Vec3::new(4.,5.,6.) == Vec3::new(5.,7.,9.)`.*
   3. Add `Mul<Vec3> for f64` (a foreign type on the left: allowed because `Vec3` is yours). *Check: `2.0 * v == v * 2.0`.*
   4. Add `dot`, `cross`, `length`, `normalized` and an `approx_eq` helper for tests. *Check: `x̂ × ŷ = ẑ`; `cross` is perpendicular to its inputs for random vectors.*

@@ -241,7 +241,7 @@ Test-first.
   - `-n N` and `--min-length L` options.
   - The whole file is read into a `String` (`std::fs::read_to_string`), and counting uses `HashMap<String, u32>` (lower-casing needs owned keys; try `&str` keys for already-lower-case input and compare).
 - **Build it step by step:**
-  1. `cargo new wordfreq` with a library and binary, and a downloaded book. *Check: builds.*
+  1. `play new rust wordfreq` with a library and binary, and a downloaded book. *Check: builds.*
   2. Test-first `fn words(text: &str) -> impl Iterator<Item = &str>` (copy the signature; chapter 21 explains `impl Iterator`), or return a `Vec<&str>`. *Check: punctuation, apostrophes, empty text.*
   3. Count with the entry API on lower-cased words. *Check: a small text with known counts.*
   4. Sort the counts into a `Vec<(&String, &u32)>` by count descending then word. *Check: ties alphabetical.*

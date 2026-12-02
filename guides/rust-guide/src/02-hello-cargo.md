@@ -168,15 +168,22 @@ release builds. Both check bounds; neither has undefined behavior in safe code.
 
 ## The playground layout
 
-From now on, each project is its own Cargo package in your playground:
+From now on, each project is its own Cargo package in your playground.
+`play new rust <name>` creates one in `src/rust/<name>/`, like `cargo new`
+plus a README and a `constraints` file (the memory budget `play limit <name>`
+enforces, readable in code as `constraints::MAX_MEMORY`). After that, Cargo
+works as usual:
 
 ```sh
-$ cargo new wordcount
-$ cd wordcount
+$ play new rust wordcount
+$ cd src/rust/wordcount
 $ cargo run -- some arguments     # arguments after -- go to your program
 $ cargo test                      # chapter 4
 $ cargo fmt && cargo clippy       # format; lint
 ```
+
+When an exercise says "add `src/lib.rs`", the package gets a library next to
+the binary, which is what `cargo new --lib` would have made.
 
 Clippy is Rust's linter, with hundreds of checks for bugs, style and
 performance. Run it on every project; its suggestions are an education in
@@ -230,7 +237,7 @@ Guidelines and Clippy's lints are the shared style guide.
   - `fortune N` prints quote N; a bad or out-of-range N prints a message to stderr and exits with status 1.
   - Quotes are word-wrapped at 60 columns.
 - **Build it step by step:**
-  1. `cargo new fortune` in your playground, and a README with the spec and estimate. *Check: `cargo run` prints the template's output.*
+  1. `play new rust fortune`, and a README with the spec and estimate. *Check: `cargo run` prints the template's output.*
   2. Store the quotes in `const QUOTES: [&str; 20] = ["...", ...];` and print `QUOTES[0]`. *Check: the first quote prints.*
   3. Pick a quote "at random" without a crate: take the current time's nanoseconds (`std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)`, `.subsec_nanos()`) modulo the length. *Check: different runs usually print different quotes.*
   4. Read the argument with `std::env::args().nth(1)` and parse it with `.parse::<usize>()`, handling both cases with `match` (copy the shape; chapter 12 explains it). *Check: `cargo run -- 3` prints quote 3.*

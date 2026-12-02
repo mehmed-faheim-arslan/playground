@@ -265,7 +265,7 @@ library target so it can be tested without the CLI (chapter 28).
   - Errors as `hexview: message` on stderr; statuses 0, 1 and 2; help on `-h`; quiet on a closed pipe; failure on a full disk.
   - Colors for NUL, printable, whitespace and other bytes, when enabled.
 - **Build it step by step:**
-  1. Create `hexview/` as in chapter 2 with tests, and paste the target format (a few lines of `hexdump -C` output) into the README. *Check: `make test` runs.*
+  1. Create the project with `play new cpp hexview` with tests, and paste the target format (a few lines of `hexdump -C` output) into the README. *Check: `play test hexview` runs.*
   2. Write `std::string format_line(std::uint64_t offset, std::span<const unsigned char> bytes)` with `std::format("{:08x}", ...)`, padding short lines so the ASCII column aligns. *Check: tests for a full line, a 3-byte line, and bytes 0x00, 0x7f and 0xff.*
   3. Write `void dump(std::istream& in, std::ostream& out, const Options&)`, honoring skip (`in.ignore(n)`) and length. *Check: a test with a `std::istringstream` of 40 bytes gives three lines at offsets 0, 0x10 and 0x20.*
   4. Write `parse_args` as in this chapter, test-first. *Check: tests for every option, `--`, and each error.*

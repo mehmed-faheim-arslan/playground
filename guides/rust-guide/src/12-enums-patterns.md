@@ -301,7 +301,7 @@ Test-first.
   - An assembler: `fn assemble(src: &str) -> Result<Vec<Instr>, String>` (with the line number in errors; `Result` is previewed here: `Ok(...)`/`Err(...)`).
   - Runtime errors (stack underflow/overflow, division by zero, bad jump) reported with the pc and the instruction.
 - **Build it step by step:**
-  1. `cargo new stackvm` with a library and binary. *Check: builds.*
+  1. `play new rust stackvm` with a library and binary. *Check: builds.*
   2. Write `Instr` and `Vm::step` with a `match` on the current instruction, returning an `Option<String>` error for now. *Check: `Push 2, Push 3, Add` leaves 5.*
   3. Add the stack limits and division by zero. *Check: a test for each error.*
   4. Add jumps and `run`. *Check: a countdown from 10 prints 10 to 1.*

@@ -266,7 +266,7 @@ bindings immutable, and follows the naming conventions the compiler enforces.
   - `units 12 ft m` converts between at least six length units; the factors are `const`s with their sources in comments.
   - Results with two decimal places; an unknown unit prints a message to stderr and exits with status 1.
 - **Build it step by step:**
-  1. `cargo new units` with a README (spec, estimate). *Check: `cargo run` works.*
+  1. `play new rust units` with a README (spec, estimate). *Check: `cargo run` works.*
   2. Declare a `const UNITS: [(&str, f64); 6]` of names and metres per unit. *Check: it compiles with explicit types.*
   3. Hard-code a conversion with immutable bindings and print it with `{:.2}`. *Check: 12 ft is 3.66 m.*
   4. Write the lookup as a block expression with a `for` loop over `UNITS` that finds the factor (copy the loop shape; chapter 6 covers it), using `std::process::exit(1)` for unknown units. *Check: an unknown unit exits with 1.*

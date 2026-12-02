@@ -270,7 +270,7 @@ Test-first.
   - `merge_halves(&mut [i32], mid: usize)` merging two sorted halves in place (with a temporary buffer), using `split_at_mut`.
   - Each tested against a reference implementation using the standard library on copies.
 - **Build it step by step:**
-  1. `cargo new --lib inplace` with tests. *Check: `cargo test` runs.*
+  1. `play new rust inplace` and add `src/lib.rs` with tests. *Check: `cargo test` runs.*
   2. Write `reverse` with two indices and `slice.swap(i, j)`. *Check: empty, one, two and odd lengths, against `slice.reverse()` on a copy.*
   3. Write `rotate_left` with three reversals, normalizing `k` with `rem_euclid`. *Check: against `rotate_left`/`rotate_right` for `k` from -20 to 20.*
   4. Write `partition` and `dutch_flag`. *Check: region properties and the same multiset (sort copies and compare) on random input (a tiny LCG for randomness).*

@@ -267,7 +267,7 @@ Test-first.
   - `bisect` returns `None` when the interval doesn't bracket a root; `newton` returns `None` if it doesn't converge in N iterations.
   - A results table, aligned.
 - **Build it step by step:**
-  1. `cargo new solver` with a library and binary. *Check: builds and tests run.*
+  1. `play new rust solver` with a library and binary. *Check: builds and tests run.*
   2. Write `bisect(f: fn(f64) -> f64, lo: f64, hi: f64, tol: f64) -> Option<Root>`. *Check: √2 to within 1e-12; an interval without a sign change gives `None`.*
   3. Write `derivative` with central differences and `newton`. *Check: same root as bisection, fewer iterations; a non-converging case gives `None`.*
   4. Write `trapezoid` and `simpson`. *Check: ∫₀^π sin = 2, Simpson's within 1e-7 at n = 100 (its error is about 1.1e-8).*

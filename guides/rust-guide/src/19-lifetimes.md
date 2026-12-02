@@ -229,7 +229,7 @@ placeholder (`Excerpt<'_>`) marks an elided lifetime visibly in types.
   - `fn tokenize(src: &str) -> Result<Vec<Spanned<'_>>, LexError>`.
   - Errors with line and column for unterminated strings and unexpected characters.
 - **Build it step by step:**
-  1. `cargo new --lib lexer`. *Check: tests run.*
+  1. `play new rust lexer` and add `src/lib.rs`. *Check: tests run.*
   2. Write `Lexer<'src>` and identifiers and numbers as slices. *Check: `tokenize("let x = 42")` gives `Ident("let")`, `Ident("x")`, `Punct('=')`, `Number("42")`, `Eof`.*
   3. Track line and column. *Check: a token on line 3 reports line 3 and its column.*
   4. Add comments and string literals (slices including escapes; unescaping is an extension). *Check: an unterminated string reports where it started.*

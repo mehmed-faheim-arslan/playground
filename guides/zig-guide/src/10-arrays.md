@@ -434,7 +434,7 @@ Test-first.
   - Starts from one of several built-in patterns (glider, blinker, R-pentomino) chosen by name on the command line.
   - Animates in the terminal at a steady rate for a given number of generations, then prints how many cells are alive.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=life KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=life` runs the template.*
+  1. Create the project with `play new zig life` and a README with the spec and your time estimate. *Check: `play run life` runs the template.*
   2. Define `const rows = 24; const cols = 60; const Grid = [rows][cols]bool;`. Write `render(grid: Grid)`, which prints `#` for live cells and `.` for dead ones, one row per line. *Check: an empty grid with one live cell prints as 24 lines with a single `#`.*
   3. Write `countNeighbours(grid: Grid, r: usize, c: usize) u8`, wrapping at the edges. Convert to `isize` and use `@mod`, or add `rows - 1` instead of subtracting 1; pick one and explain it in a comment. *Check: tests for a cell in the middle, at a corner, and next to the opposite edge.*
   4. Write `step(grid: Grid) Grid`, returning the next generation (a live cell with 2 or 3 neighbours survives; a dead cell with exactly 3 becomes alive). Because arrays are values, read from the parameter and write to a new local `Grid`. *Check: a test that a blinker alternates between horizontal and vertical, and returns to the start after two steps.*

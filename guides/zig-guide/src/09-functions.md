@@ -470,7 +470,7 @@ Test-first.
   - For each: a root found by **bisection** and by **Newton's method** (with a numerically estimated derivative), and the integral over the interval by the **trapezoid rule** and **Simpson's rule**.
   - A table showing each result and the number of iterations or steps it took.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=solver KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=solver` runs the template.*
+  1. Create the project with `play new zig solver` and a README with the spec and your time estimate. *Check: `play run solver` runs the template.*
   2. Define `const Fn = *const fn (f64) f64;` and write three test functions (`x² − 2` and two more). *Check: calling each through a `Fn` variable gives the expected value at `x = 1`.*
   3. Write `bisect(f: Fn, lo: f64, hi: f64, tolerance: f64) struct { root: f64, iterations: u32 }`. Require that `f(lo)` and `f(hi)` have opposite signs, with `std.debug.assert` for now. *Check: the root of `x² − 2` on `[0, 2]` is `√2` to within `1e-12`.*
   4. Write `derivative(f: Fn, x: f64) f64` with the central difference `(f(x+h) − f(x−h)) / 2h`, and test it on `x²` at 3. Pick `h` and explain the choice in a comment. *Check: within `1e-6` of 6.*

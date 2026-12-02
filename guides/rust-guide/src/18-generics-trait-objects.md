@@ -249,7 +249,7 @@ Test-first.
   - `impl<T: Display, const N: usize> Display for Ring<T, N>`.
   - Tests with `i32`, `String` and a type with a `Drop` counter (every element dropped exactly once).
 - **Build it step by step:**
-  1. `cargo new --lib ring`. *Check: tests run.*
+  1. `play new rust ring` and add `src/lib.rs`. *Check: tests run.*
   2. Write the struct with `[Option<T>; N]` and `std::array::from_fn`. *Check: a new ring is empty for N = 1, 3, 16.*
   3. Write `push` and `pop_oldest` with wrap-around. *Check: pushing 1..=5 into N = 3 leaves 3, 4, 5.*
   4. Write `iter`. *Check: `ring.iter().collect::<Vec<_>>()` is oldest to newest after wrapping.*

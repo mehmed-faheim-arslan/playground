@@ -567,7 +567,7 @@ Test-first, as always.
   - Values up to `maxInt(u64)`; anything larger is rejected with a message, not a panic.
   - Invalid digits for the base, and bases outside 2 to 36, produce messages and a non-zero exit status.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=baseconv KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=baseconv` runs the template.*
+  1. Create the project with `play new zig baseconv` and a README with the spec and your time estimate. *Check: `play run baseconv` runs the template.*
   2. Write `digitValue(c: u8) ?u8`, returning 0–35 for `0–9`, `a–z` and `A–Z`, and `null` otherwise. Write its tests first: `'0'`, `'9'`, `'a'`, `'Z'`, `'!'`. *Check: all pass.*
   3. Write `parse(text: []const u8, base: u8) !u64`. Multiply and add with `std.math.mul` and `std.math.add`, so overflow becomes `error.Overflow`. Return `error.InvalidDigit` for a digit that's not below `base`. *Check: tests for `"ff"` in base 16, `"777"` in base 8, `"19"` in base 8 (invalid) and `"18446744073709551616"` in base 10 (overflow) pass.*
   4. Add a test that compares `parse` with `std.fmt.parseInt(u64, text, base)` for a dozen inputs in different bases. *Check: they agree.*

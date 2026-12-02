@@ -245,7 +245,7 @@ functions in traits are supported directly since Rust 1.75.
   - Commands: `/nick NAME`, `/who`, `/quit`; join and leave messages.
   - Idle clients disconnected after 5 minutes; lines over 4 KiB rejected; Ctrl-C shuts down cleanly, telling clients.
 - **Build it step by step:**
-  1. `cargo new chat-rs` with tokio; accept connections and echo lines back per task. *Check: two `nc` sessions each get their own echoes.*
+  1. `play new rust chat-rs` with tokio; accept connections and echo lines back per task. *Check: two `nc` sessions each get their own echoes.*
   2. Add a `broadcast::channel::<String>(256)`; each connection task gets a `Sender` clone and a `subscribe()`d receiver, and uses `select!` between `lines.next_line()` and `rx.recv()`. *Check: a line from one `nc` appears in the other.*
   3. Add nicknames in an `Arc<Mutex<HashSet<String>>>` (std mutex, never held across `.await`), `/nick` and `/who`. *Check: duplicate nicknames are refused.*
   4. Handle `RecvError::Lagged` (a slow client missed messages) by telling the client and continuing. *Check: a test client that doesn't read for a while gets a "missed N messages" notice.*

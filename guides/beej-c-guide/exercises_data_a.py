@@ -37,7 +37,7 @@ DATA = {
  "project": {
   "name": "Number Base Converter",
   "time": "1–2 sessions",
-  "roadmap": "Roadmap #1, Stage 1 (§12). Live in playground: <code>make new PROJECT=conv</code>.",
+  "roadmap": "Roadmap #1, Stage 1 (§12). Live in playground: <code>play new c conv</code>.",
   "teaches": "Loops, arithmetic, <code>scanf</code> validation, formatting output cleanly, small finished programs.",
   "mvp": [
    "Menu loop: convert decimal → binary, → hex, or → octal, or quit.",
@@ -189,7 +189,7 @@ DATA = {
  "project": {
   "name": "hexview, the first real project",
   "time": "~1 week",
-  "roadmap": "Roadmap #2, Stage 1 (§4 has the full spec). Playground: <code>make new PROJECT=hexview</code>. Coding Challenges has the ready-made test scripts: challenge-xxd.",
+  "roadmap": "Roadmap #2, Stage 1 (§4 has the full spec). Playground: <code>play new c hexview</code>. Coding Challenges has the ready-made test scripts: challenge-xxd.",
   "teaches": "Binary file I/O, argc-free input handling (flags come in ch. 18), chunked reading, offset bookkeeping, error handling, matching a real tool byte-for-byte.",
   "mvp": [
    "Read the filename via <code>scanf</code>/prompt for now (argv arrives in chapter 18). Open in binary mode (<code>&quot;rb&quot;</code>).",

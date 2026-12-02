@@ -3,7 +3,8 @@ const std = @import("std");
 /// A project ("try") is a directory under `src/zig/` that contains a
 /// `main.zig`. Every such directory is built by `zig build`, runnable via
 /// `zig build run -Dtry=<name>`, and tested via `zig build test` (all
-/// projects, or only the one named by `-Dtry`).
+/// projects, or only the one named by `-Dtry`). Each project's `constraints`
+/// file is importable as `@import("constraints")`.
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
@@ -48,14 +49,13 @@ pub fn build(b: *std.Build) void {
 
     var exes: std.ArrayList(*std.Build.Step.Compile) = .empty;
     for (projects, 0..) |name, i| {
-        const exe = b.addExecutable(.{
-            .name = name,
-            .root_module = b.createModule(.{
-                .root_source_file = b.path(b.pathJoin(&.{ "src", "zig", name, "main.zig" })),
-                .target = target,
-                .optimize = optimize,
-            }),
+        const module = b.createModule(.{
+            .root_source_file = b.path(b.pathJoin(&.{ "src", "zig", name, "main.zig" })),
+            .target = target,
+            .optimize = optimize,
         });
+        module.addOptions("constraints", readConstraints(b, name));
+        const exe = b.addExecutable(.{ .name = name, .root_module = module });
         b.installArtifact(exe);
         exes.append(b.allocator, exe) catch @panic("OOM");
 
@@ -109,4 +109,46 @@ fn discoverProjects(b: *std.Build) [][]const u8 {
     }.lessThan);
 
     return projects.items;
+}
+
+/// Reads `src/zig/<name>/constraints` into a build options module. Same format
+/// as the other languages (see mise-tasks/_lib.sh): `KEY = integer` lines, `#`
+/// comments, every key required, NO_MALLOC 0 or 1.
+fn readConstraints(b: *std.Build, name: []const u8) *std.Build.Step.Options {
+    const path = b.pathJoin(&.{ "src", "zig", name, "constraints" });
+    // Re-run configure when the file changes; directory dependencies only
+    // track a directory's entries, not the contents of the files in it.
+    b.dependOnFileContents(b.path(path));
+    const text = b.root.root_dir.handle.readFileAlloc(b.graph.io, path, b.allocator, .limited(64 * 1024)) catch |err|
+        std.process.fatal("{s}: {t} (copy templates/constraints)", .{ path, err });
+
+    var max_memory: ?usize = null;
+    var max_buffer: ?usize = null;
+    var no_malloc: ?bool = null;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |raw| {
+        const line = std.mem.trim(u8, raw[0 .. std.mem.indexOfScalar(u8, raw, '#') orelse raw.len], " \t\r");
+        if (line.len == 0) continue;
+        const eq = std.mem.indexOfScalar(u8, line, '=') orelse
+            std.process.fatal("{s}: expected KEY = number, got: {s}", .{ path, raw });
+        const key = std.mem.trim(u8, line[0..eq], " \t");
+        const value = std.fmt.parseInt(usize, std.mem.trim(u8, line[eq + 1 ..], " \t"), 10) catch
+            std.process.fatal("{s}: expected KEY = number, got: {s}", .{ path, raw });
+        if (std.mem.eql(u8, key, "MAX_MEMORY")) {
+            max_memory = value;
+        } else if (std.mem.eql(u8, key, "MAX_BUFFER")) {
+            max_buffer = value;
+        } else if (std.mem.eql(u8, key, "NO_MALLOC")) {
+            if (value > 1) std.process.fatal("{s}: NO_MALLOC must be 0 or 1", .{path});
+            no_malloc = value == 1;
+        } else {
+            std.process.fatal("{s}: unknown key {s} (expected MAX_MEMORY, MAX_BUFFER, NO_MALLOC)", .{ path, key });
+        }
+    }
+
+    const options = b.addOptions();
+    options.addOption(usize, "max_memory", max_memory orelse std.process.fatal("{s}: MAX_MEMORY is not set", .{path}));
+    options.addOption(usize, "max_buffer", max_buffer orelse std.process.fatal("{s}: MAX_BUFFER is not set", .{path}));
+    options.addOption(bool, "no_malloc", no_malloc orelse std.process.fatal("{s}: NO_MALLOC is not set", .{path}));
+    return options;
 }

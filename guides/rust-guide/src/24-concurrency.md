@@ -244,7 +244,7 @@ calls that might lock.
   - `pgrep PATTERN DIR` walks the directory (`std::fs::read_dir` recursively, chapter 25), searches each file in a job, and sends `(path, Vec<(line_no, line)>)` results back through a channel.
   - Output grouped per file, files in sorted order.
 - **Build it step by step:**
-  1. `cargo new pgrep` with a library. *Check: builds.*
+  1. `play new rust pgrep` with a library. *Check: builds.*
   2. Write `ThreadPool` with `type Job = Box<dyn FnOnce() + Send + 'static>;`, an `mpsc` channel, and workers looping on `rx.lock().unwrap().recv()`. *Check: 10 000 jobs incrementing an `AtomicUsize` all run, and the pool shuts down on drop.*
   3. Write `search_file(path, pattern) -> io::Result<Vec<(usize, String)>>`. *Check: tests on files in a temporary directory (chapter 23's `TempDir`).*
   4. Walk the tree and submit one job per file, each sending its result on a results channel. *Check: the same matches as `grep -rn` (sorted).*

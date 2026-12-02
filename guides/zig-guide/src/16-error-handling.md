@@ -458,7 +458,7 @@ Test-first.
   - Every error shows the expression and a caret under the problem: bad characters, unexpected tokens, a missing `)`, division by zero, overflow.
   - Exit status 0 on success, 1 for an error in the expression, 2 for usage errors.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=calc KIND=zig`, copy this chapter's tokenizer into `Tokenizer.zig`, and write a README with the grammar you'll implement (expression, term, factor). *Check: the tokenizer's tests pass in the new project.*
+  1. Create the project with `play new zig calc`, copy this chapter's tokenizer into `Tokenizer.zig`, and write a README with the grammar you'll implement (expression, term, factor). *Check: the tokenizer's tests pass in the new project.*
   2. Add the table-driven error test from this chapter and three more rows of your own. *Check: all rows pass.*
   3. Write `Parser` with a `tokenizer`, a `current: Token`, and `advance()`. Write `parsePrimary` for numbers and parenthesized expressions, returning `i64` values directly (evaluate while parsing: no tree yet). *Check: `parse("42")` and `parse("(((7)))")` give 42 and 7.*
   4. Add `parseTerm` (`*` and `/`) and `parseExpression` (`+` and `-`), each calling the one below in a loop. *Check: tests that `2 + 3 * 4` is 14, `(2 + 3) * 4` is 20 and `10 - 4 - 3` is 3 (left to right).*

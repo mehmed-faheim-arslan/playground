@@ -332,7 +332,7 @@ Test-first with `check.hpp`.
   - Values up to `std::uint64_t`'s maximum; larger input is rejected with a message, never wrapped.
   - Invalid digits and bases give messages on stderr and exit status 1.
 - **Build it step by step:**
-  1. Create `baseconv/` as in chapter 2, with a README holding the spec and estimate. *Check: `make run` builds cleanly with `-Wconversion`.*
+  1. Create the project with `play new cpp baseconv`, with a README holding the spec and estimate. *Check: `play run baseconv` builds cleanly with `-Wconversion`.*
   2. Write `int digit_value(char c)` returning 0–35 or -1. Test it first: `'0'`, `'9'`, `'a'`, `'Z'`, `'!'`. *Check: tests pass.*
   3. Write `bool parse(std::string_view text, int base, std::uint64_t& out)`, using `__builtin_mul_overflow` and `__builtin_add_overflow`. *Check: tests for `"ff"`/16, `"777"`/8, `"19"`/8 (invalid) and `"18446744073709551616"`/10 (overflow).*
   4. Compare with `std::from_chars(text.data(), text.data() + text.size(), value, base)` on a dozen inputs. *Check: they agree on every valid input.*

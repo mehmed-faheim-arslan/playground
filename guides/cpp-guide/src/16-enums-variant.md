@@ -298,7 +298,7 @@ Test-first.
   - `std::string to_string(int indent = 0) const`, producing valid JSON with escaped strings, compact or pretty-printed.
   - `operator==` comparing values (defaulted, if the variant allows).
 - **Build it step by step:**
-  1. Create `jsonvalue/` as in chapter 2 with tests. *Check: `make test` runs.*
+  1. Create the project with `play new cpp jsonvalue` with tests. *Check: `play test jsonvalue` runs.*
   2. Declare `Json` with its variant member. `std::vector<Json>` inside `Json` is allowed even though `Json` is incomplete at that point (since C++17); check that it compiles. *Check: `Json j = 3.0;` and `Json k = "text";` construct the right alternatives.*
   3. Write `kind()` with `std::visit` and an `enum class Kind`, and the throwing accessors. *Check: `as_string()` on a number throws `std::runtime_error` naming both kinds.*
   4. Write `to_string` for scalars with string escaping (`"`, `\`, control characters as `\u00XX`). *Check: tests for each escape; numbers print without trailing zeros (`std::format("{}", d)`).*

@@ -303,7 +303,7 @@ conventions.
   - `fortune-zig N` prints quote number N; an invalid or out-of-range N prints a message to stderr and exits with an error.
   - Quotes are word-wrapped at 60 columns.
 - **Build it step by step:**
-  1. Create the project in the playground with `make new PROJECT=fortune KIND=zig`, and write a README with the spec above and your time estimate. *Check: `make run PROJECT=fortune` prints the template's output.*
+  1. Create the project in the playground with `play new zig fortune`, and write a README with the spec above and your time estimate. *Check: `play run fortune` prints the template's output.*
   2. Store the quotes in `const quotes = [_][]const u8{ "first", "second", ... };` and print `quotes[0]`. *Check: the first quote prints.*
   3. Pick a random index. Create a generator with `var prng: std.Random.DefaultPrng = .init(seed);`, get `const r = prng.random();`, and use `r.uintLessThan(usize, quotes.len)`. Use a fixed seed for now. *Check: the same quote prints every run.*
   4. Read the first argument: `var it = init.minimal.args.iterate(); _ = it.next();` then `if (it.next()) |arg| { ... }`. Parse it with `try std.fmt.parseInt(usize, arg, 10)`. *Check: `zig run src/zig/fortune/main.zig -- 3` prints quote 3.*

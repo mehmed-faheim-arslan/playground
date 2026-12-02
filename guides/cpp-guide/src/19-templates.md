@@ -307,7 +307,7 @@ Test-first.
   - Aliases `using Vec3 = Mat<double, 3, 1>;` and `using Mat4 = Mat<double, 4, 4>;`, with `dot` and `cross` for `Vec3`.
   - A `std::formatter` specialization for every `Mat<T, R, C>` (a partial specialization: `template <typename T, std::size_t R, std::size_t C> struct std::formatter<Mat<T, R, C>>`).
 - **Build it step by step:**
-  1. Create `mat/` as in chapter 2 with tests; everything lives in `mat.hpp`. *Check: `make test` runs.*
+  1. Create the project with `play new cpp mat` with tests; everything lives in `mat.hpp`. *Check: `play test mat` runs.*
   2. Write the class template with storage, `operator()`, and a constructor from `std::initializer_list<T>` that throws on the wrong count. *Check: a `Mat<int, 2, 3>` reads back its six elements.*
   3. Write `+`, `-`, scalar `*` and `==` as hidden friends. *Check: tests on `int` and `double` matrices.*
   4. Write multiplication as a free function template. *Check: a 2×3 times 3×2 product is right, and a commented-out 2×3 times 2×3 line fails to compile (keep it as a `cpp-err`-style note in the README).*

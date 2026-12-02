@@ -249,7 +249,7 @@ All test-first.
   - A library crate with `gcd`, `lcm`, `is_prime`, `digit_count(n, base)` and `is_palindrome(n)` on `u64`, each with at least three tests including an edge case and a doc test example.
   - A `src/main.rs` in the same package that prints a table using the library (`cargo new --lib`, then add `src/main.rs`; Cargo builds both).
 - **Build it step by step:**
-  1. `cargo new --lib kata`, README with spec and estimate. *Check: `cargo test` runs zero tests successfully.*
+  1. `play new rust kata` and add `src/lib.rs`, README with spec and estimate. *Check: `cargo test` runs the template's test successfully.*
   2. Write the failing test `gcd_of_12_and_18_is_6` with a `gcd` that returns 0. *Check: the failure shows left 0, right 6.*
   3. Implement Euclid's algorithm. *Check: the test passes.*
   4. Add tests for `gcd(0, 5)`, `gcd(7, 7)` and coprime numbers. *Check: all pass or you've found a bug.*
