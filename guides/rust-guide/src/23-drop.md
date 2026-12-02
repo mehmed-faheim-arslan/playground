@@ -235,7 +235,7 @@ struct fields deliberately when drop order matters.
   - `Timer` and `ScopeGuard<F>` (with a `defuse()` method that cancels the callback).
   - Tests that each resource is released on normal exit, on `?` early return and on panic (`catch_unwind`).
 - **Build it step by step:**
-  1. `cargo new --lib guardkit`. *Check: tests run.*
+  1. `play new rust guardkit` and add `src/lib.rs`. *Check: tests run.*
   2. Write `TempDir` with a unique name (process id plus a counter). *Check: the directory exists inside the scope and is gone after, even when a test function returns early with `?`.*
   3. Write `LockFile`. *Check: a second `acquire` on the same path fails while the first is alive and succeeds after it's dropped.*
   4. Write `ScopeGuard` with `defuse`. *Check: runs once normally; not at all after `defuse`.*

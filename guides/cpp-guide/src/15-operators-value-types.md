@@ -275,7 +275,7 @@ Test-first.
   - Dimension mismatches throw `std::invalid_argument` with both shapes in the message.
   - A `std::formatter<Matrix>` that aligns columns.
 - **Build it step by step:**
-  1. Create `matrix/` as in chapter 2 with tests. *Check: `make test` runs.*
+  1. Create the project with `play new cpp matrix` with tests. *Check: `play test matrix` runs.*
   2. Write the storage, constructors and `operator()`, with `rows * cols` elements in row-major order. Construction from a list with ragged rows throws. *Check: tests read back every element of a 2 × 3 matrix.*
   3. Write `+=`, `-=`, then `+` and `-` from them, checking dimensions. *Check: tests for correct sums and for the exception on mismatch.*
   4. Write matrix multiplication and scalar multiplication (`2.0 * m` and `m * 2.0`). *Check: `identity(n) * m == m`, and a 2 × 3 times 3 × 2 product matches a hand calculation.*

@@ -247,7 +247,7 @@ guide to writing it correctly.
   - `Deref<Target = [T]>` and `DerefMut`, so indexing, iteration and slice methods work.
   - `Drop` drops every element and frees the buffer; zero-sized types and `T` with destructors handled.
 - **Build it step by step:**
-  1. `cargo new --lib minivec` with `#![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]`. *Check: builds.*
+  1. `play new rust minivec` and add `src/lib.rs` with `#![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]`. *Check: builds.*
   2. Write `struct MiniVec<T> { ptr: NonNull<T>, cap: usize, len: usize }` and `grow()` with `alloc::alloc`/`realloc` and `Layout::array::<T>(cap)`. *Check: pushing 10 000 `u64`s works and capacity doubles.*
   3. Write `push` (`ptr::write`) and `pop` (`ptr::read`). *Check: values round-trip; `pop` on empty is `None`.*
   4. Write `Drop` and test with a type that counts its drops in a `Cell` (chapter 22). *Check: every pushed value is dropped exactly once, whether popped, cleared or left at drop.*

@@ -246,7 +246,7 @@ Test-first.
   - `-n N` and `--min-length L` options.
   - Reads the file in one go (`std::ifstream` and `std::istreambuf_iterator`, chapter 26 preview), counts with `std::unordered_map<std::string, int>`.
 - **Build it step by step:**
-  1. Create `wordfreq/` as in chapter 2 with tests, and download a public-domain book. *Check: `make test` runs.*
+  1. Create the project with `play new cpp wordfreq` with tests, and download a public-domain book. *Check: `play test wordfreq` runs.*
   2. Write `std::vector<std::string_view> words(std::string_view text)` returning views into the text. *Check: tests for punctuation, apostrophes and empty text.*
   3. Count lower-cased words with `++counts[word]`. *Check: a small text with known counts.*
   4. Copy the map into a `std::vector<std::pair<std::string, int>>` and sort it with `std::ranges::sort` and a lambda (count descending, then word ascending). *Check: ties are alphabetical.*

@@ -283,7 +283,7 @@ streams for `FILE*`, `read`/`write` or memory mapping.
   - Unreadable files and directories are reported and skipped; the scan continues.
   - Symbolic links aren't followed.
 - **Build it step by step:**
-  1. Create `dupefind/` as in chapter 2 with tests. Write a test helper that creates a tree of files with given contents under `fs::temp_directory_path()` and removes it afterwards (a RAII class from chapter 12). *Check: the helper creates and removes a tree.*
+  1. Create the project with `play new cpp dupefind` with tests. Write a test helper that creates a tree of files with given contents under `fs::temp_directory_path()` and removes it afterwards (a RAII class from chapter 12). *Check: the helper creates and removes a tree.*
   2. Walk the tree with `fs::recursive_directory_iterator` and `fs::directory_options::skip_permission_denied`, collecting regular files and sizes with the `error_code` overloads. *Check: counts and sizes for the test tree; symlinks skipped.*
   3. Group by size in `std::unordered_map<std::uintmax_t, std::vector<fs::path>>` and drop singletons. *Check: a test tree with two equal files and one same-size different file gives one group of three.*
   4. Write `std::uint64_t hash_file(const fs::path&)` streaming in binary chunks. *Check: the hash of a file equals the hash of the same bytes held in memory.*

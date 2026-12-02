@@ -90,7 +90,7 @@ Zig's std library moves fast (0.17's <code>std.Io</code> rework changed all file
 exercise starts life as a test. Programs: <code>zig run file.zig -- args</code>.
 Projects: <code>zig init</code> → <code>zig build</code> / <code>zig build test</code> / <code>zig build run</code>.
 <strong>Playground:</strong> tries can live in <code>~/_dev/playground</code>
-(<code>make new PROJECT=name KIND=zig</code>); the hexview port graduates to its own repo
+(<code>play new zig name</code>); the hexview port graduates to its own repo
 under <code>~/_dev/zig/</code> per roadmap §9/§12.5.
 </div>
 

@@ -256,7 +256,7 @@ references or raw pointers for non-owning access. C resources are wrapped with
   - `TreeMap` is move-only (copying would need a deep copy; add it as an extension).
   - Tests compare it with `std::map` on random operations; ASan reports no leaks.
 - **Build it step by step:**
-  1. Create `treemap/` as in chapter 2 with tests. *Check: `make test` runs.*
+  1. Create the project with `play new cpp treemap` with tests. *Check: `play test treemap` runs.*
   2. Write `insert_or_assign` iteratively, walking with a `std::unique_ptr<Node>*` (a pointer to the owning slot) so the new node can be stored in it. *Check: inserting 1 000 keys gives `size() == 1000` and `find` returns each value.*
   3. Write `find`, `contains` and `height`. *Check: height of a tree built from sorted keys is the key count (degenerate); from random keys it's much smaller.*
   4. Write in-order `for_each`. *Check: it visits keys in sorted order.*

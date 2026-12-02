@@ -86,7 +86,7 @@ DATA = {
    "Makefile builds a <code>libvec.a</code> and links the test binary against it. <code>make clean &amp;&amp; make</code> from scratch must work on a machine with only <code>cc</code> and <code>make</code>.",
   ],
   "extensions": [
-   "Add a <code>make test</code> target that runs the binary under ASan/UBSan (mirrors the playground's <code>make test</code> idea).",
+   "Add a <code>make test</code> target that runs the binary under ASan/UBSan (the playground's <code>play test</code> does the same for C++ projects).",
    "Add <code>make install PREFIX=$HOME/.local</code> copying the header + archive: your first installable library.",
   ],
   "done": [

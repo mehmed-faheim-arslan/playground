@@ -301,7 +301,7 @@ Test-first.
   - A query of several words returns documents containing **all** of them, ranked by a score (sum of counts, or TF-IDF as an extension), top 10, with the score.
   - Index statistics at startup (documents, distinct words, average document length) computed with your `stats` library.
 - **Build it step by step:**
-  1. Create `minisearch/` as in chapter 2 with tests, reusing your `words` and lower-casing functions from chapter 9. *Check: `make test` runs.*
+  1. Create the project with `play new cpp minisearch` with tests, reusing your `words` and lower-casing functions from chapter 9. *Check: `play test minisearch` runs.*
   2. Write `Index::add(doc_id, text)`, counting words per document into a `std::unordered_map<std::string, std::vector<Posting>>`. *Check: a test indexes two small documents and checks the postings of a shared word.*
   3. Write `Index::search(std::span<const std::string>)`: fetch each word's postings, intersect them by document id (`std::ranges::set_intersection` with a projection, on postings sorted by document), and score. *Check: a test where only one of three documents contains both words.*
   4. Rank with `std::ranges::sort` by score descending, then document id, and take the top 10 with `views::take`. *Check: ties are ordered deterministically.*

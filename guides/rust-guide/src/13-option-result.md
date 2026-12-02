@@ -249,7 +249,7 @@ Test-first, with a test for every error.
   - Typed getters: `config.get("server", "port") -> Option<&str>` and `config.get_parsed::<u16>("server", "port") -> Result<Option<u16>, String>`.
   - A CLI `iniparse FILE SECTION KEY` printing a value, or the error with its line.
 - **Build it step by step:**
-  1. `cargo new iniparse` with a library and binary. *Check: builds.*
+  1. `play new rust iniparse` with a library and binary. *Check: builds.*
   2. Write `parse` for sections and keys, ignoring comments. *Check: a three-section file parses into the expected structure.*
   3. Add every error kind with its line number. *Check: one test per error, checking the line.*
   4. Write `get` and `get_parsed` (generic over `T: FromStr`; copy the signature, chapter 18 explains: `fn get_parsed<T: std::str::FromStr>(&self, ...)`). *Check: a missing key is `Ok(None)`; a bad value is `Err`.*

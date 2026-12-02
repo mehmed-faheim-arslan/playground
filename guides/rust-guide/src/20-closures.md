@@ -225,7 +225,7 @@ Test-first.
   - A demo with an `enum Event { Key(char), Click { x: i32, y: i32 }, Quit }` and several subscribers: a logger, a counter, a filter that only reacts to clicks.
   - Handlers run in subscription order; unsubscribing during iteration is handled (decide and document how).
 - **Build it step by step:**
-  1. `cargo new --lib eventbus`. *Check: tests run.*
+  1. `play new rust eventbus` and add `src/lib.rs`. *Check: tests run.*
   2. Write `Bus` with `subscribe` and `emit`. *Check: a test that a subscribed closure pushing into a captured `Rc<RefCell<Vec<_>>>` receives every event.*
   3. Write `unsubscribe` with `retain`. *Check: after unsubscribing, the handler gets nothing.*
   4. Add the demo event enum and three subscribers. *Check: the counter counts clicks only; the logger sees everything.*

@@ -425,7 +425,7 @@ Test-first, with `std.testing.allocator`.
   - Until chapter 26, read the file with `@embedFile("book.txt")` (a public-domain book from Project Gutenberg is ideal), then switch to reading the file named on the command line.
   - Options: `-n N` for the number of words, and `--min-length L` to skip short words.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=wordfreq KIND=zig`, download a book into it, and write a README with the spec and your time estimate. *Check: `@embedFile` compiles with your book.*
+  1. Create the project with `play new zig wordfreq`, download a book into it, and write a README with the spec and your time estimate. *Check: `@embedFile` compiles with your book.*
   2. Write `WordIterator` with `next() ?[]const u8`, returning slices of the text. *Check: tests for punctuation, apostrophes (`don't` is one word) and an empty text.*
   3. Lower-case each word into a fixed buffer, then count with `getOrPut`. Duplicate new keys into an arena. *Check: a test with a small text and known counts; `std.testing.allocator` reports no leaks.*
   4. Copy the entries into an `ArrayList(struct { word: []const u8, count: u32 })` and sort them by count descending, then word ascending. *Check: a test with ties.*

@@ -241,7 +241,7 @@ Test-first.
   - `cal 2026 11` prints the month with a centred header, weekday names and weeks starting on Monday; `cal 2026` prints the year, three months across.
   - Years 1 to 9999; invalid input gives a message and status 1.
 - **Build it step by step:**
-  1. `cargo new cal` with `src/lib.rs` for the logic and `src/main.rs` for the CLI. *Check: `cargo test` and `cargo run` both work.*
+  1. `play new rust cal` with `src/lib.rs` for the logic and `src/main.rs` for the CLI. *Check: `cargo test` and `cargo run` both work.*
   2. Test-first `is_leap_year` and `days_in_month`. *Check: February 1900, 2000, 2024; April.*
   3. `fn weekday(y: u32, m: u32, d: u32) -> u32` (0 = Monday). *Check: 1 January 2000 is 5; 29 November 2026 is 6.*
   4. `fn month_lines(y: u32, m: u32) -> Vec<String>` returning the 8 lines of a month. *Check: November 2026 matches `cal -m 11 2026` exactly.*

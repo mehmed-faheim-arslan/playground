@@ -349,7 +349,7 @@ Test-first.
   - `format` on `Instruction` printing standard mnemonics (`DRW V1, V2, 10`, `JP 0x228`).
   - A disassembler, `chip8-decode rom.ch8`, that prints address, raw word and mnemonic for every instruction in a ROM (reading the file comes from chapter 26; until then, embed a ROM with `@embedFile("rom.ch8")`).
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=chip8-decode KIND=zig`. Find a CHIP-8 technical reference (Cowgod's is the classic) and copy the instruction table into the README with your time estimate. *Check: the README lists all 35 opcodes.*
+  1. Create the project with `play new zig chip8-decode`. Find a CHIP-8 technical reference (Cowgod's is the classic) and copy the instruction table into the README with your time estimate. *Check: the README lists all 35 opcodes.*
   2. Write `Raw = packed struct(u16) { n: u4, y: u4, x: u4, op: u4 }` with helpers `kk()` (the low byte) and `nnn()` (the low 12 bits). *Check: a test that `0xD12A` gives op `0xD`, x 1, y 2, n `0xA`, kk `0x2A` and nnn `0x12A`.*
   3. Declare `Instruction` with the first ten variants and write `decode` as a `switch` on `raw.op`, with inner switches where the low bits matter (the `0x8XY_` arithmetic group switches on `n`). *Check: one test per variant so far, with words from the reference.*
   4. Add the remaining variants. *Check: a test table with one known word per instruction, all 35 decoding to the right variant and operands.*

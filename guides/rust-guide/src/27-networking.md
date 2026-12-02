@@ -190,7 +190,7 @@ specified with explicit framing and byte order, and parsers are fuzzed (chapter 
   - Many clients at once; a 30-second idle timeout; lines over 64 KiB rejected.
   - An append-only log file replayed at startup so data survives restarts.
 - **Build it step by step:**
-  1. `cargo new kvserver` with a library. *Check: builds.*
+  1. `play new rust kvserver` with a library. *Check: builds.*
   2. Write `enum Command` and `fn parse(line: &str) -> Result<Command, String>`. *Check: unit tests for every command and malformed input.*
   3. Write `struct Store` with `execute(&self, cmd) -> Reply` over an `RwLock<HashMap<String, String>>`. *Check: unit tests without sockets.*
   4. Serve it: bind, a thread per connection, `read_line` with a size limit, replies with `writeln!`. *Check: `nc localhost 7878` works interactively.*

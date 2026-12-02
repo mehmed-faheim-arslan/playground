@@ -270,7 +270,7 @@ explicit `flush()?` at the end, `io::ErrorKind` matching, path context on errors
   - Groups by size, then by a streaming hash (`std::hash::DefaultHasher` fed 64 KiB chunks, or FNV-1a from chapter 5), then confirms with a byte comparison.
   - Unreadable entries are reported and skipped; symlinks aren't followed (`symlink_metadata`).
 - **Build it step by step:**
-  1. `cargo new dupfind` with a library, and a test helper building trees in a temporary directory (chapter 23's `TempDir`). *Check: the helper works.*
+  1. `play new rust dupfind` with a library, and a test helper building trees in a temporary directory (chapter 23's `TempDir`). *Check: the helper works.*
   2. Write `fn walk(dir: &Path, out: &mut Vec<(PathBuf, u64)>, errors: &mut Vec<io::Error>)` recursing over `read_dir`. *Check: counts and sizes for a test tree; symlinks skipped.*
   3. Group by size with the entry API and drop singletons. *Check: two equal files and a same-size different one make one group of three.*
   4. Write `fn hash_file(path: &Path) -> io::Result<u64>` reading with a fixed buffer. *Check: equal contents hash equally.*

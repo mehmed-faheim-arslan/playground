@@ -367,7 +367,7 @@ Test-first.
   - `Category` enum from `.high_card` to `.straight_flush`, and `evaluate(hand) Category`.
   - `compare(a, b) std.math.Order` that also breaks ties within a category (two pairs of kings: compare the other pair, then the kicker).
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=poker KIND=zig` and a README with the spec, the categories in order, and your time estimate. *Check: the README lists all nine categories.*
+  1. Create the project with `play new zig poker` and a README with the spec, the categories in order, and your time estimate. *Check: the README lists all nine categories.*
   2. Write `Suit`, `Rank` and `Card`, and `parseCard` using a `switch` on each character. *Check: tests for `"Ah"`, `"Td"`, `"2c"`, and errors for `"1h"` and `"Ax"`.*
   3. Count ranks with `std.EnumArray(Rank, u8)` and suits with `std.EnumArray(Suit, u8)`. *Check: a test that `"Ah Ad Kc Kd 2s"` counts two aces and two kings.*
   4. Write `isFlush` and `isStraight`, remembering that `A 2 3 4 5` is a straight (the "wheel"). *Check: tests for a normal straight, the wheel, and `Q K A 2 3` (not a straight).*

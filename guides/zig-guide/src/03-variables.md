@@ -543,7 +543,7 @@ hold you to them. Chapter 33 covers the rest of the style guide.
   - The conversion factors are top-level constants, each with its source in a comment.
   - Prints the result with two decimal places; an unknown unit prints a message to stderr and exits with an error.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=units KIND=zig` and write a README with the spec and your time estimate. *Check: `make run PROJECT=units` runs the template.*
+  1. Create the project with `play new zig units` and write a README with the spec and your time estimate. *Check: `play run units` runs the template.*
   2. Declare one top-level `const` per unit giving its size in metres (`const ft_in_m = 0.3048;`). *Check: `@TypeOf(ft_in_m)` prints `comptime_float`.*
   3. Hard-code a conversion in `main`: `const value: f64 = 12;`, convert feet to metres, print with `{d:.2}`. *Check: prints `3.66`.*
   4. Write a labeled block that turns a unit name into its factor, with `std.mem.eql(u8, name, "ft")` comparisons and `break :blk` for each. Leave unknown names for the next step. *Check: changing the hard-coded unit name changes the result.*

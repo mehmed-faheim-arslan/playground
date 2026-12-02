@@ -458,7 +458,7 @@ Test-first.
   - `World.step(dt)` moves every particle, applies gravity, and bounces particles off the walls with some energy loss.
   - Renders to the terminal at 30 frames a second, reusing the clear-and-draw approach from chapter 10's Game of Life.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=particles KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=particles` runs the template.*
+  1. Create the project with `play new zig particles` and a README with the spec and your time estimate. *Check: `play run particles` runs the template.*
   2. Write `Vec2.zig` as a file struct (top-level fields, `const Vec2 = @This();`) with its methods and tests at the bottom of the file. *Check: `zig test Vec2.zig` passes tests for `add`, `scale` and `length`, and `{f}` prints `(1.00, 2.00)`.*
   3. Define `Particle` with `pos: Vec2`, `vel: Vec2` and `glyph: u8 = 'o'`, and a method `update(self: *Particle, gravity: Vec2, dt: f64)`. *Check: a test that a particle with no velocity falls by `0.5·g·dt²` (roughly) after one step; decide on your integration method and write it in a comment.*
   4. Define `World` with `particles: [64]Particle`, `count: usize = 0`, `gravity: Vec2` and `width` and `height`. Add `spawn(self: *World, p: Particle) error{Full}!void`. *Check: 64 spawns succeed and the 65th returns `error.Full`.*

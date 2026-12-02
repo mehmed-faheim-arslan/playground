@@ -307,7 +307,7 @@ Test-first with `check.hpp`.
   - Every function is `[[nodiscard]]`; behavior on empty input is documented and tested.
   - A small CLI reads numbers from the command line and prints the summary.
 - **Build it step by step:**
-  1. Create `stats/` as in chapter 2, with `stats.hpp`, `stats.cpp`, `main.cpp`, `tests/stats_test.cpp` and the `test` target from chapter 4. *Check: `make test` runs an empty test file successfully.*
+  1. Create the project with `play new cpp stats`, with `stats.hpp`, `stats.cpp`, `main.cpp` and `tests/stats_test.cpp` (chapter 4). *Check: `play test stats` runs an empty test file successfully.*
   2. Write `mean` test-first, including the empty-vector decision (return NaN, or 0, or document a precondition and `assert`; choose and justify it). *Check: tests pass.*
   3. Write `median` (sort a copy: the parameter is `const&`, so take a copy inside) and `mode` (which value if there's a tie? decide and test). *Check: odd and even lengths, and ties.*
   4. Write `variance` and `stddev` (population or sample? support both with a parameter that has a default). *Check: compare against hand-calculated values with `check::near` (or your chapter 4 extension).*

@@ -408,7 +408,7 @@ Test-first. Use counters in a struct to stand for resources, so tests can check 
   - `applyBatch(bank, transfers: []const Transfer) !void` that applies a list of transfers **all or nothing**: if any one fails, every earlier transfer in the batch is undone.
   - The total money in the bank never changes, which tests check after every operation.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=txn KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=txn` runs the template.*
+  1. Create the project with `play new zig txn` and a README with the spec and your time estimate. *Check: `play run txn` runs the template.*
   2. Write `Account` with `withdraw(self: *Account, amount: u64) error{Insufficient, Frozen}!void` and `deposit(...) error{OverLimit, Frozen}!void`. *Check: tests for each error and for success.*
   3. Write `Bank.total()` and a test helper `expectTotal(bank, expected)`. *Check: a new bank's total is the sum of its starting balances.*
   4. Write `transfer` with `try from.withdraw(amount)` followed by an `errdefer` that deposits it back. Justify the `catch unreachable` in a comment, or find a reason it isn't justified and handle it. *Check: transfers to a frozen account and over the limit both fail, and in each case both balances and the total are unchanged.*

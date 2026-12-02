@@ -258,7 +258,7 @@ Test-first.
   - `cal 2026` prints all twelve months, three across.
   - Years 1 to 9999 (proleptic Gregorian); invalid input gives a message and status 1.
 - **Build it step by step:**
-  1. Create `cal/` as in chapter 2 with a README (spec, estimate). *Check: `make run` builds cleanly.*
+  1. Create the project with `play new cpp cal` with a README (spec, estimate). *Check: `play run cal` builds cleanly.*
   2. Test-first: `is_leap_year` and `days_in_month`. *Check: February in 1900, 2000 and 2024, and April, pass.*
   3. `int weekday(int y, int m, int d)` (0 = Monday) with Sakamoto's method. *Check: 1 January 2000 is a Saturday (5); 29 November 2026 is a Sunday (6).*
   4. Declare `enum class Month { january = 1, ..., december };` and `std::string_view month_name(Month)` as a switch with no `default`. *Check: remove one case and read the `-Wswitch` warning, then restore it.*

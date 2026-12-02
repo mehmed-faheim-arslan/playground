@@ -479,7 +479,7 @@ All test-first: write the tests, watch them fail, then implement.
   - Every function has at least three tests, including at least one edge case (0, 1 or the maximum value).
   - `main.zig` prints a small table using the functions, and `zig test main.zig` runs every test in both files.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=kata KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=kata` runs the template.*
+  1. Create the project with `play new zig kata` and a README with the spec and your time estimate. *Check: `play run kata` runs the template.*
   2. Create `numbers.zig` with a single failing test, `test "gcd of 12 and 18 is 6"`, and a `gcd` that returns 0. *Check: `zig test numbers.zig` shows `expected 6, found 0`.*
   3. Implement `gcd` with Euclid's algorithm (`while (b != 0)` with the remainder). *Check: the test passes.*
   4. Add `gcd` tests for `gcd(0, 5)`, `gcd(7, 7)` and two coprime numbers. *Check: all pass, or you've found and fixed a bug.*

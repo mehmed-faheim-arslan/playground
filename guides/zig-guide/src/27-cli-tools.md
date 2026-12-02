@@ -351,7 +351,7 @@ Test the parsers with slices of strings.
   - `--color` (or a terminal without `NO_COLOR`) colors NUL bytes, printable ASCII, whitespace and everything else differently.
   - Errors on stderr as `hexview: message`, exit statuses 0, 1 and 2, help on `-h`, quiet on a broken pipe.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=hexview KIND=zig` and a README with the spec, the output format (paste a few lines of `hexdump -C` output as the target) and your time estimate. *Check: the README shows the exact format.*
+  1. Create the project with `play new zig hexview` and a README with the spec, the output format (paste a few lines of `hexdump -C` output as the target) and your time estimate. *Check: the README shows the exact format.*
   2. Write `formatLine(out: *std.Io.Writer, offset: u64, bytes: []const u8) !void` for one line of up to 16 bytes, padding short last lines so the ASCII column lines up. *Check: tests with a `.fixed` writer for a full line, a 3-byte line, and bytes 0x00, 0x7f and 0xff in the ASCII column.*
   3. Write `dump(reader, out, opts)` that reads 16 bytes at a time (`readSliceShort` into a `[16]u8`), honours `skip` (use `reader.discardAll`) and `length`, and calls `formatLine`. *Check: a test over a `.fixed` reader with 40 bytes gives three lines with offsets 0, 0x10 and 0x20.*
   4. Add this chapter's `parseArgs` and help text. *Check: parser tests for every option, `--`, and each error.*

@@ -218,7 +218,7 @@ cursors.
   - `wavtool gen OUT --freq 440 --secs 2` writes a sine wave.
   - Malformed files (bad magic, truncated chunks, unsupported formats) give errors, not panics.
 - **Build it step by step:**
-  1. `cargo new wavtool` with a library; write the `ByteReader` from exercise 1. *Check: tests for truncation.*
+  1. `play new rust wavtool` with a library; write the `ByteReader` from exercise 1. *Check: tests for truncation.*
   2. Parse the RIFF header and iterate chunks (`id`, `size`, data, padding to even sizes). *Check: chunk list of a real WAV matches `ffprobe` or `sox --i`.*
   3. Parse the `fmt ` chunk into a struct; reject non-PCM formats with an error. *Check: tests with hand-built headers.*
   4. Write `gen` with a `ByteWriter` producing the header and samples (`i16::to_le_bytes`). *Check: the file plays and `info` reads it back.*

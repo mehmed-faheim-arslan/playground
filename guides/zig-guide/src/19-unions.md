@@ -318,7 +318,7 @@ Test-first.
   - An assembler: `assemble(source, out: []Instruction, diag) ![]Instruction` turning lines like `push 5` and `jump_if_zero 7` into instructions, with `;` comments.
   - Runtime errors (stack underflow and overflow, division by zero, jumping outside the program) are reported with the program counter and the instruction.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=stackvm KIND=zig` and a README with the instruction set (one line per instruction: what it pops, what it pushes) and your time estimate. *Check: every instruction is documented.*
+  1. Create the project with `play new zig stackvm` and a README with the instruction set (one line per instruction: what it pops, what it pushes) and your time estimate. *Check: every instruction is documented.*
   2. Declare `Instruction` and `Vm`, with `push(v) error{StackOverflow}!void` and `pop() error{StackUnderflow}!i64`. *Check: tests for overflow at 257 pushes and underflow on an empty stack.*
   3. Write `step()`, executing one instruction with a `switch` on the current instruction that captures payloads (`.push => |v| try self.push(v)`). *Check: tests that `push 2, push 3, add` leaves 5 on the stack, and the same for each arithmetic instruction.*
   4. Write `run()` as a loop over `step`, then rewrite it as a labeled switch that dispatches straight to the next instruction (chapter 8). Keep both and compare their speed on a long-running program. *Check: a countdown loop from 1 000 000 to 0 runs, and you've recorded both timings in the README.*

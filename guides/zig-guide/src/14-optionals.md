@@ -366,7 +366,7 @@ Test-first.
   - `findChar(maze, 'S') ?Pos`, `neighbours(maze, p)` returning up to four open positions, and `solve(maze) ?Path` using breadth-first search.
   - Prints the maze with the shortest path drawn as `*`, and its length; prints "no path" when `E` can't be reached.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=maze KIND=zig` and a README with the spec and your time estimate. Put three mazes in the code as string literals: one easy, one with no path, one with several routes of different lengths. *Check: you've worked out each shortest length by hand.*
+  1. Create the project with `play new zig maze` and a README with the spec and your time estimate. Put three mazes in the code as string literals: one easy, one with no path, one with several routes of different lengths. *Check: you've worked out each shortest length by hand.*
   2. Parse a maze into `Grid = struct { cells: [40][80]u8, rows: usize, cols: usize }` by splitting the string on `\n`. *Check: a test that the easy maze's `rows` and `cols` are right.*
   3. Write `find(grid: *const Grid, c: u8) ?Pos`. *Check: tests that `S` is found at its position and `'X'` returns `null`.*
   4. Write `step(grid: *const Grid, p: Pos, dir: Dir) ?Pos`, returning the neighbouring position in a direction, or `null` for a wall or the edge. *Check: tests at a corner and next to a wall.*

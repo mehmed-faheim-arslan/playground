@@ -274,7 +274,7 @@ Test-first.
   - Your own `format(value, base) -> String`, tested against `format!("{:x}")` and `{:b}` for bases 16 and 2.
   - Invalid digits, bases and overflow give messages and exit status 1.
 - **Build it step by step:**
-  1. `cargo new baseconv` with a README. *Check: `cargo run` works.*
+  1. `play new rust baseconv` with a README. *Check: `cargo run` works.*
   2. Test-first `fn digit_value(c: char) -> Option<u32>` (compare with `c.to_digit(36)`). *Check: `'0'`, `'9'`, `'a'`, `'Z'`, `'!'`.*
   3. Write `parse` with checked arithmetic. *Check: `"ff"`/16, `"777"`/8, `"19"`/8 fails, `"18446744073709551616"`/10 fails.*
   4. Compare with `u64::from_str_radix` on a dozen inputs. *Check: they agree on every valid input.*

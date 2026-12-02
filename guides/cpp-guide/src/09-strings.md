@@ -303,7 +303,7 @@ Test-first.
   - `-j` justifies lines by spreading extra spaces between words (the last line of a paragraph stays ragged).
   - Words longer than the width go on their own line, unbroken.
 - **Build it step by step:**
-  1. Create `fmtpara/` as in chapter 2 with a test target and README. *Check: `make test` runs.*
+  1. Create the project with `play new cpp fmtpara` with a test target and README. *Check: `play test fmtpara` runs.*
   2. Write `std::vector<std::string_view> words(std::string_view text)`. *Check: tests for multiple spaces, tabs, leading and trailing whitespace, and empty input.*
   3. Write `std::vector<std::string> wrap(const std::vector<std::string_view>& words, std::size_t width)`, greedy. *Check: no line exceeds the width unless it's a single long word; test exact fits.*
   4. Write `std::string justify(const std::vector<std::string_view>& line, std::size_t width)`, distributing spaces with the extra ones on the left. *Check: every justified line is exactly `width` long, and a one-word line is left as is.*

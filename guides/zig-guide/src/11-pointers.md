@@ -410,7 +410,7 @@ Test-first.
   - `List` operations: `push` (front), `append` (back), `pop` (front), `remove(value)`, `find(value) ?*Node`, `len`, and printing.
   - `push`/`append` return `error.PoolExhausted` when all 64 nodes are in use; removed nodes go back to the free list and are reused.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=pool-list KIND=zig` and a README with the spec and your time estimate. Draw the pool, the free list and one list on paper. *Check: your drawing shows every `next` pointer.*
+  1. Create the project with `play new zig pool-list` and a README with the spec and your time estimate. Draw the pool, the free list and one list on paper. *Check: your drawing shows every `next` pointer.*
   2. Write a `Pool` struct holding the `[64]Node` array and `free: ?*Node`. Write `init(pool: *Pool)`, which links every node into the free list (`nodes[i].next = &nodes[i + 1]`, and `null` at the end). *Check: a test that walking the free list visits exactly 64 nodes.*
   3. Write `alloc(pool: *Pool) !*Node` (take the first free node) and `release(pool: *Pool, node: *Node)` (put it back at the front). *Check: allocating 64 succeeds, the 65th returns `error.PoolExhausted`, and releasing one makes the next allocation succeed and return that same node.*
   4. Write `List` with `head: ?*Node` and `push`, `pop` and `len`. *Check: push 1, 2, 3 then pop three times gives 3, 2, 1, and a fourth pop returns `null`.*

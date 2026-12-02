@@ -323,7 +323,7 @@ Test-first, counting copies and moves with static counters in a test type.
   - Correct copy (deep), move (stealing, `noexcept`), copy and move assignment (self-assignment safe), and destructor.
   - Tests that count allocations, and pass under ASan.
 - **Build it step by step:**
-  1. Create `strbuf/` as in chapter 2 with tests. *Check: `make test` runs.*
+  1. Create the project with `play new cpp strbuf` with tests. *Check: `play test strbuf` runs.*
   2. Write the constructors, destructor, `size`, `c_str` and `operator[]`, allocating with `new char[capacity_ + 1]`. *Check: construct, read back, and no leaks reported by ASan.*
   3. Write `append` with doubling growth. *Check: appending 10 000 single characters works, and capacity grows geometrically (count reallocations).*
   4. Write the copy constructor and copy assignment (use copy-and-swap, or check `this != &other`). *Check: copies are independent (modify one, the other is unchanged); `s = s;` is safe.*

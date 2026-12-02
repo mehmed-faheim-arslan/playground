@@ -124,12 +124,18 @@ the vector. In safe Rust, out-of-bounds access is always caught.</p>
 builds are optimized and much faster, sometimes by 10–100×. Benchmark only
 release builds. Both check bounds; neither has undefined behavior in safe code.</p>
 <h2 data-number="2.7" id="the-playground-layout"><span class="header-section-number">2.7</span> The playground layout</h2>
-<p>From now on, each project is its own Cargo package in your playground:</p>
-<div class="sourceCode" id="cb10"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>new<span class="w"> </span>wordcount</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>wordcount</span>
+<p>From now on, each project is its own Cargo package in your playground.
+<code>play new rust &lt;name&gt;</code> creates one in <code>src/rust/&lt;name&gt;/</code>, like <code>cargo new</code>
+plus a README and a <code>constraints</code> file (the memory budget <code>play limit &lt;name&gt;</code>
+enforces, readable in code as <code>constraints::MAX_MEMORY</code>). After that, Cargo
+works as usual:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>play<span class="w"> </span>new<span class="w"> </span>rust<span class="w"> </span>wordcount</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>src/rust/wordcount</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>some<span class="w"> </span>arguments<span class="w">     </span><span class="c1"># arguments after -- go to your program</span></span>
 <span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span><span class="nb">test</span><span class="w">                      </span><span class="c1"># chapter 4</span></span>
 <span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>cargo<span class="w"> </span>fmt<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>cargo<span class="w"> </span>clippy<span class="w">       </span><span class="c1"># format; lint</span></span></code></pre></div>
+<p>When an exercise says "add <code>src/lib.rs</code>", the package gets a library next to
+the binary, which is what <code>cargo new --lib</code> would have made.</p>
 <p>Clippy is Rust's linter, with hundreds of checks for bugs, style and
 performance. Run it on every project; its suggestions are an education in
 idiomatic Rust.</p>
@@ -182,7 +188,7 @@ Guidelines and Clippy's lints are the shared style guide.</p>
 </ul>
 </li>
 <li><strong>Build it step by step:</strong><ol>
-<li><code>cargo new fortune</code> in your playground, and a README with the spec and estimate. <br/><span class="verify">Check: <code>cargo run</code> prints the template's output.</span></li>
+<li><code>play new rust fortune</code>, and a README with the spec and estimate. <br/><span class="verify">Check: <code>cargo run</code> prints the template's output.</span></li>
 <li>Store the quotes in <code>const QUOTES: [&amp;str; 20] = ["...", ...];</code> and print <code>QUOTES[0]</code>. <br/><span class="verify">Check: the first quote prints.</span></li>
 <li>Pick a quote "at random" without a crate: take the current time's nanoseconds (<code>std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)</code>, <code>.subsec_nanos()</code>) modulo the length. <br/><span class="verify">Check: different runs usually print different quotes.</span></li>
 <li>Read the argument with <code>std::env::args().nth(1)</code> and parse it with <code>.parse::&lt;usize&gt;()</code>, handling both cases with <code>match</code> (copy the shape; chapter 12 explains it). <br/><span class="verify">Check: <code>cargo run -- 3</code> prints quote 3.</span></li>
