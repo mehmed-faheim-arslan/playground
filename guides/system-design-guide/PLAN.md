@@ -1,62 +1,80 @@
-# System Design from First Principles: plan
+# System Design from First Principles (HLD + LLD): plan
 
 Status: **plan, nothing written yet.** This file is the blueprint for the fifth
 book in `guides/`. Once the book exists, the README replaces this file.
 
-The book covers the whole of roadmap §17.2 (System design and software
-architecture). It also covers the parts of §17.3 (reliability) and §17.4
-(security) that bear on architecture, and it puts DDIA's ideas into practice
-before the Stage 5 projects (Redis-lite, Bitcask, NATS-lite, Raft KV, load
-balancer, rate limiter) need them.
+The book has two volumes:
+
+- **Volume 1, High-Level Design (HLD):** how a system is split into services,
+  stores, caches, queues and regions, and why it behaves the way it does under
+  load and failure. It covers roadmap §17.2 and the architecture-facing parts
+  of §17.3 (reliability) and §17.4 (security).
+- **Volume 2, Low-Level Design (LLD):** how one of those boxes is built inside:
+  modules, types, classes, interfaces, patterns, state machines, concurrency,
+  and the machine-coding problems interviews ask. It covers roadmap §17.1
+  (code-level design and design patterns).
+
+The two volumes are cross-linked by **zoom pairs**: the same problem designed
+at both altitudes (see §5).
 
 ---
 
 ## 1. What "comprehensive and well explained" means here
 
-Most system-design material falls into one of two kinds. Interview books
-(Xu, Grokking) show *what* the boxes are but not *why* they behave the way they
-do. Theory books (DDIA, Database Internals) explain *why* but never make you
-draw the boxes under a time limit. This book does both, and it adds a third
-leg the other two lack: **you run every claim**.
+Most material falls into one of three kinds:
 
-The book holds to five principles:
+- **Interview books** (Xu, Grokking, the LLD "machine coding" sites) show
+  *what* the boxes and classes are, but not *why* they behave the way they do.
+- **Theory books** (DDIA, Database Internals, GoF) explain *why*, but never
+  make you design under a time limit.
+- **Craft books** (Ousterhout, Fowler) teach taste at code level, but they
+  don't connect it to systems.
 
-1. **Mechanism before name.** Every building block is derived from a problem
-   you can feel. Example: a single server falls over at a load you calculated,
-   so you add the next piece. "Use Kafka" is never an answer until the reader
-   can say what a partitioned, replicated, append-only log buys them and what
+This book does all three, and it adds a fourth leg none of them have: **you
+run every claim**.
+
+The book holds to six principles:
+
+1. **Mechanism before name.** Every building block and every pattern is
+   derived from a problem you can feel. "Use Kafka" and "use the Strategy
+   pattern" are never answers until the reader can say what it buys and what
    it costs.
-2. **Numbers everywhere.** Every chapter states the latency, throughput and
-   cost figures that decide its trade-offs. Estimation is a skill used in every
-   chapter, not a single chapter.
-3. **Trade-offs in a fixed format.** Every design choice is written as
-   **Solves / Worsens / Switch when**. The reader learns that there are no
-   best practices, only choices that fit or don't fit a set of constraints.
-4. **Failure is the default.** Every chapter has a "How it breaks" section
-   with real postmortems (AWS us-east-1 2021, Cloudflare 2019 regex,
-   GitHub 2018 split-brain, Roblox 2021 Consul, Facebook 2021 BGP, CrowdStrike
-   2024, and others).
-5. **Runnable labs.** Concepts get stdlib-only Python simulations that
-   `verify_books.py` checks. Real-system behavior (replication lag, isolation
-   anomalies, consumer rebalances) gets Docker Compose labs against Postgres,
-   Redis, Kafka/Redpanda, nginx/HAProxy, and Toxiproxy for fault injection.
+2. **Numbers everywhere (HLD).** Every HLD chapter states the latency,
+   throughput and cost figures that decide its trade-offs.
+3. **Change cost everywhere (LLD).** An LLD design is judged by what happens
+   when requirements change. Every LLD case study ends with **curveballs**
+   (new requirements), and the reader counts how much code each one forced
+   them to touch.
+4. **Trade-offs in a fixed format.** Every choice is written as
+   **Solves / Worsens / Switch when**. That includes SOLID and patterns: each
+   one also gets "where applying it makes code worse".
+5. **Failure is the default.** HLD chapters have "How it breaks" with real
+   postmortems (AWS us-east-1 2021, Cloudflare 2019, GitHub 2018 split-brain,
+   Roblox 2021, Facebook 2021, CrowdStrike 2024, and others). LLD chapters have
+   "How it rots": the code smells and the over-engineering failures.
+6. **Runnable labs.** HLD concepts get stdlib-only Python simulations and
+   optional Docker Compose labs (Postgres, Redis, Redpanda, HAProxy, MinIO,
+   Toxiproxy). LLD case studies are complete, typed, tested implementations,
+   and `verify_books.py` runs them.
 
 ## 2. Reader and prerequisites
 
 - The reader is a C/systems programmer working through the roadmap. They know
-  processes, sockets, files and threads at the C level, and they have not
-  operated a distributed system.
-- The book assumes nothing about web backends. Part I builds the single-machine
-  ground (networking, the server process, storage engines) that interview books
-  skip.
-- The book can be read once DDIA is in progress (roadmap Phase 6–7). Each
-  chapter has a *Read alongside* box pointing to DDIA, Vitillo, Petrov and
-  Nygard chapters.
+  processes, sockets, files and threads at the C level. They have not operated
+  a distributed system, and they have not written much large object-oriented
+  code.
+- **Reading paths:**
+  - *Roadmap order:* LLD Parts VII–VIII alongside Phases 2–6 (Ousterhout,
+    Nystrom, Fowler), then Volume 1 from Phase 6 with DDIA, then LLD Parts
+    IX–X before the Stage 5 projects.
+  - *Interview prep:* ch. 01–04 → 10–23 → 43–48 → 61–64 → 71–74 → 80–89 → 97–100.
+  - *Straight through:* works too. Each volume is self-contained.
+- Each chapter has a *Read alongside* box that points to the matching chapters
+  of DDIA, Vitillo, Petrov, Nygard, Ousterhout, Fowler, Nystrom or GoF.
 
-## 3. Chapter template
+## 3. Chapter templates
 
-Every chapter in Parts I–V follows the same skeleton so the reader knows where
-to look:
+### HLD chapter (Parts 0–V)
 
 ```
 # NN. Title
@@ -64,235 +82,365 @@ to look:
 ## The problem, felt             a scenario with numbers where the naive design breaks
 ## Mental model                  one diagram + one sentence the reader can redraw from memory
 ## How it works                  mechanism from first principles, built up in steps
-## The numbers                   table of latencies/throughputs/limits that drive decisions
+## The numbers                   latencies/throughputs/limits that drive decisions
 ## Design choices                each as  Solves / Worsens / Switch when
 ## How it breaks                 failure modes + 1–2 real postmortems, with timeline
-## In real systems               how Postgres / DynamoDB / Kafka / Cassandra / etc. actually do it
+## In real systems               how Postgres / DynamoDB / Kafka / Cassandra / etc. do it
 ## Lab                           runnable simulation (python) and/or compose lab
-## Checklist                     "you understand this chapter if you can…" (5–8 items)
-## Read alongside                exact chapters of DDIA, Vitillo, Petrov, papers
-## Exercises & Projects
-### Drills                       10-minute recall/estimation questions, answers folded
-### Exercises                    design/analysis problems, worked solutions folded
-### ⭐ Project: …                 build or design-doc task, tied to roadmap Stage 5 where possible
+## Checklist                     "you understand this chapter if you can…"
+## Read alongside
+## Exercises & Projects          ### Drills / ### Exercises / ### ⭐ Project: …
 ```
 
+### LLD chapter (Parts VII–IX)
+
+```
+# NN. Title
+:::why  the design pain this chapter removes
+## The pain, felt                a small working program that becomes hard to change
+## The idea                      the principle/pattern, one UML sketch, one sentence
+## Building it                   refactor the painful code step by step, tests green throughout
+## Design choices                Solves / Worsens / Switch when
+## How it rots                   misuse, over-engineering, the smell it turns into
+## In other languages            the same idea in C++, Rust and Zig (often: it disappears)
+## Where you'll meet it          roadmap projects that use it (from the §17.1 table)
+## Checklist / Read alongside
+## Exercises & Projects
+```
+
+### Case study (Parts VI and X)
+
+- **HLD case study:** requirements → estimates → API → data model → diagram →
+  two deep dives → bottlenecks at 10× and 100× → failure modes → curveballs.
+- **LLD case study:** requirements and use cases → entities → class diagram →
+  sequence diagram for the main flow → state diagram where relevant →
+  **full implementation with tests** → concurrency pass → curveballs (2–4
+  requirement changes, each solved and diffed) → review rubric.
+
 Callouts reuse the existing ones: `:::why`, `:::watch` (traps), `:::tip`, and
-`:::std` (industry standard, e.g. "Postgres default isolation is READ
-COMMITTED").
+`:::std` (industry standard).
 
 ## 4. Table of contents
 
-There are 8 parts and 63 chapters: 42 concept chapters, 18 case studies and 3
-practice chapters. Estimates assume about 4–7k words a chapter, so the book
-runs to roughly 300k words. That is long on purpose:
-"comprehensive" was the brief. Parts can ship one at a time.
+There are 12 parts and 100 chapters:
+
+- 61 concept chapters (42 HLD, 19 LLD)
+- 35 case studies (18 HLD, 17 LLD)
+- 4 practice chapters
+
+HLD chapters run about 4–7k words and LLD chapters about 3–5k plus code, so
+the book comes to roughly 450–500k words. That is long on purpose:
+"comprehensive" was the brief. Parts ship one at a time.
+
+# Volume 1: High-Level Design
 
 ### Part 0: How to think about systems
 
 | # | Chapter | Key content | Lab |
 |---|---|---|---|
-| 01 | Foreword: what system design is | design as constraint satisfaction; the GUIDE loop (clarify → estimate → design → trade-offs → stress-test → iterate); how to use the book | none |
-| 02 | Requirements and quality attributes | functional vs non-functional; the "-ilities"; availability nines and what they cost; SLI/SLO/SLA first contact; scoping and explicit out-of-scope | write NFRs for 3 vague prompts |
+| 01 | Foreword: what system design is | design as constraint satisfaction; **HLD vs LLD and the altitude ladder** (system → service → module → type → function); the design loop (clarify → estimate → design → trade-offs → stress-test → iterate); how to use the book | none |
+| 02 | Requirements and quality attributes | functional vs non-functional; the "-ilities"; availability nines and what they cost; SLI/SLO/SLA first contact; scoping and explicit out-of-scope (also used by LLD) | write NFRs for 3 vague prompts |
 | 03 | Estimation | latency numbers (2026 edition: NVMe, 100/400 GbE, cross-region RTTs); powers of two; QPS/storage/bandwidth math; peak vs average; Fermi technique; error bars | `estimate.py` calculator plus 20 graded drills |
-| 04 | Queueing and tail latency | Little's Law; utilization and the hockey stick (M/M/1, M/M/c intuition); why the mean lies; p99/p999; fan-out amplifies tails; coordinated omission | discrete-event simulator: watch latency explode at 80% utilization; fan-out tail demo |
+| 04 | Queueing and tail latency | Little's Law; utilization and the hockey stick; why the mean lies; p99/p999; fan-out amplifies tails; coordinated omission | discrete-event simulator: latency explodes at 80% utilization |
 
 ### Part I: One machine, deeply
 
 | # | Chapter | Key content | Lab |
 |---|---|---|---|
-| 05 | The network for system designers | TCP handshake/slow start/head-of-line; TLS 1.3 cost; HTTP/1.1 vs 2 vs 3 (QUIC); keep-alive and connection pooling; NAT, ports, ephemeral port exhaustion; bandwidth-delay product | measure handshake RTTs with `curl -w`; pool vs no-pool benchmark |
-| 06 | Anatomy of a server process | threads vs event loops vs async; C10K→C10M; epoll/io_uring; blocking in the wrong place; GC pauses; context switches; where a request's time goes | toy servers: thread-per-conn vs `selectors` loop under load |
-| 07 | Storage on one machine | page cache, fsync and the durability lie; WAL; B-trees vs LSM trees; write/read/space amplification; compaction; bloom filters; SSD behavior | mini LSM tree with WAL and bloom filter (feeds Bitcask, roadmap #17) |
-| 08 | Indexes and query execution | B-tree, hash, composite, covering, partial, inverted, geospatial; how a planner picks; N+1; why `OFFSET` is slow | Postgres `EXPLAIN ANALYZE` lab on 10M rows |
-| 09 | Transactions and isolation | ACID taken apart; read committed, snapshot/MVCC, serializable (2PL, SSI); anomalies: dirty read, lost update, write skew, phantom; `SELECT … FOR UPDATE`; optimistic concurrency | reproduce every anomaly against real Postgres with two psql sessions |
+| 05 | The network for system designers | TCP handshake/slow start/head-of-line; TLS 1.3 cost; HTTP/1.1 vs 2 vs 3; keep-alive and pooling; ephemeral port exhaustion; bandwidth-delay product | `curl -w` timings; pool vs no-pool benchmark |
+| 06 | Anatomy of a server process | threads vs event loops vs async; C10K→C10M; epoll/io_uring; blocking in the wrong place; GC pauses; where a request's time goes | thread-per-conn vs `selectors` loop under load |
+| 07 | Storage on one machine | page cache, fsync and the durability lie; WAL; B-trees vs LSM trees; amplification; compaction; bloom filters; SSD behavior | mini LSM tree with WAL and bloom filter (feeds Bitcask, #17) |
+| 08 | Indexes and query execution | B-tree, hash, composite, covering, partial, inverted, geospatial; planners; N+1; why `OFFSET` is slow | Postgres `EXPLAIN ANALYZE` on 10M rows |
+| 09 | Transactions and isolation | ACID taken apart; read committed, snapshot/MVCC, serializable (2PL, SSI); dirty read, lost update, write skew, phantom; `FOR UPDATE`; optimistic concurrency | reproduce every anomaly in real Postgres |
 
 ### Part II: Building blocks
 
 | # | Chapter | Key content | Lab |
 |---|---|---|---|
-| 10 | The scaling path | the evolution from 1 box: split DB → replicas → cache → CDN → stateless tier → queue → shard → multi-region; how to find the *next* bottleneck instead of memorizing a diagram | "what breaks first" exercises at 10× steps |
-| 11 | Load balancing and proxies | L4 vs L7; algorithms (RR, least-conn, P2C, consistent hash, EWMA); health checks; connection draining; sticky sessions and why to avoid them; TLS termination; reverse proxies; API gateways | HAProxy/nginx compose lab; P2C vs RR simulation |
-| 12 | DNS, anycast and the edge | resolution path; TTLs and propagation; GeoDNS and latency routing; anycast; DNS as failover (and its limits) | `dig +trace`; TTL failover timing |
-| 13 | CDNs and content delivery | pull vs push; cache keys; Cache-Control; origin shield; purge; signed URLs; video segment delivery; edge compute | header-driven caching with nginx as a mini-CDN |
-| 14 | Caching | where caches live; cache-aside/read-through/write-through/write-back; TTL vs explicit invalidation; LRU/LFU/W-TinyLFU; stampede (locks, early refresh, request coalescing); penetration; hot keys; the consistency cost | stampede simulation; LRU vs W-TinyLFU hit-rate on a Zipf trace |
-| 15 | Choosing a data store | relational, KV, document, wide-column, graph, time-series, search, vector; decide by access pattern; data modeling per store (single-table DynamoDB design); polyglot persistence and its cost | model one domain three ways |
-| 16 | Replication | single-leader, multi-leader, leaderless; sync vs async; replication lag anomalies (read-your-writes, monotonic reads); failover and split brain; quorums R+W>N; sloppy quorum, hinted handoff, read repair, anti-entropy with Merkle trees | Postgres streaming-replica lag lab; quorum simulator with partitions |
-| 17 | Partitioning and sharding | key-range vs hash; consistent hashing and virtual nodes; rendezvous hashing; hot partitions and key salting; secondary indexes (local vs global); rebalancing; resharding live | consistent-hash distribution and churn simulator |
-| 18 | Messaging: queues vs logs | point-to-point vs pub/sub; queue (RabbitMQ/SQS) vs log (Kafka); partitions, consumer groups, offsets; ordering scope; delivery semantics; DLQs; backpressure | Redpanda compose lab: rebalance, lag, reorder; at-least-once dedup |
-| 19 | Stream and batch processing | MapReduce → Spark; stream processing (windows, watermarks, late data, state); exactly-once in Flink/Kafka Streams; lambda vs kappa | word count batch vs tumbling-window stream in pure Python |
-| 20 | Blob and object storage | S3 model; multipart/resumable upload; presigned URLs; erasure coding vs replication; tiering; metadata vs data plane | MinIO compose lab; erasure coding by hand (XOR parity) |
-| 21 | Search | inverted index; tokenization; TF-IDF/BM25; sharding and replicas; near-real-time refresh; typeahead with tries; vector/hybrid search for RAG | build a BM25 inverted index and trie autocomplete |
-| 22 | IDs, counters and rate limiters | UUIDv4/v7, ULID, Snowflake, ticket servers, clock-skew issues; sharded counters, HyperLogLog, count-min sketch; token bucket, leaky bucket, fixed/sliding window, distributed rate limiting with Redis | implement all four limiters; HLL accuracy vs memory |
-| 23 | Jobs and scheduling | job queues, leasing and visibility timeouts; distributed cron; delayed jobs; priorities and fairness; durable workflows (Temporal model) | lease-based worker pool with crash recovery |
+| 10 | The scaling path | 1 box → split DB → replicas → cache → CDN → stateless tier → queue → shard → multi-region; finding the *next* bottleneck | "what breaks first" at 10× steps |
+| 11 | Load balancing and proxies | L4 vs L7; RR, least-conn, P2C, consistent hash, EWMA; health checks; draining; sticky sessions; TLS termination; API gateways | HAProxy compose lab; P2C vs RR simulation |
+| 12 | DNS, anycast and the edge | resolution path; TTLs; GeoDNS and latency routing; anycast; DNS failover and its limits | `dig +trace`; TTL failover timing |
+| 13 | CDNs and content delivery | pull vs push; cache keys; Cache-Control; origin shield; purge; signed URLs; video segments; edge compute | nginx as a mini-CDN |
+| 14 | Caching | cache-aside/read-through/write-through/write-back; invalidation; LRU/LFU/W-TinyLFU; stampede, penetration, hot keys; the consistency cost | stampede sim; LRU vs W-TinyLFU on a Zipf trace |
+| 15 | Choosing a data store | relational, KV, document, wide-column, graph, time-series, search, vector; choose by access pattern; single-table design; polyglot cost | model one domain three ways |
+| 16 | Replication | single/multi-leader, leaderless; sync vs async; lag anomalies; failover and split brain; quorums; hinted handoff, read repair, Merkle anti-entropy | Postgres replica lag; quorum simulator with partitions |
+| 17 | Partitioning and sharding | range vs hash; consistent and rendezvous hashing; hot partitions; local vs global secondary indexes; live resharding | consistent-hash churn simulator |
+| 18 | Messaging: queues vs logs | queue vs log; partitions, consumer groups, offsets; ordering scope; delivery semantics; DLQs; backpressure | Redpanda lab: rebalance, lag, dedup |
+| 19 | Stream and batch processing | MapReduce → Spark; windows, watermarks, late data, state; exactly-once in Flink/Kafka Streams; lambda vs kappa | batch vs tumbling-window stream in Python |
+| 20 | Blob and object storage | S3 model; multipart upload; presigned URLs; erasure coding vs replication; tiering | MinIO lab; XOR parity by hand |
+| 21 | Search | inverted index; BM25; sharding; near-real-time refresh; typeahead; vector/hybrid search | BM25 index and trie autocomplete |
+| 22 | IDs, counters and rate limiters | UUIDv7, ULID, Snowflake, ticket servers; sharded counters, HyperLogLog, count-min; token/leaky bucket, sliding window, distributed limiting | all four limiters; HLL accuracy vs memory |
+| 23 | Jobs and scheduling | leasing and visibility timeouts; distributed cron; delayed jobs; fairness; durable workflows | lease-based worker pool with crash recovery |
 
 ### Part III: Distributed systems theory, made practical
 
 | # | Chapter | Key content | Lab |
 |---|---|---|---|
-| 24 | Why distributed is hard | the eight fallacies; partial failure; crash/omission/Byzantine models; gray failure; the impossibility of detecting failure vs slowness | none (concepts plus postmortems) |
-| 25 | Time and order | clock drift, NTP, leap smearing; Lamport clocks; vector clocks; hybrid logical clocks; TrueTime; why "last write wins" loses data | vector clock simulation showing concurrent writes |
-| 26 | Consistency models | linearizable, sequential, causal, PRAM, eventual; session guarantees; CAP stated precisely; PACELC; how to choose per operation | Jepsen-style history checker on a toy register |
-| 27 | Consensus | the problem; FLP intuition; Raft (election, log replication, safety, membership change); Paxos in one page; leases and fencing tokens; etcd/ZooKeeper as coordination services | deterministic-simulation Raft (feeds roadmap Raft KV) |
-| 28 | Distributed transactions | 2PC and its blocking problem; 3PC (why not); sagas (orchestrated vs choreographed, compensations); outbox; idempotency keys; "exactly once" = at-least-once + dedup; Spanner/Calvin briefly | saga with compensations plus an outbox relay |
-| 29 | Conflict-free replication | multi-leader conflicts; CRDTs (G-counter, OR-set, LWW, sequence CRDTs); local-first software | OR-set and RGA, property-tested for convergence |
+| 24 | Why distributed is hard | eight fallacies; partial failure; failure models; gray failure; failure vs slowness | none (postmortems) |
+| 25 | Time and order | drift, NTP, leap smearing; Lamport, vector and hybrid logical clocks; TrueTime; why LWW loses data | vector-clock simulation |
+| 26 | Consistency models | linearizable → eventual; session guarantees; CAP stated precisely; PACELC; choosing per operation | Jepsen-style history checker |
+| 27 | Consensus | FLP intuition; Raft in full; Paxos in one page; leases and fencing tokens; etcd/ZooKeeper | deterministic-simulation Raft (feeds Raft KV) |
+| 28 | Distributed transactions | 2PC and blocking; sagas; outbox; idempotency keys; "exactly once" = at-least-once + dedup; Spanner/Calvin | saga with compensations plus outbox relay |
+| 29 | Conflict-free replication | multi-leader conflicts; CRDTs; local-first software | OR-set and RGA, property-tested |
 
 ### Part IV: Reliability, operations and safety
 
 | # | Chapter | Key content | Lab |
 |---|---|---|---|
-| 30 | Resilience patterns | timeouts (and choosing them); retries with exponential backoff and jitter; retry budgets; circuit breakers; bulkheads; hedged requests; graceful degradation; static stability | retry storm simulation: without jitter, with jitter, with a budget |
-| 31 | Overload | backpressure; load shedding; admission control; adaptive concurrency (Little's-law limiters); metastable failures; queue discipline (LIFO under overload) | metastable failure reproduction and fix |
-| 32 | Observability | metrics, logs, traces; RED/USE; cardinality; sampling; structured logs and correlation IDs; OpenTelemetry; SLOs, error budgets, burn-rate alerts | instrument a compose app with OTel, Prometheus and Grafana |
-| 33 | Change safety | deploy strategies (rolling, blue/green, canary); feature flags; zero-downtime schema migrations (expand/contract); backward/forward compatibility; config as a deploy; rollback that works | expand/contract migration on live Postgres under load |
-| 34 | Multi-region and disaster recovery | RPO/RTO; backup vs replication; active-passive vs active-active; cell-based architecture; blast radius; data residency; failover drills | Toxiproxy region partition with a failover runbook |
-| 35 | Security architecture | trust boundaries; authn (sessions, JWT, OAuth2/OIDC); authz (RBAC/ABAC/ReBAC, Zanzibar); mTLS and zero trust; secrets management; multi-tenancy isolation; abuse prevention; encryption at rest/in transit; threat modeling (STRIDE) | threat-model one of the Part VI designs |
-| 36 | Cost and efficiency | unit economics; the cost of a request; egress traps; reserved vs spot; storage tiering; when to buy vs build; capacity planning | cost model spreadsheet for a case study |
+| 30 | Resilience patterns | timeouts; backoff + jitter; retry budgets; circuit breakers; bulkheads; hedging; graceful degradation; static stability | retry-storm simulation |
+| 31 | Overload | backpressure; load shedding; admission control; adaptive concurrency; metastable failures; LIFO under overload | metastable failure and its fix |
+| 32 | Observability | metrics/logs/traces; RED/USE; cardinality; sampling; OpenTelemetry; SLOs, error budgets, burn-rate alerts | OTel + Prometheus + Grafana compose lab |
+| 33 | Change safety | rolling/blue-green/canary; feature flags; expand/contract migrations; compatibility; config as a deploy; rollback | live expand/contract migration under load |
+| 34 | Multi-region and disaster recovery | RPO/RTO; active-passive vs active-active; cells; blast radius; residency; drills | Toxiproxy region partition |
+| 35 | Security architecture | trust boundaries; sessions/JWT/OAuth2/OIDC; RBAC/ABAC/ReBAC (Zanzibar); mTLS; secrets; tenant isolation; STRIDE | threat-model a Part VI design |
+| 36 | Cost and efficiency | cost per request; egress traps; reserved vs spot; tiering; buy vs build; capacity planning | cost model for a case study |
 
 ### Part V: Architecture and organizations
 
 | # | Chapter | Key content | Lab |
 |---|---|---|---|
-| 37 | Architecture styles | layered, hexagonal, modular monolith, microservices, event-driven, pipes and filters, microkernel, serverless, space-based; when each one is wrong | none |
-| 38 | Decomposition and domain-driven design | bounded contexts, context maps, aggregates as consistency boundaries; service granularity forces; Conway's law and the inverse maneuver; distributed monolith smell | event-storm a domain; draw a context map |
-| 39 | Service communication | sync vs async; service discovery; service mesh; API gateway and BFF; chatty-call costs; data ownership (no shared DB) | none |
-| 40 | API design | REST resource modeling; gRPC and protobuf; GraphQL and its N+1; WebSocket/SSE/long-poll; pagination (cursor vs offset); idempotency keys; versioning; error contracts; webhooks | design and review an API with a rubric |
-| 41 | Data movement and evolution | CDC (Debezium model); event sourcing; CQRS; materialized views; schema evolution rules for protobuf/Avro/JSON; data contracts | CDC from the Postgres WAL into a projection |
-| 42 | Documenting and evaluating architecture | C4 diagrams; ADRs; design docs and RFCs; ATAM-style trade-off analysis; fitness functions; arc42 | write an ADR and C4 set for a past project |
+| 37 | Architecture styles | layered, hexagonal, modular monolith, microservices, event-driven, pipes and filters, microkernel, serverless; when each is wrong | none |
+| 38 | Decomposition and DDD | bounded contexts, context maps, aggregates; granularity forces; Conway's law; distributed monolith | event-storm a domain |
+| 39 | Service communication | sync vs async; discovery; mesh; gateway and BFF; chatty calls; data ownership | none |
+| 40 | API design | REST modeling; gRPC; GraphQL N+1; WebSocket/SSE; cursor pagination; idempotency keys; versioning; error contracts; webhooks | design and review an API |
+| 41 | Data movement and evolution | CDC; event sourcing; CQRS; materialized views; protobuf/Avro schema evolution; data contracts | CDC from the Postgres WAL |
+| 42 | Documenting architecture | C4; ADRs; design docs and RFCs; ATAM-style analysis; fitness functions; arc42 | ADR + C4 for a past project |
 
-### Part VI: Case studies
-
-Each case study runs the **full method** at length: requirements, estimates,
-API, data model, high-level diagram, two deep dives, bottlenecks at 10× and
-100×, failure modes, and "what I'd change if…". Each ends with *Curveballs*:
-constraint changes to redesign against.
+### Part VI: HLD case studies
 
 | # | Case study | The hard part it teaches |
 |---|---|---|
 | 43 | URL shortener and pastebin | ID generation, read-heavy caching, abuse |
 | 44 | Distributed rate limiter | global vs local limits, Redis atomicity, fail-open vs fail-closed |
-| 45 | Distributed key-value store (Dynamo-style) | partitioning + quorums + anti-entropy, all together |
-| 46 | Chat system (1:1, groups, presence) | connection fan-out, ordering, delivery receipts, offline sync |
-| 47 | News feed and timeline | fan-out on write vs read, celebrity problem, ranking pipeline |
-| 48 | Notification system | multi-channel delivery, dedup, user preferences, retries at scale |
-| 49 | Web crawler | politeness, URL frontier, dedup at billions, traps |
+| 45 | Distributed key-value store (Dynamo-style) | partitioning + quorums + anti-entropy together |
+| 46 | Chat system | connection fan-out, ordering, receipts, offline sync |
+| 47 | News feed | fan-out on write vs read, celebrity problem, ranking |
+| 48 | Notification system | multi-channel delivery, dedup, preferences, retries |
+| 49 | Web crawler | politeness, URL frontier, dedup at billions |
 | 50 | Video upload and streaming | transcoding pipeline, ABR/HLS, CDN economics |
-| 51 | Ride sharing and proximity search | geohash/S2/quadtree, high-write location updates, matching |
-| 52 | Payments and ledger | double-entry, idempotency, reconciliation, exactly-once money |
-| 53 | Ticketing and booking (flash sale) | contention on scarce inventory, queues, oversell prevention |
-| 54 | Collaborative document editor | OT vs CRDT, presence, offline, snapshotting |
-| 55 | Metrics and monitoring system | time-series storage, downsampling, high-cardinality ingest |
-| 56 | Distributed job scheduler | leasing, exactly-once-ish execution, cron at scale |
-| 57 | Object store (S3-like) | metadata service, placement, erasure coding, durability math |
+| 51 | Ride sharing and proximity | geohash/S2/quadtree, location write load, matching |
+| 52 | Payments and ledger | double-entry, idempotency, reconciliation |
+| 53 | Ticketing and flash sales | contention on scarce inventory, oversell prevention |
+| 54 | Collaborative editor | OT vs CRDT, presence, offline, snapshots |
+| 55 | Metrics and monitoring | time-series storage, downsampling, cardinality |
+| 56 | Distributed job scheduler | leasing, near-exactly-once execution, cron at scale |
+| 57 | Object store (S3-like) | metadata service, placement, durability math |
 | 58 | Search autocomplete | trie sharding, ranking, freshness |
-| 59 | Stock exchange / matching engine | single-threaded determinism, sequencers, low-latency replication |
-| 60 | LLM inference serving | GPU batching (continuous batching), KV-cache, token streaming, routing by model/context, cost per token |
+| 59 | Stock exchange / matching engine | single-threaded determinism, sequencers |
+| 60 | LLM inference serving | continuous batching, KV-cache, token streaming, cost per token |
 
-### Part VII: Practice and interviews
+# Volume 2: Low-Level Design
+
+### Part VII: Design principles at code level
+
+| # | Chapter | Key content | Lab |
+|---|---|---|---|
+| 61 | What LLD is | the LLD method (requirements → use cases → entities → relationships → interfaces → sequences → code → tests → curveballs); how an HLD box turns into modules; what interviewers mean by "LLD" vs "machine coding" | take one HLD box (ch. 44's limiter) down to modules |
+| 62 | Modeling and UML that matters | nouns/verbs → entities and behavior; CRC cards; class diagrams (association, aggregation, composition, dependency, multiplicity); sequence and state diagrams; what to skip | model a small library domain three ways |
+| 63 | Object-oriented fundamentals | encapsulation, abstraction, polymorphism (subtype, parametric, ad-hoc); inheritance vs composition; cohesion and coupling; Law of Demeter; tell-don't-ask; anemic vs rich domain models | refactor an inheritance tower into composition |
+| 64 | SOLID and its limits | each letter: violation → fix → **where applying it makes code worse**; DRY (and wrong abstractions), KISS, YAGNI; GRASP responsibilities | the same feature built "over-SOLID" and "just right", with change cost compared |
+| 65 | Designing with types | value objects; invariants in constructors; making illegal states unrepresentable; newtype and type-state; immutability; functional core, imperative shell; sum types vs class hierarchies (the expression problem) | rewrite a stringly-typed order model with types |
+| 66 | Modules and interfaces | deep vs shallow modules (Ousterhout); information hiding; library API design (small surface, hard to misuse, stable); dependency injection without frameworks; hexagonal at code level | design a module interface twice, then compare |
+| 67 | Error handling design | error codes vs exceptions vs result types; fail fast; validate at trust boundaries, assert invariants inside; error hierarchies; retries in code vs at the edge | error model for a file-sync client |
+| 68 | State machines as a design tool | explicit states and transitions; table-driven vs State pattern vs enums; hierarchical states; protocols, UIs, orders, CPUs | order lifecycle FSM with transition tests |
+| 69 | Data-oriented design | when OOP is the wrong lens; AoS vs SoA; designing around cache lines; entity-component-system; batch over objects | particle update: OOP vs SoA benchmark |
+| 70 | Testability and refactoring | seams; fakes vs mocks vs stubs; testing behavior not structure; code smells catalog; refactoring in small safe steps; characterization tests for legacy code | refactor a legacy module under characterization tests |
+
+### Part VIII: Design patterns
+
+Each pattern gets: the problem → structure (UML) → Python implementation → the
+idiom in C++/Rust/Zig → when *not* to use it → where it shows up on the roadmap.
+
+| # | Chapter | Patterns |
+|---|---|---|
+| 71 | Creational patterns | factory method, abstract factory, builder, prototype, singleton (and why it is usually wrong), object pool, dependency injection |
+| 72 | Structural patterns | adapter, facade, decorator, proxy, composite, bridge, flyweight |
+| 73 | Behavioral patterns I | strategy, observer, command (+ undo), state, template method, chain of responsibility |
+| 74 | Behavioral patterns II | iterator, visitor, mediator, memento, interpreter, null object, specification |
+| 75 | Patterns across paradigms, and anti-patterns | how patterns dissolve: closures replace Strategy, sum types replace Visitor, traits and comptime replace Factory; anti-patterns: god object, service locator, singleton abuse, golden hammer, pattern-itis |
+| 76 | Application-level patterns | layering inside a service; repository, unit of work, service layer, DTOs; domain events; middleware pipelines; plugin architectures; CQRS at code level |
+
+### Part IX: Concurrency in low-level design
+
+| # | Chapter | Key content | Lab |
+|---|---|---|---|
+| 77 | Concurrency primitives | threads, mutexes, condition variables, semaphores, atomics; memory-model basics; races, deadlock, livelock, starvation; lock ordering; the GIL and free-threaded Python | reproduce and fix a deadlock and a lost update |
+| 78 | Concurrency patterns | producer-consumer and bounded buffers; thread pools; read-write locks; futures/promises; actors; async/await; immutability and message passing for sharing | bounded queue + worker pool with shutdown |
+| 79 | Designing thread-safe components | thread-safe LRU cache, rate limiter, connection pool, in-process pub/sub; lock granularity and striping; testing concurrency (stress tests, deterministic schedulers) | thread-safe LRU under a stress test |
+
+### Part X: LLD case studies (machine coding)
+
+Each one is a complete, typed, tested implementation that `verify_books.py`
+runs. Curveballs are solved in follow-up sections that show their diffs.
+
+| # | Case study | What it teaches | Zoom pair |
+|---|---|---|---|
+| 80 | Parking lot | entity modeling, strategy for spot allocation and pricing, extensibility | none |
+| 81 | Elevator system | state machine + scheduling strategy, event simulation | none |
+| 82 | LRU/LFU cache with TTL | O(1) data-structure design, eviction policy as a strategy, thread safety | ch. 14 |
+| 83 | Rate limiter library | pluggable algorithms, clock injection for testing | ch. 44 |
+| 84 | Vending machine | State pattern vs transition table | none |
+| 85 | Expense sharing (Splitwise-like) | split strategies, balance graph, debt simplification | none |
+| 86 | Chess | rich domain modeling, move validation, Command for history | none |
+| 87 | Logging framework | chain of responsibility, appenders, formatters, async sink | ch. 32 |
+| 88 | In-process pub/sub and message queue | observer at scale, ordering, back-pressure, consumer groups in memory | ch. 18 |
+| 89 | Cinema seat booking | seat holds with expiry, concurrency on scarce inventory | ch. 53 |
+| 90 | Meeting-room / hotel reservation | interval modeling, conflict detection, policies | none |
+| 91 | Ride-hailing dispatch core | matching strategy, trip lifecycle state machine | ch. 51 |
+| 92 | Text editor with undo/redo | Command + Memento, piece table, cursor model | roadmap #19 |
+| 93 | In-memory KV store with nested transactions | BEGIN/COMMIT/ROLLBACK layering, command parsing | ch. 45, Redis-lite |
+| 94 | Task scheduler / job runner | priority queues, cron parsing, retries, cancellation | ch. 56 |
+| 95 | Wallet and ledger module | money as a value type, double-entry invariants, idempotency at code level | ch. 52 |
+| 96 | File system (in-memory) | Composite, path resolution, permissions | ch. 57 |
+
+### Part XI: Practice and interviews
 
 | # | Chapter | Content |
 |---|---|---|
-| 61 | The interview, deconstructed | what is assessed per level (mid/senior/staff); 45-min pacing; driving vs collaborating; communicating trade-offs; common failure patterns |
-| 62 | Problem bank | 40 extra prompts graded by difficulty, each with a checklist of what a strong answer must cover (not a full solution) |
-| 63 | Reading papers | how to read a systems paper; annotated summaries: GFS, MapReduce, Bigtable, Dynamo, Chubby, ZooKeeper, Kafka, Spanner, Raft, Aurora, TAO, Memcache@FB, Borg, Zanzibar |
+| 97 | The HLD interview | what is assessed at mid/senior/staff level; 45-minute pacing; driving vs collaborating; communicating trade-offs; common failure patterns |
+| 98 | The LLD and machine-coding interview | the two formats (whiteboard LLD vs 90-minute working code); pacing; what's graded (modeling, naming, extensibility, tests, concurrency); how to handle curveballs live |
+| 99 | Problem bank | 40 HLD + 30 LLD prompts graded by difficulty, each with a must-cover checklist (not a full solution) |
+| 100 | Reading papers | how to read a systems paper; annotated GFS, MapReduce, Bigtable, Dynamo, Chubby, ZooKeeper, Kafka, Spanner, Raft, Aurora, TAO, Memcache@FB, Borg, Zanzibar |
 
 ### Appendices (in `projects.md` and the index pages)
 
-- **A. Numbers card**: every table from the book on one printable page.
-- **B. Decision tables**: "which store / which queue / which consistency" flowcharts.
-- **C. Postmortem library**: about 25 public incidents, each mapped to its chapter.
-- **D. Glossary**.
-- **E. Project catalog** (`projects.md`): all ⭐ projects, mapped to roadmap Stage 5.
+- **A. Numbers card**: every HLD table on one printable page, dated.
+- **B. Pattern card**: every pattern's intent, UML and "don't use when" on one page.
+- **C. Decision tables**: which store, which queue, which consistency, which
+  pattern.
+- **D. Postmortem library**: about 25 public incidents mapped to chapters.
+- **E. Glossary**.
+- **F. Project catalog** (`projects.md`): all ⭐ projects, mapped to roadmap
+  Stage 5 and the §17.1 pattern table.
 
-## 5. Labs and verification
+## 5. Zoom pairs: how the volumes connect
 
-The other books check their code with real compilers. This book needs its own
-form of "verified":
+Ten problems appear at both altitudes. Each pair cross-links at the top of
+both chapters. The LLD chapter starts from the HLD chapter's box: "the
+limiter service from ch. 44 is a fleet of these; here is one of them".
+
+| Problem | HLD | LLD |
+|---|---|---|
+| Cache | 14 | 82 |
+| Rate limiter | 44 | 83 |
+| Logging | 32 | 87 |
+| Messaging | 18 | 88 |
+| Booking | 53 | 89 |
+| Ride dispatch | 51 | 91 |
+| KV store | 45 | 93 |
+| Job scheduler | 56 | 94 |
+| Ledger | 52 | 95 |
+| Storage | 57 | 96 |
+
+Chapter 61 teaches the move between altitudes on its own: one HLD box is taken
+down to modules, interfaces and classes.
+
+## 6. Labs and verification
 
 | Block tag | What it is | How it is checked |
 |---|---|---|
-| ` ```python ` | stdlib-only simulations and models (queueing sim, consistent hashing, Raft sim, limiters, CRDTs…) | `verify_books.py` runs `python3 -I` with a timeout; each lab ends in `assert`s on the property it demonstrates (e.g. "p99 > 10× p50 at ρ=0.9") |
+| ` ```python ` | HLD simulations; LLD implementations and their tests | `verify_books.py` runs `python3 -I` with a timeout; HLD labs end in `assert`s on the property demonstrated; LLD case studies end in their test functions |
+| ` ```python-frag ` | an excerpt of a class shown mid-explanation | not run; the full listing appears later in the chapter and is run |
 | ` ```python-nocheck ` | long-running or nondeterministic demos | not run |
-| ` ```sql ` | Postgres labs (isolation anomalies, EXPLAIN) | optional `--docker` mode runs them against `postgres:17` in a throwaway container |
-| ` ```yaml ` compose files in `labs/NN-*/` | real-system labs | `labs/run.sh NN` brings up, runs a scripted scenario, prints the expected observation; CI-optional |
-| ` ```text ` | estimates and diagrams | not run |
+| ` ```cpp ` / ` ```rust ` / ` ```zig ` | "In other languages" boxes (Part VIII mostly) | checked with the toolchains the other books already use |
+| ` ```sql ` | Postgres labs | optional `--docker` mode against `postgres:17` |
+| `labs/NN-*/compose.yaml` | real-system HLD labs | `labs/run.sh NN` brings up, runs a scenario, prints the expected observation |
+| ` ```text ` | estimates, UML in text | not run |
 
-The Python simulations are deterministic (seeded RNG) so the asserts are
-stable. The Raft and quorum labs use the **deterministic simulation testing**
-pattern (simulated network and clock), which roadmap §12 also wants for the
-Raft KV project.
+- **LLD code standard:** Python 3.13+ with full type hints, `dataclasses`,
+  `Protocol`/`ABC` for interfaces, and no third-party packages. The verifier
+  also runs `mypy --strict` when mypy is installed, so the types are checked as
+  well as the tests.
+- **Determinism:** simulations use a seeded RNG and an injected clock, so
+  asserts are stable. The Raft, quorum and concurrency labs use **deterministic
+  simulation testing** (simulated network, clock and scheduler).
+- **Exercises runner** (as in the Vim book), `exercises/practice.py`:
+  - *Estimation drills:* numeric answers with tolerance bands.
+  - *Spot-the-flaw reviews:* HLD and LLD, multiple choice with explanations.
+  - *Machine-coding katas:* `exercises/lld/NN_name/` has a stub, a public test
+    suite and hidden curveball suites. `practice.py lld 80` runs the base
+    suite, then releases each curveball one at a time and reports how many
+    lines your change touched.
 
-**Exercises runner** (as in the Vim book): `exercises/practice.py` serves
-estimation drills with numeric answers and tolerance bands, plus
-"spot-the-flaw" design reviews (multiple choice with explanations). It records
-scores locally.
+## 7. Diagrams
 
-## 6. Diagrams
+There are about 350 in total. HLD chapters need 3–6 each; LLD chapters need a
+class diagram plus sequence and state diagrams.
 
-System design is visual, so each chapter needs 3–6 diagrams, roughly 250 in
-total.
+- Hand-authored **inline SVG** in the Markdown. Python-Markdown passes raw HTML
+  through, so the build needs no change. Colors come from CSS variables in
+  `guides/assets/guide.css`, so diagrams follow light/dark theme.
+- **HLD vocabulary** (defined in ch. 01): client, service (box), store
+  (cylinder), queue (pipe), cache (dashed box), sync call (solid arrow), async
+  (dashed), failure (red ✕).
+- **LLD vocabulary** (defined in ch. 62): standard UML class boxes, the four
+  relationship arrows, multiplicity labels, and interface stereotypes. Only the
+  UML subset taught in ch. 62 is used.
+- Sequence diagrams (Raft, 2PC, TLS, LLD main flows) share one style across
+  both volumes.
 
-- Hand-authored **inline SVG** inside the Markdown. Python-Markdown passes raw
-  HTML through, so `build_books.py` needs no changes for this.
-- Colors come from CSS variables in `guides/assets/guide.css`, so diagrams
-  follow light/dark theme like the rest of the book.
-- One fixed visual vocabulary, defined in chapter 1 and reused everywhere:
-  client, service (box), store (cylinder), queue (pipe), cache (dashed box),
-  sync call (solid arrow), async (dashed), failure (red ✕).
-- Sequence diagrams for protocols (Raft, 2PC, sagas, TLS) use the same SVG
-  style.
-
-## 7. Build integration (small, concrete changes)
+## 8. Build integration (small, concrete changes)
 
 1. `guides/build_books.py`: add a `"sysdesign"` entry to `BOOKS`
-   (`dir="system-design-guide"`, title, accent color, blurb).
-2. `guides/verify_books.py`: add a `python` runner (`python3 -I x.py`, 30 s
-   timeout) and set `BLOCK_LANGS["sysdesign"] = ("python",)`.
+   (`dir="system-design-guide"`, title, accent, blurb). The index page groups
+   chapters under "Volume 1: HLD" and "Volume 2: LLD" headings from the part
+   markers.
+2. `guides/verify_books.py`: add a `python` runner (`python3 -I`, 30 s
+   timeout, plus `mypy --strict` if available), and set
+   `BLOCK_LANGS["sysdesign"] = ("python", "cpp", "rust", "zig")`.
 3. `guides/index.html`: add a hub card. Sibling READMEs get the link.
-4. Roadmap §17.2: point the concept checklist to chapters, and point the
-   "practice method" to Part VI and chapter 62.
+4. Roadmap §17.1 and §17.2: point the concept checklists and the pattern table
+   to chapters, and point the practice method to Parts VI and X and ch. 99.
 
-## 8. Sources the explanations are checked against
+## 9. Sources the explanations are checked against
 
-The book uses primary sources first, then the roadmap's books:
+- **Papers:** the 14 in ch. 100, plus Jepsen analyses, "Metastable Failures in
+  Distributed Systems", "The Tail at Scale", "Harvest, Yield, and Scalable
+  Tolerant Systems", and Parnas's "On the Criteria To Be Used in Decomposing
+  Systems into Modules" (LLD).
+- **HLD books:** DDIA (2nd ed.), Vitillo, Petrov, Nygard, Richards & Ford,
+  *The Hard Parts*, Khononov, Xu vols. 1–2, and the Google SRE books.
+- **LLD books:** Ousterhout, *A Philosophy of Software Design*; GoF; Nystrom,
+  *Game Programming Patterns*; Fowler, *Refactoring* and *Patterns of
+  Enterprise Application Architecture*; Freeman & Robson, *Head First Design
+  Patterns*; Wlaschin, *Domain Modeling Made Functional*; Feathers, *Working
+  Effectively with Legacy Code*; Goetz, *Java Concurrency in Practice* (for
+  the concurrency patterns, which apply beyond Java).
+- **Docs:** Postgres, Kafka, DynamoDB, Cassandra, etcd, Envoy, and the AWS
+  Builders' Library.
+- **Postmortems:** the official write-ups only.
 
-- Papers: the 14 in chapter 63, plus Jepsen analyses, "Metastable Failures in
-  Distributed Systems" (2021), "The Tail at Scale" (Dean & Barroso),
-  "Harvest, Yield, and Scalable Tolerant Systems", Bailis et al. on HATs.
-- Books: DDIA (2nd ed.), Vitillo, Petrov, Nygard, Richards & Ford, *The Hard
-  Parts*, Khononov, Xu vols. 1–2, Google SRE book + workbook.
-- Docs: Postgres, Kafka, DynamoDB, Cassandra, etcd, Envoy, and the AWS Builders'
-  Library (timeouts/retries/jitter, static stability, shuffle sharding).
-- Postmortems: the official write-ups only.
+Every number in the HLD tables cites its source and year.
 
-Every number in "The numbers" tables cites its source and year. The numbers
-card (Appendix A) is dated, because hardware figures go stale.
+## 10. Writing order and milestones
 
-## 9. Writing order and milestones
-
-The order front-loads the chapters that every later chapter depends on, and it
-puts out a usable slice early.
+The two volumes are independent, so they can be written alternately. Each
+milestone ships a usable slice.
 
 | Milestone | Contents | Why this order |
 |---|---|---|
-| M0: Scaffolding | build/verify changes, chapter template, SVG vocabulary, `estimate.py`, exercises runner skeleton | everything else depends on it |
-| M1: Core method | ch. 01–04, 10, 14, and case study 43 (URL shortener) | the smallest slice that teaches the full loop end to end |
-| M2: Data | ch. 07–09, 15–17 | the deepest material, and it unlocks most case studies |
-| M3: Moving data | ch. 18–23, case studies 44–48 | building blocks plus the classic interview set |
-| M4: Distributed theory | ch. 24–29, case study 45 rewritten with it | lines up with the roadmap's Raft KV |
-| M5: Reliability | ch. 30–36 | |
-| M6: Architecture | ch. 37–42 | lines up with roadmap Phase 8 reading |
-| M7: Remaining case studies | 49–60 | |
-| M8: Practice and polish | ch. 61–63, appendices, glossary, full verify pass, cross-link audit | |
+| M0: Scaffolding | build/verify changes, both chapter templates, SVG vocabularies, `estimate.py`, exercises runner with the kata harness | everything depends on it |
+| M1: HLD core | ch. 01–04, 10, 14, case study 43 | the full HLD loop end to end |
+| M2: LLD core | ch. 61–64, 73, case studies 80 and 82 | the full LLD loop end to end; 82 is the first zoom pair with ch. 14 |
+| M3: Data | ch. 07–09, 15–17 | deepest HLD material, unlocks most case studies |
+| M4: LLD principles and patterns | ch. 65–76, case studies 81, 84, 86 | |
+| M5: Moving data | ch. 18–23, case studies 44–48, and their zoom pairs 83, 87, 88 | |
+| M6: Distributed theory | ch. 24–29; case study 45 and zoom pair 93 | lines up with the roadmap's Raft KV and Redis-lite |
+| M7: Concurrency LLD | ch. 77–79, case studies 89, 92, 94 | |
+| M8: Reliability | ch. 30–36 | |
+| M9: Architecture | ch. 37–42 | lines up with roadmap Phase 8 |
+| M10: Remaining case studies | 49–60, 85, 90, 91, 95, 96 | |
+| M11: Practice and polish | ch. 97–100, appendices, full verify pass, cross-link audit | |
 
-Part I (ch. 05–06) can be written whenever it fits. It is foundational but
-self-contained.
+Part I (ch. 05–06) and ch. 69 (data-oriented design) can be written whenever
+they fit. They are self-contained.
 
-## 10. Decisions to confirm before writing
+## 11. Decisions to confirm before writing
 
 | Decision | Recommendation | Alternative |
 |---|---|---|
-| Lab language | **Python stdlib**: short, readable, verifiable, and the concept matters more than the speed | Rust/Zig to match the other books; slower to write and read, and the Stage 5 projects already cover building in those languages |
-| Real-system labs | **Docker Compose, optional**: the book reads fine without running them | skip them; that loses the "watch Postgres do write skew" moments, which are the best teaching in the book |
-| Scope | **All 63 chapters, shipped part by part** | cut Part I and ch. 35–36 for a ~45-chapter book that leans on interview prep |
-| Book title | *System Design from First Principles* | *Designing Systems: A Practical Guide* (matches the Vim book's naming) |
+| Lab and LLD language | **Python 3.13 with strict typing**: readable, verifiable, the common interview language; Part VIII adds C++/Rust/Zig idiom boxes | **C++**: the classic OOP/GoF language and already verified by the C++ book; heavier to read for case studies |
+| One book or two | **One book, two volumes**: shared foundations (ch. 01–02), zoom pairs and one index | two separate books (`sysdesign-hld`, `sysdesign-lld`); simpler to navigate but the cross-links get weaker |
+| Real-system labs | **Docker Compose, optional** | skip them; that loses the "watch Postgres do write skew" moments |
+| Scope | **All 100 chapters, shipped part by part** | an interview-focused cut of about 60 chapters: drop Part I, ch. 35–36, 69, and half the case studies |
+| Title | *System Design from First Principles: HLD and LLD* | *Designing Systems: From Services to Classes* |
