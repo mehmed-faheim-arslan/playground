@@ -1,6 +1,6 @@
 # My Complete Programming & Systems Engineering Roadmap
 
-> **Version 2.9** — the path to follow is §11; everything else supports it. Changes per version are in the changelog at the end.
+> **Version 2.10** — the path to follow is §11; everything else supports it. Changes per version are in the changelog at the end.
 
 
 ## How to use this document
@@ -8,7 +8,7 @@
 - **Starting out or lost? Read §11.** It's the whole plan as an ordered path, starting with where you are now (#1 conv, Phase 1).
 - **About to start a project? Open its playbook in §14** and copy the milestones into the project's `MILESTONES.md`.
 - **Wondering why?** §1–§3 (goal, rules, languages) and §7–§8 (architect and complementary skills).
-- **Looking for what to build next?** §12 (master list, gap drawer, weird shelf, Woz Path, electronics, hardware+software, signal projects, the engine iceberg) and §13 (codingchallenges catalog).
+- **Looking for what to build next?** §12 (master list, gap drawer, weird shelf, Woz Path, electronics, hardware+software, signal projects, the engine iceberg, and §12.10: how the projects reuse each other, a twist per project, shipping to real users, and the growth kata) and §13 (codingchallenges catalog).
 - **Theory and code reading:** §15 (computer-science foundations: a book and free course per area, scheduled by phase) and §16 (how to read great code, and what to read when).
 - **Everything else an engineer needs:** §17: design patterns, system design and architecture, reliability, security, testing, craft, more maths, the hardware (Woz) shelf, and leadership, each with a concept checklist, books and a phase schedule.
 - **Study material:** `guides/index.html`: C (Beej + exercises), Zig, C++ and Rust books, each with a ⭐ project at the end of every chapter.
@@ -19,7 +19,7 @@
 | 2 | The Core Rules + Project Loop | 9 | Toolbox + the playground |
 | 3 | Language Strategy (C → Zig → C++ → Rust) | 10 | Learning Resources |
 | 4 | The Milestone Ladder | **11** | **The Step-by-Step Path (start here)** |
-| 5 | Coding Challenges Library | 12 | The Master Project List (12.2–12.9) |
+| 5 | Coding Challenges Library | 12 | The Master Project List (12.2–12.10) |
 | 6 | The Interest Map | 13 | The Coding Challenges Catalog |
 | 7 | Architect & Lead Engineer Knowledge | **14** | **Project Playbooks** |
 |  |  | 15 | Computer-Science Foundations |
@@ -438,6 +438,8 @@ today**.
 | 5 (review, ~1 h coding + ~1 h other) | finish the week's milestone, update the README/journal, write one ADR if you made a decision, then ~45 min **reading code** from the phase's list (§16) | the "finished" habit, architect track, taste |
 | daily, 20–30 min, away from the desk | **Mon/Wed/Fri:** the phase's foundations book (§15), with exercises · **Tue/Thu:** DDIA or postmortems (§7) | theory and the knowledge half of architect skill |
 | weekend, ~45 min | the phase's **main §17 book** (design, architecture, craft); from Phase 7, also one design problem a week (§17.2) | the rest of the engineer: design judgment and breadth |
+
+From the Phase 1 gate on, also run the **yardstick kata** (§12.10): rebuild hexview from scratch, timed, and log the result.
 
 End every week by writing three lines in `~/_dev/playground/LOG.md`: *done*,
 *stuck on*, *next session starts with*. The third line removes "where was I?"
@@ -881,6 +883,7 @@ safe embedded, C++ for host tools and DSP.
 | **CAN bus sniffer** (read-only on your car or a bench ECU): MCP2515/native CAN, decode OBD-II PIDs, live dashboard on the host | after Pico | automotive embedded entry ticket | 3–4 weeks |
 | **LoRa mesh messenger**: two or more nodes, your own routing protocol (flooding → distance-vector), message ACKs, a tiny chat UI | after Pico + networking | radio networking with protocol design you can defend | 1–2 months |
 | **Thermal camera**: MLX90640 sensor, bilinear/bicubic interpolation and a colormap in firmware, frames streamed to a desktop viewer | after Pico | sensor + image processing + UI | 2–3 weeks |
+| **Your own USB device + Linux kernel driver**: a Pico enumerates as a vendor-class USB device (a sensor or LED panel); you write the Linux kernel module that drives it and a `/dev` or sysfs interface, then a user-space tool on top | after Pico bare-metal + the USB keyboard | the firmware ↔ kernel ↔ user-space boundary, all three sides yours; the rarest embedded-Linux skill | 3–4 weeks |
 | **SPICE-lite → bench verification loop**: simulate a circuit in your own simulator (§12.7), build it, measure with your logic analyzer/scope, explain the differences | after SPICE-lite | closes the loop between theory, code and hardware | 2 weeks |
 
 ### 12.7 Signal Projects (pure software that stands out)
@@ -919,6 +922,10 @@ any of the four.
 | **Digital logic simulator with a GUI**: draw gates, simulate with event-driven timing, export to your FPGA's Verilog | with the Woz Path | the software twin of W1–W3 | 3–4 weeks |
 | **Patch-theory version control** (Darcs/Pijul-style): commutative patches, conflict-free merges in more cases than git | after git-on-zdb (§12.3) | version control from first principles; a deep design conversation starter | 1–2 months |
 | **Static analyzer for C**: reuse your compiler's parser, detect use-after-free and leaks on simple paths, report like a linter | after self-hosting compiler | security/tooling signal; reuses your own infrastructure | 1 month |
+| **Rollback-netcode multiplayer game**: a small 2-player fighting or racing game over UDP with GGPO-style rollback: deterministic fixed-point simulation, input prediction, resimulation on late inputs, desync detection by state hash | after #11 or a raylib game | the technique behind modern fighting games; determinism and networking in one project, and it's fun to demo | 4–6 weeks |
+| **Tiny browser engine**: HTML tokenizer → DOM, a CSS subset with selector matching and the cascade, block and inline layout, painted with your TrueType rasterizer (above) | after the font rasterizer | the most layered program people use daily, reduced to its core (robinson and the *Web Browser Engineering* book as references, read after) | 2–3 months |
+| **TLS 1.3 client from scratch**: X25519, HKDF, AES-GCM or ChaCha20-Poly1305 implemented yourself, the handshake state machine, certificate-chain parsing; fetch a page from a real server | after Cryptopals (§17.4) | you'll never ship it, and that's the point: the protocol under every HTTPS request, understood byte by byte | 1–2 months |
+| **GPU compute port**: move Particle Life or the ray tracer to compute shaders (Vulkan, WebGPU or CUDA); measure the speedup and explain it with occupancy and memory bandwidth | after the CPU version | parallel programming the way modern hardware does it; a before/after number for the README | 3–4 weeks |
 
 ### 12.8 Making a project hire-worthy (the presentation layer)
 
@@ -988,6 +995,91 @@ finished to the §12.8 standard (one per tier from B up) is a stronger CV than
 any number of wrapper apps. The three book project catalogs
 (`guides/{cpp,rust,zig}-guide/book/projects.html`) each have an "Engine Iceberg" section on doing
 these in that language.
+
+
+### 12.10 Making the projects one system (the connective tissue)
+
+§12–12.9 is a long list of separate builds. Four habits turn it into one
+body of work: projects that *use each other*, a twist that makes each
+standard project yours, real users, and a yardstick that shows how far
+you've come.
+
+#### The own-stack thread (dogfooding map)
+
+**Rule: when a later project needs a component you already built, use
+yours, not a library.** Fix it when it breaks; that is the lesson. By Phase
+9 the portfolio stops being sixty separate repos and becomes one stack you
+can draw on a whiteboard, which is the story interviewers remember.
+
+| You built | Later it powers | What the reuse teaches |
+|---|---|---|
+| #5 dslab hash table and dynamic array | clox's string table (#12), Redis-lite's dict (#16) | API design you have to live with; a performance bug you put there yourself |
+| Own `malloc` (§12.2, I9) | run clox and Redis-lite on it via `LD_PRELOAD`; the live heap visualizer (§12.3) watches it | allocator behavior under a real workload, not a benchmark |
+| #10 JSON parser | config files for Redis-lite and NATS-lite; the test harness's machine-readable output | edge cases you skipped now bite your own tools |
+| #7 Huffman / ANS coder (§12.7) | compress Bitcask segments (#17) and CHIP-8 save states | format versioning: old files must still open |
+| I2 regex engine | search in your text editor (#19); a `grep` you use daily | performance on real files, not test strings |
+| #19 text editor | becomes your editor for one project; syntax highlighting with your own clox-style scanner | usability bugs you can only find by using it |
+| #12 clox | the scripting language inside the editor (macros) or Redis-lite (`EVAL`, as Redis does with Lua) | embedding an interpreter: a C API, sandboxing, error reporting |
+| CHIP-8 assembler (#11 stretch) | write one original game in it; it ships on the CHIP-8 handheld (§12.6) | a toolchain is only done when someone builds something with it |
+| #17 Bitcask | the storage engine under the Raft KV (§12.7) | crash recovery meets replication |
+| zprof sampling profiler (§12.3) | profile every Stage 5 project; put a flame graph in each README | a measurement tool you trust because you know how it works |
+| Pico logic analyzer (§12.6) | debug the 6502 SBC bus (W5) and the USB keyboard | the tool you built finds a real hardware bug |
+| HTTP server (I6) + the static site generator from §13 (`ssg`, with your own Markdown parser) | serve your own portfolio site (§12.8) | uptime, logs and caching on a service people actually visit |
+| Self-hosting compiler + assembler + linker (§12.7) | targets the custom ISA, then your RISC-V core (W11–W12) | the whole stack, transistor to compiler, all yours |
+
+Keep a `STACK.md` in the playground: one line per component, which projects
+use it, and its open bugs. Draw it as a dependency diagram at each phase gate.
+
+#### One twist per main-sequence project
+
+A standard project with one unusual feature is far more memorable than a
+second standard project. Do the twist *after* the MVP and the playbook's
+done-when list (§14.3) pass, and only one per project.
+
+| # | Twist | Why it stands out |
+|---|---|---|
+| #1 conv | arbitrary bases 2–36 and arbitrary-length input (your own bignum add/multiply) | tiny bignum arithmetic; checked against Python's `int(s, base)` |
+| #2 hexview | `--format` with a small description language (`u32le magic; u16 count; ...`) that colors and labels fields; ship descriptions for ELF, PNG and WAV headers | a hex viewer that understands file formats, like the ImHex pattern language |
+| #3 wc | process the file in parallel chunks (handle words split across chunk boundaries) and beat GNU `wc` on a 1 GB file | a correctness puzzle plus a benchmark table |
+| #4 Life | HashLife: quadtree memoization that runs a Gosper gun for 10¹⁰ generations in seconds | an algorithm that looks like magic |
+| #5 dslab | a `--viz` mode that prints the hash table's buckets and probe lengths after each insert | makes load factor and clustering visible |
+| #7 Huffman | canonical codes plus a `--explain` mode that prints the tree and each symbol's code | a compressor that teaches |
+| #8 dupefind | content-defined chunking (rolling hash) to find files that are *mostly* identical | the core of rsync and backup tools |
+| #10 JSON | a streaming mode that parses a 1 GB file in constant memory; 100% on JSONTestSuite | numbers in the README headline |
+| #11 CHIP-8 | a time-travel debugger: step backward through a ring buffer of saved states, set breakpoints on memory writes | the feature emulator authors are proudest of |
+| #12 clox | `clox --trace` in a browser: compile clox to WebAssembly, show the bytecode and stack live | a demo a stranger can click |
+| #14a Game Boy | link-cable multiplayer between two instances over TCP | emulation meets networking |
+| #14b ray tracer | render one frame of your CHIP-8 or Game of Life as 3D cubes | your own projects as the subject |
+| #16 Redis-lite | pass a slice of the real `redis-benchmark` and `redis-cli` with no changes on their side | protocol compatibility is a hard, checkable claim |
+| #19 editor | multiple cursors or a rope with undo history saved across sessions | data-structure work a user can feel |
+
+#### Ship to strangers (the real-users track)
+
+Solo projects never see real users, and users find bugs and design flaws that
+no test plan does. Run one item per phase from Phase 3 onward, alongside the
+usual tracks. They're small; the point is contact with people you don't know.
+
+1. [ ] **Phase 3:** put the CHIP-8 emulator (WebAssembly build) on itch.io with one original game. Read every comment.
+2. [ ] **Phase 4:** enter a game jam (Ludum Dare, a raylib jam, or the Octojam for CHIP-8) and submit something within the deadline. Scope control under a clock.
+3. [ ] **Phase 5:** publish one CLI tool as an AUR package (you run Arch), with a man page and `--help` that follow the CLI conventions in `guides/beej-c-guide/bgc/c-standards.html`.
+4. [ ] **Phase 6:** publish a library to a registry (crates.io, a Zig package, or a vcpkg/Conan port) with semantic versioning and a changelog. Make one breaking change *properly*.
+5. [ ] **Phase 7:** run a small service (your HTTP server or Redis-lite behind it) on a cheap VPS for a month, with metrics and an SLO (§17.3). Write the postmortem for the first outage.
+6. [ ] **Phase 8:** get one outside contributor: label "good first issue"s, write `CONTRIBUTING.md`, review and merge their PR.
+
+#### The yardstick kata (measure your growth)
+
+At every phase gate from Phase 1 on, rebuild **hexview** from an empty file, timed, with no
+notes and no AI, in the current phase's main language. Stop when it passes
+the #2 done-when list (§14.3). Record it in `LOG.md`:
+
+```
+kata  phase  lang  minutes  bugs-found-by-tests  bugs-found-by-sanitizers  notes
+```
+
+The first run takes a few hours; by Phase 6 it should take under 30 minutes.
+The table is the proof of progress for low-motivation weeks, and an honest
+answer to "how good am I now?". From Phase 5, add a second kata: a hash
+table with deletion, timed the same way.
 
 ---
 
@@ -1395,7 +1487,7 @@ originals.
 - **Milestones:**
   - M0 Read the full spec once with a highlighter; write the machine state as a struct in the README before any code (memory 4 KB, V0–VF, I, PC, SP + stack of 16, delay/sound timers, 64×32 display, 16 keys). ADR: how you'll handle "quirks".
   - M1 Load a ROM at 0x200, the font at 0x50; a `step()` that fetches a 16-bit opcode and prints it (a disassembler loop). *Verify:* the IBM logo ROM disassembles to the known listing.
-  - M2 The 10 opcodes the IBM logo needs (00E0, 1NNN, 6XNN, 7XNN, ANNN, DXYN). Render the framebuffer to the terminal with `#`/space. *Verify:* `2-ibm-logo` shows the logo in your terminal.
+  - M2 The six opcodes the IBM logo needs (00E0, 1NNN, 6XNN, 7XNN, ANNN, DXYN). Render the framebuffer to the terminal with `#`/space. *Verify:* `2-ibm-logo` shows the logo in your terminal.
   - M3 All arithmetic/logic opcodes (8XY0–8XYE) with correct VF ordering. *Verify:* `3-corax+` and `4-flags` all green.
   - M4 Remaining opcodes: subroutines, skips, BCD (FX33), FX55/FX65, random (CXNN), timers. *Verify:* corax+ fully passes.
   - M5 raylib frontend: window with scaled pixels, keypad mapping (1234/QWER/ASDF/ZXCV), 60 Hz timers decoupled from the CPU rate (~500–700 instructions/s configurable). *Verify:* `6-keypad` test, then Pong and Breakout playable.
@@ -1801,7 +1893,7 @@ you should be able to explain and use), the books, and when to read them.
 | Strategy (function pointer / interface) | `qsort` comparators, Zig's `Allocator`, pluggable hash functions in dslab |
 | Observer / publish-subscribe | eventbus-rs, NATS-lite (#18) |
 | Command (+ undo stack) | the text editor's undo (#19), VM instructions |
-| Interpreter, Visitor, Composite | clox and exprlang ASTs (#12), the JSON value type |
+| Interpreter, Visitor, Composite | the jlox and exprlang ASTs (clox compiles in one pass, with no AST), the JSON value type |
 | State | CHIP-8 and Game Boy CPUs, the TCP state machine |
 | Iterator | every book; Rust and C++ ranges |
 | Builder, Factory | `std.Build` in Zig, config objects, test fixtures |
@@ -2002,7 +2094,7 @@ knowledge behind them.
 | *Learning the Art of Electronics*, Hayes & Horowitz, then *The Art of Electronics* (3rd ed.), Horowitz & Hill | lab course from W3–W4; AoE as the lifelong reference | the serious analog and digital electronics course |
 | MIT 6.002 Circuits and Electronics (OCW, free) | alongside LAoE | the theory under the lab work |
 | *Programming the 6502*, Zaks, or *6502 Assembly Language Programming*, Leventhal | W5–W7 | the instruction set and its idioms |
-| *Understanding the Apple II*, Sather | after W5, for W8–W10 | Woz's design explained chip by chip: the textbook on saving chips |
+| *Understanding the Apple II*, Sather | after W5; most useful for W6–W10 | Woz's design explained chip by chip: the textbook on saving chips |
 | *Making Embedded Systems* (2nd ed.), White | **main, Phase 5** | firmware architecture for the Pico projects |
 | *Getting Started with FPGAs*, Merrick | before W11 | the practical route onto a real board |
 | *Feedback Systems*, Åström & Murray (free) | the self-balancing robot (§12.6) | control theory: PID and why it works |
@@ -2050,7 +2142,7 @@ Phase 5  [ ] Making Embedded Systems                        hw: [ ] Zaks / Leven
 Phase 6  [ ] Understanding Distributed Systems              hw: [ ] Understanding the Apple II (W6–W7)
 Phase 7  [ ] Release It!  [ ] Fundamentals of SW Arch.      hw: [ ] Feedback Systems or ARRL (§12.6 project)
          [ ] weekly design practice started (§17.2)
-Phase 8  [ ] SW Architecture: The Hard Parts  [ ] Learning DDD   hw: [ ] High-Speed Digital Design (W10)
+Phase 8  [ ] SW Architecture: The Hard Parts  [ ] Learning DDD   hw: [ ] Phil's Lab + KiCad docs (W10 PCB)
 Phase 9  [ ] The Software Architect Elevator                hw: [ ] Getting Started with FPGAs + H&H 6–7 (W11)
 ```
 
@@ -2069,6 +2161,7 @@ Phase 9  [ ] The Software Architect Elevator                hw: [ ] Getting Star
 
 ## Changelog
 
+- **v2.10:** added §12.10, which connects the projects: an own-stack map (later projects run on components you built earlier), one twist per main-sequence project, a ship-to-strangers track (itch.io, a game jam, the AUR, a registry, a hosted service, an outside contributor), and a timed hexview kata at every phase gate. New projects: rollback-netcode multiplayer game, tiny browser engine, TLS 1.3 client and GPU compute port (§12.7); own USB device with a Linux kernel driver (§12.6).
 - **v2.9:** added §17, the rest of the engineer: code-level design and design patterns (mapped onto this roadmap's projects), system design and architecture (concept checklist, weekly practice method, books), reliability and delivery, security, testing beyond unit tests, craft books, more maths, the Woz track's hardware shelf, and leadership; one main book per phase in a new weekend reading slot (§11.2), with a phase schedule and self-checks.
 - **v2.8:** chapter references fixed after the books were renumbered to 34 chapters (standards are chapter 33 in all three books). §3 headings now match the C → Zig → C++ → Rust order. The stage-vs-phase swap for the Zig port is stated in §4 and §12, and the one-line sequence follows §11. The challenge count matches §13 (110). The version history moved here.
 - **v2.7:** added computer-science foundations (§15: study method, a book and free course per area, a phase schedule, self-checks) and reading great code (§16: method, code-reading reports, a reading ladder, the path to contributing), both wired into every phase of §11.
