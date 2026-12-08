@@ -249,12 +249,12 @@ Test-first.
   - `impl<T: Display, const N: usize> Display for Ring<T, N>`.
   - Tests with `i32`, `String` and a type with a `Drop` counter (every element dropped exactly once).
 - **Build it step by step:**
-  1. `cargo new --lib ring`. *Check: tests run.*
+  1. `play new rust ring` and add `src/lib.rs`. *Check: tests run.*
   2. Write the struct with `[Option<T>; N]` and `std::array::from_fn`. *Check: a new ring is empty for N = 1, 3, 16.*
   3. Write `push` and `pop_oldest` with wrap-around. *Check: pushing 1..=5 into N = 3 leaves 3, 4, 5.*
   4. Write `iter`. *Check: `ring.iter().collect::<Vec<_>>()` is oldest to newest after wrapping.*
   5. Implement `Display` for displayable element types. *Check: prints `[3, 4, 5]`; a ring of a non-`Display` type still compiles without it.*
-  6. Test drop counts with a `Drop` type (chapter 23 preview). *Check: overwritten and cleared elements are dropped exactly once.*
+  6. Test drop counts with a `Drop` type (chapter 23 preview) whose `drop` increments a counter: give each test its own `static DROPS: std::sync::atomic::AtomicUsize = AtomicUsize::new(0);` and call `DROPS.fetch_add(1, Ordering::Relaxed)` (copy the pattern; chapter 24 explains atomics, and a plain `static mut` would need `unsafe`). *Check: overwritten and cleared elements are dropped exactly once.*
 - **Extensions:**
   - A heap-allocated `RingVec<T>` with a runtime capacity, and a comparison.
   - `impl<T, const N: usize> Extend<T> for Ring<T, N>` and `FromIterator`.

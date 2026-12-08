@@ -241,12 +241,12 @@ Test-first, without index loops.
   - Filters: `--level ERROR`, `--since 10:00`, `--grep TEXT`.
   - Malformed lines are counted and skipped, not fatal.
 - **Build it step by step:**
-  1. `cargo new logscope` with a library, a binary, and a generated sample log (write a small generator, or a script). *Check: builds; the sample log has thousands of lines.*
+  1. `play new rust logscope` with a library, a binary, and a generated sample log (write a small generator, or a script). *Check: builds; the sample log has thousands of lines.*
   2. Write `fn parse_line(line: &str) -> Option<Entry<'_>>` with `Entry` holding borrowed slices (time, level, component, message). *Check: tests for valid lines and several malformed ones.*
   3. Write `fn entries(text: &str) -> impl Iterator<Item = Entry<'_>>` with `lines().filter_map(parse_line)`. *Check: the count matches `wc -l` minus malformed lines.*
   4. Write the reports as chains: counts per level into a `BTreeMap`, top messages with the entry API and a sort, events per hour by slicing the timestamp. *Check: tests against a small fixed log.*
   5. Add the filters as adapters applied before the reports. *Check: `--level ERROR` reports only errors.*
-  6. Run on a log of a few hundred megabytes in release mode, reading with `BufReader::lines` (chapter 25) instead of loading the whole file. *Check: memory stays small; time recorded in the README.*
+  6. Run on a log of a few hundred megabytes in release mode, reading with `BufReader::lines` (chapter 25) instead of loading the whole file. Each line is now a `String` that's dropped at the end of its loop iteration, so an `Entry<'_>` borrowing from it can't be kept: update the counts inside the loop, and store owned copies (`msg.to_string()`) only as map keys. *Check: memory stays small; time recorded in the README.*
 - **Extensions:**
   - Output as JSON (with `serde_json`).
   - Parallelize with the `rayon` crate's `par_lines` and compare.

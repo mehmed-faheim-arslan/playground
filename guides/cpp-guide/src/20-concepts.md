@@ -262,7 +262,7 @@ constrained `std::ranges` algorithms. Core Guidelines T.10–T.26.
   - Each checked against the `std::ranges` version on random data.
   - Negative tests: a comment-documented list of calls that must not compile (sorting a list, a predicate returning a string, comparing a type without `<`), each confirmed by trying it.
 - **Build it step by step:**
-  1. Create `genalgo/` as in chapter 2 with tests; the library is `genalgo.hpp`. *Check: `make test` runs.*
+  1. Create the project with `play new cpp genalgo` with tests; the library is `genalgo.hpp`. *Check: `play test genalgo` runs.*
   2. Write `find_if` and `count_if` with `std::ranges::range R` and `std::predicate<std::ranges::range_reference_t<R>> P`. *Check: tests on vectors, lists, strings and arrays, with lambdas.*
   3. Write `accumulate` with an `std::invocable` operation. *Check: summing, multiplying, and concatenating strings.*
   4. Write `min_element`, `is_sorted` and `binary_search`, the last requiring `random_access_range`. *Check: `binary_search` on a `std::list` doesn't compile; agree with `std::ranges` on random sorted vectors.*

@@ -20,7 +20,7 @@ $ zig fmt src/              # format every .zig file in place
 $ zig fmt --check src/      # list files that aren't formatted; exit 1 if any
 ```
 
-`zig fmt` has no options, so every Zig project is formatted the same way, and
+`zig fmt` has no style options, so every Zig project is formatted the same way, and
 there's nothing to argue about. Run it on save (ZLS does) and in CI with
 `--check`.
 
@@ -125,7 +125,9 @@ index.html  main.js  main.wasm  sources.tar
 
 That's a self-contained documentation site for the module: open
 `docs/index.html` through any local web server (`python3 -m http.server -d
-docs`). In a `build.zig`, a `docs` step installs it:
+docs`). In a `build.zig`, a `docs` step installs it, where `lib` is the
+`b.addLibrary` step from chapter 28 (add one for your module if you have only
+an executable):
 
 ```zig-frag
 const docs = b.addInstallDirectory(.{
@@ -306,9 +308,9 @@ matrix, and a package with a small public API, semantic versions and a license.
 ### Exercises
 
 1. Review one of your earlier projects against the style guide and fix every naming issue, especially repeated namespaces.
-2. Add `///` comments to every public declaration of your chapter 22 wordfreq library, stating returns, errors and ownership. Generate the docs and read them as a stranger would.
-3. Write a custom `logFn` that prefixes each message with the time since the program started and writes to a log file instead of stderr.
-4. Add a `docs` step and a `fmt` check to a project's `build.zig`, and make `test` depend on the fmt check.
+2. Add `///` comments to every public declaration of your chapter 22 wordfreq project, stating returns, errors and ownership. Generate the docs and read them as a stranger would.
+3. Write a custom `logFn` that prefixes each message with the time since the program started and writes to a log file instead of stderr. `logFn` receives no `io`, so in `main` store `init.io`, the start timestamp and the opened file in file-scope `var`s that `logFn` reads.
+4. Add a `docs` step and a `fmt` check to a project's `build.zig`, and make `test` depend on the fmt check. The check is a build step of its own: `b.addFmt(.{ .paths = &.{ b.path("src"), b.path("build.zig") }, .check = true })` (see `lib/std/Build/Step/Fmt.zig`), and `test_step.dependOn(&fmt.step)` attaches it.
 5. Write a CI configuration for your forge (GitHub Actions, Forgejo, GitLab) that installs your pinned Zig, checks formatting, runs the tests in two modes and cross-compiles for three targets.
 
 ### ⭐ Project: hexview 1.0, release-ready
@@ -324,7 +326,7 @@ matrix, and a package with a small public API, semantic versions and a license.
 - **Build it step by step:**
   1. Run `zig fmt --check` and fix everything it lists; then review every name against the style guide. *Check: `zig fmt --check .` exits 0.*
   2. Document the public API and add the doctest. Add the `docs` step. *Check: the generated docs show every public declaration with a sentence, and the example.*
-  3. Make the fmt check and all test binaries part of `zig build test`. *Check: introducing a formatting error makes `zig build test` fail.*
+  3. Make the fmt check (exercise 4's `b.addFmt` step) and all test binaries part of `zig build test`. *Check: introducing a formatting error makes `zig build test` fail.*
   4. Add a fuzz test for the argument parser or the dump formatter with `std.testing.fuzz` (read `lib/std/testing.zig` and `lib/std/testing/Smith.zig` for the current API), and run `zig build test --fuzz` for a few minutes. *Check: either it finds nothing, or you've fixed what it found and added a regular test for it.*
   5. Write the CI configuration and push it. *Check: the CI run is green on a clean clone.*
   6. Write the README, CHANGELOG and LICENSE, set the version, list them in `.paths`, and tag `v1.0.0`. *Check: a new project can add your package with `zig fetch --save` from the tag's tarball URL and build against it.*

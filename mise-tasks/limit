@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#MISE description="Run a project under the memory limit in its constraints file"
+#USAGE arg "<name>" help="Project to run"
+#USAGE arg "[args]..." help="Arguments for the program" var=#true double_dash="automatic"
+#USAGE complete "name" run="find src -mindepth 2 -maxdepth 2 -type d -printf \"%f\\n\""
+source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
+
+name=${1:-}
+bin=$(build_project "$name" limit)
+read_constraints "src/$(project_lang "$name")/$name"
+kib=$(((MAX_MEMORY + 1023) / 1024))
+
+# ulimit -v caps the process's virtual memory: code, shared libraries, stack and
+# heap. Past the cap, allocations fail (malloc returns NULL, Zig gets
+# error.OutOfMemory, Rust aborts), so failure shows up as the program's own exit
+# status or a crash signal.
+echo "=== $name under MAX_MEMORY = $MAX_MEMORY bytes ($kib KiB virtual memory) ==="
+set +e
+(ulimit -v "$kib" && exec "$bin" "${@:2}")
+status=$?
+set -e
+
+if ((status == 0)); then
+  echo "✓ PASSED: exited 0 within the limit"
+elif ((status > 128)); then
+  echo "❌ FAILED: killed by SIG$(kill -l $((status - 128))) (exit $status)"
+else
+  echo "❌ FAILED: exit status $status"
+fi
+exit "$status"

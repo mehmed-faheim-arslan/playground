@@ -58,6 +58,10 @@ flags &= ~@as(u8, 1 << 3); // clear bit 3
 const on = flags & (1 << 3) != 0;   // test bit 3
 ```
 
+One difference hides in that last line. In C, `flags & 8 != 0` parses as
+`flags & (8 != 0)`, a classic bug. Zig gives the bitwise operators higher
+precedence than comparisons, so it means what it looks like.
+
 That works, but every line has a magic number. Packed structs give those bits
 names.
 
@@ -333,7 +337,7 @@ review red flag outside of carefully aligned, same-machine data.
 Test-first.
 
 1. An RGB565 pixel (`packed struct(u16)` with 5 bits blue, 6 green, 5 red, lowest first) with `fromRgb888(r, g, b)` and `toRgb888()`. Test black, white and pure red.
-2. Parse an IPv4 header's first 20 bytes into a struct (version, header length, total length, TTL, protocol, source and destination addresses), using a packed struct for the version/length byte and `readInt` for the rest. Test with a captured packet's bytes.
+2. Parse an IPv4 header's first 20 bytes into a struct (version, header length, total length, TTL, protocol, source and destination addresses), using a packed struct for the version/length byte and `readInt` for the rest. Test with a real header, for example the 20 bytes `45 00 00 73 00 00 40 00 40 11 b8 61 c0 a8 00 01 c0 a8 00 c7` (version 4, header length 5 words, total length 115, TTL 64, protocol 17 = UDP, 192.168.0.1 to 192.168.0.199).
 3. Variable-length integers (LEB128, as in WebAssembly): `encodeUleb128(value: u64, buf: []u8) []u8` and `decodeUleb128(bytes: []const u8) !struct { value: u64, len: usize }`. Test 0, 127, 128 and `maxInt(u64)`.
 4. A bitset of 256 bits stored in `[4]u64`, with `set`, `clear`, `isSet` and an iterator over set bits using `@ctz`. Compare with `std.bit_set.Integer` and `std.bit_set.Static` in the standard library.
 5. Write a BMP file header (14 bytes, little-endian) and info header (40 bytes) for a given width and height, into a buffer, with `writeInt`. Check your output against a BMP that an image editor produced.
@@ -347,15 +351,15 @@ Test-first.
   - `Instruction = union(enum)` with one variant per CHIP-8 instruction (35 in the standard set), each with typed operands: `jump: u12`, `add_imm: struct { x: u4, value: u8 }`, `draw: struct { x: u4, y: u4, height: u4 }`, and so on.
   - `decode(word: u16) ?Instruction`, returning `null` for words that aren't valid instructions.
   - `format` on `Instruction` printing standard mnemonics (`DRW V1, V2, 10`, `JP 0x228`).
-  - A disassembler, `chip8-decode rom.ch8`, that prints address, raw word and mnemonic for every instruction in a ROM (reading the file comes from chapter 26; until then, embed a ROM with `@embedFile("rom.ch8")`).
+  - A disassembler, `chip8-decode rom.ch8`, that prints address, raw word and mnemonic for every instruction in a ROM (reading the file comes from chapter 26; until then, embed a ROM with `@embedFile("rom.ch8")`, which takes a path relative to the source file and gives you its bytes as a constant array).
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=chip8-decode KIND=zig`. Find a CHIP-8 technical reference (Cowgod's is the classic) and copy the instruction table into the README with your time estimate. *Check: the README lists all 35 opcodes.*
+  1. Create the project with `play new zig chip8-decode`. Find a CHIP-8 technical reference (Cowgod's is the classic) and copy the instruction table into the README with your time estimate. *Check: the README lists all 35 opcodes.*
   2. Write `Raw = packed struct(u16) { n: u4, y: u4, x: u4, op: u4 }` with helpers `kk()` (the low byte) and `nnn()` (the low 12 bits). *Check: a test that `0xD12A` gives op `0xD`, x 1, y 2, n `0xA`, kk `0x2A` and nnn `0x12A`.*
   3. Declare `Instruction` with the first ten variants and write `decode` as a `switch` on `raw.op`, with inner switches where the low bits matter (the `0x8XY_` arithmetic group switches on `n`). *Check: one test per variant so far, with words from the reference.*
   4. Add the remaining variants. *Check: a test table with one known word per instruction, all 35 decoding to the right variant and operands.*
   5. Make `decode` return `null` for invalid words (`0x5XY1`, `0x8XYF`, `0xEX00`), and test a dozen. *Check: no `else => unreachable` anywhere in `decode`.*
   6. Write `format` with standard mnemonics. *Check: `{f}` of the decoded `0xD12A` prints `DRW V1, V2, 10` (or your reference's spelling).*
-  7. Write the disassembler: read the ROM two bytes at a time with `std.mem.readInt(u16, ..., .big)`, starting at address `0x200`, and print `0x200  D12A  DRW V1, V2, 10`, or `DATA` for words that don't decode. *Check: a public-domain ROM (the IBM logo ROM is short) disassembles into instructions matching its published listing.*
+  7. Write the disassembler: read the ROM two bytes at a time with `std.mem.readInt(u16, rom[i..][0..2], .big)` (the comptime length `0..2` makes the second slice an array pointer, even though `i` is runtime), starting at address `0x200`, and print `0x200  D12A  DRW V1, V2, 10`, or `DATA` for words that don't decode. *Check: a public-domain ROM (the IBM logo ROM is short) disassembles into instructions matching its published listing.*
 - **Extensions:**
   - Add the SUPER-CHIP instructions as a second set, selected by a flag.
   - An assembler that turns mnemonics back into words, and a round-trip test over every valid instruction.

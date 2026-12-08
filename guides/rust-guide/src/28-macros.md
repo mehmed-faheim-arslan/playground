@@ -214,7 +214,7 @@ that the macros call.
   - Methods `empty()`, `all()`, `contains(other)`, `insert`, `remove`, `bits()`, `from_bits(u8) -> Option<Self>` (rejecting unknown bits).
   - Operators `|`, `&`, `!` (within `all()`), and `Debug` printing `Perms(READ | EXEC)`.
 - **Build it step by step:**
-  1. `cargo new --lib flagset`; write one hand-made `Perms` type with every method and test. *Check: tests pass for the hand-written version.*
+  1. `play new rust flagset` and add `src/lib.rs`; write one hand-made `Perms` type with every method and test. *Check: tests pass for the hand-written version.*
   2. Turn the struct and constants into a `macro_rules!` with a repetition over `$flag:ident = $value:expr`. *Check: the same tests pass on a macro-generated `Perms`.*
   3. Generate the methods, using the repetition to compute `all()`. *Check: `all().bits() == 0b111`.*
   4. Generate `BitOr`, `BitAnd`, `Not` and `Debug`. *Check: `format!("{:?}", Perms::READ | Perms::EXEC)` is `Perms(READ | EXEC)`.*

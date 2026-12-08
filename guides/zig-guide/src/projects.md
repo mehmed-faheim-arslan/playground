@@ -168,7 +168,7 @@ going past the happy path.
 | I14 | CHIP-8 emulator | the book's capstone | 34 |
 | I15 | Tree-walk + Pratt parser | AST nodes as tagged unions in an arena; environments as hash maps; closures capture an environment pointer | 19, 21, 22 |
 | I16 | Bytecode VM + GC | clox ports to Zig naturally: `NaN`-boxing with `@bitCast`, the GC as an `Allocator` wrapper that triggers collection | 20, 21, 23 |
-| I17 | Container runtime | `clone` flags, `pivot_root` and `mount` through `std.os.linux`; cgroup files written with `std.fs` | 26, 29 |
+| I17 | Container runtime | `clone` flags, `pivot_root` and `mount` through `std.os.linux`; cgroup files written with `std.Io.Dir` (ch. 26) | 26, 29 |
 | I18 | Kafka-style commit log | segments with `mmap`ed index files, `sendfile` from `std.os.linux`, offsets as `u64` everywhere | 26, 30, 32 |
 | I19 | Raft | a deterministic simulator is easy in Zig: inject an `Io`/clock interface, seed everything, no hidden allocation | 15, 24, 30 |
 | I20 | Coding-agent harness | HTTP client from `std.http.Client`, JSON with `std.json`, tool execution inside your I17 container | 25, 27, 29 |

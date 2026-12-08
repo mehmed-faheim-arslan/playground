@@ -411,15 +411,15 @@ isn't part of the meaning, and about any large local array.
 - Copy an array into a `var`, change the copy, and print both.
 - Compare two arrays with `==`, read the error, then use `std.mem.eql`.
 - Print `@sizeOf([3][5]u8)`, `@sizeOf([4]u32)` and `@sizeOf([0]u64)`.
-- Build an array of the first ten odd numbers with a loop, and another with `++` at compile time.
+- Build an array of the first ten odd numbers with a loop. Then build `[_]u8{ 1, 3, 5 } ++ [_]u8{ 7, 9 }` and print it and its type.
 
 ### Exercises
 
 Test-first.
 
-1. `reverse(xs: [8]u8) [8]u8` returning a new array, and `reverseInPlace(xs: *[8]u8) void`. (The pointer version uses `xs[i]` directly; chapter 11 explains why that works.) Test both on the same input.
+1. `reverse(xs: [8]u8) [8]u8` returning a new array, and `reverseInPlace(xs: *[8]u8) void`. (Call it as `reverseInPlace(&data)`; the function uses `xs[i]` directly, and chapter 11 explains why that works.) Test both on the same input.
 2. `transpose(m: [3][3]i32) [3][3]i32`. Test that transposing twice gives the original.
-3. `histogram(text: []const u8) [26]u32`, counting each letter case-insensitively. Print the result as a bar chart of `#` characters.
+3. `histogram(text: []const u8) [26]u32`, counting each letter case-insensitively. (`text` is a slice, chapter 12: pass a string literal, and loop over it with `for (text) |c|` as you would an array.) Print the result as a bar chart of `#` characters.
 4. Matrix multiplication for `[3][3]f64`. Test with the identity matrix and with a known product.
 5. `rotateLeft(xs: [5]i32, n: usize) [5]i32`, rotating by any `n` (including values larger than 5). Use `@mod` or `%` and explain which one you chose.
 6. Pascal's triangle: fill a `[12][12]u32` so that row `r` holds the binomial coefficients, and print it as a centred triangle.
@@ -434,12 +434,12 @@ Test-first.
   - Starts from one of several built-in patterns (glider, blinker, R-pentomino) chosen by name on the command line.
   - Animates in the terminal at a steady rate for a given number of generations, then prints how many cells are alive.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=life KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=life` runs the template.*
+  1. Create the project with `play new zig life` and a README with the spec and your time estimate. *Check: `play run life` runs the template.*
   2. Define `const rows = 24; const cols = 60; const Grid = [rows][cols]bool;`. Write `render(grid: Grid)`, which prints `#` for live cells and `.` for dead ones, one row per line. *Check: an empty grid with one live cell prints as 24 lines with a single `#`.*
   3. Write `countNeighbours(grid: Grid, r: usize, c: usize) u8`, wrapping at the edges. Convert to `isize` and use `@mod`, or add `rows - 1` instead of subtracting 1; pick one and explain it in a comment. *Check: tests for a cell in the middle, at a corner, and next to the opposite edge.*
   4. Write `step(grid: Grid) Grid`, returning the next generation (a live cell with 2 or 3 neighbours survives; a dead cell with exactly 3 becomes alive). Because arrays are values, read from the parameter and write to a new local `Grid`. *Check: a test that a blinker alternates between horizontal and vertical, and returns to the start after two steps.*
   5. Add a glider test: after 4 steps, a glider has moved one cell down and one right. *Check: passes, including when the glider crosses an edge.*
-  6. Animate: before each frame print `\x1b[H\x1b[2J` (cursor home, clear screen), render, and sleep with `try init.io.sleep(.fromMilliseconds(80), .awake);`. *Check: the glider visibly moves across the screen and wraps.*
+  6. Animate: print `\x1b[2J` (clear screen) once, then before each frame print `\x1b[H` (cursor home) so the new frame overwrites the old one, render, and sleep with `try init.io.sleep(.fromMilliseconds(80), .awake);`. `std.debug.print` isn't buffered, so printing one cell at a time is slow and flickers: have `render` fill a `[rows * (cols + 1)]u8` array (each row plus a `'\n'`) and print it with a single `{s}`. *Check: the glider visibly moves across the screen and wraps, without flicker.*
   7. Read the pattern name and the generation count from the arguments, with an exhaustive switch over an enum of pattern names. Print the live-cell count at the end. *Check: `life r-pentomino 1103` ends with 116 live cells on an unbounded grid; on your wrapping 24 × 60 grid the count differs. Write down what you get, and why.*
 - **Extensions:**
   - Load a pattern from a plaintext `.cells` file (come back after chapter 26).

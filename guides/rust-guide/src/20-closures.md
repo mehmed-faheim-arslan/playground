@@ -97,11 +97,11 @@ accepts every closure, `FnMut` most, `Fn` only non-mutating ones. Passing a clos
 that doesn't fit is an error that says why:
 
 ```
-error[E0507]: cannot move out of `s`, a captured variable in an `Fn` closure
+error[E0507]: cannot move out of `s`, a captured variable in an `FnMut` closure
 ```
 
 (a closure that drops its captured `s` can only be called once, but `call_twice`
-asked for `Fn`.)
+asked for `FnMut`.)
 
 Plain functions and function pointers implement all three traits, so `apply(double,
 3)` works with a named function too.
@@ -225,11 +225,11 @@ Test-first.
   - A demo with an `enum Event { Key(char), Click { x: i32, y: i32 }, Quit }` and several subscribers: a logger, a counter, a filter that only reacts to clicks.
   - Handlers run in subscription order; unsubscribing during iteration is handled (decide and document how).
 - **Build it step by step:**
-  1. `cargo new --lib eventbus`. *Check: tests run.*
+  1. `play new rust eventbus` and add `src/lib.rs`. *Check: tests run.*
   2. Write `Bus` with `subscribe` and `emit`. *Check: a test that a subscribed closure pushing into a captured `Rc<RefCell<Vec<_>>>` receives every event.*
   3. Write `unsubscribe` with `retain`. *Check: after unsubscribing, the handler gets nothing.*
   4. Add the demo event enum and three subscribers. *Check: the counter counts clicks only; the logger sees everything.*
-  5. Decide what happens when a handler wants to unsubscribe itself during `emit` (queue it, apply after the loop). *Check: a test of self-unsubscription.*
+  5. Decide what happens when a handler wants to unsubscribe itself during `emit`. It can't call `bus.unsubscribe` (the bus is mutably borrowed for the whole `emit`), so either let handlers return a `bool` meaning "keep me", or have them push ids into a shared `Rc<RefCell<Vec<u64>>>` that `emit` drains after the loop. *Check: a test of self-unsubscription.*
 - **Extensions:**
   - Priorities for handlers.
   - A thread-safe version with `Arc<Mutex<...>>` and `Box<dyn FnMut(&E) + Send>` (chapter 24).

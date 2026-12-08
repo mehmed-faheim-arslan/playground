@@ -280,7 +280,7 @@ doc section.
   - `CalcError { kind: ErrorKind, position: usize }` implementing `Display` and `Error`, with kinds `UnexpectedChar(char)`, `UnexpectedToken`, `MissingParen`, `DivisionByZero`, `Overflow`, `TooDeep`.
   - Errors print the expression with a caret under the position; exit codes 0, 1 (expression error), 2 (usage).
 - **Build it step by step:**
-  1. `cargo new calc` with a library and binary, and the grammar in the README. *Check: builds.*
+  1. `play new rust calc` with a library and binary, and the grammar in the README. *Check: builds.*
   2. Write the tokenizer returning `Result<Vec<Token>, CalcError>` with positions. *Check: tests for numbers, operators and an invalid character at the right position.*
   3. Write the parser (`expr`, `term`, `factor`) evaluating as it parses, with `?` everywhere. *Check: precedence and associativity tests (`10 - 4 - 3` is 3).*
   4. Add `checked_*` arithmetic and the errors, with positions at the operator. *Check: `i64::MAX + 1` reports overflow at the `+`.*

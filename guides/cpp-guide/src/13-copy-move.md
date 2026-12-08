@@ -323,8 +323,8 @@ Test-first, counting copies and moves with static counters in a test type.
   - Correct copy (deep), move (stealing, `noexcept`), copy and move assignment (self-assignment safe), and destructor.
   - Tests that count allocations, and pass under ASan.
 - **Build it step by step:**
-  1. Create `strbuf/` as in chapter 2 with tests. *Check: `make test` runs.*
-  2. Write the constructors, destructor, `size`, `c_str` and `operator[]`, allocating with `new char[capacity_ + 1]`. *Check: construct, read back, and no leaks reported by ASan.*
+  1. Create the project with `play new cpp strbuf` with tests. *Check: `play test strbuf` runs.*
+  2. Write the constructors, destructor, `size`, `c_str` and `operator[]`, allocating with `new char[capacity_ + 1]`. (`new T[n]` is C++'s `malloc` for arrays, and it must be released with `delete[] p`, never `free` or plain `delete`; chapter 14 covers `new`. The operators are member functions with the same shape as `operator=` above: `char& operator[](std::size_t i)` plus a `const` overload returning `char`, and `bool operator==(const StrBuf& other) const`; chapter 15 covers operators in full.) *Check: construct, read back, and no leaks reported by ASan.*
   3. Write `append` with doubling growth. *Check: appending 10 000 single characters works, and capacity grows geometrically (count reallocations).*
   4. Write the copy constructor and copy assignment (use copy-and-swap, or check `this != &other`). *Check: copies are independent (modify one, the other is unchanged); `s = s;` is safe.*
   5. Write the move operations with `std::exchange`, leaving the source empty but valid. *Check: a moved-from `StrBuf` has size 0 and can be assigned to; moving allocates nothing (count allocations).*

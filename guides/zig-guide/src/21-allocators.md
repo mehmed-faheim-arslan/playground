@@ -206,11 +206,15 @@ In tests, use `std.testing.allocator`. It's a `SafeAllocator` that **fails the
 test** if anything leaks, as chapter 4 previewed:
 
 ```
-FAIL (MemoryLeakDetected)
+1/1 t.test_0...OK
 [SafeAllocator] (err): leaked [addr: 7f6a5b8181c0, len: 1 (0x1) align: 1] allocated at:
 ...
 1 tests leaked memory.
+error: the following test command failed with exit code 1:
 ```
+
+The test body itself says `OK`, but the run as a whole fails because of the
+leak, so `zig test` (and `zig build test`) exits with an error.
 
 Every test of allocating code should use it. A leak then shows up as a failing
 test the moment you introduce it, instead of as slowly growing memory in
@@ -304,7 +308,9 @@ iteration instead, or `arena.reset(.retain_capacity)` at the end of each
 iteration, which keeps the memory for reuse.
 
 `init.arena` is an arena that lives as long as the whole process, for things
-you'd never free anyway (parsed command-line options, configuration).
+you'd never free anyway (parsed command-line options, configuration). It's a
+`*std.heap.ArenaAllocator`, so pass `init.arena.allocator()` to functions that
+take an `Allocator`.
 
 :::good Use an arena for data with a single lifetime.
 ```zig-avoid

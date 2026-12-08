@@ -260,6 +260,29 @@ The `while (parts.next()) |part|` loop is the standard iterator pattern in
 Zig: `next()` returns the next item, or `null` when there are no more, and the
 loop runs while it isn't `null` (chapter 14).
 
+Splitting on `'\n'` is how you walk the lines of a text. For test data with
+several lines, Zig has **multi-line string literals**: each line starts with
+`\\`, there are no escapes, and the lines are joined with `\n` (no newline
+after the last one):
+
+```zig
+const std = @import("std");
+
+pub fn main() void {
+    const text =
+        \\name = Ada
+        \\port = 8080
+    ;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    while (lines.next()) |line| std.debug.print("[{s}]\n", .{line});
+}
+```
+
+```
+[name = Ada]
+[port = 8080]
+```
+
 :::good Return slices of the input instead of copying.
 ```zig-avoid
 fn firstWord(line: []const u8, out: []u8) usize {
@@ -494,13 +517,13 @@ Test-first. None of these needs an allocator.
   - Quoted fields are returned *with* their quotes by `next()`; a separate `unquote(field, buf) ![]const u8` writes the unescaped text into the caller's buffer.
   - A CLI: `csvsplit 'a,"b,c",d' 2` prints the second field, unquoted (`b,c`), and `csvsplit 'line'` prints every field on its own line, numbered.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=csvsplit KIND=zig` and a README with the spec and your time estimate. Write ten example lines with their expected fields in the README, including empty fields, quoted commas and escaped quotes. *Check: your examples include `a,,b`, `""`, `"a""b"` and a trailing comma.*
-  2. Write a `FieldIterator` struct with `line: []const u8` and `pos: usize`, and a `next` that handles only unquoted fields (`findScalarPos` finds the next comma). *Check: `a,b,c` gives three fields and `a,,b` gives three with an empty middle one.*
-  3. Handle the trailing comma: `a,b,` has *three* fields, the last empty. You'll need a flag to remember whether the iterator has finished. *Check: tests for `a,b,` and for `""` (an empty line: one empty field, or none? decide, and write it in the README).*
+  1. Create the project with `play new zig csvsplit` and a README with the spec and your time estimate. Write ten example lines with their expected fields in the README, including empty fields, quoted commas and escaped quotes. *Check: your examples include `a,,b`, `""`, `"a""b"` and a trailing comma.*
+  2. Write a `FieldIterator` struct with `line: []const u8` and `pos: usize`, and a `next` that handles only unquoted fields (`std.mem.findScalarPos(u8, line, start, ',')` finds the next comma at or after `start`). Methods are chapter 13; for now, copy this shape: `const FieldIterator = struct { line: []const u8, pos: usize = 0, fn next(it: *FieldIterator) ?[]const u8 { ... } };`, create one with `var it: FieldIterator = .{ .line = "a,b,c" };` and call `it.next()` (Zig passes `&it` for you). *Check: `a,b,c` gives three fields and `a,,b` gives three with an empty middle one.*
+  3. Handle the trailing comma: `a,b,` has *three* fields, the last empty. You'll need a flag to remember whether the iterator has finished. *Check: tests for `a,b,` and for an empty line, the Zig literal `""` (one empty field, or none? decide, and write it in the README).*
   4. Handle quoted fields: when a field starts with `"`, scan to the closing quote, treating `""` as part of the field, then expect a comma or the end of the line. Use a labeled-switch state machine (chapter 8) with states for inside and outside quotes. *Check: `a,"b,c",d` gives three fields, the middle one `"b,c"` with quotes.*
   5. Write `unquote(field: []const u8, buf: []u8) ![]const u8`. An unquoted field is returned as it is, with no copy. A quoted one has its outer quotes removed and `""` collapsed into `"`, written to `buf`. *Check: `unquote("\"a\"\"b\"", &buf)` is `a"b`; a buffer that's too small gives `error.NoSpaceLeft`.*
-  6. Report malformed lines: an unterminated quote, or text after a closing quote (`"ab"c`). Since `next` returns `?[]const u8`, add an `err: ?Error` field the caller can check when iteration stops, or switch `next` to return `!?[]const u8` after chapter 15. *Check: both malformed lines are detected.*
-  7. Write the CLI with argument handling and numbered output. *Check: every example line from your README prints the fields you wrote down.*
+  6. Report malformed lines: an unterminated quote, or text after a closing quote (`"ab"c`). Since `next` returns `?[]const u8`, add a `malformed: bool = false` field that `next` sets before returning `null`, which the caller checks when iteration stops, or switch `next` to return `!?[]const u8` after chapter 15. *Check: both malformed lines are detected.*
+  7. Write the CLI with argument handling and numbered output. *Check: every example line from your README prints the fields you wrote down, `csvsplit 'a,"b,c",d' 2` prints `b,c`, and asking for field 4 of that line prints a message and exits non-zero.*
 - **Extensions:**
   - Read lines from stdin and print the selected column of each (come back after chapter 25).
   - Accept any separator (`-d ';'` or tab).

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+#MISE description="Create a project from templates/<lang>/"
+#USAGE arg "<lang>" help="Language of the project" {
+#USAGE   choices "c" "cpp" "zig" "rust"
+#USAGE }
+#USAGE arg "<name>" help="Project name: a letter, then letters, digits, - or _"
+source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
+
+lang=${1:-} name=${2:-}
+[[ -n $lang && -n $name ]] || die "usage: new <lang> <name>   (lang: ${LANGS[*]})"
+is_lang "$lang" || die "unknown language '$lang' (expected: ${LANGS[*]})"
+[[ $name =~ ^[A-Za-z][A-Za-z0-9_-]*$ ]] || die "invalid name '$name': use a letter, then letters, digits, - or _"
+existing=$(all_projects | awk -v n="$name" '$2 == n {print $1}')
+[[ -z $existing ]] || die "project '$name' already exists in src/$existing/$name"
+
+dir=src/$lang/$name
+mkdir -p "$dir"
+cp -R templates/"$lang"/. templates/constraints templates/README.md "$dir"/
+grep -rl '{{name}}' "$dir" | xargs -r sed -i "s/{{name}}/$name/g"
+# So clangd understands the project before its first build.
+[[ $lang == c || $lang == cpp ]] && write_compile_commands "$lang" "$name"
+
+echo "Created $lang project '$name' in $dir/"
+echo "  play run $name     build and run"
+echo "  play test $name    unit tests"
+echo "  play debug $name   build and open in gdb"
+echo "  play limit $name   run under the limits in $dir/constraints"

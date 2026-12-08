@@ -215,7 +215,7 @@ genuinely shared ownership, `Weak` for back-references, `Cell`/`RefCell` sparing
   - `insert` (returning the old value), `get`, `get_mut`, `contains_key`, `remove`, `len`, `height`, and in-order iteration.
   - Random tests comparing every operation with `std::collections::BTreeMap`.
 - **Build it step by step:**
-  1. `cargo new --lib treemap`. *Check: tests run.*
+  1. `play new rust treemap` and add `src/lib.rs`. *Check: tests run.*
   2. Write `insert` iteratively with a cursor `let mut cur = &mut self.root;` and `while let Some(node) = cur { cur = if key < node.key { &mut node.left } else { ... } }`. *Check: inserting 1000 keys gives `len() == 1000`.*
   3. Write `get` and `get_mut`. *Check: every inserted key is found; missing keys give `None`.*
   4. Write in-order iteration with an explicit stack of `&Node`s (`struct Iter<'a, K, V> { stack: Vec<&'a Node<K, V>> }`). *Check: keys come out sorted.*

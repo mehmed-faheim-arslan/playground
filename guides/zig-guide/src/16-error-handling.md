@@ -268,7 +268,10 @@ path's diagnostics, as the tokenizer's tests do.
 ## Reporting in one place
 
 Errors travel up to `main` (or to a loop over independent items, chapter 15).
-That's where they become messages, and it should be the *only* place:
+That's where they become messages, and it should be the *only* place. Here the
+calculator's `Diagnostics` has grown a second field, `text: []const u8 = ""`,
+which `run` sets to the expression it was given, so `report` can show the line
+with a caret:
 
 ```zig-frag
 pub fn main(init: std.process.Init) !void {
@@ -458,12 +461,12 @@ Test-first.
   - Every error shows the expression and a caret under the problem: bad characters, unexpected tokens, a missing `)`, division by zero, overflow.
   - Exit status 0 on success, 1 for an error in the expression, 2 for usage errors.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=calc KIND=zig`, copy this chapter's tokenizer into `Tokenizer.zig`, and write a README with the grammar you'll implement (expression, term, factor). *Check: the tokenizer's tests pass in the new project.*
+  1. Create the project with `play new zig calc`, copy this chapter's tokenizer into `Tokenizer.zig`, and write a README with the grammar you'll implement (expression, term, factor). *Check: the tokenizer's tests pass in the new project.*
   2. Add the table-driven error test from this chapter and three more rows of your own. *Check: all rows pass.*
   3. Write `Parser` with a `tokenizer`, a `current: Token`, and `advance()`. Write `parsePrimary` for numbers and parenthesized expressions, returning `i64` values directly (evaluate while parsing: no tree yet). *Check: `parse("42")` and `parse("(((7)))")` give 42 and 7.*
   4. Add `parseTerm` (`*` and `/`) and `parseExpression` (`+` and `-`), each calling the one below in a loop. *Check: tests that `2 + 3 * 4` is 14, `(2 + 3) * 4` is 20 and `10 - 4 - 3` is 3 (left to right).*
   5. Add unary minus and errors: `UnexpectedToken` and `MissingCloseParen`, with the diagnostics position at the offending token. *Check: table rows for `2 +`, `(1 + 2`, `1 2` and `)` with the right positions.*
-  6. Use `std.math.add`, `sub`, `mul` and `divTrunc` so overflow and division by zero become `error.Overflow` and `error.DivisionByZero`, with the position of the operator. *Check: `calc '9223372036854775807 + 1'` reports overflow at the `+`.*
+  6. Use `std.math.add`, `sub`, `mul` and `divTrunc` so overflow and division by zero become `error.Overflow` and `error.DivisionByZero`, with the position of the operator. *Check: `calc '999999999999999999 * 10'` reports overflow at the `*` (the largest `i64` has 19 digits, which the tokenizer rejects as `NumberTooLong`, so overflow has to come from arithmetic).*
   7. Limit nesting to 100 levels of parentheses with `error.TooDeep` (chapter 9's warning about recursion on input). *Check: an expression with 1000 `(` reports `TooDeep` rather than crashing.*
   8. Write `main` and `report` as in this chapter: one function for all messages, exit statuses as specified. *Check: every error kind prints the expression with a correctly placed caret.*
 - **Extensions:**

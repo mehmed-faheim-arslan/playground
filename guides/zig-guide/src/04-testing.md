@@ -463,11 +463,17 @@ chapter 33 covers CI.
 
 All test-first: write the tests, watch them fail, then implement.
 
+Exercises 2, 4 and 5 take a string. Its type is `[]const u8` (chapter 12
+explains it); for now, `s.len` is its length in bytes and `s[i]` is the byte
+at index `i`, as in chapter 2's fortune project. A loop over the bytes is
+`for (s) |c| { ... }`, which runs the body once per byte with `c` holding it
+(chapter 7).
+
 1. `isLeapYear(year: u32) bool`. Include 1900, 2000, 2024 and 2023 in the tests, and say in a comment why each one is there.
 2. `countVowels(s: []const u8) usize`. Test the empty string, a string with no vowels, and upper-case vowels.
 3. `clamp(x: i32, lo: i32, hi: i32) i32`. Test values below, inside, above, and exactly on both edges.
 4. `parsePercent(s: []const u8) !u8`, which accepts `"0"` to `"100"`. Use `std.fmt.parseInt` and return `error.OutOfRange` above 100. Test every error, including the empty string.
-5. Take your `fortune-zig` project from chapter 2 and add tests for its word-wrap logic: a short line, a line of exactly 60 characters, and a single word longer than 60. You'll have to move the wrap logic into a function that returns a value instead of printing; that's the real exercise.
+5. Take your `fortune-zig` project from chapter 2 and add tests for its word-wrap logic: a short line, a line of exactly 60 characters, and a single word longer than 60. You'll have to move the wrap logic into a function that returns a value instead of printing; that's the real exercise. One shape that works: `fn lineEnd(text: []const u8, start: usize, width: usize) usize` returns the index where the line beginning at `start` should end, and `main` prints `text[start..end]` (the bytes from `start` up to `end`; chapter 12) in a loop. Run the tests with `play test fortune`, which runs the tests in the project's `main.zig`.
 
 ### ⭐ Project: kata, a test-first number toolkit
 
@@ -477,16 +483,16 @@ All test-first: write the tests, watch them fail, then implement.
 - **MVP:**
   - Two files, `numbers.zig` and `main.zig`, with these functions in `numbers.zig`: `gcd`, `lcm`, `isPrime`, `digitCount(n, base)` and `isPalindrome(n)`, all on `u64`.
   - Every function has at least three tests, including at least one edge case (0, 1 or the maximum value).
-  - `main.zig` prints a small table using the functions, and `zig test main.zig` runs every test in both files.
+  - `main.zig` prints a small table using the functions, and `play test kata` runs every test in both files.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=kata KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=kata` runs the template.*
+  1. Create the project with `play new zig kata` and a README with the spec and your time estimate. *Check: `play run kata` runs the template.*
   2. Create `numbers.zig` with a single failing test, `test "gcd of 12 and 18 is 6"`, and a `gcd` that returns 0. *Check: `zig test numbers.zig` shows `expected 6, found 0`.*
   3. Implement `gcd` with Euclid's algorithm (`while (b != 0)` with the remainder). *Check: the test passes.*
   4. Add `gcd` tests for `gcd(0, 5)`, `gcd(7, 7)` and two coprime numbers. *Check: all pass, or you've found and fixed a bug.*
   5. Repeat steps 2–4 for `lcm` (written using `gcd`), `isPrime`, `digitCount` and `isPalindrome`, one function at a time. *Check: every function has a test that failed before the code existed.*
-  6. Write `main.zig`, importing `numbers.zig`, and print a table of `n`, `isPrime(n)` and `digitCount(n, 2)` for `n` from 1 to 20. Add `test { _ = numbers; }`. *Check: `zig test main.zig` lists every test from `numbers.zig` by name.*
-  7. Run the suite in ReleaseSafe as well: `zig test -O ReleaseSafe main.zig`. *Check: same results in both modes.*
+  6. Write `main.zig`, importing `numbers.zig`, and print a table of `n`, `isPrime(n)` and `digitCount(n, 2)` for `n` from 1 to 20. Add `test { _ = numbers; }`. Run the whole suite with `play test kata` (it runs `zig build test` for the project; `zig test main.zig` doesn't work here, because the template's `main.zig` imports a `constraints` module that only the playground's build file provides). *Check: the `run test` line in the summary counts every test in `numbers.zig` plus the ones in `main.zig`; break one `numbers.zig` test and see its name in the failure.*
+  7. Run the suite in ReleaseSafe as well: `zig build test -Dtry=kata -Doptimize=ReleaseSafe --summary all` from the playground root (this is the command `play test` runs, plus the optimize option). *Check: same results in both modes.*
 - **Extensions:**
   - Add `lcm(maxInt(u64), 2)` as a test. It overflows. Decide what `lcm` should do (chapter 5 gives you the tools) and test that.
   - Add `isPrime` for every `n` below 10 000 and compare it with a sieve, in a test.
-- **Done when:** every function has tests including an edge case, each test is one behavior with a sentence for a name, and `zig test main.zig` runs them all in Debug and ReleaseSafe.
+- **Done when:** every function has tests including an edge case, each test is one behavior with a sentence for a name, and `play test kata` runs them all, in Debug and in ReleaseSafe.

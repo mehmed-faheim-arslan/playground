@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#MISE description="Run a project's unit tests"
+#USAGE arg "<name>" help="Project to test"
+#USAGE complete "name" run="find src -mindepth 2 -maxdepth 2 -type d -printf \"%f\\n\""
+source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
+
+name=${1:-}
+lang=$(project_lang "$name")
+dir=src/$lang/$name
+case $lang in
+  c | cpp)
+    ext=$([[ $lang == c ]] && echo c || echo cpp)
+    compgen -G "$dir/tests/*.$ext" >/dev/null || die "no tests: add $dir/tests/<something>_test.$ext with its own main()"
+    bin=$(cc_build "$lang" "$name" test)
+    "$bin"
+    ;;
+  zig) zig build test -Dtry="$name" --summary all ;;
+  rust) cargo test --manifest-path "$dir/Cargo.toml" ;;
+esac

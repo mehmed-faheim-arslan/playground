@@ -257,7 +257,7 @@ library crate for the logic (chapter 16), and integration tests that run the bin
 - **Teaches:** a complete Unix tool: clap, a library for formatting, `Box<dyn Read>` input, buffered output with broken-pipe handling, colors, exit statuses.
 - **MVP:**
   - `hexview [-n N] [-s N] [--color] [FILE]` printing like `hexdump -C`: 8-digit hex offset, two groups of 8 hex bytes, an ASCII column.
-  - Reads a file or stdin in 16-byte chunks (`read` into a `[u8; 16]` until `read_exact`'s `UnexpectedEof`, or a loop over `read`), so memory use is constant.
+  - Reads a file or stdin in 16-byte chunks (a loop over `read` that keeps filling a `[u8; 16]` until it's full or `read` returns 0; not `read_exact`, which leaves the buffer's contents unspecified on `UnexpectedEof`, so the last short line would be lost), so memory use is constant.
   - Errors as `hexview: FILE: message` with statuses 0/1/2; quiet on a closed pipe; failure on a full disk.
 - **Build it step by step:**
   1. In the `hexkit` workspace, make `hexcore::format_line(offset, &[u8]) -> String` match `hexdump -C`, padding short lines. *Check: unit tests for full and short lines and bytes 0x00, 0x7f, 0xff.*

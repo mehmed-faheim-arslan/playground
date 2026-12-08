@@ -48,8 +48,10 @@ area(2.0, 3.0);   // the second
 ```
 
 The compiler picks the best match for the arguments (**overload resolution**).
-It's how `std::println` accepts any number of arguments and how `std::abs`
-works for `int`, `long` and `double` without C's `abs`/`labs`/`fabs` names.
+It's how `std::abs` works for `int`, `long` and `double` without C's
+`abs`/`labs`/`fabs` names, and how `std::println` accepts either a format
+string alone or a `FILE*` (like `stderr`) first. (Taking *any number* of
+arguments is a different feature, variadic templates, in chapter 19.)
 
 When no overload is a clearly better match, it's an error:
 
@@ -250,8 +252,8 @@ A function defined in a header and included in several `.cpp` files would be
 defined several times, which the linker rejects. Marking it `inline` says
 "identical definitions in several files are fine; keep one". It has nothing to
 do with inlining calls any more (the optimizer decides that). Functions defined
-inside a class body, templates and `constexpr` functions are implicitly
-`inline`.
+inside a class body and `constexpr` functions are implicitly `inline`, and
+templates (chapter 19) follow the same rule, so all three can live in headers.
 
 :::std
 Professional C++ follows the Core Guidelines' function rules: small functions
@@ -307,9 +309,9 @@ Test-first with `check.hpp`.
   - Every function is `[[nodiscard]]`; behavior on empty input is documented and tested.
   - A small CLI reads numbers from the command line and prints the summary.
 - **Build it step by step:**
-  1. Create `stats/` as in chapter 2, with `stats.hpp`, `stats.cpp`, `main.cpp`, `tests/stats_test.cpp` and the `test` target from chapter 4. *Check: `make test` runs an empty test file successfully.*
+  1. Create the project with `play new cpp stats`, with `stats.hpp`, `stats.cpp`, `main.cpp` and `tests/stats_test.cpp` (chapter 4). *Check: `play test stats` runs an empty test file successfully.*
   2. Write `mean` test-first, including the empty-vector decision (return NaN, or 0, or document a precondition and `assert`; choose and justify it). *Check: tests pass.*
-  3. Write `median` (sort a copy: the parameter is `const&`, so take a copy inside) and `mode` (which value if there's a tie? decide and test). *Check: odd and even lengths, and ties.*
+  3. Write `median` (sort a copy: the parameter is `const&`, so take a copy inside and sort it with `std::ranges::sort(copy);` from `<algorithm>`, explained in chapter 23) and `mode` (which value if there's a tie? decide and test). *Check: odd and even lengths, and ties.*
   4. Write `variance` and `stddev` (population or sample? support both with a parameter that has a default). *Check: compare against hand-calculated values with `check::near` (or your chapter 4 extension).*
   5. Write `percentile(values, p)` with linear interpolation. *Check: `p = 0`, `50` and `100` agree with `min`, `median` and `max`.*
   6. Write `summary` returning a named struct, and the `int` overloads. *Check: a structured binding unpacks the summary at the call site.*

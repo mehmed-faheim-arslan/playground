@@ -339,7 +339,7 @@ Test-first, with fixed readers and writers.
   - No allocation at all: one input buffer and one output buffer, both fixed.
   - Correct for input of any size, including words and UTF-8 characters split across two chunks.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=zwc KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=zwc` runs the template.*
+  1. Create the project with `play new zig zwc` and a README with the spec and your time estimate. *Check: `play run zwc` runs the template.*
   2. Write `Counts = struct { lines: u64 = 0, words: u64 = 0, bytes: u64 = 0, chars: u64 = 0 }` and `Counter` with `in_word: bool` and `update(self: *Counter, chunk: []const u8)`. *Check: tests that `"hello world\n"` gives 1 line, 2 words and 12 bytes.*
   3. Make word counting work across chunks: a word starts when a non-space byte follows a space (or the start), and `in_word` carries over between `update` calls. *Check: feeding `"hel"` then `"lo world"` counts 2 words, the same as `"hello world"` in one chunk.*
   4. Count characters: count every byte that isn't a UTF-8 continuation byte (`b & 0xC0 != 0x80`). This works across chunk boundaries without any state. Why? *Check: `"héllo"` counts 5 characters and 6 bytes, even when split between `h\xc3` and `\xa9llo`.*

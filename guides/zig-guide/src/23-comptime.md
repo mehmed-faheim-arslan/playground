@@ -398,7 +398,7 @@ Test-first.
   - `crc FILE...` prints each file's CRC-32 in hex (with `@embedFile` until chapter 26).
   - Streaming: `update(state, chunk)` so a file can be processed in pieces, with the same result as all at once.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=crc KIND=zig` and a README with the spec, the check values, and your time estimate. *Check: the README lists both check values.*
+  1. Create the project with `play new zig crc` and a README with the spec, the check values, and your time estimate. *Check: the README lists both check values.*
   2. Build the CRC-32 table at compile time and write `crc32`. *Check: the check value test passes, and `crc32("hello")` matches Python's `zlib.crc32`.*
   3. Write a table-building function `makeTable(comptime T: type, comptime poly: T, comptime reflected: bool) [256]T` and rebuild the CRC-32 table with it. *Check: the same check value; a test that the generated table equals the hand-written one entry for entry.*
   4. Add `@compileError` when `T` isn't `u8`, `u16`, `u32` or `u64`. *Check: `makeTable(f32, ...)` fails to compile with your message.*

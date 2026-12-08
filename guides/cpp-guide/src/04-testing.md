@@ -297,12 +297,12 @@ All test-first with `check.hpp`.
   - `--filter TEXT` runs only tests whose name contains TEXT.
   - Used to test a small numeric library (`gcd`, `lcm`, `is_prime`, `digit_count`).
 - **Build it step by step:**
-  1. Create `minitest/` as in chapter 2, copy this chapter's `check.hpp` as `minitest.hpp`, and write a README with the spec and estimate. *Check: the digit-sum example passes.*
+  1. Create the project with `play new cpp minitest`, copy this chapter's `check.hpp` as `minitest.hpp`, and write a README with the spec and estimate. *Check: the digit-sum example passes.*
   2. Add a `struct TestCase { std::string_view name; void (*fn)(); };` and a registry (`inline std::vector<TestCase> tests;`), with `add` and `run_all`. Count failures per test by comparing `failures` before and after each call. *Check: three registered tests print three PASS lines.*
   3. Add `near` for floating point with a tolerance, and `not_equal`. *Check: a test that `near(0.3, 0.1 + 0.2, 1e-9)` passes and `equal(0.3, 0.1 + 0.2)` fails.*
   4. Add `--filter`, reading `argc`/`argv` in a `main` provided by the header behind a `#define MINITEST_MAIN` (the one place a macro is the simplest tool; say so in a comment). *Check: `./tests --filter prime` runs only the prime tests.*
   5. Write the number library test-first: for each function, the test, a failing run, then the code. *Check: every function had a failing test before it existed.*
-  6. Add a `test` target to the Makefile and run it under the sanitizers. *Check: `make test` exits 0, and exits 1 after you break a function.*
+  6. Move the tests into `tests/` and run them with `play test minitest`, which builds them under the sanitizers like the `test` target above. *Check: it exits 0, and exits 1 after you break a function.*
 - **Extensions:**
   - Time each test with `std::chrono::steady_clock` and print the slowest.
   - Catch exceptions thrown by a test and report them as failures (after chapter 18).

@@ -92,7 +92,8 @@ C guide asked you to put on what a pointer points to, enforced by default.
 ## Pointers as parameters
 
 The main use of a single-item pointer is letting a function change the
-caller's variable:
+caller's variable. (`Point` below is a struct with two fields, declared and
+filled in much as in C; chapter 13 covers structs properly.)
 
 ```zig
 const std = @import("std");
@@ -330,8 +331,9 @@ fn formatId(buf: []u8, id: u32) ![]const u8 {
 // caller: var buf: [16]u8 = undefined; const s = try formatId(&buf, 42);
 ```
 The returned slice points into memory the caller controls and knows the
-lifetime of. The standard library's `bufPrint`, `printInt` (chapter 5) and many
-others work this way.
+lifetime of. The standard library's `std.fmt.bufPrint` (chapter 12) and many
+other functions work this way. (`[]u8` is a slice and `![]const u8` can fail;
+chapters 12 and 15 cover both.)
 :::
 
 ## Addresses as numbers
@@ -410,13 +412,13 @@ Test-first.
   - `List` operations: `push` (front), `append` (back), `pop` (front), `remove(value)`, `find(value) ?*Node`, `len`, and printing.
   - `push`/`append` return `error.PoolExhausted` when all 64 nodes are in use; removed nodes go back to the free list and are reused.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=pool-list KIND=zig` and a README with the spec and your time estimate. Draw the pool, the free list and one list on paper. *Check: your drawing shows every `next` pointer.*
-  2. Write a `Pool` struct holding the `[64]Node` array and `free: ?*Node`. Write `init(pool: *Pool)`, which links every node into the free list (`nodes[i].next = &nodes[i + 1]`, and `null` at the end). *Check: a test that walking the free list visits exactly 64 nodes.*
+  1. Create the project with `play new zig pool-list` and a README with the spec and your time estimate. Draw the pool, the free list and one list on paper. *Check: your drawing shows every `next` pointer.*
+  2. Write a `Pool` struct holding the `[64]Node` array and `free: ?*Node`. Write `init(pool: *Pool)`, which links every node into the free list (`nodes[i].next = &nodes[i + 1]`, and `null` at the end). The free list points *into the pool itself*, so a pool must never be copied after `init`: declare `var pool: Pool = undefined; init(&pool);` and pass `&pool` everywhere (a copy's pointers would still point into the original). *Check: a test that walking the free list visits exactly 64 nodes.*
   3. Write `alloc(pool: *Pool) !*Node` (take the first free node) and `release(pool: *Pool, node: *Node)` (put it back at the front). *Check: allocating 64 succeeds, the 65th returns `error.PoolExhausted`, and releasing one makes the next allocation succeed and return that same node.*
   4. Write `List` with `head: ?*Node` and `push`, `pop` and `len`. *Check: push 1, 2, 3 then pop three times gives 3, 2, 1, and a fourth pop returns `null`.*
   5. Add `append`. Walk to the last node with a `while (node.next) |next| node = next;` loop, or keep a `tail` pointer and keep it correct. *Check: appending to an empty list, then pushing, then appending gives the right order.*
   6. Add `find` and `remove`. For `remove`, keep a pointer to the previous node (or to the previous `next` field: `*?*Node`, a pointer to an optional pointer, and work out why that removes the special case for the head). *Check: tests removing the head, a middle node, the tail, and a value that isn't there.*
-  7. Write a `main` that runs a few hundred random operations against both your list and a plain array model of it, comparing after each step. *Check: no mismatch over 10 000 operations with a fixed seed; `release` puts every node back (the free list has 64 nodes at the end).*
+  7. Write a `main` that runs 10 000 random operations (with `std.Random.DefaultPrng` and a fixed seed, as in chapter 2's project; pick the operation with `r.uintLessThan(u8, 6)`) against both your list and a plain array model of it, comparing after each step. *Check: no mismatch over 10 000 operations with a fixed seed; `release` puts every node back (the free list has 64 nodes at the end).*
 - **Extensions:**
   - Make it a doubly linked list with `prev` pointers, and keep the invariants tested.
   - Make the pool generic over the value type (come back after chapter 24).

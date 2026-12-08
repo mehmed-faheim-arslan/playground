@@ -298,6 +298,12 @@ It builds every `.cpp` file in the directory into a program named after the
 directory. `make run ARGS="3"` passes arguments. (The lines under each target
 must start with a tab, as in any Makefile.)
 
+In the playground you don't need to copy it: `play new cpp <name>` creates
+`src/cpp/<name>/` with a `main.cpp`, a README and a `constraints` file, and
+`play run <name> -- 3` builds with exactly these flags and runs it. `play test
+<name>` is chapter 4's `test` target. Write the Makefile once anyway, for a
+project outside the playground, so you know what `play` is doing.
+
 :::std
 Professional C++ projects compile with a fixed standard version, warnings at
 `-Wall -Wextra` or stricter with `-Werror` in CI, and sanitizer builds of the
@@ -347,7 +353,7 @@ namespace` at global scope in a header file."
   - `fortune N` prints quote N; a bad or out-of-range N prints a message to stderr and exits with status 1.
   - Quotes are word-wrapped at 60 columns.
 - **Build it step by step:**
-  1. Create a `fortune/` directory in your playground with `main.cpp`, a README with the spec and your time estimate, and the project Makefile from "A Makefile for every project" above. Every later project in this book starts the same way until chapter 28 switches to CMake. *Check: `make run` builds with no warnings and runs.*
+  1. Create the project with `play new cpp fortune` and write the spec and your time estimate in its README. Every later project in this book starts the same way until chapter 28 switches to CMake. *Check: `play run fortune` builds with no warnings and runs.*
   2. Store the quotes in `const std::array<std::string_view, 20> quotes{ "...", ... };` and print `quotes[0]`. *Check: the first quote prints.*
   3. Pick a random index with `std::random_device rd; std::mt19937 gen(rd()); std::uniform_int_distribution<std::size_t> dist(0, quotes.size() - 1);`. Use a fixed seed (`gen(42)`) while testing. *Check: the same quote every run with the fixed seed; different ones with `random_device`.*
   4. Read the argument: `int main(int argc, char* argv[])`, and convert `argv[1]` with `std::stoi` inside a `try`/`catch` (chapter 18 explains it; copy the shape). *Check: `fortune 3` prints quote 3.*

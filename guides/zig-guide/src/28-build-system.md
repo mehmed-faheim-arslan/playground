@@ -44,11 +44,18 @@ Try it:
 
 ```sh
 $ zig build run -- a b
+All your codebase are belong to us.
+info: arg: ./zig-out/bin/hexview
 info: arg: a
 info: arg: b
+Run `zig build test` to run the tests.
 $ zig build test --summary all
-+- run test 1 pass (1 total) 4ms
-+- run test 2 pass (2 total) 6ms
+Build Summary: 5/5 steps succeeded
+test success
++- run test 1 pass (1 total) 4ms MaxRSS:4M
+|  +- compile test debug native success 262ms MaxRSS:163M
++- run test 2 pass (2 total) 3ms MaxRSS:4M
+   +- compile test debug native success 271ms MaxRSS:158M
 $ zig build
 $ ls zig-out/bin
 hexview
@@ -214,15 +221,16 @@ be useful to C, which is chapter 29's subject.
 
 ```sh
 $ zig build -Dtarget=x86_64-windows -Doptimize=ReleaseSmall
-$ zig build -Dtarget=aarch64-macos -Doptimize=ReleaseSafe
 $ zig build -Dtarget=aarch64-linux-musl -Doptimize=ReleaseSafe
+$ zig build -Dtarget=aarch64-macos -Doptimize=ReleaseSafe
 $ file zig-out/bin/*
-zig-out/bin/hexview:     Mach-O 64-bit arm64 executable
-zig-out/bin/hexview.exe: PE32+ executable for MS Windows (console), x86-64
+zig-out/bin/hexview:     Mach-O 64-bit arm64 executable, ...
+zig-out/bin/hexview.exe: PE32+ executable for MS Windows 6.00 (console), x86-64, ...
 ```
 
-(Each build overwrites the previous one in `zig-out`; use `--prefix` to keep
-them apart.) No cross-compiler to install, no SDK, no Docker image. Zig ships
+(Each build overwrites the previous one in `zig-out`: the Linux binary was
+also called `hexview`, so the macOS build replaced it. Use `--prefix DIR` to
+keep them apart.) No cross-compiler to install, no SDK, no Docker image. Zig ships
 the code generator for every supported architecture, and the C library
 headers and sources it needs, so `-Dtarget` is all it takes. The target triple
 is `architecture-os-abi`; `zig targets` lists them all. For Linux, the `musl`
@@ -341,7 +349,7 @@ and, for Linux, a `musl` target for static binaries.
 
 1. Move your chapter 22 wordfreq project to `zig init` layout: the counting in `src/root.zig` with its tests, the CLI in `src/main.zig`.
 2. Add a `bench` step that builds a benchmark executable in ReleaseFast regardless of `-Doptimize`, and runs it.
-3. Add a `-Dversion=...` option with a default from `build.zig.zon`'s version, and make the program print it with `--version`.
+3. Add a `-Dversion=...` option with a default from `build.zig.zon`'s version, and make the program print it with `--version`. (`build.zig` can read its manifest: `const zon = @import("build.zig.zon");` at the top, then `zon.version`.)
 4. Make a second package, `textutil`, with one module, and use it from another project through a `.path` dependency.
 5. Add a build step that runs `zig fmt --check src` with `b.addFmt(.{ .paths = &.{b.path("src")}, .check = true })`, and make `test` depend on it.
 
@@ -360,7 +368,7 @@ and, for Linux, a `musl` target for static binaries.
   1. Run `zig init` in a new `hexview` directory and copy chapter 27's code in: formatting into `src/root.zig`, argument parsing and `main` into `src/main.zig`. *Check: `zig build test` runs the formatting and parser tests, and `zig build run -- somefile` prints a dump.*
   2. Make the library API explicit: `pub const Options` and `pub fn dump`, with `///` doc comments; everything else in `root.zig` private. *Check: `main.zig` only uses `hexview.dump` and `hexview.Options`.*
   3. Add `-Dwidth` through an options module, used as the default for `Options.width`. *Check: `zig build run -Dwidth=8 -- file` prints 8 bytes per line.*
-  4. Add the `release` step: for each of the three targets, `b.resolveTargetQuery(...)`, an executable with `.optimize = .safe` (ReleaseSafe; the long name is a deprecated alias in code), and `b.addInstallArtifact(exe, .{ .dest_dir = .{ .override = .{ .custom = "release/<target>" } } })`. *Check: `zig build release` leaves three binaries under `zig-out/release/`, and `file` shows each format.*
+  4. Add the `release` step: for each of the three targets, `b.resolveTargetQuery(std.Target.Query.parse(.{ .arch_os_abi = "x86_64-linux-musl" }) catch unreachable)` (`build` returns `void`, so it can't use `try`; the strings are constants you wrote, so a parse failure is a bug), an executable with `.optimize = .safe` (ReleaseSafe; the long name is a deprecated alias in code), and `b.addInstallArtifact(exe, .{ .dest_dir = .{ .override = .{ .custom = "release/<target>" } } })`. *Check: `zig build release` leaves three binaries under `zig-out/release/`, and `file` shows each format.*
   5. Make `hexgrep` with `zig init`, add `hexview` as a `.path` dependency, and import its module. *Check: `hexgrep` builds and calls `hexview.dump` for each matching chunk.*
   6. Fill in `build.zig.zon`: version `0.1.0`, `minimum_zig_version`, and `.paths` with your README and license. *Check: `zig build` still works from a clean clone.*
 - **Extensions:**

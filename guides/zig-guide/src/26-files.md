@@ -368,7 +368,7 @@ Test-first, using `tmpDir`.
   - Hashing streams each file through a buffer (`std.crypto.hash.sha2.Sha256` or chapter 23's CRC with a final byte-by-byte check), so file size doesn't matter.
   - Unreadable files are reported and skipped; the scan continues.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=dupfind KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=dupfind` runs the template.*
+  1. Create the project with `play new zig dupfind` and a README with the spec and your time estimate. *Check: `play run dupfind` runs the template.*
   2. Write a test helper that builds a directory tree in a `tmpDir` from a list of `{ path, contents }`. *Check: a test creates three files in two subdirectories and reads one back.*
   3. Walk the tree and collect every regular file's path and size into an `ArrayList`. Paths from the walker must be copied; use an arena. *Check: a test that the file count and sizes are right, and directories and symlinks are skipped.*
   4. Group by size with an `AutoHashMapUnmanaged(u64, std.ArrayList(u32))` of indexes into the file list, and drop groups of one. *Check: two equal files and one different file of the same size form one group of three; a unique size forms none.*

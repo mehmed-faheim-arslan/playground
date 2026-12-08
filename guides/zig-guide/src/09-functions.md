@@ -447,11 +447,17 @@ return and which errors they can fail with (chapter 33).
 - Write a function with a path that doesn't return, and read the error.
 - Declare two functions with the same name and different parameter types.
 - Store two functions in an array of function pointers and call each.
-- Make `fib(100)` run. How long does it take? Why?
+- Time the recursive `fib` for 30, 35 and 40 (`time zig run -O ReleaseFast fib.zig`). How much slower is each step of 5? Estimate how long `fib(90)` would take, and explain why. (Don't try `fib(100)`: the answer doesn't even fit in a `u64`.)
 
 ### Exercises
 
-Test-first.
+Test-first. Several of these take a list of numbers as a slice, `[]const f64`
+or `[]i32`. Slices are chapter 12; for now, treat one as "an array of any
+length": pass an array with `&numbers`, read `xs.len` and `xs[i]`, and loop
+with `for (xs) |x|` (or `for (xs) |*x|` to modify the elements of a `[]i32`).
+`std.debug.assert(condition)` panics in safe builds when the condition is
+false; like `unreachable` (chapter 8), it states something that must be true
+if the program is correct.
 
 1. `minMaxMean(xs: []const f64)` returning a struct with three fields. Decide what happens for an empty slice (for now, document that it's not allowed, and assert it with `std.debug.assert(xs.len > 0)`).
 2. `fib` without recursion, with a loop and two variables. Test that it matches the recursive version for 0 to 30, then test `fib(93)` (the largest that fits in a `u64`) and see what `fib(94)` does.
@@ -470,15 +476,15 @@ Test-first.
   - For each: a root found by **bisection** and by **Newton's method** (with a numerically estimated derivative), and the integral over the interval by the **trapezoid rule** and **Simpson's rule**.
   - A table showing each result and the number of iterations or steps it took.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=solver KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=solver` runs the template.*
+  1. Create the project with `play new zig solver` and a README with the spec and your time estimate. *Check: `play run solver` runs the template.*
   2. Define `const Fn = *const fn (f64) f64;` and write three test functions (`x² − 2` and two more). *Check: calling each through a `Fn` variable gives the expected value at `x = 1`.*
   3. Write `bisect(f: Fn, lo: f64, hi: f64, tolerance: f64) struct { root: f64, iterations: u32 }`. Require that `f(lo)` and `f(hi)` have opposite signs, with `std.debug.assert` for now. *Check: the root of `x² − 2` on `[0, 2]` is `√2` to within `1e-12`.*
   4. Write `derivative(f: Fn, x: f64) f64` with the central difference `(f(x+h) − f(x−h)) / 2h`, and test it on `x²` at 3. Pick `h` and explain the choice in a comment. *Check: within `1e-6` of 6.*
   5. Write `newton(f: Fn, start: f64, tolerance: f64, max_iterations: u32)`, returning the root and the iteration count, stopping at `max_iterations`. *Check: same root as bisection for `x² − 2`, in far fewer iterations.*
-  6. Write `trapezoid(f: Fn, a: f64, b: f64, n: u32) f64` and `simpson(...)` (n must be even). *Check: both integrate `sin` over `[0, π]` to 2, Simpson's within `1e-7` with `n = 100` (its error is about 1.1e-8; the trapezoid rule's is about 1.6e-4).*
-  7. Put the named functions in an array of `struct { name: []const u8, f: Fn, lo: f64, hi: f64 }` and print the results table, aligned. *Check: the table has one row per function and every column is filled.*
+  6. Write `trapezoid(f: Fn, a: f64, b: f64, n: u32) f64` and `simpson(...)` (n must be even). Builtins such as `@sin` aren't functions you can point to, so wrap them: `fn sin(x: f64) f64 { return @sin(x); }`. *Check: both integrate `sin` over `[0, π]` to 2, Simpson's within `1e-7` with `n = 100` (its error is about 1.1e-8; the trapezoid rule's is about 1.6e-4).*
+  7. Put the named functions in an array of `struct { name: []const u8, f: Fn, lo: f64, hi: f64 }` and print the results table, aligned: `{s:<12}` pads a string to 12 columns on the left, `{d:>14.10}` right-aligns a float with 10 decimals. *Check: the table has one row per function and every column is filled.*
 - **Extensions:**
   - Return an error instead of asserting when the bisection interval doesn't bracket a root (come back after chapter 15).
-  - Make Newton's method report when it fails to converge (try `f(x) = x^(1/3)` from `x = 1`).
+  - Make Newton's method report when it fails to converge (try `f(x) = std.math.cbrt(x)`, whose only root is 0, from `x = 1`).
   - Adaptive Simpson's rule: recursively split intervals until the error estimate is below the tolerance, with a depth limit.
 - **Done when:** every method is tested against a function with a known answer, the table prints cleanly, and the README compares the methods' iteration counts and explains why they differ.

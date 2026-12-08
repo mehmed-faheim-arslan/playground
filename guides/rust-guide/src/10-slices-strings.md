@@ -122,7 +122,7 @@ character" would need a scan from the start (UTF-8 is variable-length). Use
 that splits a character panics:
 
 ```
-thread 'main' panicked at src/main.rs:29:22:
+thread 'main' (75420) panicked at src/main.rs:4:22:
 end byte index 2 is not a char boundary; it is inside 'é' (bytes 1..3 of string)
 ```
 
@@ -245,7 +245,7 @@ Test-first.
   - `fn unquote(field: &str) -> std::borrow::Cow<'_, str>`: `Cow::Borrowed` for unquoted fields, `Cow::Owned` for quoted ones with `""` collapsed.
   - A CLI printing each field of a line, numbered, or the N-th field.
 - **Build it step by step:**
-  1. `cargo new --lib csvsplit` with ten example lines and their fields in the README. *Check: examples include `a,,b`, `""`, `"a""b"` and a trailing comma.*
+  1. `play new rust csvsplit` and add `src/lib.rs` with ten example lines and their fields in the README. *Check: examples include `a,,b`, `""`, `"a""b"` and a trailing comma.*
   2. Write `next_field` for unquoted fields with `line[self.pos..].find(',')`. *Check: `a,b,c` and `a,,b`.*
   3. Handle the trailing comma (`a,b,` has three fields) with the `done` flag. *Check: tests for `a,b,` and the empty line.*
   4. Handle quoted fields by scanning `as_bytes()`, treating `""` as part of the field. *Check: `a,"b,c",d` gives three fields, the middle one with its quotes.*

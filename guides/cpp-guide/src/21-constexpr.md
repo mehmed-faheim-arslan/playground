@@ -296,7 +296,7 @@ are `constexpr` arrays built by `constexpr` functions.
   - A `std::formatter` that prints `9.81 m·s^-2` from the exponents.
   - The test suite is mostly `static_assert`: correct results, and (with a `requires` expression) that invalid combinations don't compile.
 - **Build it step by step:**
-  1. Create `units/` as in chapter 2 with tests, everything in `units.hpp`. *Check: `make test` runs.*
+  1. Create the project with `play new cpp units` with tests, everything in `units.hpp`. *Check: `play test units` runs.*
   2. Write `Quantity` and `+`/`-` for matching dimensions. *Check: `static_assert((meters(1) + meters(2)).value == 3)`; adding metres and seconds is a compile error (confirm by hand, then encode it with a concept: `template <typename A, typename B> concept Addable = requires(A a, B b) { a + b; };` and `static_assert(!Addable<Length, Time>);`).*
   3. Write `*` and `/` returning `Quantity<M1 + M2, L1 + L2, T1 + T2>`. *Check: `meters(10) / seconds(2)` has type `Velocity` (`static_assert(std::is_same_v<...>)`).*
   4. Make everything `constexpr` and add the user-defined literals (`constexpr Length operator""_m(long double v)`). *Check: `static_assert((2.0_kg * 9.81_m / (1.0_s * 1.0_s)).value > 19)`.*

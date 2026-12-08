@@ -77,7 +77,7 @@ Every integer type has conversions to and from byte arrays in each byte order:
 |---|---|
 | `x.to_le_bytes()`, `x.to_be_bytes()`, `x.to_ne_bytes()` | `u32` → `[u8; 4]`: little-endian, big-endian (network order), native |
 | `u32::from_le_bytes(arr)`, `from_be_bytes`, `from_ne_bytes` | `[u8; 4]` → `u32` |
-| `x.swap_bytes()`, `x.to_be()` | in-place reordering |
+| `x.swap_bytes()`, `x.to_be()`, `x.to_le()` | the same integer with its bytes reversed (unconditionally, or only if the host's order differs) |
 
 They compile to a single load (and a byte swap if needed), and make the byte order
 **visible** in the code, which is exactly what C's `*(uint32_t *)p` hides (along
@@ -218,7 +218,7 @@ cursors.
   - `wavtool gen OUT --freq 440 --secs 2` writes a sine wave.
   - Malformed files (bad magic, truncated chunks, unsupported formats) give errors, not panics.
 - **Build it step by step:**
-  1. `cargo new wavtool` with a library; write the `ByteReader` from exercise 1. *Check: tests for truncation.*
+  1. `play new rust wavtool` with a library; write the `ByteReader` from exercise 1. *Check: tests for truncation.*
   2. Parse the RIFF header and iterate chunks (`id`, `size`, data, padding to even sizes). *Check: chunk list of a real WAV matches `ffprobe` or `sox --i`.*
   3. Parse the `fmt ` chunk into a struct; reject non-PCM formats with an error. *Check: tests with hand-built headers.*
   4. Write `gen` with a `ByteWriter` producing the header and samples (`i16::to_le_bytes`). *Check: the file plays and `info` reads it back.*

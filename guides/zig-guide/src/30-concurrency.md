@@ -344,8 +344,8 @@ run proves little.
   - Prints the time each took and the speedup.
 - **Build it step by step:**
   1. Create the project with `zig init` and a README with the spec and your time estimate. *Check: `zig build run` works.*
-  2. Write `escapeTime(cr: f64, ci: f64, max_iter: u32) u32`. *Check: tests that the point 0 never escapes (returns `max_iter`) and that 2 + 0i escapes immediately.*
-  3. Write `renderRows(pixels: []u8, width: usize, row_start: usize, row_end: usize, height: usize)` filling RGB bytes for its rows only, and a sequential `render` that calls it for all rows. *Check: a 4 × 4 render has the expected bytes for one known pixel.*
+  2. Write `escapeTime(cr: f64, ci: f64, max_iter: u32) u32`. *Check: tests that the point 0 never escapes (returns `max_iter`) and that 3 + 0i escapes on the first iteration.*
+  3. Write `renderRows(pixels: []u8, width: usize, row_start: usize, row_end: usize, height: usize)` filling RGB bytes for rows `row_start..row_end` only, where `pixels` holds just those rows (row `row_start` starts at `pixels[0]`), and a sequential `render` that calls it once with the whole buffer and rows `0..height`. *Check: a 4 × 4 render has the expected bytes for one known pixel.*
   4. Write the PPM output (`P6\n{W} {H}\n255\n` followed by the bytes) with a buffered file writer. *Check: the image opens in an image viewer and looks like the Mandelbrot set.*
   5. Write `renderParallel`: one `Group` task per band of rows, each calling `renderRows` on its own slice of `pixels` (`pixels[row_start * width * 3 .. row_end * width * 3]`), then `group.await`. *Check: a test that the parallel and sequential renders of a 200 × 100 image are byte-identical.*
   6. Time both with the clock from `std.Io` (find it in `lib/std/Io.zig`; `Clock.Timestamp`) at 1920 × 1080 with 1000 iterations, in ReleaseFast. *Check: the speedup is printed, and is more than 1.*

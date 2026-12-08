@@ -471,7 +471,7 @@ Test-first, with each function returning a value instead of printing.
   - `cal 2026` prints all twelve months, three across.
   - Years from 1 to 9999 in the Gregorian calendar; invalid months and years give a message.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=cal KIND=zig` and a README with the spec and your time estimate. *Check: `make run PROJECT=cal` runs the template.*
+  1. Create the project with `play new zig cal` and a README with the spec and your time estimate. *Check: `play run cal` runs the template.*
   2. Write `isLeapYear(y: u32) bool` and `daysInMonth(y: u32, m: u8) u8`, test-first. *Check: tests for February in 1900, 2000 and 2024, and for April, pass.*
   3. Write `weekday(y: u32, m: u8, d: u8) u8` (0 = Monday) using Zeller's congruence or Sakamoto's method. Look the formula up; the point is translating it carefully. *Check: tests that 1 January 2000 is a Saturday (5) and 29 November 2026 is a Sunday (6).*
   4. Print one month: the header, `Mo Tu We Th Fr Sa Su`, then leading spaces for the first weekday, then the days with `{d:>2}`, starting a new line after each Sunday. *Check: the output for November 2026 matches `cal -m 11 2026` (or `ncal -M`) on your machine, character for character.*

@@ -235,12 +235,12 @@ struct fields deliberately when drop order matters.
   - `Timer` and `ScopeGuard<F>` (with a `defuse()` method that cancels the callback).
   - Tests that each resource is released on normal exit, on `?` early return and on panic (`catch_unwind`).
 - **Build it step by step:**
-  1. `cargo new --lib guardkit`. *Check: tests run.*
+  1. `play new rust guardkit` and add `src/lib.rs`. *Check: tests run.*
   2. Write `TempDir` with a unique name (process id plus a counter). *Check: the directory exists inside the scope and is gone after, even when a test function returns early with `?`.*
   3. Write `LockFile`. *Check: a second `acquire` on the same path fails while the first is alive and succeeds after it's dropped.*
   4. Write `ScopeGuard` with `defuse`. *Check: runs once normally; not at all after `defuse`.*
   5. Test panic safety with `std::panic::catch_unwind` for each type. *Check: resources released during unwinding.*
-  6. Write `close()` for `TempDir` returning the error, and make `Drop` skip removal if `close` already ran. *Check: closing twice is impossible (`close` takes `self`).*
+  6. Write `close()` for `TempDir` returning the error, and make `Drop` skip removal if `close` already ran (store the path as `Option<PathBuf>` and `take()` it in `close`: moving a field out of a type that implements `Drop` is error `E0509`). *Check: closing twice is impossible (`close` takes `self`).*
 - **Extensions:**
   - `ScopeGuard::on_unwind` that runs only during a panic (`std::thread::panicking()`).
   - A `TerminalRawMode` guard using the `libc` crate's `tcgetattr`/`tcsetattr` (chapter 30), restoring the terminal even on panic.

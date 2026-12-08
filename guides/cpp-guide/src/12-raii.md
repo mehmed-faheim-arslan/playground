@@ -327,10 +327,10 @@ destructor must not fail"), E.6 ("Use RAII to prevent leaks").
   - Every class acquires in its constructor, throws `std::system_error` (with `errno`) on failure, and releases in its destructor; none is copyable.
   - A demo program that copies one file to another through a temporary directory and reports the time, with every resource released on every path.
 - **Build it step by step:**
-  1. Create `raii-kit/` as in chapter 2, with a test target. *Check: `make test` runs.*
+  1. Create the project with `play new cpp raii-kit`, with a test target. *Check: `play test raii-kit` runs.*
   2. Write `File` with `read_line` and `write`, throwing `std::system_error{errno, std::generic_category(), path}` on open failure. *Check: a test that opening a missing file throws, and the message names the file.*
   3. Write `Fd`. Make the destructor tolerate a failed `close` (ignore it; why?). *Check: a test opens and reads `/etc/hostname` (or any file) with `::read`.*
-  4. Write `TempDir` with `path()`. *Check: the directory exists inside the scope and is gone after it, even when the test throws inside the scope.*
+  4. Write `TempDir` with `path()`. `rmdir` only removes an empty directory, and the demo below puts a file in it, so remove the contents too: `std::filesystem::remove_all(path_, ec)` from `<filesystem>` (chapter 26) does it, and the `std::error_code ec` overload doesn't throw, which a destructor must not. *Check: the directory exists inside the scope and is gone after it, even when the test throws inside the scope.*
   5. Write `Timer` and `ScopeExit`. *Check: a `ScopeExit` runs exactly once on normal exit, on early return and on exception.*
   6. Write the demo: copy `argv[1]` to a file in a `TempDir`, then to `argv[2]`, timing it. Make the second copy fail by passing a destination in a missing directory. *Check: the program reports the error, and `ls /tmp` shows the temporary directory was removed anyway.*
   7. Run everything under ASan with `detect_leaks=1` (the default on Linux). *Check: no leaks, no double closes.*

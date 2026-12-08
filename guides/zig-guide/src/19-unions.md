@@ -224,7 +224,8 @@ gives you whatever the bits happen to mean.
 
 You can't `switch` on a bare union, because there's no tag to switch on. So
 in practice, bare unions are for two things: matching a C union's layout (use
-`extern union` for that, chapter 29) and saving memory where something else
+`extern union`, the union counterpart of chapter 29's `extern struct`) and
+saving memory where something else
 already records which field is active. For everything else, use a tagged union.
 
 :::watch
@@ -305,7 +306,7 @@ Test-first.
 2. `Result = union(enum) { ok: u32, err: []const u8 }` and a function `parseAll(inputs: []const []const u8, out: []Result) void`. Then explain in a comment why Zig code normally uses error unions instead.
 3. Add `perimeter` to `Shape`, and a `triangle` variant with three side lengths (area by Heron's formula). Notice which code the compiler makes you update.
 4. A `Command` union for a text editor (`insert: struct { pos: usize, text: []const u8 }`, `delete: struct { pos: usize, len: usize }`, `undo`) and a function that applies a list of commands to a fixed buffer.
-5. Extend `Expr` with `.variable: u8` (a single-letter name) and an `eval` that takes an `EnumArray` or `[26]i64` of variable values.
+5. Extend `Expr` with `.variable: u8` (a single-letter name) and an `eval(self: Expr, vars: *const [26]i64) i64` that looks variable `'a'` up at `vars['a' - 'a']`, `'b'` at index 1, and so on.
 
 ### ⭐ Project: stackvm, a tiny virtual machine
 
@@ -318,10 +319,10 @@ Test-first.
   - An assembler: `assemble(source, out: []Instruction, diag) ![]Instruction` turning lines like `push 5` and `jump_if_zero 7` into instructions, with `;` comments.
   - Runtime errors (stack underflow and overflow, division by zero, jumping outside the program) are reported with the program counter and the instruction.
 - **Build it step by step:**
-  1. Create the project with `make new PROJECT=stackvm KIND=zig` and a README with the instruction set (one line per instruction: what it pops, what it pushes) and your time estimate. *Check: every instruction is documented.*
+  1. Create the project with `play new zig stackvm` and a README with the instruction set (one line per instruction: what it pops, what it pushes) and your time estimate. *Check: every instruction is documented.*
   2. Declare `Instruction` and `Vm`, with `push(v) error{StackOverflow}!void` and `pop() error{StackUnderflow}!i64`. *Check: tests for overflow at 257 pushes and underflow on an empty stack.*
   3. Write `step()`, executing one instruction with a `switch` on the current instruction that captures payloads (`.push => |v| try self.push(v)`). *Check: tests that `push 2, push 3, add` leaves 5 on the stack, and the same for each arithmetic instruction.*
-  4. Write `run()` as a loop over `step`, then rewrite it as a labeled switch that dispatches straight to the next instruction (chapter 8). Keep both and compare their speed on a long-running program. *Check: a countdown loop from 1 000 000 to 0 runs, and you've recorded both timings in the README.*
+  4. Write `run()` as a loop over `step`, then rewrite it as a labeled switch that dispatches straight to the next instruction (chapter 8). Keep both (switch between them by changing one line in `main`) and compare their speed on a long-running program: build with `zig build-exe -O ReleaseFast src/main.zig` (as in chapter 5) and run each version under the shell's `time` command. *Check: a countdown loop from 100 000 000 to 0 runs in both versions, and you've recorded both timings in the README.*
   5. Add jumps, with `error.BadJump` for targets outside the program. *Check: a program that prints 10 down to 1 works.*
   6. Write the assembler: split lines, strip comments, use `std.meta.stringToEnum(std.meta.Tag(Instruction), word)` to find the instruction, and parse the operand for `push` and the jumps. Fill `diag.line` on errors. *Check: an unknown instruction and a missing operand each report the right line number.*
   7. Write `main`, which assembles and runs a program from a multi-line string literal (or a file, after chapter 26), printing runtime errors with the program counter and instruction (`{any}`). *Check: a program that computes 10! prints 3628800, and one that divides by zero reports the right instruction.*

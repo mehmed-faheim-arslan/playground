@@ -142,7 +142,9 @@ build their packages this way. C++26 standardizes the idea as "hardened
 implementations".
 
 **AddressSanitizer** catches out-of-bounds accesses on vectors and arrays in
-development builds too.
+development builds too, with one gap: an index past `size()` but inside the
+vector's spare `capacity()` is still inside the allocation, so plain ASan
+doesn't see it. Hardened mode does.
 
 :::good Develop with hardened mode on, and consider shipping with it.
 ```cpp-avoid
@@ -281,7 +283,7 @@ Test-first.
   - Built-in patterns (glider, blinker, R-pentomino, Gosper glider gun) as `std::array`s of coordinates, chosen by name.
   - Animates in the terminal for N generations, then prints the live-cell count.
 - **Build it step by step:**
-  1. Create `life/` as in chapter 2 with a test target and README. *Check: `make test` runs.*
+  1. Create the project with `play new cpp life` with a test target and README. *Check: `play test life` runs.*
   2. Write `int neighbours(std::span<const std::uint8_t> cells, int w, int h, int r, int c)` with wrap-around (`(r + dr + h) % h`). *Check: tests in the middle, at a corner, and at the opposite edge.*
   3. Write `std::vector<std::uint8_t> step(std::span<const std::uint8_t> cells, int w, int h)` returning the next generation. *Check: a blinker alternates and repeats after two steps.*
   4. Store the patterns as `constexpr std::array<std::pair<int, int>, N>` and place one in the grid. *Check: a glider moves one cell diagonally every four steps, also across the edges.*

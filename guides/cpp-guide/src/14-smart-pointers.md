@@ -240,7 +240,7 @@ references or raw pointers for non-owning access. C resources are wrapped with
 ### Exercises
 
 1. A singly linked list with `std::unique_ptr<Node> next` and `push_front`, `pop_front` and `size`. Then destroy a list of 1 000 000 nodes and see what happens (recursive destruction overflows the stack); write an iterative destructor.
-2. A `std::vector<std::unique_ptr<Shape>>` where `Shape` is a struct with a `name`; sort it by name with `std::ranges::sort` and a lambda comparing `a->name < b->name`.
+2. A `std::vector<std::unique_ptr<Shape>>` where `Shape` is a struct with a `name`; sort it by name with `std::ranges::sort(v, [](const auto& a, const auto& b) { return a->name < b->name; });` from `<algorithm>` (algorithms and lambdas are chapter 23; copy this shape for now).
 3. A cache: `std::unordered_map<std::string, std::weak_ptr<Image>>` that returns an existing `shared_ptr<Image>` if one is alive and loads a new one otherwise. Test that an image is reloaded after every user releases it.
 4. Wrap `opendir`/`closedir` from `<dirent.h>` with `unique_ptr` and list a directory.
 5. Find a C program of yours with `malloc`ed structs and rewrite its ownership with `unique_ptr`.
@@ -254,9 +254,9 @@ references or raw pointers for non-owning access. C resources are wrapped with
   - `class TreeMap` mapping `std::string` keys to `int` values, with nodes `struct Node { std::string key; int value; std::unique_ptr<Node> left, right; }`.
   - `insert_or_assign`, `find` (returning `const int*`, null if absent), `contains`, `erase`, `size`, `height`, and an in-order `for_each(callback)`.
   - `TreeMap` is move-only (copying would need a deep copy; add it as an extension).
-  - Tests compare it with `std::map` on random operations; ASan reports no leaks.
+  - Tests compare it with `std::map` on random operations; ASan reports no leaks. (`std::map<std::string, int>` from `<map>` is the standard library's ordered tree, chapter 22; for the tests you need only `m[key] = value`, `m.erase(key)`, `m.size()` and `m.contains(key)`.)
 - **Build it step by step:**
-  1. Create `treemap/` as in chapter 2 with tests. *Check: `make test` runs.*
+  1. Create the project with `play new cpp treemap` with tests. *Check: `play test treemap` runs.*
   2. Write `insert_or_assign` iteratively, walking with a `std::unique_ptr<Node>*` (a pointer to the owning slot) so the new node can be stored in it. *Check: inserting 1 000 keys gives `size() == 1000` and `find` returns each value.*
   3. Write `find`, `contains` and `height`. *Check: height of a tree built from sorted keys is the key count (degenerate); from random keys it's much smaller.*
   4. Write in-order `for_each`. *Check: it visits keys in sorted order.*

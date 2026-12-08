@@ -179,7 +179,7 @@ didn't fit. Clippy's `cast_possible_truncation`, `cast_sign_loss` and
 
 `/` truncates toward zero and `%` takes the dividend's sign, as in C (`-7 / 2` is
 `-3`, `-7 % 2` is `-1`). For the always-non-negative remainder you want for
-wrapping indexes, use `rem_euclid` (`(-7).rem_euclid(2)` is `1`) and
+wrapping indexes, use `rem_euclid` (`(-7i32).rem_euclid(2)` is `1`; a bare `(-7).rem_euclid(2)` won't compile, because a method call needs a concrete integer type) and
 `div_euclid`. Division by zero panics, in every build, and so does `i32::MIN / -1`.
 
 ## Bits
@@ -274,7 +274,7 @@ Test-first.
   - Your own `format(value, base) -> String`, tested against `format!("{:x}")` and `{:b}` for bases 16 and 2.
   - Invalid digits, bases and overflow give messages and exit status 1.
 - **Build it step by step:**
-  1. `cargo new baseconv` with a README. *Check: `cargo run` works.*
+  1. `play new rust baseconv` with a README. *Check: `cargo run` works.*
   2. Test-first `fn digit_value(c: char) -> Option<u32>` (compare with `c.to_digit(36)`). *Check: `'0'`, `'9'`, `'a'`, `'Z'`, `'!'`.*
   3. Write `parse` with checked arithmetic. *Check: `"ff"`/16, `"777"`/8, `"19"`/8 fails, `"18446744073709551616"`/10 fails.*
   4. Compare with `u64::from_str_radix` on a dozen inputs. *Check: they agree on every valid input.*

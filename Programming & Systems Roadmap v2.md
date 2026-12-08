@@ -101,7 +101,7 @@ cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program 
 - Excellent for bare-metal/embedded (matches the electronics interest)
 - Its toolchain can compile existing C code — migration is incremental
 
-Zig tries slot into the same playground as the C ones: `make new PROJECT=<name> KIND=zig` creates `src/zig/<name>/`, and `make run PROJECT=<name>` handles either language (see §9).
+Zig tries slot into the same playground as the C ones: `play new zig <name>` creates `src/zig/<name>/`, and `play run <name>` handles any language (see §9).
 
 ### Rust — fourth, when a project gives it a real job (Phase 7)
 
@@ -347,17 +347,18 @@ book schedule are in **§17.2**; reliability, security and leadership in §17.3,
 
 ### The playground (where daily practice lives)
 
-Everyday tries live in **`~/_dev/playground`**, one folder for both languages:
+Everyday tries live in **`~/_dev/playground`**, one folder for C, C++, Zig and Rust. The commands are mise tasks; `play <task>` runs them from any directory (`make` still works as a wrapper; the playground README has the details):
 
-- C projects: `make new PROJECT=<name>` → created in `src/c/<name>/` with `main.c`, a per-project `constraints.h`, and a README skeleton
-- Zig projects: `make new PROJECT=<name> KIND=zig` → created in `src/zig/<name>/`
-- `make run PROJECT=<name>` builds and runs a project of either language (auto-detected)
-- `make test PROJECT=<name>` — C: runs the binary under a virtual-memory limit (default 64 KB, override with `LIMIT=<bytes>`); Zig: runs that project's tests. Note: for C this is a resource-constraint check, **not** a unit-test runner.
-- `make list` shows all projects; `make` builds everything; `make clean` removes build output
+- `play new <c|cpp|zig|rust> <name>` → creates `src/<lang>/<name>/` from `templates/<lang>/`: starter code, a sample test, a README skeleton and a `constraints` file
+- `play run <name>` builds and runs a project of any language (found by name)
+- `play test <name>` runs the project's unit tests (C/C++: `tests/*.c(pp)`; Zig: `zig build test`; Rust: `cargo test`)
+- `play limit <name>` runs the program under the virtual-memory budget in its `constraints` file (`MAX_MEMORY`, default 16 MiB). The same file's values are constants in the code of every language (`MAX_MEMORY` in C/C++, `constraints.max_memory` in Zig, `constraints::MAX_MEMORY` in Rust).
+- `play debug <name>` builds and opens it in gdb (`rust-gdb` for Rust)
+- `play list` shows all projects; `play build` builds everything; `play clean` removes build output
 
 Two things to know:
 
-1. **Playground builds use `-std=c11 -Wall -Wextra -O2`.** That's for fast iteration. For finished deliverables and any bug-hunting session, compile with the strict flags from §3, including `-g -fsanitize=address,undefined`.
+1. **Playground builds are debug builds with the strict flags from §3:** `-std=c17`, the full warning set, `-O0 -g3` and `-fsanitize=address,undefined`, so memory errors and undefined behaviour stop the program with a stack trace. `play debug <name>` opens the program in gdb; `play limit <name>` uses an optimised `-O2` build.
 2. **Tries graduate.** Stage projects that outgrow a try — CHIP-8, clox, Game Boy — get their own repo under `~/_dev/c/` (like `shell` and `creative`), with the layout below. The playground is for practice pieces and challenge-sized builds, not long-lived projects.
 
 ### Project layout template
@@ -372,7 +373,7 @@ projects/
     └── tests/
 ```
 
-Keep early projects self-contained; split into modules only as they grow. `make new` creates the README + src for C tries automatically (add `include/` and `tests/` when the project needs them).
+Keep early projects self-contained; split into modules only as they grow. `play new` creates the README, starter code and a `tests/` example for every language (add `include/` when a C/C++ project needs it).
 
 ---
 
@@ -458,13 +459,13 @@ are in §14.
 **Goal:** never lose a session to tooling.
 
 1. [ ] Editor with clangd (C/C++) and ZLS (Zig) working; jump-to-definition and inline errors visible.
-2. [ ] `cd ~/_dev/playground && make` builds; `make run PROJECT=constraints_demo` and `make run PROJECT=demo` work.
+2. [ ] `cd ~/_dev/playground && mise install && ./play install`; `play build` builds; `play run constraints_demo` and `play run demo` work.
 3. [ ] Git: playground committed and pushed to a private GitHub repo; you know `add -p`, `commit`, `log --oneline`, `diff`, `stash`, `restore`.
 4. [ ] GDB basics on any small C program: `break`, `run`, `next`, `step`, `print`, `bt`, `watch`. ASan run once on purpose with a deliberate overflow so the report looks familiar.
 5. [ ] Create `LOG.md` (weekly lines), `ESTIMATES.md` (project | estimate | actual | why off), and `ADR/` (one file per decision, template in §14.2).
 6. [ ] Order the starter electronics kit for Phase 1's hardware step: breadboard, jumper wires, assorted resistors/LEDs/capacitors, a handful of 2N3904/2N2222 transistors, 74HC00/74HC04/74HC08/74HC86/74HC161/74HC595, a 555, a multimeter, a 5 V USB breadboard supply. A Raspberry Pi Pico or Pico 2 (cheap) for later.
 
-**Exit check:** you can go from `make new PROJECT=x` to a committed, sanitizer-clean "hello" in under 10 minutes.
+**Exit check:** you can go from `play new c x` to a committed, sanitizer-clean "hello" in under 10 minutes.
 
 ---
 
@@ -1294,7 +1295,7 @@ This is the Project Loop (§2) turned into concrete actions and artifacts.
 
 ### 14.2 Templates
 
-**README.md** (the playground's `make new` creates the first four headings):
+**README.md** (the playground's `play new` creates the first four headings):
 
 ```markdown
 # <name>

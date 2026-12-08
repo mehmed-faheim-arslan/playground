@@ -440,7 +440,7 @@ Test-first, with `expectError` for every error path.
 2. `parseTime(s: []const u8) !struct { h: u8, m: u8 }` for `"HH:MM"`, with a named error set covering every kind of bad input. Test each error.
 3. `parseRgb(s: []const u8)` for `"#rrggbb"`, returning a struct or an error. Reuse `hexDigit` from chapter 8.
 4. Write a function that processes a list of strings, parsing each as a number, and returns a struct with the sum and the number of failures, without stopping at the first bad string.
-5. Write `parseIntList(text: []const u8, out: []i64, diag: *Diagnostics) ![]i64` for comma-separated numbers, filling `diag.index` with the position of the bad item on failure. Test that the index is right.
+5. Write `parseIntList(text: []const u8, out: []i64, diag: *Diagnostics) ![]i64` for comma-separated numbers, where `Diagnostics = struct { index: usize = 0 }` is your own struct. Fill the numbers into `out` and return the filled part; on failure, set `diag.index` to the position in the list (0, 1, 2, ...) of the bad item. Test that the index is right.
 
 ### ⭐ Project: baseconv v2, errors done properly
 

@@ -289,7 +289,7 @@ Test-first.
 1. `bool is_palindrome(std::string_view s)` ignoring case and non-letters (careful with `<cctype>`).
 2. `std::vector<std::string_view> split(std::string_view s, char sep)` keeping empty fields, tested against `std::views::split`.
 3. `std::string replace_all(std::string_view s, std::string_view from, std::string_view to)`. What should `from == ""` do?
-4. `std::optional<int> parse_int(std::string_view s)` with `std::from_chars` that rejects trailing characters and leading `+`.
+4. `std::optional<int> parse_int(std::string_view s)` with `std::from_chars` that rejects trailing characters and leading `+` (optional is chapter 17: `#include <optional>`, `return value;` on success, `return std::nullopt;` on failure, and test with `r.has_value()` and `*r`).
 5. `std::string title_case(std::string_view s)`.
 
 ### ⭐ Project: fmtpara, a paragraph formatter
@@ -303,13 +303,13 @@ Test-first.
   - `-j` justifies lines by spreading extra spaces between words (the last line of a paragraph stays ragged).
   - Words longer than the width go on their own line, unbroken.
 - **Build it step by step:**
-  1. Create `fmtpara/` as in chapter 2 with a test target and README. *Check: `make test` runs.*
+  1. Create the project with `play new cpp fmtpara` with a test target and README. *Check: `play test fmtpara` runs.*
   2. Write `std::vector<std::string_view> words(std::string_view text)`. *Check: tests for multiple spaces, tabs, leading and trailing whitespace, and empty input.*
   3. Write `std::vector<std::string> wrap(const std::vector<std::string_view>& words, std::size_t width)`, greedy. *Check: no line exceeds the width unless it's a single long word; test exact fits.*
   4. Write `std::string justify(const std::vector<std::string_view>& line, std::size_t width)`, distributing spaces with the extra ones on the left. *Check: every justified line is exactly `width` long, and a one-word line is left as is.*
-  5. Read stdin with `std::getline`, collect paragraphs, and print. *Check: `fmtpara -w 40 < some.txt` looks right, and `fmt -w 40` agrees on the non-justified output.*
+  5. Read stdin with `std::getline`, collect paragraphs, and print. *Check: on `fmtpara -w 40 < some.txt`, `awk 'length > 40'` prints nothing (except single long words), and the words are unchanged: `tr -s ' \n' '\n' < some.txt` and the same on your output are identical. (Don't diff against GNU `fmt`: it aims for lines a little shorter than the width and balances them, so its output differs from a greedy wrap.)*
   6. Parse `-w` with `std::from_chars`, rejecting zero and non-numbers. *Check: `fmtpara -w 0` prints a message and exits with status 1.*
 - **Extensions:**
   - Preserve indentation of the first line of each paragraph.
   - Count width in UTF-8 code points instead of bytes, so accented text wraps correctly.
-- **Done when:** output matches `fmt` for the plain mode on several texts, justified lines are exact, the tests are clean under the sanitizers, and no word is ever copied before output.
+- **Done when:** the plain mode keeps every word in order and fills lines greedily on several texts, justified lines are exact, the tests are clean under the sanitizers, and no word is ever copied before output.

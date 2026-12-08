@@ -307,10 +307,10 @@ Test-first.
   - Aliases `using Vec3 = Mat<double, 3, 1>;` and `using Mat4 = Mat<double, 4, 4>;`, with `dot` and `cross` for `Vec3`.
   - A `std::formatter` specialization for every `Mat<T, R, C>` (a partial specialization: `template <typename T, std::size_t R, std::size_t C> struct std::formatter<Mat<T, R, C>>`).
 - **Build it step by step:**
-  1. Create `mat/` as in chapter 2 with tests; everything lives in `mat.hpp`. *Check: `make test` runs.*
+  1. Create the project with `play new cpp mat` with tests; everything lives in `mat.hpp`. *Check: `play test mat` runs.*
   2. Write the class template with storage, `operator()`, and a constructor from `std::initializer_list<T>` that throws on the wrong count. *Check: a `Mat<int, 2, 3>` reads back its six elements.*
-  3. Write `+`, `-`, scalar `*` and `==` as hidden friends. *Check: tests on `int` and `double` matrices.*
-  4. Write multiplication as a free function template. *Check: a 2×3 times 3×2 product is right, and a commented-out 2×3 times 2×3 line fails to compile (keep it as a `cpp-err`-style note in the README).*
+  3. Write `+`, `-`, scalar `*` and `==` as **hidden friends**: `friend` functions defined inside the class body, as chapter 15 did for `Vec2`. They're found only through their arguments, which keeps them out of every other overload set, and inside a class template they can just say `Mat` for the current type. *Check: tests on `int` and `double` matrices.*
+  4. Write multiplication as a free function template. *Check: a 2×3 times 3×2 product is right, and a commented-out 2×3 times 2×3 line fails to compile (keep the line commented out, with the compiler's error quoted in the README).*
   5. Write `transpose`, `identity()` (as a static member, only for square matrices: `static_assert(R == C)` inside it), `dot` and `cross`. *Check: `cross(x_axis, y_axis) == z_axis`; calling `identity()` on a non-square type fails to compile.*
   6. Write the formatter. *Check: `std::println("{}", Mat4::identity())` prints a 4×4 grid.*
   7. Compare with chapter 15's runtime-sized `Matrix` on 4×4 multiplications in a loop, built with `-O2`. *Check: the timings are in the README, with an explanation of the difference.*

@@ -144,7 +144,7 @@ impl fmt::Display for Vec2 {
 ```
 
 `write!` is `format!` into the formatter. Without the impl, `println!("{v}")` is
-`` error[E0277]: `P` doesn't implement `std::fmt::Display` ``. Implementing
+`` error[E0277]: `Vec2` doesn't implement `std::fmt::Display` ``. Implementing
 `Display` also gives you `.to_string()` for free.
 
 :::good Derive `Debug` on every type; implement `Display` for types users see.
@@ -283,7 +283,7 @@ Test-first.
   - `Date::parse("2026-11-29") -> Option<Date>` and `Display` as ISO 8601.
   - Derived ordering, so dates sort and compare chronologically (check that the field order makes that true).
 - **Build it step by step:**
-  1. `cargo new --lib datekit` with `src/date.rs` as a module (`mod date;` in `lib.rs`). *Check: `cargo test` runs.*
+  1. `play new rust datekit` and add `src/lib.rs` with `src/date.rs` as a module (`mod date;` in `lib.rs`). *Check: `cargo test` runs.*
   2. Write `new` with validation, reusing chapter 6's leap-year logic. *Check: 29 February 2024 accepted; 2023 and 31 April rejected; year 0 rejected.*
   3. Choose a representation (y/m/d fields, or a day count) and write private conversions to and from a day number. *Check: round trip for every day of 2024.*
   4. Write `add_days` and `days_until`. *Check: across year ends and leap days, in both directions.*
