@@ -158,7 +158,8 @@ take the pointer again after the last append.</p>
 </div>
 <p>A related trap: passing <code>list.items</code> to a function and then changing <code>list</code> in
 the same expression. Printing <code>list.items</code> and <code>list.pop()</code> as two arguments of
-one <code>print</code> call shows the popped slot as <code>0xaaaaaaaa</code>, because the slice was
+one <code>print</code> call shows the popped slot as <code>2863311530</code> (that's <code>0xaaaaaaaa</code>, the pattern Debug
+builds write into undefined memory), because the slice was
 taken first and the memory it covers was then marked undefined. Do one thing
 per statement when a container is changing.</p>
 <div class="practice">
@@ -219,10 +220,11 @@ design is how the Zig compiler itself stores its syntax trees.</p>
 </tr>
 </tbody>
 </table>
-<p>Using <code>AutoHashMap</code> with string keys hashes the <em>pointer</em>, not the text, so
-two equal strings at different addresses are different keys. Use
-<code>StringHashMap</code> for strings. (The compiler rejects slices as <code>Auto</code> keys for
-exactly that reason.)</p>
+<p>C programmers often reach for <code>AutoHashMap</code> with string keys, but a slice is
+a pointer and a length, and hashing those would make two equal strings at
+different addresses different keys. So the compiler rejects slices as <code>Auto</code>
+keys (<code>std.hash.autoHash does not allow slices here ([]const u8)</code>) and points
+you to <code>StringHashMap</code>, which hashes and compares the text.</p>
 <p>The "unmanaged" versions take the allocator in each call, like <code>ArrayList</code>.
 Each also has a "managed" twin without the suffix (<code>std.AutoHashMap(K, V)</code>)
 that stores the allocator: <code>.init(gpa)</code>, then <code>put(k, v)</code> and <code>deinit()</code>
@@ -458,7 +460,7 @@ heap.</p>
 <li><strong>MVP:</strong><ul>
 <li><code>wordfreq FILE</code> prints the 20 most frequent words with their counts, most frequent first, ties broken alphabetically.</li>
 <li>Words are runs of letters and apostrophes, compared case-insensitively.</li>
-<li>Until chapter 26, read the file with <code>@embedFile("book.txt")</code> (a public-domain book from Project Gutenberg is ideal), then switch to reading the file named on the command line.</li>
+<li>Until chapter 26, read the file with <code>@embedFile("book.txt")</code>, which takes a path relative to the source file, so put the book in <code>src/</code> next to <code>main.zig</code> (a public-domain book from Project Gutenberg is ideal), then switch to reading the file named on the command line.</li>
 <li>Options: <code>-n N</code> for the number of words, and <code>--min-length L</code> to skip short words.</li>
 </ul>
 </li>

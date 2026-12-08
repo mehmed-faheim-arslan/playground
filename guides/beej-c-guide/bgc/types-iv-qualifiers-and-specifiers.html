@@ -1277,6 +1277,7 @@
 <p class="practice-rule">Use <code>volatile</code> only for hardware registers and signal flags, never for threads.</p>
 <div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">volatile</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">ready</span><span class="p">;</span><span class="w">    </span><span class="cm">/* "thread-safe" flag: it isn't */</span></code></pre></div>
 <div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdatomic.h&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdbool.h&gt;</span><span class="w">   </span><span class="cm">/* false/true; keywords in C23 */</span>
 <span class="kt">atomic_bool</span><span class="w"> </span><span class="n">ready</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span></code></pre></div>
 <p class="practice-why"><code>volatile</code> stops the compiler caching a value but gives no atomicity or ordering between threads (chapter 40).</p>
 </div>
@@ -1284,7 +1285,7 @@
 <ol>
 <li>Write all four: <code>const int *p</code>, <code>int *const p</code>, <code>const int *const p</code>, <code>int *p</code>. For each: can you change <code>*p</code>? Can you change <code>p</code>? One-line answer in comments. Read the declaration right-to-left.</li>
 <li>Try to compile a function that writes through a <code>const char *</code> parameter (cast away const with <code>(char *)</code>). It compiles, and crashes when the string literal lives in read-only memory. Sanitizers/segfaults teach the lesson; write it down.</li>
-<li>Make a file-scope variable <code>static</code> and show it can't be seen from another translation unit (forward-declare it there without <code>static</code> and link; read the error).</li>
+<li>Make a file-scope variable <code>static</code> and show it can't be seen from another translation unit: declare it there as <code>extern int name;</code>, use it, link, and read the <code>undefined reference</code> error. (Writing plain <code>int name;</code> instead would quietly define a second, separate variable.)</li>
 </ol>
 <h3 data-number="x.2" id="exercises">Exercises <small>(one sitting each)</small></h3>
 <ol>

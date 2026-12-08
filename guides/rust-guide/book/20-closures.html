@@ -105,9 +105,9 @@ takes a closure states what it needs:</p>
 <p>Choose the <strong>least restrictive</strong> bound that works for your function: <code>FnOnce</code>
 accepts every closure, <code>FnMut</code> most, <code>Fn</code> only non-mutating ones. Passing a closure
 that doesn't fit is an error that says why:</p>
-<div class="sourceCode" id="cb7"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>error[E0507]: cannot move out of `s`, a captured variable in an `Fn` closure</span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>error[E0507]: cannot move out of `s`, a captured variable in an `FnMut` closure</span></code></pre></div>
 <p>(a closure that drops its captured <code>s</code> can only be called once, but <code>call_twice</code>
-asked for <code>Fn</code>.)</p>
+asked for <code>FnMut</code>.)</p>
 <p>Plain functions and function pointers implement all three traits, so <code>apply(double,
 3)</code> works with a named function too.</p>
 <h2 data-number="20.5" id="move-closures"><span class="header-section-number">20.5</span> <code>move</code> closures</h2>
@@ -232,7 +232,7 @@ function. Clippy's <code>redundant_closure</code> suggests passing a function di
 <li>Write <code>Bus</code> with <code>subscribe</code> and <code>emit</code>. <br/><span class="verify">Check: a test that a subscribed closure pushing into a captured <code>Rc&lt;RefCell&lt;Vec&lt;_&gt;&gt;&gt;</code> receives every event.</span></li>
 <li>Write <code>unsubscribe</code> with <code>retain</code>. <br/><span class="verify">Check: after unsubscribing, the handler gets nothing.</span></li>
 <li>Add the demo event enum and three subscribers. <br/><span class="verify">Check: the counter counts clicks only; the logger sees everything.</span></li>
-<li>Decide what happens when a handler wants to unsubscribe itself during <code>emit</code> (queue it, apply after the loop). <br/><span class="verify">Check: a test of self-unsubscription.</span></li>
+<li>Decide what happens when a handler wants to unsubscribe itself during <code>emit</code>. It can't call <code>bus.unsubscribe</code> (the bus is mutably borrowed for the whole <code>emit</code>), so either let handlers return a <code>bool</code> meaning "keep me", or have them push ids into a shared <code>Rc&lt;RefCell&lt;Vec&lt;u64&gt;&gt;&gt;</code> that <code>emit</code> drains after the loop. <br/><span class="verify">Check: a test of self-unsubscription.</span></li>
 </ol>
 </li>
 <li><strong>Extensions:</strong><ul>

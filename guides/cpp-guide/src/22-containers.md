@@ -248,8 +248,8 @@ Test-first.
 - **Build it step by step:**
   1. Create the project with `play new cpp wordfreq` with tests, and download a public-domain book. *Check: `play test wordfreq` runs.*
   2. Write `std::vector<std::string_view> words(std::string_view text)` returning views into the text. *Check: tests for punctuation, apostrophes and empty text.*
-  3. Count lower-cased words with `++counts[word]`. *Check: a small text with known counts.*
-  4. Copy the map into a `std::vector<std::pair<std::string, int>>` and sort it with `std::ranges::sort` and a lambda (count descending, then word ascending). *Check: ties are alphabetical.*
+  3. Count lower-cased words with `++counts[key]`, where `key` is a `std::string` you build from the view and lower-case. (A `string_view` can't be passed to `operator[]` directly: the key type is `std::string`, and the conversion from a view is `explicit`. Lower-casing needs a copy anyway.) *Check: a small text with known counts.*
+  4. Copy the map into a `std::vector<std::pair<std::string, int>>` and sort it with `std::ranges::sort` and a lambda (count descending, then word ascending), shaped like `std::ranges::sort(v, [](const auto& a, const auto& b) { return ...; });` (chapter 23 covers both). *Check: ties are alphabetical.*
   5. Print the top N with aligned columns, and add the options. *Check: matches the shell pipeline `tr -cs "A-Za-z'" '\n' < book.txt | tr A-Z a-z | sort | uniq -c | sort -rn | head -20`, or the differences are explained.*
   6. Optimize: `counts.reserve(...)`, and avoid creating a `std::string` per lookup (lower-case into a reusable buffer, or use a transparent hash). Time each change with `-O2`. *Check: a table of timings in the README.*
 - **Extensions:**

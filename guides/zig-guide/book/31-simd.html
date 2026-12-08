@@ -204,8 +204,8 @@ complexity. Release binaries choose a CPU baseline with <code>-Dcpu</code>.</p>
 <h3>Exercises</h3>
 <p>Test each SIMD function against a scalar reference on random inputs of many lengths.</p>
 <ol>
-<li><code>countByte(haystack: []const u8, needle: u8) usize</code> with <code>@Vector(32, u8)</code> comparisons and <code>@popCount</code> of the mask (convert with <code>@bitCast</code> to a <code>u32</code>). Compare with a scalar loop and with <code>std.mem.count</code>.</li>
-<li><code>dot(a: []const f32, b: []const f32) f32</code> and its speedup at 10³, 10⁶ and 10⁸ elements. Explain why the speedup shrinks for the largest size.</li>
+<li><code>countByte(haystack: []const u8, needle: u8) usize</code> with <code>@Vector(32, u8)</code> comparisons and <code>@popCount</code> of the mask (convert with <code>@bitCast</code> to a <code>u32</code>). Compare with a scalar loop and with <code>std.mem.countScalar</code>.</li>
+<li><code>dot(a: []const f32, b: []const f32) f32</code> and its speedup at 10³, 10⁵ and 10⁷ elements. Explain why the speedup shrinks for the largest size.</li>
 <li><code>minMax(xs: []const i32) struct { min: i32, max: i32 }</code> with <code>@min</code>/<code>@max</code> on vectors and <code>@reduce</code>.</li>
 <li>ASCII upper-casing of a buffer with vectors: compare against <code>'a'</code> and <code>'z'</code>, and subtract 32 where both hold, using <code>@select</code>.</li>
 <li>Find the first byte equal to <code>\n</code> in a buffer with 16-byte vectors (<code>@reduce(.Or, ...)</code> to detect, then a scalar search within the block), and use it to speed up a line counter. Compare with <code>std.mem.findScalar</code>, which already does this; read its source.</li>
@@ -225,7 +225,7 @@ complexity. Release binaries choose a CPU baseline with <code>-Dcpu</code>.</p>
 <li><strong>Build it step by step:</strong><ol>
 <li>Copy chapter 30's mandel into a new commit, keeping <code>escapeTime</code> and <code>renderRows</code> as the reference. <br/><span class="verify">Check: the existing tests pass.</span></li>
 <li>Write <code>escapeTimeVec</code> with <code>N = std.simd.suggestVectorLength(f64) orelse 2</code>. Track <code>zr</code>, <code>zi</code>, a <code>counts</code> vector and an <code>active</code> mask; each iteration, update only active lanes, then recompute <code>active</code> from <code>zr² + zi² &lt;= 4</code>. <br/><span class="verify">Check: a test that for 64 sample points the vector results equal <code>escapeTime</code> for each lane.</span></li>
-<li>Write <code>renderRowsSimd</code>, stepping <code>x</code> by <code>N</code> and building the <code>cr</code> vector with <code>@splat(x0) + offsets</code> (a compile-time vector <code>{0, 1, 2, ...}</code> times the pixel width). <br/><span class="verify">Check: images of width 199 and 200 are byte-identical to the scalar renderer (the escape counts are integers, so they should match exactly; if not, find out which floating-point step differs).</span></li>
+<li>Write <code>renderRowsSimd</code>, stepping <code>x</code> by <code>N</code> and building the <code>cr</code> vector with <code>@splat(x0) + offsets</code> (<code>offsets</code> is <code>std.simd.iota(f64, N)</code>, the vector <code>{ 0, 1, 2, ..., N - 1 }</code>, times the width of one pixel in the complex plane). <br/><span class="verify">Check: images of width 199 and 200 are byte-identical to the scalar renderer (the escape counts are integers, so they should match exactly; if not, find out which floating-point step differs).</span></li>
 <li>Benchmark scalar against SIMD at 1920 × 1080, 1000 iterations, ReleaseFast. <br/><span class="verify">Check: the speedup is recorded in the README.</span></li>
 <li>Combine with chapter 30's <code>Group</code> bands. <br/><span class="verify">Check: SIMD plus threads is the fastest of the four, and the output is still identical.</span></li>
 <li>Rebuild with <code>-Dcpu=baseline</code> and run the benchmark again. <br/><span class="verify">Check: a second row in the table, and an explanation of the difference.</span></li>
@@ -233,7 +233,7 @@ complexity. Release binaries choose a CPU baseline with <code>-Dcpu</code>.</p>
 </li>
 <li><strong>Extensions:</strong><ul>
 <li>Use <code>f32</code> vectors (twice as many lanes) and find where the image starts to differ from the <code>f64</code> version as you zoom in.</li>
-<li>Inspect the generated assembly (<code>zig build-exe -femit-asm</code>) of <code>escapeTimeVec</code> and find the vector instructions.</li>
+<li>Inspect the generated assembly (<code>zig build-exe -O ReleaseFast -femit-asm</code>; as in chapter 2, Debug builds don't write assembly) of <code>escapeTimeVec</code> and find the vector instructions.</li>
 </ul>
 </li>
 <li><strong>Done when:</strong> the SIMD renderer matches the scalar one exactly on several image sizes, the benchmark table has all four variants and two CPU settings, and the README explains which speedups came from where.</li>

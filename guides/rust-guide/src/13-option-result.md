@@ -76,7 +76,7 @@ a method:
 | `opt.filter(pred)` | `None` if the predicate fails |
 | `opt.ok_or(err)`, `ok_or_else(f)` | `Result`: `Ok(v)` or `Err(err)` |
 | `opt.is_some()`, `is_none()`, `is_some_and(pred)` | tests |
-| `opt.take()`, `opt.replace(v)` | move out, leaving `None` (chapter 8's stack used `take`) |
+| `opt.take()`, `opt.replace(v)` | move the old value out, leaving `None` (or `Some(v)`) behind (chapter 8's stack used `take`) |
 | `opt.as_ref()`, `as_mut()`, `as_deref()` | `Option<&T>`, `Option<&mut T>`, `Option<&str>` from `Option<String>` |
 
 `Option<u32>` is 8 bytes (a flag and the value); `Option<&T>` and `Option<Box<T>>`

@@ -137,7 +137,9 @@ functions, with no code changes. With GCC's library, define
 build their packages this way. C++26 standardizes the idea as "hardened
 implementations".</p>
 <p><strong>AddressSanitizer</strong> catches out-of-bounds accesses on vectors and arrays in
-development builds too.</p>
+development builds too, with one gap: an index past <code>size()</code> but inside the
+vector's spare <code>capacity()</code> is still inside the allocation, so plain ASan
+doesn't see it. Hardened mode does.</p>
 <div class="practice">
 <p class="practice-rule">Develop with hardened mode on, and consider shipping with it.</p>
 <div class="practice-avoid"><span class="practice-label">Avoid</span><div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">v</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="n">i</span><span class="p">];</span><span class="w">   </span><span class="c1">// reads one past the end, silently</span></span></code></pre></div></div>

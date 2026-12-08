@@ -17,7 +17,7 @@ by the second half you design programs the borrow checker is happy with from
 the start.
 
 Every chapter ends with an **Exercises & Projects** section, and the projects
-add up: a word counter, a grep, a JSON parser, an expression interpreter, a hex
+add up: a word counter, a parallel grep, a zero-copy lexer, an expression calculator, a hex
 viewer, a key-value server, a thread pool, and a CHIP-8 emulator at the end.
 
 ## How to read this book

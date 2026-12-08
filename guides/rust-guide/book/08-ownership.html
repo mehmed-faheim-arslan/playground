@@ -278,15 +278,15 @@ errors every Rust programmer learns to read, and the fixes are almost always
 <li>Write <code>peek</code> returning <code>self.head.as_ref().map(|n| n.value.as_str())</code>. <br/><span class="verify">Check: <code>peek</code> doesn't change the length; on an empty stack it's <code>None</code>.</span></li>
 <li>Push 1 000 000 nodes and let the stack drop. <br/><span class="verify">Check: it overflows the stack with the default recursive drop.</span></li>
 <li>Implement <code>Drop</code> with a loop: <code>let mut cur = self.head.take(); while let Some(mut node) = cur { cur = node.next.take(); }</code>. <br/><span class="verify">Check: the 1 000 000-node test now passes.</span></li>
-<li>Add a test that values are dropped exactly once: push structs with a <code>Drop</code> that increments a counter in an <code>Rc&lt;Cell&lt;usize&gt;&gt;</code> (chapter 22 preview; copy the pattern). <br/><span class="verify">Check: after dropping the stack, the counter equals the number of pushes minus pops.</span></li>
+<li>Add a test that walks the whole stack after a mix of pushes and pops (a <code>while let Some(node) = cur</code> loop over <code>&amp;Option&lt;Box&lt;Node&gt;&gt;</code> references, counting nodes) and compares the count with <code>len()</code>. <br/><span class="verify">Check: the count and <code>len()</code> agree after every operation in the test.</span></li>
 </ol>
 </li>
 <li><strong>Extensions:</strong><ul>
-<li>Make it generic over the element type, <code>Stack&lt;T&gt;</code> (chapter 18).</li>
+<li>Make it generic over the element type, <code>Stack&lt;T&gt;</code> (chapter 18), then test that every value is dropped exactly once: push structs whose <code>Drop</code> increments a counter in an <code>Rc&lt;Cell&lt;usize&gt;&gt;</code> (chapter 22), drop the popped values and then the stack. <br/><span class="verify">Check: the counter equals the number of pushes.</span></li>
 <li><code>into_iter</code>, <code>iter</code> and <code>iter_mut</code> (chapter 21).</li>
 </ul>
 </li>
-<li><strong>Done when:</strong> push, pop and peek are tested, a million-node stack drops without overflowing, every value is dropped exactly once, and the README explains who owns each node.</li>
+<li><strong>Done when:</strong> push, pop and peek are tested, a million-node stack drops without overflowing, <code>len()</code> always matches the nodes, and the README explains who owns each node.</li>
 </ul>
 </section>
 

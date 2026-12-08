@@ -300,14 +300,14 @@ isn't part of the meaning, and about any large local array.</p>
 <li>Copy an array into a <code>var</code>, change the copy, and print both.</li>
 <li>Compare two arrays with <code>==</code>, read the error, then use <code>std.mem.eql</code>.</li>
 <li>Print <code>@sizeOf([3][5]u8)</code>, <code>@sizeOf([4]u32)</code> and <code>@sizeOf([0]u64)</code>.</li>
-<li>Build an array of the first ten odd numbers with a loop, and another with <code>++</code> at compile time.</li>
+<li>Build an array of the first ten odd numbers with a loop. Then build <code>[_]u8{ 1, 3, 5 } ++ [_]u8{ 7, 9 }</code> and print it and its type.</li>
 </ul>
 <h3>Exercises</h3>
 <p>Test-first.</p>
 <ol>
-<li><code>reverse(xs: [8]u8) [8]u8</code> returning a new array, and <code>reverseInPlace(xs: *[8]u8) void</code>. (The pointer version uses <code>xs[i]</code> directly; chapter 11 explains why that works.) Test both on the same input.</li>
+<li><code>reverse(xs: [8]u8) [8]u8</code> returning a new array, and <code>reverseInPlace(xs: *[8]u8) void</code>. (Call it as <code>reverseInPlace(&amp;data)</code>; the function uses <code>xs[i]</code> directly, and chapter 11 explains why that works.) Test both on the same input.</li>
 <li><code>transpose(m: [3][3]i32) [3][3]i32</code>. Test that transposing twice gives the original.</li>
-<li><code>histogram(text: []const u8) [26]u32</code>, counting each letter case-insensitively. Print the result as a bar chart of <code>#</code> characters.</li>
+<li><code>histogram(text: []const u8) [26]u32</code>, counting each letter case-insensitively. (<code>text</code> is a slice, chapter 12: pass a string literal, and loop over it with <code>for (text) |c|</code> as you would an array.) Print the result as a bar chart of <code>#</code> characters.</li>
 <li>Matrix multiplication for <code>[3][3]f64</code>. Test with the identity matrix and with a known product.</li>
 <li><code>rotateLeft(xs: [5]i32, n: usize) [5]i32</code>, rotating by any <code>n</code> (including values larger than 5). Use <code>@mod</code> or <code>%</code> and explain which one you chose.</li>
 <li>Pascal's triangle: fill a <code>[12][12]u32</code> so that row <code>r</code> holds the binomial coefficients, and print it as a centred triangle.</li>
@@ -329,7 +329,7 @@ isn't part of the meaning, and about any large local array.</p>
 <li>Write <code>countNeighbours(grid: Grid, r: usize, c: usize) u8</code>, wrapping at the edges. Convert to <code>isize</code> and use <code>@mod</code>, or add <code>rows - 1</code> instead of subtracting 1; pick one and explain it in a comment. <br/><span class="verify">Check: tests for a cell in the middle, at a corner, and next to the opposite edge.</span></li>
 <li>Write <code>step(grid: Grid) Grid</code>, returning the next generation (a live cell with 2 or 3 neighbours survives; a dead cell with exactly 3 becomes alive). Because arrays are values, read from the parameter and write to a new local <code>Grid</code>. <br/><span class="verify">Check: a test that a blinker alternates between horizontal and vertical, and returns to the start after two steps.</span></li>
 <li>Add a glider test: after 4 steps, a glider has moved one cell down and one right. <br/><span class="verify">Check: passes, including when the glider crosses an edge.</span></li>
-<li>Animate: before each frame print <code>\x1b[H\x1b[2J</code> (cursor home, clear screen), render, and sleep with <code>try init.io.sleep(.fromMilliseconds(80), .awake);</code>. <br/><span class="verify">Check: the glider visibly moves across the screen and wraps.</span></li>
+<li>Animate: print <code>\x1b[2J</code> (clear screen) once, then before each frame print <code>\x1b[H</code> (cursor home) so the new frame overwrites the old one, render, and sleep with <code>try init.io.sleep(.fromMilliseconds(80), .awake);</code>. <code>std.debug.print</code> isn't buffered, so printing one cell at a time is slow and flickers: have <code>render</code> fill a <code>[rows * (cols + 1)]u8</code> array (each row plus a <code>'\n'</code>) and print it with a single <code>{s}</code>. <br/><span class="verify">Check: the glider visibly moves across the screen and wraps, without flicker.</span></li>
 <li>Read the pattern name and the generation count from the arguments, with an exhaustive switch over an enum of pattern names. Print the live-cell count at the end. <br/><span class="verify">Check: <code>life r-pentomino 1103</code> ends with 116 live cells on an unbounded grid; on your wrapping 24 × 60 grid the count differs. Write down what you get, and why.</span></li>
 </ol>
 </li>

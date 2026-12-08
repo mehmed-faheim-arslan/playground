@@ -143,7 +143,42 @@ third less memory is a third fewer cache misses.
 
 `alignas(N)` requests stricter alignment, and `alignof(T)` reports it.
 `std::hardware_destructive_interference_size` (in `<new>`) is the cache line
-size the implementation assumes, for the next problem.
+size the implementation assumes, for false sharing below.
+
+### Reading values out of a byte buffer
+
+Alignment is also why the C habit of pointing a typed pointer into a byte
+buffer is wrong in C++, even on x86 where the hardware tolerates it:
+
+```cpp
+#include <cstdint>
+#include <cstring>
+#include <print>
+
+int main()
+{
+    unsigned char buf[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+    std::uint32_t x;
+    std::memcpy(&x, buf + 1, sizeof x);   // copy the bytes: defined, and free at -O2
+    std::println("{:#x}", x);
+}
+```
+
+```
+0x4030201
+```
+
+The C way, `*reinterpret_cast<const std::uint32_t*>(buf + 1)`, is undefined
+twice over: `buf + 1` isn't 4-byte aligned, and C++'s **strict aliasing** rule
+says a `uint32_t` may only be read through a `uint32_t` (or `char`-like) glvalue,
+and there's no `uint32_t` object there. UBSan reports the first (`load of
+misaligned address ... which requires 4 byte alignment`); nothing reports the
+second, but the optimizer relies on it. `std::memcpy` into a local (or
+`std::bit_cast` when you already have an array of exactly the right size,
+chapter 5) is the correct spelling; compilers turn it into a single load.
+`reinterpret_cast` is for the few legitimate pointer conversions, like
+handing a `std::string`'s `char` data to a C API that takes `unsigned char*`
+(chapter 29).
 
 ## False sharing
 
@@ -270,7 +305,7 @@ Core Guidelines Per.1–Per.19.
   1. Create the project with CMake, release preset only (`-O2`). *Check: builds.*
   2. Write the harness and `do_not_optimize`. Test it on an empty function (should be near zero) and on a loop whose result you discard with and without `do_not_optimize`. *Check: without it, the loop's time collapses to nothing; with it, it doesn't.*
   3. Stride experiment: sum every k-th element of a 64 MiB array for k = 1, 2, 4 ... 64, reporting time per element. *Check: the time per element rises until k reaches the cache line size in elements, then flattens; explain it.*
-  4. Branch prediction: sum values greater than 128 in 10⁷ random bytes, sorted and unsorted. *Check: a large difference; then write a branchless version and see the difference vanish.*
+  4. Branch prediction: sum values greater than 128 in 10⁷ random bytes, sorted and unsorted. Look at the result first: GCC at `-O2` usually turns this loop branchless or vectorizes it, and then sorted and unsorted run at about the same speed (on the book's machine, a 1.4× difference). Build this experiment's file with `-fno-tree-vectorize -fno-if-conversion -fno-if-conversion2` to keep the branch (or check the assembly on Compiler Explorer). *Check: with the branch kept, unsorted is many times slower (about 13× on the book's machine); then write a branchless version by hand and see the difference vanish; and record in the README what plain `-O2` did.*
   5. False sharing and list-versus-vector, reusing this chapter's code in the harness. *Check: results in the table.*
   6. Write the README: hypothesis, result and explanation for each experiment, and the machine description. *Check: a reader could reproduce every number.*
 - **Extensions:**

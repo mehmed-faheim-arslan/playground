@@ -209,7 +209,7 @@ struct fields deliberately when drop order matters.</p>
 <li>Write <code>LockFile</code>. <br/><span class="verify">Check: a second <code>acquire</code> on the same path fails while the first is alive and succeeds after it's dropped.</span></li>
 <li>Write <code>ScopeGuard</code> with <code>defuse</code>. <br/><span class="verify">Check: runs once normally; not at all after <code>defuse</code>.</span></li>
 <li>Test panic safety with <code>std::panic::catch_unwind</code> for each type. <br/><span class="verify">Check: resources released during unwinding.</span></li>
-<li>Write <code>close()</code> for <code>TempDir</code> returning the error, and make <code>Drop</code> skip removal if <code>close</code> already ran. <br/><span class="verify">Check: closing twice is impossible (<code>close</code> takes <code>self</code>).</span></li>
+<li>Write <code>close()</code> for <code>TempDir</code> returning the error, and make <code>Drop</code> skip removal if <code>close</code> already ran (store the path as <code>Option&lt;PathBuf&gt;</code> and <code>take()</code> it in <code>close</code>: moving a field out of a type that implements <code>Drop</code> is error <code>E0509</code>). <br/><span class="verify">Check: closing twice is impossible (<code>close</code> takes <code>self</code>).</span></li>
 </ol>
 </li>
 <li><strong>Extensions:</strong><ul>

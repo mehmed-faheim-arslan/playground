@@ -1133,13 +1133,13 @@
 <ol>
 <li>Predict, run, explain: a block that declares <code>int x = 1;</code> inside <code>if (1) { … }</code> shadows an outer <code>x = 100;</code>. Print <code>x</code> before, inside, and after the block. Shadowing is legal and usually a bug. Name a policy for yourself (roadmap ADR #1: 'never shadow on purpose').</li>
 <li>Write <code>static int next_id(void)</code> in one file, call it from <code>main</code> 5 times. Then delete the <code>static</code> and declare the same function in a second file. Read the linker error. Restore <code>static</code>; understand that it gave the function internal linkage.</li>
-<li>Show that a <code>static</code> local variable is initialized exactly once, at program start, even if the function is never called. Demonstrate with a print in an initializer? (C has no such initializer; put a print as the first statement and call zero vs one times.)</li>
+<li>A <code>static</code> local is initialized once, before <code>main</code> runs, so its initializer must be a constant. Try <code>static int start = next_id();</code> inside a function and read the error (<code>initializer element is not constant</code>); then fix it with <code>static int start = 0;</code> and set it on first use.</li>
 </ol>
 <h3 data-number="x.2" id="exercises">Exercises <small>(one sitting each)</small></h3>
 <ol>
 <li>Take your converter project and hunt every global variable. Convert each into either a parameter, a return value, or a <code>static</code> local with a written justification in a comment. Globals you can't justify must go.</li>
-<li>Two functions, <code>int dice_roll(void)</code> and <code>void dice_reset(void)</code>, sharing state only via a <code>static</code> variable inside one of them (the other calls a setter). Discuss in a comment: why is this better/worse than passing state explicitly?</li>
-<li>Write the same tiny function in two different blocks of <code>main</code> (block-scope function declarations). Confirm it compiles, then explain why you'd never do this in real code.</li>
+<li>Two functions, <code>int dice_roll(void)</code> and <code>void dice_reset(void)</code>, in their own <code>dice.c</code>, sharing state only through a file-scope <code>static unsigned rolls;</code> that no other file can see. Discuss in a comment: why is this better/worse than passing state explicitly?</li>
+<li>Declare (don't define: C has no nested functions) the same function inside two different blocks of <code>main</code>, with the definition at file scope. Confirm it compiles, show the name is invisible outside each block, then explain why you'd never do this in real code.</li>
 </ol>
 <h3 data-number="x.3">Note</h3><p>Scope is a 'rules' chapter: the payoff is that chapter 17 (multifile projects) and chapter 35 (opaque types) now make sense instead of feeling like magic.</p>
 </section>

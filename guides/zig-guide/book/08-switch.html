@@ -109,9 +109,10 @@ can never run:</p>
 runtime bug into a compile error that lists every place to fix. Use <code>else</code>
 for integers and other types with too many values to list.</p>
 </div>
-<p>The compiler also rejects a value that appears in two prongs (<code>duplicate
-switch value</code>), including a value inside two overlapping ranges. Each value
-belongs to exactly one prong.</p>
+<p>The compiler also rejects a value that appears in two prongs, whether listed
+twice or listed once and covered by a range (<code>duplicate switch value</code>), and
+ranges that overlap (<code>duplicate switch ranges</code>). Each value belongs to exactly
+one prong.</p>
 <p>When the type is small, you can handle everything without <code>else</code>:</p>
 <div class="sourceCode" id="cb9"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -266,8 +267,9 @@ GCC's non-standard "computed goto" extension.</p>
 and there's no mutable <code>state</code> variable that some other part of the loop body
 might also change.</p>
 </div>
-<p>You'll use this in chapter 16's tokenizer and for the instruction dispatch in
-chapter 34's emulator.</p>
+<p>You'll use this in chapter 16's tokenizer. (Chapter 34's emulator dispatches
+its instructions with an ordinary exhaustive <code>switch</code>, since each step decodes
+one instruction and returns.)</p>
 <div class="std">
 <p>In professional Zig code, switches over enums and tagged unions are
 exhaustive almost without exception, and an <code>else</code> prong on one is a review
@@ -325,7 +327,7 @@ when cases are added.</p>
 <li><strong>Build it step by step:</strong><ol>
 <li>Create the project with <code>play new zig roman</code> and a README with the spec and your time estimate. <br/><span class="verify">Check: <code>play run roman</code> runs the template.</span></li>
 <li>Write <code>letterValue(c: u8) ?u16</code> with a switch on the letter, accepting upper and lower case in the same prongs. <br/><span class="verify">Check: tests for <code>'I'</code>, <code>'m'</code> and <code>'Q'</code> (null) pass.</span></li>
-<li>Write <code>toRoman(n: u16, buf: []u8) []const u8</code>. For each decimal digit (thousands, hundreds, tens, ones), switch on the digit (<code>0</code>, <code>1...3</code>, <code>4</code>, <code>5...8</code>, <code>9</code>) to write its letters. <br/><span class="verify">Check: tests for 1, 4, 9, 14, 40, 90, 400, 1994 and 3999 pass.</span></li>
+<li>Write <code>toRoman(n: u16, buf: []u8) []const u8</code>. For each decimal digit (thousands, hundreds, tens, ones), switch on the digit (<code>0</code>, <code>1...3</code>, <code>4</code>, <code>5...8</code>, <code>9</code>) to write its letters into <code>buf</code>, and return <code>buf[0..len]</code>, the part you filled (chapter 12 covers slicing). <br/><span class="verify">Check: tests for 1, 4, 9, 14, 40, 90, 400, 1994 and 3999 pass.</span></li>
 <li>Write a lenient <code>fromRoman(s: []const u8) !u16</code> that adds each letter's value, subtracting when a smaller letter comes before a larger one. <br/><span class="verify">Check: <code>fromRoman("MCMXCIV")</code> is 1994.</span></li>
 <li>Make it strict: the simplest correct rule is to convert the result back with <code>toRoman</code> and compare, ignoring case. Return <code>error.NotCanonical</code> when they differ. <br/><span class="verify">Check: <code>IIII</code>, <code>VX</code> and <code>IC</code> all fail; every result of <code>toRoman</code> from 1 to 3999 round-trips.</span></li>
 <li>Wire up <code>main</code> with <code>std.meta.stringToEnum</code> for the command and an exhaustive switch over it. Print messages for unknown commands, out-of-range numbers and invalid numerals. <br/><span class="verify">Check: <code>roman to 0</code>, <code>roman to 4000</code>, <code>roman from ABC</code> and <code>roman spin 3</code> each print a message and exit non-zero.</span></li>

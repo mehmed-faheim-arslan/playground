@@ -247,8 +247,18 @@ while (running) {
 
 Sleeping 16 ms each frame drifts, because the work in the frame takes time too.
 For steady timing, compute the next frame's deadline from a clock timestamp
-(`std.Io.Timestamp.now(io, .awake)`, chapter 31's benchmark) and sleep until
-then.
+(`std.Io.Timestamp.now(io, .awake)`, the clock chapter 30's project timed with)
+and sleep only for what's left:
+
+```zig-frag
+var next = std.Io.Timestamp.now(io, .awake);
+while (running) {
+    // ... keys, instructions, timers, render ...
+    next = next.addDuration(.fromMilliseconds(16));
+    const left = std.Io.Timestamp.now(io, .awake).durationTo(next);
+    if (left.nanoseconds > 0) try io.sleep(left, .awake);
+}
+```
 
 ### Rendering in the terminal
 
@@ -327,7 +337,7 @@ a unit test before fixing it.
   - A `Quirks` struct with at least the shift and load/store quirks, selectable from the command line.
   - The emulator core (`Machine.zig`) has no I/O at all: rendering and input live in `main.zig`, so the core is tested headlessly.
 - **Build it step by step:**
-  1. Create the project with `zig init`. Copy chapter 20's decoder into `src/decode.zig` and this chapter's `Machine` and `draw` into `src/Machine.zig`, and make `zig build test` run all their tests. *Check: the decoder's 35 tests and the machine's tests pass.*
+  1. Create the project with `zig init`. Copy chapter 20's decoder into `src/decode.zig` and this chapter's `Machine` and `draw` into `src/Machine.zig`, and make `zig build test` run all their tests. *Check: the decoder's tests (all 35 instructions) and the machine's tests pass.*
   2. Replace the inline decoding in `step` with `const ins = decode(word) orelse return error.BadInstruction;` and a `switch (ins)` over the tagged union. Implement the instructions the old `step` had. *Check: the same tests pass, and the compiler lists every unhandled variant (that's your to-do list).*
   3. Implement the remaining arithmetic, logic and jump instructions, one test ROM byte array per instruction, test first. *Check: no unhandled variants remain except `draw`, keys and timers.*
   4. Add the font and `FX29` (point `I` at a digit's sprite), `DXYN` with `draw` and `VF`, and `FX33` (BCD), `FX55`, `FX65`. *Check: a test ROM that draws the digit 7 leaves the right bits in `display`.*

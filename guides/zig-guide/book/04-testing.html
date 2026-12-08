@@ -383,12 +383,17 @@ chapter 33 covers CI.</p>
 </ul>
 <h3>Exercises</h3>
 <p>All test-first: write the tests, watch them fail, then implement.</p>
+<p>Exercises 2, 4 and 5 take a string. Its type is <code>[]const u8</code> (chapter 12
+explains it); for now, <code>s.len</code> is its length in bytes and <code>s[i]</code> is the byte
+at index <code>i</code>, as in chapter 2's fortune project. A loop over the bytes is
+<code>for (s) |c| { ... }</code>, which runs the body once per byte with <code>c</code> holding it
+(chapter 7).</p>
 <ol>
 <li><code>isLeapYear(year: u32) bool</code>. Include 1900, 2000, 2024 and 2023 in the tests, and say in a comment why each one is there.</li>
 <li><code>countVowels(s: []const u8) usize</code>. Test the empty string, a string with no vowels, and upper-case vowels.</li>
 <li><code>clamp(x: i32, lo: i32, hi: i32) i32</code>. Test values below, inside, above, and exactly on both edges.</li>
 <li><code>parsePercent(s: []const u8) !u8</code>, which accepts <code>"0"</code> to <code>"100"</code>. Use <code>std.fmt.parseInt</code> and return <code>error.OutOfRange</code> above 100. Test every error, including the empty string.</li>
-<li>Take your <code>fortune-zig</code> project from chapter 2 and add tests for its word-wrap logic: a short line, a line of exactly 60 characters, and a single word longer than 60. You'll have to move the wrap logic into a function that returns a value instead of printing; that's the real exercise.</li>
+<li>Take your <code>fortune-zig</code> project from chapter 2 and add tests for its word-wrap logic: a short line, a line of exactly 60 characters, and a single word longer than 60. You'll have to move the wrap logic into a function that returns a value instead of printing; that's the real exercise. One shape that works: <code>fn lineEnd(text: []const u8, start: usize, width: usize) usize</code> returns the index where the line beginning at <code>start</code> should end, and <code>main</code> prints <code>text[start..end]</code> (the bytes from <code>start</code> up to <code>end</code>; chapter 12) in a loop. Run the tests with <code>play test fortune</code>, which runs the tests in the project's <code>main.zig</code>.</li>
 </ol>
 <h3 class="project">Project: kata, a test-first number toolkit</h3>
 <ul>
@@ -398,7 +403,7 @@ chapter 33 covers CI.</p>
 <li><strong>MVP:</strong><ul>
 <li>Two files, <code>numbers.zig</code> and <code>main.zig</code>, with these functions in <code>numbers.zig</code>: <code>gcd</code>, <code>lcm</code>, <code>isPrime</code>, <code>digitCount(n, base)</code> and <code>isPalindrome(n)</code>, all on <code>u64</code>.</li>
 <li>Every function has at least three tests, including at least one edge case (0, 1 or the maximum value).</li>
-<li><code>main.zig</code> prints a small table using the functions, and <code>zig test main.zig</code> runs every test in both files.</li>
+<li><code>main.zig</code> prints a small table using the functions, and <code>play test kata</code> runs every test in both files.</li>
 </ul>
 </li>
 <li><strong>Build it step by step:</strong><ol>
@@ -407,8 +412,8 @@ chapter 33 covers CI.</p>
 <li>Implement <code>gcd</code> with Euclid's algorithm (<code>while (b != 0)</code> with the remainder). <br/><span class="verify">Check: the test passes.</span></li>
 <li>Add <code>gcd</code> tests for <code>gcd(0, 5)</code>, <code>gcd(7, 7)</code> and two coprime numbers. <br/><span class="verify">Check: all pass, or you've found and fixed a bug.</span></li>
 <li>Repeat steps 2–4 for <code>lcm</code> (written using <code>gcd</code>), <code>isPrime</code>, <code>digitCount</code> and <code>isPalindrome</code>, one function at a time. <br/><span class="verify">Check: every function has a test that failed before the code existed.</span></li>
-<li>Write <code>main.zig</code>, importing <code>numbers.zig</code>, and print a table of <code>n</code>, <code>isPrime(n)</code> and <code>digitCount(n, 2)</code> for <code>n</code> from 1 to 20. Add <code>test { _ = numbers; }</code>. <br/><span class="verify">Check: <code>zig test main.zig</code> lists every test from <code>numbers.zig</code> by name.</span></li>
-<li>Run the suite in ReleaseSafe as well: <code>zig test -O ReleaseSafe main.zig</code>. <br/><span class="verify">Check: same results in both modes.</span></li>
+<li>Write <code>main.zig</code>, importing <code>numbers.zig</code>, and print a table of <code>n</code>, <code>isPrime(n)</code> and <code>digitCount(n, 2)</code> for <code>n</code> from 1 to 20. Add <code>test { _ = numbers; }</code>. Run the whole suite with <code>play test kata</code> (it runs <code>zig build test</code> for the project; <code>zig test main.zig</code> doesn't work here, because the template's <code>main.zig</code> imports a <code>constraints</code> module that only the playground's build file provides). <br/><span class="verify">Check: the <code>run test</code> line in the summary counts every test in <code>numbers.zig</code> plus the ones in <code>main.zig</code>; break one <code>numbers.zig</code> test and see its name in the failure.</span></li>
+<li>Run the suite in ReleaseSafe as well: <code>zig build test -Dtry=kata -Doptimize=ReleaseSafe --summary all</code> from the playground root (this is the command <code>play test</code> runs, plus the optimize option). <br/><span class="verify">Check: same results in both modes.</span></li>
 </ol>
 </li>
 <li><strong>Extensions:</strong><ul>
@@ -416,7 +421,7 @@ chapter 33 covers CI.</p>
 <li>Add <code>isPrime</code> for every <code>n</code> below 10 000 and compare it with a sieve, in a test.</li>
 </ul>
 </li>
-<li><strong>Done when:</strong> every function has tests including an edge case, each test is one behavior with a sentence for a name, and <code>zig test main.zig</code> runs them all in Debug and ReleaseSafe.</li>
+<li><strong>Done when:</strong> every function has tests including an edge case, each test is one behavior with a sentence for a name, and <code>play test kata</code> runs them all, in Debug and in ReleaseSafe.</li>
 </ul>
 </section>
 

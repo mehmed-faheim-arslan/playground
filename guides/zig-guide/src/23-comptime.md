@@ -304,7 +304,9 @@ fn checkedAdd(comptime T: type, a: T, b: T) !T {
 ```
 
 Called with `f32`, the build fails with
-`error: checkedAdd: expected an integer type, got f32`, pointing at the call.
+`error: checkedAdd: expected an integer type, got f32`, pointing at the
+`@compileError` line, followed by a `referenced by:` list whose first entry
+is your call.
 Because the `if` is comptime-known, the `@compileError` only fires for the
 copies of the function where the condition is true.
 
@@ -395,7 +397,7 @@ Test-first.
 - **MVP:**
   - `crc32(data) u32` using a table built at compile time, matching the standard check value: the CRC-32 of `"123456789"` is `0xCBF43926`.
   - A `Crc16` variant (CRC-16/CCITT-FALSE, check value `0x29B1`), sharing code with the 32-bit version through a function with comptime parameters for the width, polynomial, initial value and reflection.
-  - `crc FILE...` prints each file's CRC-32 in hex (with `@embedFile` until chapter 26).
+  - `crc FILE...` prints each file's CRC-32 in hex. Reading files at runtime is chapter 26; until then, check your code on files included with `@embedFile`.
   - Streaming: `update(state, chunk)` so a file can be processed in pieces, with the same result as all at once.
 - **Build it step by step:**
   1. Create the project with `play new zig crc` and a README with the spec, the check values, and your time estimate. *Check: the README lists both check values.*
@@ -404,7 +406,7 @@ Test-first.
   4. Add `@compileError` when `T` isn't `u8`, `u16`, `u32` or `u64`. *Check: `makeTable(f32, ...)` fails to compile with your message.*
   5. Add CRC-16/CCITT-FALSE (not reflected) using the same function. *Check: its check value test passes.*
   6. Add streaming: `const Crc32 = struct { state: u32 = 0xFFFFFFFF, fn update(...), fn final(...) }`. *Check: a test that hashing `"1234"` then `"56789"` gives the check value.*
-  7. Write the CLI, and compare your output with `crc32` (from the `perl-archive-zip` package) or `python3 -c "import zlib, sys; print(hex(zlib.crc32(open(sys.argv[1], 'rb').read())))"`. *Check: identical results on several files.*
+  7. Write the CLI once you've read chapter 26 (open each file and feed it to `update` in chunks), and compare your output with `crc32` (from the `perl-archive-zip` package) or `python3 -c "import zlib, sys; print(hex(zlib.crc32(open(sys.argv[1], 'rb').read())))"`. *Check: identical results on several files.*
 - **Extensions:**
   - The "slicing-by-8" algorithm, with eight tables built at compile time, and a speed comparison.
   - Adler-32, as used by zlib, and a comparison of speed and error detection.

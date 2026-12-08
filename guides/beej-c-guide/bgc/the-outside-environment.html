@@ -1359,7 +1359,7 @@
 </ol>
 <h3 data-number="x.2" id="exercises">Exercises <small>(one sitting each)</small></h3>
 <ol>
-<li>Write <code>mycat</code>: no args → copy stdin to stdout; otherwise concatenate each named file to stdout in order. Exit 0 if all files opened, 1 (after processing the rest? no; stop and report) on first failure, with the failing name. Test: <code>./mycat</code>, <code>./mycat a.txt b.txt</code>, <code>./mycat missing.txt</code>, <code>echo hi | ./mycat</code>.</li>
+<li>Write <code>mycat</code>: no args → copy stdin to stdout; otherwise concatenate each named file to stdout in order. A file that can't be opened gets an error on stderr naming it; carry on with the remaining files and exit 1 at the end (what real <code>cat</code> does), otherwise exit 0. Test: <code>./mycat</code>, <code>./mycat a.txt b.txt</code>, <code>./mycat missing.txt</code>, <code>echo hi | ./mycat</code>.</li>
 <li>Hand-rolled option parser: <code>-n 5</code> (value) and <code>-v</code> (flag) and bare operands, in any order. Reject unknown options and missing values with usage text. No <code>getopt</code>: feel the tedium once, so chapter 19's X-macro exercise and real <code>getopt</code> both make sense later.</li>
 <li>A program that prints <code>$COLUMNS</code>-wide rule lines (default 80): reads the env var once, validates it with your <code>parse_int</code>, falls back gracefully. Run <code>COLUMNS=40 ./rule</code> to prove it.</li>
 </ol>
@@ -1372,13 +1372,13 @@
 <p><strong>MVP:</strong></p><ol>
 <li>Usage: <code>hexview [-c COLS] [-s SKIP] [-l LEN] [FILE]</code>; no FILE (or <code>-</code>) reads stdin.</li>
 <li><code>-c</code> sets bytes per row (default 16, must be 1–64), <code>-s</code> skips N bytes before dumping, <code>-l</code> dumps at most N bytes.</li>
-<li>Bad flag, bad value, or missing file → one-line message to <b>stderr</b>, usage to stderr, exit 1. Successful run exits 0. <code>-h</code> prints usage to stdout, exit 0.</li>
+<li>Bad flag or bad value → one-line message and usage to <b>stderr</b>, exit 2 (usage error). Missing or unreadable file → message naming the file to stderr, exit 1. Successful run exits 0. <code>-h</code> prints usage to stdout, exit 0.</li>
 </ol>
 <p><strong>Build it step by step</strong> (commit after each step; don't start the next until the check passes):</p><ol class="steps">
-<li>List the flags to support (<code>-n</code>, <code>-s</code>, <code>-c</code>) and their exact <code>xxd</code> meanings in the README.<br/><span class="verify">Check: The README has a flags table.</span></li>
+<li>List the flags to support (<code>-c</code>, <code>-s</code>, <code>-l</code>) and their exact <code>xxd</code> meanings in the README.<br/><span class="verify">Check: The README has a flags table.</span></li>
 <li>Replace hand-parsed arguments with a <code>getopt</code> loop; keep the old behaviour as the default.<br/><span class="verify">Check: All previous <code>xxd</code> comparisons still pass.</span></li>
 <li>Implement each flag, one at a time, adding test cases for each to <code>tests/run.sh</code>.<br/><span class="verify">Check: <code>diff</code> against <code>xxd</code> with the same flags is empty.</span></li>
-<li>Reject invalid values (negative lengths, non-numbers) with a usage message and exit code 2.<br/><span class="verify">Check: Every invalid combination you can think of fails cleanly.</span></li>
+<li>Reject invalid values (negative lengths, non-numbers, <code>-c</code> outside 1–64) with a usage message on stderr and exit code 2.<br/><span class="verify">Check: Every invalid combination you can think of fails cleanly.</span></li>
 </ol>
 <p><strong>Extensions (pick one or more after the MVP works):</strong></p><ul>
 <li><code>-e little|big</code> for 16-bit unit display, like <code>xxd -e</code>? (Skip if it fights you; note it as a known gap in the README.)</li>

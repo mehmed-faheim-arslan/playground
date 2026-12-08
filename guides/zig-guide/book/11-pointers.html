@@ -73,7 +73,8 @@ C guide asked you to put on what a pointer points to, enforced by default.</p>
 </div>
 <h2 data-number="11.4" id="pointers-as-parameters"><span class="header-section-number">11.4</span> Pointers as parameters</h2>
 <p>The main use of a single-item pointer is letting a function change the
-caller's variable:</p>
+caller's variable. (<code>Point</code> below is a struct with two fields, declared and
+filled in much as in C; chapter 13 covers structs properly.)</p>
 <div class="sourceCode" id="cb7"><pre class="sourceCode numberSource zig numberLines"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">std</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@import</span><span class="p">(</span><span class="s">"std"</span><span class="p">);</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">Point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="o">:</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="p">};</span></span>
@@ -296,8 +297,9 @@ patterns appear in the next chapters.</p>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="c1">// caller: var buf: [16]u8 = undefined; const s = try formatId(&amp;buf, 42);</span></span></code></pre></div></div>
 <p>The returned slice points into memory the caller controls and knows the
-lifetime of. The standard library's <code>bufPrint</code>, <code>printInt</code> (chapter 5) and many
-others work this way.</p>
+lifetime of. The standard library's <code>std.fmt.bufPrint</code> (chapter 12) and many
+other functions work this way. (<code>[]u8</code> is a slice and <code>![]const u8</code> can fail;
+chapters 12 and 15 cover both.)</p>
 </div>
 <h2 data-number="11.9" id="addresses-as-numbers"><span class="header-section-number">11.9</span> Addresses as numbers</h2>
 <p><code>@intFromPtr(p)</code> gives a pointer's address as a <code>usize</code>, and <code>@ptrFromInt(n)</code>
@@ -368,12 +370,12 @@ slices into their own locals, and any <code>@constCast</code>.</p>
 </li>
 <li><strong>Build it step by step:</strong><ol>
 <li>Create the project with <code>play new zig pool-list</code> and a README with the spec and your time estimate. Draw the pool, the free list and one list on paper. <br/><span class="verify">Check: your drawing shows every <code>next</code> pointer.</span></li>
-<li>Write a <code>Pool</code> struct holding the <code>[64]Node</code> array and <code>free: ?*Node</code>. Write <code>init(pool: *Pool)</code>, which links every node into the free list (<code>nodes[i].next = &amp;nodes[i + 1]</code>, and <code>null</code> at the end). <br/><span class="verify">Check: a test that walking the free list visits exactly 64 nodes.</span></li>
+<li>Write a <code>Pool</code> struct holding the <code>[64]Node</code> array and <code>free: ?*Node</code>. Write <code>init(pool: *Pool)</code>, which links every node into the free list (<code>nodes[i].next = &amp;nodes[i + 1]</code>, and <code>null</code> at the end). The free list points <em>into the pool itself</em>, so a pool must never be copied after <code>init</code>: declare <code>var pool: Pool = undefined; init(&amp;pool);</code> and pass <code>&amp;pool</code> everywhere (a copy's pointers would still point into the original). <br/><span class="verify">Check: a test that walking the free list visits exactly 64 nodes.</span></li>
 <li>Write <code>alloc(pool: *Pool) !*Node</code> (take the first free node) and <code>release(pool: *Pool, node: *Node)</code> (put it back at the front). <br/><span class="verify">Check: allocating 64 succeeds, the 65th returns <code>error.PoolExhausted</code>, and releasing one makes the next allocation succeed and return that same node.</span></li>
 <li>Write <code>List</code> with <code>head: ?*Node</code> and <code>push</code>, <code>pop</code> and <code>len</code>. <br/><span class="verify">Check: push 1, 2, 3 then pop three times gives 3, 2, 1, and a fourth pop returns <code>null</code>.</span></li>
 <li>Add <code>append</code>. Walk to the last node with a <code>while (node.next) |next| node = next;</code> loop, or keep a <code>tail</code> pointer and keep it correct. <br/><span class="verify">Check: appending to an empty list, then pushing, then appending gives the right order.</span></li>
 <li>Add <code>find</code> and <code>remove</code>. For <code>remove</code>, keep a pointer to the previous node (or to the previous <code>next</code> field: <code>*?*Node</code>, a pointer to an optional pointer, and work out why that removes the special case for the head). <br/><span class="verify">Check: tests removing the head, a middle node, the tail, and a value that isn't there.</span></li>
-<li>Write a <code>main</code> that runs a few hundred random operations against both your list and a plain array model of it, comparing after each step. <br/><span class="verify">Check: no mismatch over 10 000 operations with a fixed seed; <code>release</code> puts every node back (the free list has 64 nodes at the end).</span></li>
+<li>Write a <code>main</code> that runs 10 000 random operations (with <code>std.Random.DefaultPrng</code> and a fixed seed, as in chapter 2's project; pick the operation with <code>r.uintLessThan(u8, 6)</code>) against both your list and a plain array model of it, comparing after each step. <br/><span class="verify">Check: no mismatch over 10 000 operations with a fixed seed; <code>release</code> puts every node back (the free list has 64 nodes at the end).</span></li>
 </ol>
 </li>
 <li><strong>Extensions:</strong><ul>

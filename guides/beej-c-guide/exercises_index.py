@@ -90,7 +90,7 @@ README + tests + lessons learned, strict flags for the finishing pass).</p>
 <div class="box">
 <strong>Standard build line (roadmap §3):</strong>
 <pre>cc -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined -o program src/main.c</pre>
-<strong>Industry standards:</strong> <a href="c-standards.html">C standards and conventions</a> (C17/C23, CERT C, MISRA C, style guides, tooling, CLI conventions) with a chapter-by-chapter map.</p>
+<p><strong>Industry standards:</strong> <a href="c-standards.html">C standards and conventions</a> (C17/C23, CERT C, MISRA C, style guides, tooling, CLI conventions) with a chapter-by-chapter map.</p>
 <p><strong>Playground workflow</strong> (roadmap §9): daily tries live in <code>~/_dev/playground</code>:
 <code>play new c name</code>, <code>play run name</code>, <code>play test name</code>, <code>play limit name</code>.
 Stage projects that outgrow a try graduate to their own repo under <code>~/_dev/c/</code>.

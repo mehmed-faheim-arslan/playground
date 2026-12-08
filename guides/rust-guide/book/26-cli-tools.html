@@ -230,7 +230,7 @@ library crate for the logic (chapter 16), and integration tests that run the bin
 <li><strong>Teaches:</strong> a complete Unix tool: clap, a library for formatting, <code>Box&lt;dyn Read&gt;</code> input, buffered output with broken-pipe handling, colors, exit statuses.</li>
 <li><strong>MVP:</strong><ul>
 <li><code>hexview [-n N] [-s N] [--color] [FILE]</code> printing like <code>hexdump -C</code>: 8-digit hex offset, two groups of 8 hex bytes, an ASCII column.</li>
-<li>Reads a file or stdin in 16-byte chunks (<code>read</code> into a <code>[u8; 16]</code> until <code>read_exact</code>'s <code>UnexpectedEof</code>, or a loop over <code>read</code>), so memory use is constant.</li>
+<li>Reads a file or stdin in 16-byte chunks (a loop over <code>read</code> that keeps filling a <code>[u8; 16]</code> until it's full or <code>read</code> returns 0; not <code>read_exact</code>, which leaves the buffer's contents unspecified on <code>UnexpectedEof</code>, so the last short line would be lost), so memory use is constant.</li>
 <li>Errors as <code>hexview: FILE: message</code> with statuses 0/1/2; quiet on a closed pipe; failure on a full disk.</li>
 </ul>
 </li>

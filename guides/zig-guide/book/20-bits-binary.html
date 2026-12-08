@@ -49,6 +49,9 @@ no runtime cost.</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="n">flags</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w">          </span><span class="c1">// set bit 3</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="n">flags</span><span class="w"> </span><span class="o">&amp;=</span><span class="w"> </span><span class="o">~</span><span class="nb">@as</span><span class="p">(</span><span class="kt">u8</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">);</span><span class="w"> </span><span class="c1">// clear bit 3</span></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">flags</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">   </span><span class="c1">// test bit 3</span></span></code></pre></div>
+<p>One difference hides in that last line. In C, <code>flags &amp; 8 != 0</code> parses as
+<code>flags &amp; (8 != 0)</code>, a classic bug. Zig gives the bitwise operators higher
+precedence than comparisons, so it means what it looks like.</p>
 <p>That works, but every line has a magic number. Packed structs give those bits
 names.</p>
 <h2 data-number="20.3" id="packed-structs"><span class="header-section-number">20.3</span> Packed structs</h2>
@@ -289,7 +292,7 @@ review red flag outside of carefully aligned, same-machine data.</p>
 <p>Test-first.</p>
 <ol>
 <li>An RGB565 pixel (<code>packed struct(u16)</code> with 5 bits blue, 6 green, 5 red, lowest first) with <code>fromRgb888(r, g, b)</code> and <code>toRgb888()</code>. Test black, white and pure red.</li>
-<li>Parse an IPv4 header's first 20 bytes into a struct (version, header length, total length, TTL, protocol, source and destination addresses), using a packed struct for the version/length byte and <code>readInt</code> for the rest. Test with a captured packet's bytes.</li>
+<li>Parse an IPv4 header's first 20 bytes into a struct (version, header length, total length, TTL, protocol, source and destination addresses), using a packed struct for the version/length byte and <code>readInt</code> for the rest. Test with a real header, for example the 20 bytes <code>45 00 00 73 00 00 40 00 40 11 b8 61 c0 a8 00 01 c0 a8 00 c7</code> (version 4, header length 5 words, total length 115, TTL 64, protocol 17 = UDP, 192.168.0.1 to 192.168.0.199).</li>
 <li>Variable-length integers (LEB128, as in WebAssembly): <code>encodeUleb128(value: u64, buf: []u8) []u8</code> and <code>decodeUleb128(bytes: []const u8) !struct { value: u64, len: usize }</code>. Test 0, 127, 128 and <code>maxInt(u64)</code>.</li>
 <li>A bitset of 256 bits stored in <code>[4]u64</code>, with <code>set</code>, <code>clear</code>, <code>isSet</code> and an iterator over set bits using <code>@ctz</code>. Compare with <code>std.bit_set.Integer</code> and <code>std.bit_set.Static</code> in the standard library.</li>
 <li>Write a BMP file header (14 bytes, little-endian) and info header (40 bytes) for a given width and height, into a buffer, with <code>writeInt</code>. Check your output against a BMP that an image editor produced.</li>
@@ -303,7 +306,7 @@ review red flag outside of carefully aligned, same-machine data.</p>
 <li><code>Instruction = union(enum)</code> with one variant per CHIP-8 instruction (35 in the standard set), each with typed operands: <code>jump: u12</code>, <code>add_imm: struct { x: u4, value: u8 }</code>, <code>draw: struct { x: u4, y: u4, height: u4 }</code>, and so on.</li>
 <li><code>decode(word: u16) ?Instruction</code>, returning <code>null</code> for words that aren't valid instructions.</li>
 <li><code>format</code> on <code>Instruction</code> printing standard mnemonics (<code>DRW V1, V2, 10</code>, <code>JP 0x228</code>).</li>
-<li>A disassembler, <code>chip8-decode rom.ch8</code>, that prints address, raw word and mnemonic for every instruction in a ROM (reading the file comes from chapter 26; until then, embed a ROM with <code>@embedFile("rom.ch8")</code>).</li>
+<li>A disassembler, <code>chip8-decode rom.ch8</code>, that prints address, raw word and mnemonic for every instruction in a ROM (reading the file comes from chapter 26; until then, embed a ROM with <code>@embedFile("rom.ch8")</code>, which takes a path relative to the source file and gives you its bytes as a constant array).</li>
 </ul>
 </li>
 <li><strong>Build it step by step:</strong><ol>
@@ -313,7 +316,7 @@ review red flag outside of carefully aligned, same-machine data.</p>
 <li>Add the remaining variants. <br/><span class="verify">Check: a test table with one known word per instruction, all 35 decoding to the right variant and operands.</span></li>
 <li>Make <code>decode</code> return <code>null</code> for invalid words (<code>0x5XY1</code>, <code>0x8XYF</code>, <code>0xEX00</code>), and test a dozen. <br/><span class="verify">Check: no <code>else =&gt; unreachable</code> anywhere in <code>decode</code>.</span></li>
 <li>Write <code>format</code> with standard mnemonics. <br/><span class="verify">Check: <code>{f}</code> of the decoded <code>0xD12A</code> prints <code>DRW V1, V2, 10</code> (or your reference's spelling).</span></li>
-<li>Write the disassembler: read the ROM two bytes at a time with <code>std.mem.readInt(u16, ..., .big)</code>, starting at address <code>0x200</code>, and print <code>0x200  D12A  DRW V1, V2, 10</code>, or <code>DATA</code> for words that don't decode. <br/><span class="verify">Check: a public-domain ROM (the IBM logo ROM is short) disassembles into instructions matching its published listing.</span></li>
+<li>Write the disassembler: read the ROM two bytes at a time with <code>std.mem.readInt(u16, rom[i..][0..2], .big)</code> (the comptime length <code>0..2</code> makes the second slice an array pointer, even though <code>i</code> is runtime), starting at address <code>0x200</code>, and print <code>0x200  D12A  DRW V1, V2, 10</code>, or <code>DATA</code> for words that don't decode. <br/><span class="verify">Check: a public-domain ROM (the IBM logo ROM is short) disassembles into instructions matching its published listing.</span></li>
 </ol>
 </li>
 <li><strong>Extensions:</strong><ul>
