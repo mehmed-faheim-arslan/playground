@@ -280,7 +280,7 @@ top-level handler in `main`.
 
 1. A `FileError` derived from `std::runtime_error` with a `path()` member, thrown by chapter 12's `File` class, caught in `main` with a message that names the file.
 2. A function that reads three numbers from strings and returns their sum, with tests that each kind of bad input throws the right exception type.
-3. Give a `Stack` class (chapter 11) a `push_many(std::span<const int>)` with the strong guarantee, and test it with an element type whose copy throws on the third copy.
+3. Give the `Stack` class from chapter 11's exercises a `push_many(std::span<const int>)` with the strong guarantee, where a value outside some allowed range (say negative) throws `std::invalid_argument`. Test that pushing `{1, 2, -3, 4}` throws and leaves the stack exactly as it was. (Making the element type's own copy throw needs a class template, chapter 19.)
 4. Write a top-level `main` wrapper: `int main() { try { return run(); } catch (const std::exception& e) { std::println(stderr, "error: {}", e.what()); return 1; } }`, and use it in one of your projects.
 5. Benchmark: parse a million numbers, 10% of them invalid, with exceptions (`std::stoi`) and with `std::from_chars`. Record the times.
 
@@ -292,7 +292,7 @@ top-level handler in `main`.
 - **MVP:**
   - `class Account` (validating constructor; `withdraw`/`deposit` throwing `InsufficientFunds` and `AccountFrozen`, both derived from a `LedgerError : std::runtime_error` with an account id).
   - `class Bank` with `transfer(from, to, amount)` and `apply_batch(transfers)`, both with the **strong** guarantee: on any exception, every balance is unchanged.
-  - A fault-injection hook (`std::function<void()>` called before each deposit, which tests make throw) to prove the guarantee at every step.
+  - A fault-injection hook called before each deposit, which tests make throw, to prove the guarantee at every step. Store it as a `std::function<void()>` member (from `<functional>`: a variable that holds any callable, chapter 23) and set it from a test with a lambda: `bank.before_deposit = [&] { if (++n == k) throw std::runtime_error{"injected"}; };`, testing `if (before_deposit) before_deposit();` before calling it.
   - The total of all balances never changes.
 - **Build it step by step:**
   1. Create the project with `play new cpp ledger` with tests. *Check: `play test ledger` runs.*

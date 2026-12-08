@@ -308,7 +308,7 @@ object"), C.46, C.48 ("Prefer default member initializers").
 
 Test-first.
 
-1. A `Range` class as in the good-practice block, with `overlaps(const Range&)` and `intersect(const Range&)` returning an `std::optional<Range>`.
+1. A `Range` class as in the good-practice block, with `overlaps(const Range&)` and `intersect(const Range&)` returning an `std::optional<Range>` (the shape from chapter 9's exercise: `return Range{lo, hi};` or `return std::nullopt;`).
 2. A `Temperature` class that stores kelvin internally, with named constructors `from_celsius` and `from_fahrenheit`, accessors for each scale, and a constructor that rejects values below absolute zero.
 3. A `Stack` class over a `std::vector<int>` with `push`, `pop` (throwing on empty), `top`, `size` and `empty`, where the vector is private.
 4. A `Money` class holding cents as `std::int64_t` with `from_string("12.34")`, addition and formatting. Why is a class better than a raw `int64_t` here?
@@ -328,7 +328,7 @@ Test-first.
   1. Create `datekit/` with `date.hpp`, `date.cpp`, `main.cpp` and tests, as in chapters 2 and 4. *Check: `play test datekit` runs.*
   2. Write the constructor with validation, reusing chapter 6's leap-year and days-in-month logic as private static helpers. *Check: tests that 29 February 2024 is accepted, 29 February 2023 and 31 April are rejected, and year 0 is rejected.*
   3. Store the date as a day count internally (days since 1 January 1), computing year, month and day in the accessors, or store y/m/d and convert when needed. Write down your choice and the trade-off. *Check: the accessors return what the constructor received, for 10 000 random valid dates.*
-  4. Write `from_days` and the private conversion to days. *Check: `from_days(d.to_days()) == d` field by field for every day of 2024, and day 0 is 1 January 1.*
+  4. Write `from_days` and the conversion back, a public `long to_days() const`. *Check: `from_days(d.to_days()) == d` field by field for every day of 2024, and day 0 is 1 January 1.*
   5. Write `add_days` and `days_until`. *Check: adding 1 to 31 December 2024 gives 1 January 2025; adding -1 to 1 March 2024 gives 29 February 2024; `days_until` across a leap day is right.*
   6. Write `day_of_week` from the day count, and `parse` and `to_string` with `std::from_chars` and `std::format("{:04}-{:02}-{:02}", ...)`. *Check: 29 November 2026 is a Sunday; `parse` rejects `2026-13-01`, `2026-1-1` and `abc`.*
   7. Write a CLI: `datekit 2026-11-29 +30` prints the date 30 days later and its weekday. *Check: matches `date -d "2026-11-29 +30 days"`.*

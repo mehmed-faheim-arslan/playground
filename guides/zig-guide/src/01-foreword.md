@@ -184,7 +184,7 @@ concentrate on the language instead of the problem.
 
 - Run `zig version` and `zig env`. Find `lib_dir` in the output and open `std/std.zig` in your editor.
 - Open `lib/std/mem.zig` and skim it for five minutes. Write down five functions you've written by hand in C at some point.
-- Install ZLS and confirm your editor shows an error when you write `const x: u8 = 300;` in a `.zig` file.
+- Install ZLS and confirm your editor shows `error: unused local constant` when you write `pub fn main() void { const y = 5; }` in a `.zig` file. (ZLS reports this kind of error by itself as you type. Type errors such as `const x: u8 = 300;` need the full compiler; ZLS shows those only with its build-on-save feature set up, as described in the ZLS documentation.)
 - Open the Language Reference (`../index.html`) and read only its table of contents.
 
 ### Exercises

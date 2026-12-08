@@ -368,7 +368,7 @@ ES.23, ES.11, Con.4 and ES.31.
 - **Build it step by step:**
   1. Create the project with `play new cpp receipt` and write the spec and estimate in its README. *Check: `play run receipt` builds with no warnings.*
   2. Declare the items and `constexpr` tax rate (as an integer in basis points, like `825` for 8.25%). *Check: there are no `#define`s and no floating-point prices anywhere.*
-  3. Print one line per item, `name` left-aligned in 20 columns and the line total right-aligned, with `{:<20}` and `{:>8}`. Format cents as `{}.{:02}`. *Check: columns line up for names of different lengths.*
+  3. Print one line per item, `name` left-aligned in 20 columns and the line total right-aligned, with `{:<20}` and `{:>8}`. Format cents as `{}.{:02}` (dollars `cents / 100`, then `cents % 100`); since that's two arguments, right-align by padding the dollars part instead, e.g. `{:>5}.{:02}`. *Check: columns line up for names of different lengths.*
   4. Compute subtotal, tax (rounded to the nearest cent, explain your rounding in a comment) and total. *Check: a hand-calculated total for your item list matches.*
   5. Add discount codes as an array of `std::pair<std::string_view, int>` and look up `argv[1]` with a loop and a structured binding (`for (const auto& [code, percent] : codes)`). *Check: a valid code reduces the total; an invalid one prints a message to stderr and exits with status 1.*
   6. Review: every variable is `const`/`constexpr` unless it's an accumulator. *Check: you can name each non-`const` variable and why it changes.*

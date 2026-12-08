@@ -179,7 +179,7 @@ didn't fit. Clippy's `cast_possible_truncation`, `cast_sign_loss` and
 
 `/` truncates toward zero and `%` takes the dividend's sign, as in C (`-7 / 2` is
 `-3`, `-7 % 2` is `-1`). For the always-non-negative remainder you want for
-wrapping indexes, use `rem_euclid` (`(-7).rem_euclid(2)` is `1`) and
+wrapping indexes, use `rem_euclid` (`(-7i32).rem_euclid(2)` is `1`; a bare `(-7).rem_euclid(2)` won't compile, because a method call needs a concrete integer type) and
 `div_euclid`. Division by zero panics, in every build, and so does `i32::MIN / -1`.
 
 ## Bits

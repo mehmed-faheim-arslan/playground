@@ -142,7 +142,9 @@ build their packages this way. C++26 standardizes the idea as "hardened
 implementations".
 
 **AddressSanitizer** catches out-of-bounds accesses on vectors and arrays in
-development builds too.
+development builds too, with one gap: an index past `size()` but inside the
+vector's spare `capacity()` is still inside the allocation, so plain ASan
+doesn't see it. Hardened mode does.
 
 :::good Develop with hardened mode on, and consider shipping with it.
 ```cpp-avoid

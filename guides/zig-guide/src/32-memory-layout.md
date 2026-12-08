@@ -106,8 +106,8 @@ const p: *const u32 = @ptrCast(@alignCast(&bytes[offset]));
 
 `@ptrCast(@alignCast(x))` is the standard pair for converting a type-erased
 `*anyopaque` back to a concrete pointer (chapter 24's interfaces, chapter 29's
-callbacks): the alignment and the type are both checked or asserted in one
-expression.
+callbacks): `@alignCast` asserts the alignment (checked in safe builds), and
+`@ptrCast` takes your word for the type, which nothing checks.
 
 :::watch
 `@ptrCast` can't check that the bytes really *are* a valid value of the new
@@ -296,13 +296,13 @@ Test-first.
 - **Build it step by step:**
   1. Create the project with `zig init`, and read `lib/std/mem/Allocator.zig` (the vtable and what each function must do) and `lib/std/heap/FixedBufferAllocator.zig` (a simple implementation). Write the vtable's contract in your README. *Check: the README says what `resize` must return when it can't resize in place.*
   2. Define `Header = extern struct { size: usize, free: bool, magic: u32 }` and an `init(buffer: []align(16) u8)` that makes the whole buffer one free block. *Check: a test that after `init` there's exactly one free block covering the buffer minus one header.*
-  3. Write `allocImpl` with first-fit search: find a free block big enough for the size plus the padding needed to align the returned address, split it if the rest is big enough for another block, and return a pointer after the header. *Check: tests for alignments 1, 8, 16 and 4096, that every returned pointer is aligned (`std.mem.isAligned`) and lies inside the buffer.*
-  4. Write `freeImpl`, which finds the header from the pointer, checks the magic and the free flag (`@panic` with a message on a bad pointer or double free in safe builds), marks the block free and merges it with a free neighbour. *Check: allocating and freeing 1000 random sizes in random order leaves one free block again.*
+  3. Write `allocImpl` with first-fit search: find a free block big enough for the size plus the padding needed to align the returned address, split it if the rest is big enough for another block, and return a pointer after the header. Put the header immediately before the returned address, so `freeImpl` can find it by subtracting `@sizeOf(Header)`, and keep every header at a multiple of `@alignOf(Header)`; the padding bytes skipped in front of it can be added to the previous block's size. *Check: tests for alignments 1, 8, 16 and 4096, that every returned pointer is aligned (`std.mem.isAligned`) and lies inside the buffer.*
+  4. Write `freeImpl`, which finds the header from the pointer, checks the magic and the free flag (`@panic` with a message on a bad pointer or double free in safe builds), marks the block free and merges it with the next block and the previous block if they're free (walk the blocks from the start of the buffer to find the previous one, or store the size again in a footer at the end of each block). *Check: allocating and freeing 1000 random sizes in random order leaves one free block again.*
   5. Write `resizeImpl` (grow in place if the next block is free and big enough; shrink in place always) and `remapImpl` (return `null` to say "copy instead" if you don't support moving). *Check: an `ArrayList` that grows to 100 000 elements works on your allocator.*
   6. Plug it into `std.mem.Allocator` with `allocator()` and run a `StringHashMapUnmanaged` word count (chapter 22) on top of it. *Check: same counts as with `init.gpa`.*
-  7. Measure: time 1 000 000 random allocations and frees against `std.heap.smp_allocator` and `FixedBufferAllocator`, in ReleaseFast. *Check: a table in the README, with an explanation of where your allocator spends its time.*
+  7. Measure: time 1 000 000 random allocations and frees against `std.heap.smp_allocator` and `FixedBufferAllocator` (which only reuses the most recently allocated block, so give it a buffer big enough for every allocation), in ReleaseFast. *Check: a table in the README, with an explanation of where your allocator spends its time.*
 - **Extensions:**
   - Size classes: separate free lists for small sizes, as real allocators do.
-  - Thread safety with a `std.Io.Mutex` around the free list, and a parallel stress test (chapter 30).
+  - Thread safety with a `std.Io.Mutex` around the free list, and a parallel stress test (chapter 30). The vtable functions don't receive an `io`, so store one in the allocator when you create it.
   - Fragmentation statistics: largest free block versus total free bytes after a long random run.
 - **Done when:** every alignment is honoured, standard-library containers work on it, bad frees are caught in Debug, the random stress test ends with one free block, and the README has the vtable contract and the benchmark table.

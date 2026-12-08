@@ -165,7 +165,7 @@ for `Option`. Chapter 21 covers iterators.
 does the same with a message:
 
 ```
-thread 'main' panicked at src/main.rs:26:15:
+thread 'main' (2610448) panicked at src/main.rs:26:15:
 config must load: "boom"
 ```
 
@@ -253,7 +253,7 @@ Test-first, with a test for every error.
   2. Write `parse` for sections and keys, ignoring comments. *Check: a three-section file parses into the expected structure.*
   3. Add every error kind with its line number. *Check: one test per error, checking the line.*
   4. Write `get` and `get_parsed` (generic over `T: FromStr`; copy the signature, chapter 18 explains: `fn get_parsed<T: std::str::FromStr>(&self, ...)`). *Check: a missing key is `Ok(None)`; a bad value is `Err`.*
-  5. Write the CLI with `std::fs::read_to_string` and `?` in `main` (returning `Result<(), Box<dyn std::error::Error>>`, chapter 14). *Check: errors print with the line; exit status non-zero.*
+  5. Write the CLI with `std::fs::read_to_string` and `?` in `main` (returning `Result<(), Box<dyn std::error::Error>>`, chapter 14; for `?` to accept a `ParseError` there, give it `impl std::fmt::Display` and an empty `impl std::error::Error for ParseError {}`, which chapter 14 explains, or convert it with `.map_err(|e| format!("line {}: {:?}", e.line, e.kind))?`). *Check: errors print with the line; exit status non-zero.*
 - **Extensions:**
   - Values with quoted strings and escapes.
   - Preserve comments and order, and write the config back out unchanged.

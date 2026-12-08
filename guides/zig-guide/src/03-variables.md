@@ -172,7 +172,7 @@ pub fn main() void {
 error: type 'u8' cannot represent integer value '256'
 ```
 
-C would quietly store 0 there.
+C would store 0 there, with at most a warning.
 
 Underscores in number literals are for readability and mean nothing:
 `1_000_000` is one million.
@@ -545,12 +545,12 @@ hold you to them. Chapter 33 covers the rest of the style guide.
 - **Build it step by step:**
   1. Create the project with `play new zig units` and write a README with the spec and your time estimate. *Check: `play run units` runs the template.*
   2. Declare one top-level `const` per unit giving its size in metres (`const ft_in_m = 0.3048;`). *Check: `@TypeOf(ft_in_m)` prints `comptime_float`.*
-  3. Hard-code a conversion in `main`: `const value: f64 = 12;`, convert feet to metres, print with `{d:.2}`. *Check: prints `3.66`.*
-  4. Write a labeled block that turns a unit name into its factor, with `std.mem.eql(u8, name, "ft")` comparisons and `break :blk` for each. Leave unknown names for the next step. *Check: changing the hard-coded unit name changes the result.*
-  5. Make the unknown case print `unknown unit: xyz` to stderr and `return error.UnknownUnit`. *Check: `echo $?` is non-zero after an unknown unit.*
-  6. Read the three arguments as in chapter 2's fortune project and parse the number with `try std.fmt.parseFloat(f64, arg)`. *Check: `units 12 ft m` prints `3.66` and `units 1 km mm` prints `1000000.00`.*
+  3. Hard-code a conversion in `main`: `const value: f64 = 12;`, convert feet to metres, print with `{d:.2}`. (`f64` is C's `double`; chapter 6 covers floats.) *Check: prints `3.66`.*
+  4. Hard-code `const name = "ft";` and write a labeled block that turns it into its factor, with `std.mem.eql(u8, name, "ft")` comparisons (it returns `true` when the two strings are equal; chapter 12 explains it) and `break :blk` for each. End the block with `break :blk 1;` for now; the next step replaces it. Annotate the result, `const factor: f64 = blk: { ... };`: without the annotation the block's type would be `comptime_float`, and the compiler rejects a `comptime_float` whose value depends on a comparison made while the program runs (try it and read the error). *Check: changing the hard-coded unit name changes the result.*
+  5. Replace the block's last line so that the unknown case prints `unknown unit: xyz` with `std.debug.print` and then does `return error.UnknownUnit;` (which leaves `main`, as in chapter 2's fortune project). *Check: with `name` set to `"xyz"`, the message prints and `echo $?` is non-zero.*
+  6. Read the three arguments as in chapter 2's fortune project (call `it.next()` once per argument: `const num_arg = it.next() orelse return error.MissingArgument;` stops `main` with an error when the argument is missing; chapter 14 explains `orelse`) and parse the number with `try std.fmt.parseFloat(f64, arg)`. *Check: `play run units -- 12 ft m` prints `3.66` and `play run units -- 1 km mm` prints `1000000.00`.*
   7. Review every `var` in the program and turn each one you can into a `const`. *Check: the program has at most two `var`s, and you can say why each one changes.*
 - **Extensions:**
-  - Add a second family (mass or temperature). Temperature isn't a single factor, so the lookup has to return an offset too; destructure it.
+  - Add a second family (mass or temperature). Temperature isn't a single factor, so the lookup has to return an offset too: break with a tuple, `break :blk .{ 5.0 / 9.0, -32.0 };`, and destructure it, `const factor: f64, const offset: f64 = blk: { ... };`.
   - `units --list` prints every unit and its factor, aligned.
 - **Done when:** every documented conversion is right to two decimal places, every bad input gives a message instead of a crash, and the README explains which names are `var` and why.

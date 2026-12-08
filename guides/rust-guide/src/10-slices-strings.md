@@ -122,7 +122,7 @@ character" would need a scan from the start (UTF-8 is variable-length). Use
 that splits a character panics:
 
 ```
-thread 'main' panicked at src/main.rs:29:22:
+thread 'main' (75420) panicked at src/main.rs:4:22:
 end byte index 2 is not a char boundary; it is inside 'é' (bytes 1..3 of string)
 ```
 

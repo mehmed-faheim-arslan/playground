@@ -246,7 +246,7 @@ Test-first, without index loops.
   3. Write `fn entries(text: &str) -> impl Iterator<Item = Entry<'_>>` with `lines().filter_map(parse_line)`. *Check: the count matches `wc -l` minus malformed lines.*
   4. Write the reports as chains: counts per level into a `BTreeMap`, top messages with the entry API and a sort, events per hour by slicing the timestamp. *Check: tests against a small fixed log.*
   5. Add the filters as adapters applied before the reports. *Check: `--level ERROR` reports only errors.*
-  6. Run on a log of a few hundred megabytes in release mode, reading with `BufReader::lines` (chapter 25) instead of loading the whole file. *Check: memory stays small; time recorded in the README.*
+  6. Run on a log of a few hundred megabytes in release mode, reading with `BufReader::lines` (chapter 25) instead of loading the whole file. Each line is now a `String` that's dropped at the end of its loop iteration, so an `Entry<'_>` borrowing from it can't be kept: update the counts inside the loop, and store owned copies (`msg.to_string()`) only as map keys. *Check: memory stays small; time recorded in the README.*
 - **Extensions:**
   - Output as JSON (with `serde_json`).
   - Parallelize with the `rayon` crate's `par_lines` and compare.

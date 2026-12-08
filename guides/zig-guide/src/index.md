@@ -37,8 +37,8 @@ maps every roadmap project onto Zig.
   sections. When a chapter here says "see the reference", go there.
 - `../projects.html`: full phased specs for the big projects.
 - `../tutorial.html`: the original one-page companion. This book supersedes
-  it. **Note:** that page still mentions `@cImport`, which no longer exists in
-  0.17.1. Chapter 29 here shows the build-system replacement.
+  it. `@cImport` no longer exists in 0.17.1; chapter 29 here shows the
+  build-system replacement (`b.addTranslateC`).
 
 ## Version policy
 
@@ -46,6 +46,6 @@ Zig moves fast. Everything here targets **Zig 0.17.1** (installed via mise),
 including the `std.Io` rework: `main(init: std.process.Init)`, I/O through
 `init.io`, `std.Io.Mutex`, `std.heap.SafeAllocator`. Every complete code
 sample in this book was compile-checked against 0.17.1
-(`python3 ../../verify_books.py zig`), and the printed output shown in the text
+(run `python3 verify_books.py zig` from the `guides/` folder), and the printed output shown in the text
 comes from running it. When you upgrade Zig, run that script first and fix what
 it reports; chapter 33 describes the upgrade routine.

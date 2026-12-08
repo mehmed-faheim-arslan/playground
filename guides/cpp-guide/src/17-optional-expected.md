@@ -285,7 +285,7 @@ Test-first, testing every error.
   1. Add a `parser.hpp`/`parser.cpp` to the `jsonvalue` project. Define `ParseError` and a `Parser` class holding the text and a position. *Check: `parse("")` returns an error "unexpected end of input" at line 1, column 1.*
   2. Write `parse_value` dispatching on the next character, with `null`, `true` and `false`. *Check: those three parse; `nul` and `tru` give errors at the right column.*
   3. Write numbers with `std::from_chars`, enforcing JSON's grammar (no leading zeros, no `+`, no trailing `.`). *Check: a table of valid and invalid numbers.*
-  4. Write strings with escapes, decoding `\uXXXX` and surrogate pairs into UTF-8. *Check: `"é"` becomes the two bytes of `é`, and `"😀"` becomes the four-byte emoji.*
+  4. Write strings with escapes, decoding `\uXXXX` and surrogate pairs into UTF-8. *Check: the JSON text `"\u00e9"` becomes the two bytes of `é` (`C3 A9`), and `"\ud83d\ude00"` (a surrogate pair) becomes the four bytes of 😀 (`F0 9F 98 80`); a lone `"\ud83d"` is an error.*
   5. Write arrays and objects, recursing through `parse_value`, with the depth counter. Every recursive call checks its result: `if (!v) return std::unexpected{v.error()};`. *Check: nested documents parse; `[1,]` and `{"a" 1}` give errors with correct positions; 1000 nested `[` give the depth error.*
   6. Write the CLI with the caret display (as in the Zig book's chapter 16). *Check: a broken file shows the right line and column.*
   7. Round-trip: for several real JSON files (package manifests, API responses), `parse(to_string(parse(text)))` equals `parse(text)`. *Check: the round trip holds; `python3 -m json.tool` accepts your output.*

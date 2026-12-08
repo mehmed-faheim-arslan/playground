@@ -2,7 +2,8 @@
 
 Offline copy of the official [Zig Language Reference](https://ziglang.org/documentation/0.17.1/)
 for Zig **0.17.1** (the version installed here via mise) with locally written
-**"Exercises & Projects" blocks** appended to 48 sections. Part of the learning
+**"Exercises & Projects" blocks** appended to 48 sections, plus a 34-chapter
+Zig book for C programmers (`book/`, the main entry point). Part of the learning
 bundles in `~/_dev/playground/guides/` — hub: [`../index.html`](../index.html).
 Sibling: [the C bundle](../beej-c-guide/). Master document:
 [`../../Programming & Systems Roadmap v2.md`](../../Programming%20%26%20Systems%20Roadmap%20v2.md).
@@ -16,8 +17,9 @@ Sibling: [the C bundle](../beej-c-guide/). Master document:
   `book/projects.html` (the whole roadmap, including §12.4–12.7, mapped onto Zig) and
   `book/map.html`. Source in `src/*.md`; rebuild with `python3 ../build_books.py zig`
   and re-check every code block against 0.17.1 with `python3 ../verify_books.py zig`.
-  For a future rewrite in progress, both scripts accept `BOOK_SRC=dir` (and the
-  builder `BOOK_OUT=dir`) to work on another source folder without touching `book/`.
+  Both scripts also accept `BOOK_SRC=dir` (and the builder `BOOK_OUT=dir`) to draft a
+  rewrite in another source folder without touching `book/`; no such folder exists
+  at the moment (`src/` is the only source).
 - `tutorial.html` — the original one-page companion (superseded by `book/`, kept for reference): the friendly companion (Beej-style voice for C
   programmers — motivation before each concept, confusions anticipated in advance).
   18 sections covering the whole core language path.
@@ -57,7 +59,7 @@ changes fast; the big 0.17 change is the `std.Io` rework:
 - args: `init.minimal.args.iterate()`
 - build: `b.createModule(.{ .root_source_file = b.path(...), .target, .optimize })`,
   `exe.root_module.addCSourceFile(...)`, `link_libc = true` in module options
-- allocators: `std.heap.DebugAllocator(.{})`, `std.heap.ArenaAllocator`, `init.gpa`,
+- allocators: `std.heap.SafeAllocator` (formerly `DebugAllocator`, now deprecated; see below), `std.heap.ArenaAllocator`, `init.gpa`,
   `std.testing.allocator` (fails tests on leaks)
 
 - found while writing `book/` (2026-11-28): `std.Thread.Mutex` is gone, so use `std.Io.Mutex`
@@ -80,7 +82,7 @@ changes fast; the big 0.17 change is the `std.Io` rework:
   `Dir.rename(old, new_dir, new, io)` takes `io` last; `b.addFmt` paths are `LazyPath`s.
 
 If you upgrade Zig, re-run the verification habit on these patterns before trusting them:
-`python3 ../verify_books.py zig` compiles and tests every complete block in `book/`.
+`python3 ../verify_books.py zig` compiles and tests every complete block in `src/*.md` (the book's source).
 
 ## Conventions (same as the C bundle)
 

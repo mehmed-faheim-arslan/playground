@@ -218,7 +218,7 @@ your own stack (`Vec`).
 Idiomatic Rust functions are short, take borrowed parameters (`&str`, `&[T]`,
 chapter 9) unless they need ownership, return values or `Result`s instead of
 output parameters, use structs or builders instead of long parameter lists
-(Clippy's `too_many_arguments` lint fires at 7), and accept callables as generic
+(Clippy's `too_many_arguments` lint fires above 7), and accept callables as generic
 `impl Fn` parameters. Public functions are documented with `///` comments
 (chapter 33).
 :::

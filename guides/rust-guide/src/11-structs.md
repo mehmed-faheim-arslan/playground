@@ -144,7 +144,7 @@ impl fmt::Display for Vec2 {
 ```
 
 `write!` is `format!` into the formatter. Without the impl, `println!("{v}")` is
-`` error[E0277]: `P` doesn't implement `std::fmt::Display` ``. Implementing
+`` error[E0277]: `Vec2` doesn't implement `std::fmt::Display` ``. Implementing
 `Display` also gives you `.to_string()` for free.
 
 :::good Derive `Debug` on every type; implement `Display` for types users see.

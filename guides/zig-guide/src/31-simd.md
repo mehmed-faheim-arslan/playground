@@ -247,8 +247,8 @@ complexity. Release binaries choose a CPU baseline with `-Dcpu`.
 
 Test each SIMD function against a scalar reference on random inputs of many lengths.
 
-1. `countByte(haystack: []const u8, needle: u8) usize` with `@Vector(32, u8)` comparisons and `@popCount` of the mask (convert with `@bitCast` to a `u32`). Compare with a scalar loop and with `std.mem.count`.
-2. `dot(a: []const f32, b: []const f32) f32` and its speedup at 10³, 10⁶ and 10⁸ elements. Explain why the speedup shrinks for the largest size.
+1. `countByte(haystack: []const u8, needle: u8) usize` with `@Vector(32, u8)` comparisons and `@popCount` of the mask (convert with `@bitCast` to a `u32`). Compare with a scalar loop and with `std.mem.countScalar`.
+2. `dot(a: []const f32, b: []const f32) f32` and its speedup at 10³, 10⁵ and 10⁷ elements. Explain why the speedup shrinks for the largest size.
 3. `minMax(xs: []const i32) struct { min: i32, max: i32 }` with `@min`/`@max` on vectors and `@reduce`.
 4. ASCII upper-casing of a buffer with vectors: compare against `'a'` and `'z'`, and subtract 32 where both hold, using `@select`.
 5. Find the first byte equal to `\n` in a buffer with 16-byte vectors (`@reduce(.Or, ...)` to detect, then a scalar search within the block), and use it to speed up a line counter. Compare with `std.mem.findScalar`, which already does this; read its source.
@@ -266,11 +266,11 @@ Test each SIMD function against a scalar reference on random inputs of many leng
 - **Build it step by step:**
   1. Copy chapter 30's mandel into a new commit, keeping `escapeTime` and `renderRows` as the reference. *Check: the existing tests pass.*
   2. Write `escapeTimeVec` with `N = std.simd.suggestVectorLength(f64) orelse 2`. Track `zr`, `zi`, a `counts` vector and an `active` mask; each iteration, update only active lanes, then recompute `active` from `zr² + zi² <= 4`. *Check: a test that for 64 sample points the vector results equal `escapeTime` for each lane.*
-  3. Write `renderRowsSimd`, stepping `x` by `N` and building the `cr` vector with `@splat(x0) + offsets` (a compile-time vector `{0, 1, 2, ...}` times the pixel width). *Check: images of width 199 and 200 are byte-identical to the scalar renderer (the escape counts are integers, so they should match exactly; if not, find out which floating-point step differs).*
+  3. Write `renderRowsSimd`, stepping `x` by `N` and building the `cr` vector with `@splat(x0) + offsets` (`offsets` is `std.simd.iota(f64, N)`, the vector `{ 0, 1, 2, ..., N - 1 }`, times the width of one pixel in the complex plane). *Check: images of width 199 and 200 are byte-identical to the scalar renderer (the escape counts are integers, so they should match exactly; if not, find out which floating-point step differs).*
   4. Benchmark scalar against SIMD at 1920 × 1080, 1000 iterations, ReleaseFast. *Check: the speedup is recorded in the README.*
   5. Combine with chapter 30's `Group` bands. *Check: SIMD plus threads is the fastest of the four, and the output is still identical.*
   6. Rebuild with `-Dcpu=baseline` and run the benchmark again. *Check: a second row in the table, and an explanation of the difference.*
 - **Extensions:**
   - Use `f32` vectors (twice as many lanes) and find where the image starts to differ from the `f64` version as you zoom in.
-  - Inspect the generated assembly (`zig build-exe -femit-asm`) of `escapeTimeVec` and find the vector instructions.
+  - Inspect the generated assembly (`zig build-exe -O ReleaseFast -femit-asm`; as in chapter 2, Debug builds don't write assembly) of `escapeTimeVec` and find the vector instructions.
 - **Done when:** the SIMD renderer matches the scalar one exactly on several image sizes, the benchmark table has all four variants and two CPU settings, and the README explains which speedups came from where.

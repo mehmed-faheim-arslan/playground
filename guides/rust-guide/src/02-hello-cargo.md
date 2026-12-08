@@ -104,10 +104,10 @@ fn main() {
 
 ```
 error: 2 positional arguments in format string, but there is 1 argument
- --> src/main.rs:2:14
+ --> src/main.rs:2:15
   |
 2 |     println!("{} {}", 1);
-  |              ^^^^^^^  -
+  |               ^^ ^^   -
 ```
 
 Rust's error messages point at the exact characters, explain the problem, and

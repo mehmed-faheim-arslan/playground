@@ -76,7 +76,10 @@ if (auto it = ages.find("ada"); it != ages.end()) {
 // it doesn't exist here
 ```
 
-The part before the `;` runs first, and the name is in scope in the condition
+Here `ages` is a `std::map<std::string, int>` (chapter 22). Its `find`
+returns an iterator (chapter 24), a pointer-like position that equals
+`ages.end()` when the key is absent, and `it->second` is the value. The part
+before the `;` runs first, and the name is in scope in the condition
 and in both branches, then gone. In C you'd declare `it` before the `if` and
 leave it around for the rest of the function. The same works for `switch`:
 `switch (auto c = next(); c) { ... }`.

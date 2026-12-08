@@ -342,7 +342,7 @@ Collections keyed by an enum use `EnumArray`, `EnumSet` or `EnumMap`.
 - Misspell an enum literal and read the error.
 - Assign an enum value to a `u8` without a builtin and read the error.
 - Call `@enumFromInt` with an invalid runtime value and read the panic; then use `std.enums.fromInt`.
-- Print `@sizeOf` of an enum with 2, 3, 200 and 300 tags.
+- Predict, then print, `@sizeOf` of an enum with 2 tags, one with 5 tags, `enum(u8) { a, b }` and `enum(u9) { a, b }`.
 - Add a tag to an enum used in an exhaustive switch and read the error listing the unhandled tag.
 - Write a non-exhaustive `enum(u8)` and switch over it with `_ =>`.
 
@@ -354,7 +354,7 @@ Test-first.
 2. A traffic-light state machine: `Light` with `next(self) Light` and `duration(self) u32` (seconds). Simulate 2 minutes and count how long each light was on, with an `EnumArray`.
 3. `parseLogLevel(s: []const u8) !Level` accepting any case (`"WARN"`, `"warn"`). Lower-case into a buffer first, then use `stringToEnum`.
 4. A rock–paper–scissors judge: `Move` with `beats(self, other) bool`, and `Outcome` with `.win`, `.lose`, `.draw`. Test all nine combinations with a table.
-5. Rewrite chapter 16's `Token.Tag` handling so that `@tagName` produces messages like `expected r_paren, found plus`.
+5. In chapter 16's calc, make the parser's `UnexpectedToken` and `MissingCloseParen` messages name the tokens with `@tagName`, as in `expected r_paren, found plus`. Store the expected and found tags in the diagnostics struct, and build the message in the one reporting function.
 
 ### ⭐ Project: poker, a hand evaluator
 
@@ -365,7 +365,7 @@ Test-first.
   - `Suit` and `Rank` enums (`Rank` from `.two` to `.ace`, in order so `@intFromEnum` gives the strength), and `Card = struct { rank: Rank, suit: Suit }` with a `format` method printing `A♠`.
   - `parseCard("Ah") !Card` and `parseHand("Ah Kh Qh Jh Th") ![5]Card`.
   - `Category` enum from `.high_card` to `.straight_flush`, and `evaluate(hand) Category`.
-  - `compare(a, b) std.math.Order` that also breaks ties within a category (two pairs of kings: compare the other pair, then the kicker).
+  - `compare(a, b) std.math.Order` (`std.math.Order` is the standard enum `{ lt, eq, gt }`) that also breaks ties within a category (two pairs of kings: compare the other pair, then the kicker).
 - **Build it step by step:**
   1. Create the project with `play new zig poker` and a README with the spec, the categories in order, and your time estimate. *Check: the README lists all nine categories.*
   2. Write `Suit`, `Rank` and `Card`, and `parseCard` using a `switch` on each character. *Check: tests for `"Ah"`, `"Td"`, `"2c"`, and errors for `"1h"` and `"Ax"`.*

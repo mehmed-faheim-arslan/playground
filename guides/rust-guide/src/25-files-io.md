@@ -187,7 +187,7 @@ Now the surprise. Pipe a Rust program that prints a lot into `head`:
 $ ./numbers | head -2
 0
 1
-thread 'main' panicked at library/std/src/io/stdio.rs:1209:9:
+thread 'main' (97733) panicked at /rustc/20ddd0171.../library/std/src/io/stdio.rs:1209:9:
 failed printing to stdout: Broken pipe (os error 32)
 $ echo ${PIPESTATUS[0]}
 101

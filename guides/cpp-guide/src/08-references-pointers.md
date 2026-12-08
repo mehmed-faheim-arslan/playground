@@ -76,7 +76,10 @@ things change.
 
 **`nullptr`** is the null pointer. It has its own type (`std::nullptr_t`), so
 it can't be mistaken for the integer 0 when overloads are involved. `NULL`
-isn't even declared unless you include `<cstddef>`; don't use it.
+is still there, a macro from the C headers (`<cstddef>`, `<cstdio>`, ...) that
+expands to an integer constant (GCC's is a builtin, `__null`), so with
+overloads `f(int)` and `f(int*)`, `f(NULL)` is ambiguous or picks the `int`
+one, never the pointer one. Don't use it.
 
 ```cpp-frag
 void bump_if(int* n)
@@ -121,7 +124,7 @@ reference answers it. Core Guidelines F.60: "Prefer `T*` over `T&` when 'no
 argument' is a valid option", and the converse.
 :::
 
-The six `const` placements on pointers read right to left, as in C:
+The `const` placements on pointers read right to left, as in C:
 
 ```cpp-frag
 const int* p1;        // pointer to const int: can't change *p1
@@ -268,7 +271,7 @@ optional arguments), R.3 ("A raw pointer is non-owning").
 - Return a reference to a local, then a `const` reference to a local, and compare the diagnostics.
 - Take a reference to `v[0]`, push back until the vector grows, and run under ASan.
 - Bind a `std::string_view` to a function's returned `std::string` and print it under ASan.
-- Call a function taking `int*` with `nullptr` and with `0`, then with `NULL` without including `<cstddef>`.
+- Overload `void f(int)` and `void f(int*)`, then call `f(nullptr)`, `f(0)` and `f(NULL)`. Which overload does each pick, and what does GCC say about the last?
 
 ### Exercises
 

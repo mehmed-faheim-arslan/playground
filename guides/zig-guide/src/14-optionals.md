@@ -354,7 +354,7 @@ Test-first.
 3. `getEnv(vars: []const []const u8, name: []const u8) ?[]const u8`, looking through strings of the form `"NAME=value"`. Use `orelse` to give a default when the caller doesn't find the variable.
 4. Redo chapter 6's `quadratic` to return `?struct { f64, f64 }`, and test the no-real-roots case without NaNs.
 5. Write a binary search tree using a pool of nodes (as in chapter 11's pool-list) with `left: ?*Node` and `right: ?*Node`. Implement `insert`, `contains`, `min` (returning `?i32`) and an in-order walk that fills a caller's buffer.
-6. `nextPrime(n: u32) ?u32`, returning `null` when the next prime doesn't fit in a `u32`. Test with `maxInt(u32) - 4`.
+6. `nextPrime(n: u32) ?u32`, the smallest prime greater than `n`, returning `null` when it doesn't fit in a `u32`. `maxInt(u32) - 4` (4294967291) is the largest 32-bit prime, so test that `nextPrime(maxInt(u32) - 5)` returns it and `nextPrime(maxInt(u32) - 4)` returns `null`.
 
 ### ⭐ Project: maze, a shortest-path solver
 
@@ -370,7 +370,7 @@ Test-first.
   2. Parse a maze into `Grid = struct { cells: [40][80]u8, rows: usize, cols: usize }` by splitting the string on `\n`. *Check: a test that the easy maze's `rows` and `cols` are right.*
   3. Write `find(grid: *const Grid, c: u8) ?Pos`. *Check: tests that `S` is found at its position and `'X'` returns `null`.*
   4. Write `step(grid: *const Grid, p: Pos, dir: Dir) ?Pos`, returning the neighbouring position in a direction, or `null` for a wall or the edge. *Check: tests at a corner and next to a wall.*
-  5. Write breadth-first search with a queue in a fixed array (`[40 * 80]Pos` plus head and tail indexes) and `parent: [40][80]?Pos`, initialized to `null`. Stop when you reach `E`. *Check: the easy maze's `E` gets a parent; in the no-path maze, the queue empties and `solve` returns `null`.*
+  5. Write breadth-first search with a queue in a fixed array (`[40 * 80]Pos` plus head and tail indexes) and `parent: [40][80]?Pos`, initialized to `null` with `@splat(@splat(null))`. A `null` parent also means "not visited yet", which is true of `S` forever, so check for `S` separately (or keep a `visited` grid of `bool`) or the search will walk back into it. Stop when you reach `E`. *Check: the easy maze's `E` gets a parent; in the no-path maze, the queue empties and `solve` returns `null`.*
   6. Reconstruct the path by following parents from `E` back to `S` with `while (parent[p.r][p.c]) |prev| : (p = prev)`. Mark each cell with `*` in a copy of the grid. *Check: the path lengths match your hand counts for all three mazes.*
   7. Print the result, and use `orelse` in `main` for each missing case (no `S`, no `E`, no path) with a different message for each. *Check: removing the `S` from a maze gives the "no start" message, not a panic.*
 - **Extensions:**

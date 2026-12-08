@@ -74,7 +74,7 @@ fn process(io: std.Io, in_path: []const u8, out_path: []const u8) !void {
 ```
 
 Each `defer` sits right under the line that acquired the resource. If the
-second `openFile` fails, `try` returns, and only the first `defer` has been
+`createFile` fails, `try` returns, and only the first `defer` has been
 reached, so only `in` is closed. If `copy` fails, both are closed. If
 everything succeeds, both are closed. There's no path to get wrong, and adding
 a third resource is two lines. (Files are chapter 26; you only need the shape

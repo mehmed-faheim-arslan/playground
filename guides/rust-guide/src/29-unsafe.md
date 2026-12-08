@@ -20,7 +20,7 @@ Inside an `unsafe { }` block you may:
 2. call an `unsafe fn` (including C functions, chapter 30);
 3. read or write a mutable `static`;
 4. implement an `unsafe trait` (like `Send` and `Sync`);
-5. access fields of a `union`.
+5. read fields of a `union`.
 
 That's all. The borrow checker, type checking, bounds checks on normal indexing and
 every other rule stay on. `unsafe` doesn't mean "anything goes"; it means "these
@@ -74,7 +74,7 @@ fn main() {
     let q = &raw const x;
     unsafe {
         *p += 1;
-        println!("{} {}", *q, p == q as *mut i32);
+        println!("{} {}", *p, p == q as *mut i32);
     }
     let mut v = vec![1, 2, 3, 4, 5];
     let (a, b) = split_at_mut(&mut v, 2);
@@ -207,7 +207,7 @@ guide to writing it correctly.
 ## Summary
 
 - `unsafe` allows five things: raw pointer dereference, calling `unsafe fn`,
-  mutable statics, unsafe traits, union fields. Every other check stays on.
+  mutable statics, unsafe traits, reading union fields. Every other check stays on.
 - Raw pointers (`&raw const`, `&raw mut`, `*const T`, `*mut T`) are C pointers;
   creating them is safe, dereferencing isn't (`E0133`).
 - Build safe abstractions: a small unsafe core with checked preconditions behind a

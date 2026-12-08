@@ -146,7 +146,8 @@ take the pointer again after the last append.
 
 A related trap: passing `list.items` to a function and then changing `list` in
 the same expression. Printing `list.items` and `list.pop()` as two arguments of
-one `print` call shows the popped slot as `0xaaaaaaaa`, because the slice was
+one `print` call shows the popped slot as `2863311530` (that's `0xaaaaaaaa`, the pattern Debug
+builds write into undefined memory), because the slice was
 taken first and the memory it covers was then marked undefined. Do one thing
 per statement when a container is changing.
 
@@ -201,10 +202,11 @@ Choose the map type by the key:
 | `std.HashMapUnmanaged(K, V, Context, load)` | anything, with your own hash and equality |
 | `std.array_hash_map.Auto(K, V)`, `.String(V)` | as above, but **remembers insertion order** |
 
-Using `AutoHashMap` with string keys hashes the *pointer*, not the text, so
-two equal strings at different addresses are different keys. Use
-`StringHashMap` for strings. (The compiler rejects slices as `Auto` keys for
-exactly that reason.)
+C programmers often reach for `AutoHashMap` with string keys, but a slice is
+a pointer and a length, and hashing those would make two equal strings at
+different addresses different keys. So the compiler rejects slices as `Auto`
+keys (`std.hash.autoHash does not allow slices here ([]const u8)`) and points
+you to `StringHashMap`, which hashes and compares the text.
 
 The "unmanaged" versions take the allocator in each call, like `ArrayList`.
 Each also has a "managed" twin without the suffix (`std.AutoHashMap(K, V)`)
@@ -422,7 +424,7 @@ Test-first, with `std.testing.allocator`.
 - **MVP:**
   - `wordfreq FILE` prints the 20 most frequent words with their counts, most frequent first, ties broken alphabetically.
   - Words are runs of letters and apostrophes, compared case-insensitively.
-  - Until chapter 26, read the file with `@embedFile("book.txt")` (a public-domain book from Project Gutenberg is ideal), then switch to reading the file named on the command line.
+  - Until chapter 26, read the file with `@embedFile("book.txt")`, which takes a path relative to the source file, so put the book in `src/` next to `main.zig` (a public-domain book from Project Gutenberg is ideal), then switch to reading the file named on the command line.
   - Options: `-n N` for the number of words, and `--min-length L` to skip short words.
 - **Build it step by step:**
   1. Create the project with `play new zig wordfreq`, download a book into it, and write a README with the spec and your time estimate. *Check: `@embedFile` compiles with your book.*
