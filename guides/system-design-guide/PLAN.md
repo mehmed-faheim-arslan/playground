@@ -56,6 +56,26 @@ The book holds to six principles:
    optional Docker Compose labs (Postgres, Redis, Redpanda, HAProxy, MinIO,
    Toxiproxy). LLD case studies are complete, typed, tested implementations,
    and `verify_books.py` runs them.
+7. **Depth, then a way further.** Every chapter is written to the depth
+   standard below and ends with a tiered **Go deeper** section of links, so
+   the book is both self-sufficient and a map of the best material beyond it.
+
+### Depth standard (a chapter is not done until it meets all of these)
+
+| Check | What it means in practice |
+|---|---|
+| **Three levels of explanation** | *Intuition* (analogy + diagram), *mechanism* (step-by-step, with the data structures and messages actually exchanged), *edge cases* (what happens under concurrency, partial failure, clock skew, overload) |
+| **No unexplained term** | every term is defined where first used, or linked to the chapter that defines it; the glossary links back |
+| **Derivation, not assertion** | every rule ("use a quorum of R+W>N", "prefer composition") is derived from the problem, and its limits are stated |
+| **Worked example with numbers** | HLD: an estimate or a timing trace; LLD: code that changes, with the diff |
+| **At least two real systems** | how two production systems (or libraries) solve it, and why they differ |
+| **Misconceptions box** | the 3–5 most common wrong beliefs, each corrected (`:::watch`) |
+| **Primary sources** | every non-obvious claim and every number is cited inline to the paper, doc, postmortem or book chapter it came from |
+| **Go deeper links** | at least 6 links per concept chapter, at least 4 per case study, in the tiers below, every one live-checked |
+| **Self-test** | checklist plus 5–10 questions with hidden answers; at least one asks the reader to predict a lab result before running it |
+
+Target length: 5–8k words for a concept chapter and 7–10k words for a case
+study (including code). Depth comes from the checks above, not from padding.
 
 ## 2. Reader and prerequisites
 
@@ -69,8 +89,9 @@ The book holds to six principles:
     IX–X before the Stage 5 projects.
   - *Interview prep:* ch. 01–04 → 10–23 → 43–48 → 61–64 → 71–74 → 80–89 → 97–100.
   - *Straight through:* works too. Each volume is self-contained.
-- Each chapter has a *Read alongside* box that points to the matching chapters
-  of DDIA, Vitillo, Petrov, Nygard, Ousterhout, Fowler, Nystrom or GoF.
+- Each chapter's *Go deeper* section points to the matching chapters of DDIA,
+  Vitillo, Petrov, Nygard, Ousterhout, Fowler, Nystrom or GoF, along with
+  papers, docs, engineering blogs and talks (see §9 and `RESOURCES.md`).
 
 ## 3. Chapter templates
 
@@ -86,10 +107,12 @@ The book holds to six principles:
 ## Design choices                each as  Solves / Worsens / Switch when
 ## How it breaks                 failure modes + 1–2 real postmortems, with timeline
 ## In real systems               how Postgres / DynamoDB / Kafka / Cassandra / etc. do it
+## Common misconceptions         3–5 wrong beliefs, each corrected
 ## Lab                           runnable simulation (python) and/or compose lab
-## Checklist                     "you understand this chapter if you can…"
-## Read alongside
+## Checklist & self-test         "you understand this chapter if you can…" + questions
 ## Exercises & Projects          ### Drills / ### Exercises / ### ⭐ Project: …
+## Go deeper                     tiered links (see §9): Start here / Go deeper /
+                                 Primary sources / In production / Watch
 ```
 
 ### LLD chapter (Parts VII–IX)
@@ -104,8 +127,11 @@ The book holds to six principles:
 ## How it rots                   misuse, over-engineering, the smell it turns into
 ## In other languages            the same idea in C++, Rust and Zig (often: it disappears)
 ## Where you'll meet it          roadmap projects that use it (from the §17.1 table)
-## Checklist / Read alongside
+## Common misconceptions
+## Checklist & self-test
 ## Exercises & Projects
+## Go deeper                     tiered links (see §9): Start here / Go deeper /
+                                 Primary sources / In real code / Watch
 ```
 
 ### Case study (Parts VI and X)
@@ -116,6 +142,9 @@ The book holds to six principles:
   sequence diagram for the main flow → state diagram where relevant →
   **full implementation with tests** → concurrency pass → curveballs (2–4
   requirement changes, each solved and diffed) → review rubric.
+- Both kinds end with **Go deeper**: the real company's engineering write-ups
+  for that system (HLD), or open-source code that solves the same problem
+  (LLD), plus the matching chapters of the reference books.
 
 Callouts reuse the existing ones: `:::why`, `:::watch` (traps), `:::tip`, and
 `:::std` (industry standard).
@@ -391,8 +420,42 @@ class diagram plus sequence and state diagrams.
 3. `guides/index.html`: add a hub card. Sibling READMEs get the link.
 4. Roadmap §17.1 and §17.2: point the concept checklists and the pattern table
    to chapters, and point the practice method to Parts VI and X and ch. 99.
+5. `guides/check_links.py` (new): the link checker described in §9.
 
-## 9. Sources the explanations are checked against
+## 9. Additional resources and links
+
+`RESOURCES.md` is the master catalog: about 190 links split into general HLD
+and LLD resources (books, courses, papers, engineering blogs, postmortem
+collections, talks, practice sites, open-source code to read), followed by a
+per-part map that becomes each chapter's *Go deeper* section.
+
+**Go deeper tiers** (every chapter uses the same headings, so readers learn
+where to look):
+
+| Tier | What goes here | Example (ch. 14, Caching) |
+|---|---|---|
+| *Start here* | one free, readable explainer to read right after the chapter | AWS Builders' Library on caching challenges |
+| *Go deeper* | book chapters and long-form articles | DDIA ch. 5, *Database Internals* ch. on buffer management |
+| *Primary sources* | papers, specs, RFCs | "Scaling Memcache at Facebook" (NSDI '13) |
+| *In production* (HLD) / *In real code* (LLD) | engineering blogs, postmortems, or source files to read | Redis eviction docs and `evict.c` |
+| *Watch* | talks, lectures, course videos | a matching MIT 6.5840 or CMU 15-445 lecture |
+
+**Link policy:**
+
+- Prefer free and stable sources: papers' author or venue PDFs, official docs,
+  and engineering blogs. Books link to the publisher or author page. Paywalled
+  material is marked 💲.
+- Postmortems link to the official write-up, never a news summary.
+- Dead links are swapped for the archive.org snapshot, marked "(archived)".
+- Each link has a one-line note saying what the reader gets from it and which
+  section of the chapter it extends.
+- **Link checking:** `guides/check_links.py` (new, stdlib-only) extracts every
+  URL from `src/*.md` and `RESOURCES.md`, requests each one with a plain
+  client, and reports anything that isn't a 2xx. It runs at each milestone.
+  Sites that block automated clients (O'Reilly, ACM, Cloudflare docs,
+  Medium) are kept on an allowlist, marked †, and checked manually.
+
+## 10. Sources the explanations are checked against
 
 - **Papers:** the 14 in ch. 100, plus Jepsen analyses, "Metastable Failures in
   Distributed Systems", "The Tail at Scale", "Harvest, Yield, and Scalable
@@ -412,14 +475,14 @@ class diagram plus sequence and state diagrams.
 
 Every number in the HLD tables cites its source and year.
 
-## 10. Writing order and milestones
+## 11. Writing order and milestones
 
 The two volumes are independent, so they can be written alternately. Each
 milestone ships a usable slice.
 
 | Milestone | Contents | Why this order |
 |---|---|---|
-| M0: Scaffolding | build/verify changes, both chapter templates, SVG vocabularies, `estimate.py`, exercises runner with the kata harness | everything depends on it |
+| M0: Scaffolding | build/verify changes, both chapter templates, SVG vocabularies, `estimate.py`, exercises runner with the kata harness, `check_links.py` | everything depends on it |
 | M1: HLD core | ch. 01–04, 10, 14, case study 43 | the full HLD loop end to end |
 | M2: LLD core | ch. 61–64, 73, case studies 80 and 82 | the full LLD loop end to end; 82 is the first zoom pair with ch. 14 |
 | M3: Data | ch. 07–09, 15–17 | deepest HLD material, unlocks most case studies |
@@ -435,7 +498,7 @@ milestone ships a usable slice.
 Part I (ch. 05–06) and ch. 69 (data-oriented design) can be written whenever
 they fit. They are self-contained.
 
-## 11. Decisions to confirm before writing
+## 12. Decisions to confirm before writing
 
 | Decision | Recommendation | Alternative |
 |---|---|---|
