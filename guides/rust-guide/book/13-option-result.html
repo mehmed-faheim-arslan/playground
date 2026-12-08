@@ -98,7 +98,7 @@ a method:</p>
 </tr>
 <tr>
 <td><code>opt.take()</code>, <code>opt.replace(v)</code></td>
-<td>move out, leaving <code>None</code> (chapter 8's stack used <code>take</code>)</td>
+<td>move the old value out, leaving <code>None</code> (or <code>Some(v)</code>) behind (chapter 8's stack used <code>take</code>)</td>
 </tr>
 <tr>
 <td><code>opt.as_ref()</code>, <code>as_mut()</code>, <code>as_deref()</code></td>
@@ -158,7 +158,7 @@ for <code>Option</code>. Chapter 21 covers iterators.</p>
 <h2 data-number="13.8" id="unwrap-and-expect"><span class="header-section-number">13.8</span> <code>unwrap</code> and <code>expect</code></h2>
 <p><code>opt.unwrap()</code> and <code>res.unwrap()</code> return the value or <strong>panic</strong>. <code>expect("msg")</code>
 does the same with a message:</p>
-<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>thread 'main' panicked at src/main.rs:26:15:</span>
+<div class="sourceCode" id="cb11"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>thread 'main' (2610448) panicked at src/main.rs:26:15:</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>config must load: "boom"</span></code></pre></div>
 <p>They're the Rust equivalent of <code>assert</code>: use them when failure is a bug, never
 for conditions that can happen in a correct program. Good uses: tests, examples,
@@ -257,7 +257,7 @@ Clippy flags many manual patterns (<code>manual_map</code>, <code>question_mark<
 <li>Write <code>parse</code> for sections and keys, ignoring comments. <br/><span class="verify">Check: a three-section file parses into the expected structure.</span></li>
 <li>Add every error kind with its line number. <br/><span class="verify">Check: one test per error, checking the line.</span></li>
 <li>Write <code>get</code> and <code>get_parsed</code> (generic over <code>T: FromStr</code>; copy the signature, chapter 18 explains: <code>fn get_parsed&lt;T: std::str::FromStr&gt;(&amp;self, ...)</code>). <br/><span class="verify">Check: a missing key is <code>Ok(None)</code>; a bad value is <code>Err</code>.</span></li>
-<li>Write the CLI with <code>std::fs::read_to_string</code> and <code>?</code> in <code>main</code> (returning <code>Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt;</code>, chapter 14). <br/><span class="verify">Check: errors print with the line; exit status non-zero.</span></li>
+<li>Write the CLI with <code>std::fs::read_to_string</code> and <code>?</code> in <code>main</code> (returning <code>Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt;</code>, chapter 14; for <code>?</code> to accept a <code>ParseError</code> there, give it <code>impl std::fmt::Display</code> and an empty <code>impl std::error::Error for ParseError {}</code>, which chapter 14 explains, or convert it with <code>.map_err(|e| format!("line {}: {:?}", e.line, e.kind))?</code>). <br/><span class="verify">Check: errors print with the line; exit status non-zero.</span></li>
 </ol>
 </li>
 <li><strong>Extensions:</strong><ul>

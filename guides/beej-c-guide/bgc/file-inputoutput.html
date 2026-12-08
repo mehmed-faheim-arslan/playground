@@ -1312,7 +1312,7 @@
 </ol>
 <h3 data-number="x.2" id="exercises">Exercises <small>(one sitting each)</small></h3>
 <ol>
-<li>Line counter for a file given on the command line… wait, <code>argv</code> is chapter 18, so read the filename with <code>scanf</code> or hard-code it for now. Handle empty files and missing trailing newlines correctly.</li>
+<li>Line counter for a file whose name you read with <code>scanf(&quot;%255s&quot;, name)</code> or hard-code (<code>argv</code> is chapter 18). Handle empty files and missing trailing newlines correctly: compare with <code>wc -l</code>, which counts newline characters.</li>
 <li>File copy: read one file, write a second, byte-identical result. Verify with <code>cmp file1 file2</code>.</li>
 <li>A text file contains one number per line, possibly with blank lines and <code>#</code> comments. Sum the numbers, skipping blanks/comments, reporting malformed lines with line numbers. This parser shape returns in the chapter-21 project.</li>
 <li>Write a <code>struct contact</code> (from chapter 8) to a file with <code>fwrite</code>, read it back with <code>fread</code>, and print the round-tripped data. Note in a comment why this binary format is not portable across machines: you'll fix that in chapter 37.</li>
@@ -1321,17 +1321,17 @@
 <dl>
 <dt>Time</dt><dd>~1 week</dd>
 <dt>Roadmap link</dt><dd>Roadmap #2, Stage 1 (§4 has the full spec). Playground: <code>play new c hexview</code>. Coding Challenges has the ready-made test scripts: challenge-xxd.</dd>
-<dt>Teaches</dt><dd>Binary file I/O, argc-free input handling (flags come in ch. 18), chunked reading, offset bookkeeping, error handling, matching a real tool byte-for-byte.</dd>
+<dt>Teaches</dt><dd>Binary file I/O, chunked reading, offset bookkeeping, error handling, matching a real tool byte-for-byte.</dd>
 </dl>
 <p><strong>MVP:</strong></p><ol>
-<li>Read the filename via <code>scanf</code>/prompt for now (argv arrives in chapter 18). Open in binary mode (<code>&quot;rb&quot;</code>).</li>
-<li>Read fixed-size chunks (e.g. 16 bytes) in a loop until short read or EOF.</li>
-<li>Per chunk print: the offset in hex (8 digits, zero-padded), the bytes in hex (two digits each, aligned), then the printable ASCII (bytes 32–126) with <code>.</code> for the rest.</li>
+<li>Take the filename from the command line: declare <code>int main(int argc, char *argv[])</code> and use <code>argv[1]</code> after checking <code>argc == 2</code> (a two-line recipe here; chapter 18 explains it, and adds real flags in hexview v2). Open in binary mode (<code>&quot;rb&quot;</code>).</li>
+<li>Read fixed-size chunks (16 bytes) with <code>fread</code> in a loop until a short read or EOF.</li>
+<li>Per chunk print xxd's layout: the offset as 8 zero-padded hex digits and <code>: </code>, the bytes as 4-hex-digit groups (two bytes per group) separated by spaces, two spaces, then the printable ASCII (bytes 32–126) with <code>.</code> for the rest. Run <code>xxd</code> on a small file and copy its spacing exactly.</li>
 <li>Handle: missing file (clear <code>perror</code> message, nonzero exit), empty file (print nothing, exit 0), reads that aren't a multiple of 16 (last row partially filled).</li>
 </ol>
 <p><strong>Build it step by step</strong> (commit after each step; don't start the next until the check passes):</p><ol class="steps">
 <li>Write the spec from the roadmap (§4) into the README; create the test files: empty, 1 byte, 15, 16 and 17 bytes, 1 MB random.<br/><span class="verify">Check: <code>ls -l tests/</code> shows all six files.</span></li>
-<li>Open the file from <code>argv[1]</code>; read it in 16-byte chunks with <code>fread</code>; print the total byte count.<br/><span class="verify">Check: The count matches <code>wc -c</code> for every test file.</span></li>
+<li>Check <code>argc == 2</code>, open <code>argv[1]</code> in <code>"rb"</code> mode; read it in 16-byte chunks with <code>fread</code>; print the total byte count.<br/><span class="verify">Check: The count matches <code>wc -c</code> for every test file.</span></li>
 <li>Print each chunk as hex pairs, grouped like <code>xxd</code>.<br/><span class="verify">Check: The hex part matches <code>xxd</code> by eye.</span></li>
 <li>Add the offset column and the ASCII column (dots for non-printable bytes), padding the last short line.<br/><span class="verify">Check: <code>diff &lt;(xxd f) &lt;(./hexview f)</code> is empty for every test file.</span></li>
 <li>Handle errors: no argument, missing file, a directory, an unreadable file.<br/><span class="verify">Check: Each prints a message with the file name to stderr; exit codes are 2 (usage) or 1.</span></li>
@@ -1339,9 +1339,9 @@
 <li>Finish with the strict flags and sanitizers; complete the README.<br/><span class="verify">Check: Zero warnings, sanitizer-clean, estimate vs actual recorded.</span></li>
 </ol>
 <p><strong>Extensions (pick one or more after the MVP works):</strong></p><ul>
-<li>Configurable row width: prompt the user for 8/16/32.</li>
-<li>Offset column in decimal instead of hex, switchable at runtime.</li>
-<li>Read from stdin when no filename is entered (<code>./hexview &lt; file</code>): requires no filename logic at all, which is why real tools do it.</li>
+<li>Configurable row width (8/16/32): hard-code a constant now, turn it into <code>-c</code> in chapter 18.</li>
+<li>Offset column in decimal instead of hex.</li>
+<li>Read from stdin when no filename is given (<code>./hexview &lt; file</code>): requires no filename logic at all, which is why real tools do it.</li>
 </ul>
 <p><strong>Done when:</strong></p><ul>
 <li>Byte-identical output to <code>xxd</code> on: a text file, an empty file, a file whose size is not a multiple of 16, and a binary (e.g. <code>/bin/true</code>).</li>

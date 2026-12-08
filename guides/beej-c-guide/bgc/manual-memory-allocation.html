@@ -1337,8 +1337,9 @@
 <div class="practice">
 <p class="practice-rule">Check size arithmetic for overflow before allocating.</p>
 <div class="practice-avoid"><span class="practice-label">Avoid</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="n">count</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">);</span><span class="w">     </span><span class="cm">/* count from untrusted input */</span></code></pre></div>
-<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">count</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">SIZE_MAX</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
-<span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="n">count</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">);</span>
+<div class="practice-prefer"><span class="practice-label">Prefer</span><pre class="sourceCode c"><code class="sourceCode c"><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">count</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">SIZE_MAX</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">malloc</span><span class="p">(</span><span class="n">count</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="w"> </span><span class="o">*</span><span class="n">a</span><span class="p">);</span>
 <span class="cm">/* or: calloc(count, sizeof *a), which checks for you */</span></code></pre></div>
 <p class="practice-why">A wrapped multiplication allocates a tiny buffer that you then overflow: a classic security bug.</p>
 </div>
@@ -1346,13 +1347,13 @@
 <ol>
 <li>Write the canonical patterns from memory, then check: <code>int *p = malloc(sizeof *p);</code>, an array <code>int *a = malloc(n * sizeof *a);</code>, the <code>free(p); p = NULL;</code> pairing, and <code>p = realloc(p, new_n * sizeof *p);</code>, including why assigning <code>realloc</code>'s result straight back can leak on failure (write the safe two-line version).</li>
 <li>Allocate 100 ints, write to all 100, free. Then comment out the free, build with <code>-fsanitize=address</code>, and read the leak report. Now uncomment free and see it pass: this loop is your memory hygiene for every future project.</li>
-<li>Predict, run, sanitize: <code>int *p = malloc(4); p[4] = 1;</code> (heap overflow) and <code>int *p; *p = 5;</code> (uninitialized pointer). Save these two error messages somewhere: you'll meet them again in real projects.</li>
+<li>Predict, run, sanitize: <code>int *p = malloc(4); p[4] = 1;</code> (heap overflow: ASan's <code>heap-buffer-overflow</code> report) and <code>int *q; *q = 5;</code> (uninitialized pointer). Note that ASan usually does <em>not</em> catch the second one at run time; the compiler's <code>-Wall</code> warning (<code>'q' is used uninitialized</code>) is your detector. Save both messages: you'll meet them again in real projects.</li>
 </ol>
 <h3 data-number="x.2" id="exercises">Exercises <small>(one sitting each)</small></h3>
 <ol>
 <li>Dynamic integer list: read ints from stdin until EOF, growing with <code>realloc</code> (start capacity 4, double on full). Print count, sum, mean, then free. No fixed-size array anywhere.</li>
 <li>Reimplement Beej's 'read a line of arbitrary length' using <code>realloc</code> one char (or small block) at a time, <code>fgetc</code> by <code>fgetc</code>. Test on: empty line, a 1-byte line, a 10,000-char line, last line without <code>\n</code>.</li>
-<li>Array of lines: read an entire text file into an array of <code>char *</code> (use exercise 2's line reader), print the lines in reverse order, free everything. ASan must be silent: this is the data structure behind `tail`-style tools.</li>
+<li>Array of lines: read an entire text file into an array of <code>char *</code> (use exercise 2's line reader), print the lines in reverse order, free everything. ASan must be silent: this is the data structure behind <code>tail</code>-style tools.</li>
 <li>Write <code>char *my_strdup(const char *s)</code> with <code>malloc</code>: exactly <code>strlen</code>+1 bytes, then copy. Why must the copy stop at <code>strlen(s)+1</code> bytes and not <code>sizeof s</code>? Write the answer in a comment.</li>
 </ol>
 <h3 data-number="x.3" id="project">Project: dynarray: dynamic array library v1</h3>
@@ -1363,15 +1364,15 @@
 </dl>
 <p><strong>MVP:</strong></p><ol>
 <li>Opaque-ish struct <code>IntVec</code> holding <code>int *data; size_t len; size_t cap;</code> (typedef from ch. 10).</li>
-<li>Functions: <code>iv_new(void)</code>, <code>iv_free(iv*)</code>, <code>iv_push(iv*, int)</code> (grow ×2 on full), <code>iv_pop(iv*)</code> (shrink at ¼ full), <code>iv_get(const iv*, size_t)</code>, <code>iv_len(const iv*)</code>.</li>
+<li>Functions: <code>IntVec *iv_new(void)</code>, <code>void iv_free(IntVec *)</code>, <code>int iv_push(IntVec *, int)</code> (grow ×2 on full; returns 0 or -1), <code>int iv_pop(IntVec *, int *out)</code> (shrink at ¼ full), <code>int iv_get(const IntVec *, size_t, int *out)</code>, <code>size_t iv_len(const IntVec *)</code>.</li>
 <li>Growth policy lives in ONE place: a <code>static void iv_grow(IntVec *v)</code>. No other function calls <code>realloc</code>.</li>
-<li>A <code>main.c</code> test driver: push 10,000 values, verify len and sum; pop until empty, verify; interleave pushes/pops; access out of range and confirm defined behavior (error message + exit, or documented abort).</li>
+<li>A <code>main.c</code> test driver: push 10,000 values, verify len and sum; pop until empty, verify; interleave pushes/pops; access out of range and pop from an empty vector, and confirm both return an error instead of touching memory.</li>
 </ol>
 <p><strong>Build it step by step</strong> (commit after each step; don't start the next until the check passes):</p><ol class="steps">
-<li>Write <code>dynarray.h</code> with the struct and prototypes (init, push, get, set, free) before any code.<br/><span class="verify">Check: The header compiles on its own (<code>gcc -fsyntax-only dynarray.h</code>).</span></li>
-<li>Implement init, push without growth (fixed capacity) and get; write a test that pushes and reads back 10 values.<br/><span class="verify">Check: The test passes under ASan.</span></li>
+<li>Write <code>vec.h</code> with the <code>IntVec</code> struct and the MVP's prototypes (<code>iv_new</code>, <code>iv_push</code>, <code>iv_pop</code>, <code>iv_get</code>, <code>iv_len</code>, <code>iv_free</code>) before any code.<br/><span class="verify">Check: The header compiles on its own (<code>gcc -fsyntax-only vec.h</code>).</span></li>
+<li>Implement <code>iv_new</code>, <code>iv_push</code> without growth (fixed capacity) and <code>iv_get</code>; write a test that pushes and reads back 10 values.<br/><span class="verify">Check: The test passes under ASan.</span></li>
 <li>Add growth: double the capacity with <code>realloc</code> through a temporary pointer.<br/><span class="verify">Check: Pushing 1,000,000 values and reading them back passes under ASan; capacity is a power of two.</span></li>
-<li>Add bounds-checked get/set returning an error code, and free.<br/><span class="verify">Check: Out-of-range access returns the error instead of crashing; ASan reports no leaks.</span></li>
+<li>Add bounds checks to <code>iv_get</code>, write <code>iv_pop</code> (with the ¼-full shrink) and <code>iv_free</code>.<br/><span class="verify">Check: Out-of-range access and popping an empty vector return an error instead of crashing; ASan reports no leaks.</span></li>
 <li>Write a randomized test mirroring 100,000 random operations against a plain fixed array.<br/><span class="verify">Check: The randomized test passes.</span></li>
 <li>Document ownership and error returns in the header; complete the README.<br/><span class="verify">Check: Every function's comment says what it returns on failure.</span></li>
 </ol>

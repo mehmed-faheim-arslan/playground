@@ -1140,7 +1140,7 @@
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Const-qualify array parameters three ways: <code>const int *a</code>, <code>int *const a</code>, <code>const int *const a</code>, for each, which errors when the function body tries <code>a[i] = 5</code>? Which errors when it tries <code>a++</code>? (From ch. 16; now in the parameter context where it actually bites.)</li>
-<li>Take <code>ARRAY_LEN</code> (ch. 16) and write <code>ARRAY_LEN_PTR</code> that refuses to compile on a pointer: use a type-checking trick (<code>sizeof(int (*)[(sizeof (a)/sizeof (a)[0])])</code>, or the simpler <code>&amp;a</code> trick). If the trick fights you, document the failure mode and move on.</li>
+<li>Take <code>ARRAY_LEN</code> (ch. 16) and write a version that refuses to compile on a pointer. The check: <code>&amp;(a)</code> has type pointer-to-<code>typeof(&amp;(a)[0])</code> only when <code>a</code> is a pointer, so with C23 <code>typeof</code> and ch. 32's <code>_Generic</code>: <code>(sizeof (a) / sizeof (a)[0] + 0 * sizeof (struct { int dummy; static_assert(!_Generic(&amp;(a), typeof(&amp;(a)[0]) *: 1, default: 0), &quot;not an array&quot;); }))</code> (build with <code>-std=c23</code>). Test it on an array and a pointer. The Linux kernel's <code>__must_be_array</code> does the same with GCC's <code>__builtin_types_compatible_p</code>.</li>
 </ol>
 <h3 data-number="x.2" id="exercises">Exercises <small>(one sitting each)</small></h3>
 <ol>

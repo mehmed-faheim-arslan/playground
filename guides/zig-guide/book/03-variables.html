@@ -118,7 +118,7 @@ compiler checks that it fits, at compile time:</p>
 <span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span></span>
 <span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
 <div class="sourceCode" id="cb31"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>error: type 'u8' cannot represent integer value '256'</span></code></pre></div>
-<p>C would quietly store 0 there.</p>
+<p>C would store 0 there, with at most a warning.</p>
 <p>Underscores in number literals are for readability and mean nothing:
 <code>1_000_000</code> is one million.</p>
 <p>Here's the catch. A <code>const</code> can hold a <code>comptime_int</code> forever, because its
@@ -435,15 +435,15 @@ hold you to them. Chapter 33 covers the rest of the style guide.</p>
 <li><strong>Build it step by step:</strong><ol>
 <li>Create the project with <code>play new zig units</code> and write a README with the spec and your time estimate. <br/><span class="verify">Check: <code>play run units</code> runs the template.</span></li>
 <li>Declare one top-level <code>const</code> per unit giving its size in metres (<code>const ft_in_m = 0.3048;</code>). <br/><span class="verify">Check: <code>@TypeOf(ft_in_m)</code> prints <code>comptime_float</code>.</span></li>
-<li>Hard-code a conversion in <code>main</code>: <code>const value: f64 = 12;</code>, convert feet to metres, print with <code>{d:.2}</code>. <br/><span class="verify">Check: prints <code>3.66</code>.</span></li>
-<li>Write a labeled block that turns a unit name into its factor, with <code>std.mem.eql(u8, name, "ft")</code> comparisons and <code>break :blk</code> for each. Leave unknown names for the next step. <br/><span class="verify">Check: changing the hard-coded unit name changes the result.</span></li>
-<li>Make the unknown case print <code>unknown unit: xyz</code> to stderr and <code>return error.UnknownUnit</code>. <br/><span class="verify">Check: <code>echo $?</code> is non-zero after an unknown unit.</span></li>
-<li>Read the three arguments as in chapter 2's fortune project and parse the number with <code>try std.fmt.parseFloat(f64, arg)</code>. <br/><span class="verify">Check: <code>units 12 ft m</code> prints <code>3.66</code> and <code>units 1 km mm</code> prints <code>1000000.00</code>.</span></li>
+<li>Hard-code a conversion in <code>main</code>: <code>const value: f64 = 12;</code>, convert feet to metres, print with <code>{d:.2}</code>. (<code>f64</code> is C's <code>double</code>; chapter 6 covers floats.) <br/><span class="verify">Check: prints <code>3.66</code>.</span></li>
+<li>Hard-code <code>const name = "ft";</code> and write a labeled block that turns it into its factor, with <code>std.mem.eql(u8, name, "ft")</code> comparisons (it returns <code>true</code> when the two strings are equal; chapter 12 explains it) and <code>break :blk</code> for each. End the block with <code>break :blk 1;</code> for now; the next step replaces it. Annotate the result, <code>const factor: f64 = blk: { ... };</code>: without the annotation the block's type would be <code>comptime_float</code>, and the compiler rejects a <code>comptime_float</code> whose value depends on a comparison made while the program runs (try it and read the error). <br/><span class="verify">Check: changing the hard-coded unit name changes the result.</span></li>
+<li>Replace the block's last line so that the unknown case prints <code>unknown unit: xyz</code> with <code>std.debug.print</code> and then does <code>return error.UnknownUnit;</code> (which leaves <code>main</code>, as in chapter 2's fortune project). <br/><span class="verify">Check: with <code>name</code> set to <code>"xyz"</code>, the message prints and <code>echo $?</code> is non-zero.</span></li>
+<li>Read the three arguments as in chapter 2's fortune project (call <code>it.next()</code> once per argument: <code>const num_arg = it.next() orelse return error.MissingArgument;</code> stops <code>main</code> with an error when the argument is missing; chapter 14 explains <code>orelse</code>) and parse the number with <code>try std.fmt.parseFloat(f64, arg)</code>. <br/><span class="verify">Check: <code>play run units -- 12 ft m</code> prints <code>3.66</code> and <code>play run units -- 1 km mm</code> prints <code>1000000.00</code>.</span></li>
 <li>Review every <code>var</code> in the program and turn each one you can into a <code>const</code>. <br/><span class="verify">Check: the program has at most two <code>var</code>s, and you can say why each one changes.</span></li>
 </ol>
 </li>
 <li><strong>Extensions:</strong><ul>
-<li>Add a second family (mass or temperature). Temperature isn't a single factor, so the lookup has to return an offset too; destructure it.</li>
+<li>Add a second family (mass or temperature). Temperature isn't a single factor, so the lookup has to return an offset too: break with a tuple, <code>break :blk .{ 5.0 / 9.0, -32.0 };</code>, and destructure it, <code>const factor: f64, const offset: f64 = blk: { ... };</code>.</li>
 <li><code>units --list</code> prints every unit and its factor, aligned.</li>
 </ul>
 </li>

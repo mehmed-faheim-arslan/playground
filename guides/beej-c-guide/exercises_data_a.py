@@ -7,7 +7,7 @@ DATA = {
  "num": 2, "title": "Hello, World!",
  "drills": [
   "Compile the hello program exactly as shown, then run it. Now add <code>-std=c17 -Wall -Wextra -Wpedantic</code> to the compile line and rebuild. Note that nothing changed in the output, but the compiler checked more.",
-  "Delete the semicolon after the <code>printf</code> call and read the error message carefully. The compiler points at the line <em>after</em> the real mistake: learn to look there.",
+  "Delete the semicolon after the <code>printf</code> call and read the error message carefully. GCC says <code>expected ';' before 'return'</code>: it only notices the mistake at the next token, which can be lines later. Learn to look <em>before</em> the token it names.",
   "Change the program to print two lines, then print a third line without adding a third <code>printf</code> (hint: <code>\\n</code>).",
   "Introduce an unused variable and watch <code>-Wall</code> complain. This habit (zero warnings) is the roadmap's standing rule; start now.",
  ],
@@ -29,7 +29,7 @@ DATA = {
   "What does <code>int x = (1, 2, 3);</code> assign to <code>x</code>? Predict, run, and figure out why the comma operator is near-useless in everyday code.",
  ],
  "exercises": [
-  "Print a Fahrenheit→Celsius table for 0, 20, 40, … 300 °F, one conversion per line, values right-aligned. (This is the classic K&amp;R exercise for a reason: loops + arithmetic + formatting in 15 lines.)",
+  "(Input note for exercises 2–4 and the project: Beej covers <code>scanf</code> in chapter 9 and <code>&amp;</code> in chapter 5. Until then use <code>int n; if (scanf(&quot;%d&quot;, &amp;n) != 1) { /* not a number */ }</code> as a recipe: <code>scanf</code> returns how many values it read.) Print a Fahrenheit→Celsius table for 0, 20, 40, … 300 °F, one conversion per line, values right-aligned. (This is the classic K&amp;R exercise for a reason: loops + arithmetic + formatting in 15 lines.)",
   "Read an integer and print: whether it is even or odd, positive/negative/zero, and (if non-negative) whether it is divisible by both 3 and 5. One program, clear output labels.",
   "Read a non-negative integer and print the sum of its digits. Then print the digits in reverse order (e.g. 1204 → 4, 0, 2, 1).",
   "Compute simple interest: read principal, annual rate (%), and years; print the interest earned and the total, to two decimal places. Reject negative inputs with a clear message.",
@@ -61,7 +61,7 @@ DATA = {
  "drills": [
   "Predict, then run: a function that assigns a new value to its parameter. Show that the caller's variable is unchanged. Then pass a pointer instead and show that it <em>does</em> change. Keep both programs.",
   "Move a function's prototype below <code>main</code> and delete the prototype. Read the compiler warning. Then restore the prototype and confirm silence.",
-  "Write <code>static int counter(void)</code> that returns how many times it has been called. Predict why the value persists between calls, then verify.",
+  "Write <code>int counter(void)</code> holding a <code>static int calls = 0;</code> local and returning how many times it has been called. Predict why the value persists between calls, then verify. (Beej explains <code>static</code> in chapters 13 and 16; this is a preview.)",
  ],
  "exercises": [
   "Write <code>int is_prime(unsigned n)</code> by trial division up to √n (use <code>n / i &gt;= i</code> or <code>i &lt;= n / i</code> to avoid floating point). Print all primes below 1000 from <code>main</code>.",
@@ -77,7 +77,7 @@ DATA = {
   "mvp": [
    "Take the chapter-3 converter and give every conversion its own function with a clear signature (e.g. <code>void print_binary(unsigned n)</code>).",
    "<code>main</code> handles only the menu, input validation, and dispatch.",
-   "Add a tiny self-test: call each conversion function from a <code>--selftest</code>-style branch in <code>main</code> and eyeball the output.",
+   "Add a tiny self-test: a hidden menu choice (say <code>t</code>) that calls each conversion function on known values and prints PASS/FAIL. (A real <code>--selftest</code> flag needs <code>argv</code>, chapter 18.)",
   ],
   "extensions": [
    "Make input parsing a function too: <code>int read_uint(const char *prompt, unsigned *out)</code> returning success/failure: the out-parameter pattern you'll live on from here to chapter 23.",
@@ -95,7 +95,7 @@ DATA = {
  "drills": [
   "Declare <code>int x = 42; int *p = &amp;x;</code>. Print <code>x</code>, <code>&amp;x</code>, <code>p</code>, and <code>*p</code>. Write one sentence per line explaining each value.",
   "Predict, run, explain: <code>int *q = NULL; printf(&quot;%d\\n&quot;, *q);</code>, then run it under <code>-fsanitize=address</code> and read the report. This is the single most valuable crash to recognize.",
-  "Show <code>*&amp;x</code> and <code>&amp;*p</code> both yield <code>x</code>'s value/address respectively. Understand why <code>&amp;*p</code> is safe even to <em>think</em> about only when <code>p</code> is valid.",
+  "Show that <code>*&amp;x</code> yields <code>x</code>'s value and <code>&amp;*p</code> yields <code>p</code> itself: the two operators cancel. (The standard says <code>&amp;*p</code> doesn't even evaluate the <code>*</code>, so it's defined even for a null <code>p</code>; a bare <code>*p</code> on a null pointer is not.)",
  ],
  "exercises": [
   "Write <code>void swap(int *a, int *b)</code> and prove it works. Then try <code>void swap(int a, int b)</code> and explain the failure: this pair of programs is your pass-by-value reference card.",
@@ -109,7 +109,7 @@ DATA = {
 "arrays.html": {
  "num": 6, "title": "Arrays",
  "drills": [
-  "For <code>int a[10]</code>, compute the length with <code>sizeof a / sizeof a[0]</code> inside <code>main</code>, then try the same computation *inside a function that received <code>a</code> as a parameter*. Explain the wrong answer you get (array decay: the chapter you just read explains it; make the failure concrete).",
+  "For <code>int a[10]</code>, compute the length with <code>sizeof a / sizeof a[0]</code> inside <code>main</code>, then try the same computation <em>inside a function that received <code>a</code> as a parameter</em>. Explain the wrong answer you get (array decay: the chapter you just read explains it; make the failure concrete).",
   "Predict what this prints, then run it: loop <code>i</code> from 0 to 10 inclusive over <code>int a[10]</code>. Then build with <code>-fsanitize=address,undefined</code> and watch the out-of-bounds access get caught. You now have your #1 bug detector. Use it on every project from here on.",
   "Initialize an array with <code>{0}</code>, with designated initializers <code>{[2]=5}</code>, and with no initializer at all; print all three. Note which elements are guaranteed and which are garbage.",
  ],
@@ -126,7 +126,7 @@ DATA = {
 "strings.html": {
  "num": 7, "title": "Strings",
  "drills": [
-  "For <code>char s[] = &quot;abc&quot;; char t[3] = {'a','b','c'};</code> print <code>sizeof</code> and <code>strlen</code> of each. Explain both numbers for both arrays.",
+  "For <code>char s[] = &quot;abc&quot;; char t[3] = {'a','b','c'};</code> print <code>sizeof</code> of both and <code>strlen(s)</code>, and explain the numbers. Then call <code>strlen(t)</code> under <code>-fsanitize=address</code>: <code>t</code> has no terminator, so <code>strlen</code> reads past the array (undefined behavior; ASan reports a stack-buffer-overflow).",
   "Predict, run, sanitize: <code>char u[3]; strcpy(u, &quot;abc&quot;);</code>: the terminator doesn't fit. See how quiet the failure is without sanitizers and how loud with them.",
   "Write <code>size_t my_strlen(const char *s)</code> before looking at any implementation. Count characters until <code>'\\0'</code>. Test on: empty string, <code>&quot;a&quot;</code>, a long string.",
  ],
@@ -134,7 +134,7 @@ DATA = {
   "Palindrome checker: read a line, strip spaces and ignore case, report yes/no. Test: <code>racecar</code>, <code>Was it a car or a cat I saw</code>, <code>abc</code>.",
   "Count vowels, consonants, digits, and other characters in stdin, then print the totals. Redirect a real text file into it (<code>./count &lt; file.txt</code>).",
   "Reverse a string into a <em>new</em> buffer (don't touch the original), and also reverse <em>in place</em> (same buffer, no second allocation). Two functions, two tests each.",
-  "Case-swap a string in place (<code>HeLLo</code> → <code>hEllO</code>) using <code>toupper</code>/<code>tolower</code> from <code>&lt;ctype.h&gt;</code>, and verify each char with <code>isupper</code>/<code>islower</code> first, because ctype functions take/return ints with special rules.",
+  "Case-swap a string in place (<code>HeLLo</code> → <code>hEllO</code>) using <code>isupper</code>/<code>islower</code>/<code>toupper</code>/<code>tolower</code> from <code>&lt;ctype.h&gt;</code>. Pass each char as <code>(unsigned char)c</code>: the ctype functions take an <code>int</code> that must be <code>EOF</code> or an <code>unsigned char</code> value, and a negative plain <code>char</code> (any non-ASCII byte) is undefined behavior.",
  ],
  "project": {
   "name": "Word/Counter v0 (stdin edition)",
@@ -142,11 +142,11 @@ DATA = {
   "roadmap": "First half of roadmap #3 (<code>wc</code>) and the 'Text-file analyser' of Stage 1. Later chapters add file arguments and flags.",
   "teaches": "EOF loops, buffers, what counts as a word, formatting results.",
   "mvp": [
-   "Read stdin until EOF and count characters, lines, and words (a word = maximal run of non-whitespace; whitespace = space, <code>\\t</code>, <code>\\n</code>, handled via <code>isspace</code>).",
-   "Also track the longest line's length and print it.",
-   "Print all counts with labels. Compare against real <code>wc</code> on the same input piped to both.",
+   "Read stdin until EOF and count bytes, lines, and words (a word = maximal run of non-whitespace, tested with <code>isspace((unsigned char)c)</code>). Reading input properly is chapter 9; the step-by-step build below uses <code>fgets</code> as a recipe.",
+   "Print the three counts in <code>wc</code>'s order (lines, words, bytes) and format (check its spacing with <code>wc &lt; f | cat -A</code>), so the two outputs can be compared with <code>diff</code>.",
   ],
   "extensions": [
+   "Track the longest line's length and print it (compare with <code>wc -L</code>).",
    "Print a letter-frequency histogram (a–z, as text bars).",
    "Report the average word length to two decimals.",
    "Count words case-insensitively but keep the most common capitalized form as the display form.",
@@ -181,7 +181,7 @@ DATA = {
   "Open a file in <code>&quot;r+&quot;</code> mode, overwrite the first 5 bytes with <code>X</code>s, close, and inspect with your editor or <code>hexdump -C</code>. See how <code>r+</code> does not truncate.",
  ],
  "exercises": [
-  "Line counter for a file given on the command line… wait, <code>argv</code> is chapter 18, so read the filename with <code>scanf</code> or hard-code it for now. Handle empty files and missing trailing newlines correctly.",
+  "Line counter for a file whose name you read with <code>scanf(&quot;%255s&quot;, name)</code> or hard-code (<code>argv</code> is chapter 18). Handle empty files and missing trailing newlines correctly: compare with <code>wc -l</code>, which counts newline characters.",
   "File copy: read one file, write a second, byte-identical result. Verify with <code>cmp file1 file2</code>.",
   "A text file contains one number per line, possibly with blank lines and <code>#</code> comments. Sum the numbers, skipping blanks/comments, reporting malformed lines with line numbers. This parser shape returns in the chapter-21 project.",
   "Write a <code>struct contact</code> (from chapter 8) to a file with <code>fwrite</code>, read it back with <code>fread</code>, and print the round-tripped data. Note in a comment why this binary format is not portable across machines: you'll fix that in chapter 37.",
@@ -190,17 +190,17 @@ DATA = {
   "name": "hexview, the first real project",
   "time": "~1 week",
   "roadmap": "Roadmap #2, Stage 1 (§4 has the full spec). Playground: <code>play new c hexview</code>. Coding Challenges has the ready-made test scripts: challenge-xxd.",
-  "teaches": "Binary file I/O, argc-free input handling (flags come in ch. 18), chunked reading, offset bookkeeping, error handling, matching a real tool byte-for-byte.",
+  "teaches": "Binary file I/O, chunked reading, offset bookkeeping, error handling, matching a real tool byte-for-byte.",
   "mvp": [
-   "Read the filename via <code>scanf</code>/prompt for now (argv arrives in chapter 18). Open in binary mode (<code>&quot;rb&quot;</code>).",
-   "Read fixed-size chunks (e.g. 16 bytes) in a loop until short read or EOF.",
-   "Per chunk print: the offset in hex (8 digits, zero-padded), the bytes in hex (two digits each, aligned), then the printable ASCII (bytes 32–126) with <code>.</code> for the rest.",
+   "Take the filename from the command line: declare <code>int main(int argc, char *argv[])</code> and use <code>argv[1]</code> after checking <code>argc == 2</code> (a two-line recipe here; chapter 18 explains it, and adds real flags in hexview v2). Open in binary mode (<code>&quot;rb&quot;</code>).",
+   "Read fixed-size chunks (16 bytes) with <code>fread</code> in a loop until a short read or EOF.",
+   "Per chunk print xxd's layout: the offset as 8 zero-padded hex digits and <code>: </code>, the bytes as 4-hex-digit groups (two bytes per group) separated by spaces, two spaces, then the printable ASCII (bytes 32–126) with <code>.</code> for the rest. Run <code>xxd</code> on a small file and copy its spacing exactly.",
    "Handle: missing file (clear <code>perror</code> message, nonzero exit), empty file (print nothing, exit 0), reads that aren't a multiple of 16 (last row partially filled).",
   ],
   "extensions": [
-   "Configurable row width: prompt the user for 8/16/32.",
-   "Offset column in decimal instead of hex, switchable at runtime.",
-   "Read from stdin when no filename is entered (<code>./hexview &lt; file</code>): requires no filename logic at all, which is why real tools do it.",
+   "Configurable row width (8/16/32): hard-code a constant now, turn it into <code>-c</code> in chapter 18.",
+   "Offset column in decimal instead of hex.",
+   "Read from stdin when no filename is given (<code>./hexview &lt; file</code>): requires no filename logic at all, which is why real tools do it.",
   ],
   "done": [
    "Byte-identical output to <code>xxd</code> on: a text file, an empty file, a file whose size is not a multiple of 16, and a binary (e.g. <code>/bin/true</code>).",
@@ -244,7 +244,7 @@ DATA = {
  "exercises": [
   "Give your <code>struct contact</code> a typedef plus a type alias for an array of contacts. Rewrite the chapter-8 table printer to use them: the printing code should not change at all, only the declarations.",
   "Typedef <code>unsigned char byte;</code> and a <code>typedef byte Chunk[16];</code>; re-declare hexview's buffer as <code>Chunk</code>.",
-  "Explain in three sentences (comment block): why <code>typedef int* IntPtr;</code> then <code>const IntPtr p</code> makes <code>p</code> a const <em>pointer</em> (not pointer-to-const): the classic surprise this chapter warns about.",
+  "Explain in three sentences (comment block): why <code>typedef int* IntPtr;</code> then <code>const IntPtr p</code> makes <code>p</code> a const <em>pointer</em> (not pointer-to-const). <code>const</code> is chapter 16's topic: do this one after reading it; it's the strongest argument for the 'don't hide pointers behind typedefs' rule above.",
  ],
  "project": None,
  "note": "typedef's real value shows in the dynarray (ch. 12), the contact book (ch. 20), and every header you write from chapter 17 on. Light chapter, quick work.",
@@ -254,7 +254,7 @@ DATA = {
  "drills": [
   "For <code>int a[5]; int *p = a;</code> print <code>p</code>, <code>p+1</code>, <code>p+2</code>. Then do the same with <code>char c[5]; char *q = c;</code>. Explain why the addresses differ by 4 vs 1: pointer arithmetic is scaled by the pointed-to type.",
   "Rewrite a simple array-indexing loop (<code>for (i…) sum += a[i];</code>) using only pointer increments (<code>*p++</code>). Both versions must compile warning-free; keep both files.",
-  "Predict, run: <code>int a[10]; int *end = a + 10; printf(&quot;%ld\\n&quot;, end - a);</code> and <code>printf(&quot;%ld\\n&quot;, (a + 5) - (a + 2));</code>: the ptrdiff_t result is in <em>elements</em>, not bytes.",
+  "Predict, run: <code>int a[10]; int *end = a + 10; printf(&quot;%td\\n&quot;, end - a);</code> and <code>printf(&quot;%td\\n&quot;, (a + 5) - (a + 2));</code>: the <code>ptrdiff_t</code> result (printed with <code>%td</code>) is in <em>elements</em>, not bytes.",
   "Explain (out loud, then in a comment) why <code>a[i]</code> and <code>*(a + i)</code> are identical, and therefore why <code>i[a]</code> compiles. Then never write <code>i[a]</code> again.",
  ],
  "exercises": [
@@ -271,12 +271,12 @@ DATA = {
  "drills": [
   "Write the canonical patterns from memory, then check: <code>int *p = malloc(sizeof *p);</code>, an array <code>int *a = malloc(n * sizeof *a);</code>, the <code>free(p); p = NULL;</code> pairing, and <code>p = realloc(p, new_n * sizeof *p);</code>, including why assigning <code>realloc</code>'s result straight back can leak on failure (write the safe two-line version).",
   "Allocate 100 ints, write to all 100, free. Then comment out the free, build with <code>-fsanitize=address</code>, and read the leak report. Now uncomment free and see it pass: this loop is your memory hygiene for every future project.",
-  "Predict, run, sanitize: <code>int *p = malloc(4); p[4] = 1;</code> (heap overflow) and <code>int *p; *p = 5;</code> (uninitialized pointer). Save these two error messages somewhere: you'll meet them again in real projects.",
+  "Predict, run, sanitize: <code>int *p = malloc(4); p[4] = 1;</code> (heap overflow: ASan's <code>heap-buffer-overflow</code> report) and <code>int *q; *q = 5;</code> (uninitialized pointer). Note that ASan usually does <em>not</em> catch the second one at run time; the compiler's <code>-Wall</code> warning (<code>'q' is used uninitialized</code>) is your detector. Save both messages: you'll meet them again in real projects.",
  ],
  "exercises": [
   "Dynamic integer list: read ints from stdin until EOF, growing with <code>realloc</code> (start capacity 4, double on full). Print count, sum, mean, then free. No fixed-size array anywhere.",
   "Reimplement Beej's 'read a line of arbitrary length' using <code>realloc</code> one char (or small block) at a time, <code>fgetc</code> by <code>fgetc</code>. Test on: empty line, a 1-byte line, a 10,000-char line, last line without <code>\\n</code>.",
-  "Array of lines: read an entire text file into an array of <code>char *</code> (use exercise 2's line reader), print the lines in reverse order, free everything. ASan must be silent: this is the data structure behind `tail`-style tools.",
+  "Array of lines: read an entire text file into an array of <code>char *</code> (use exercise 2's line reader), print the lines in reverse order, free everything. ASan must be silent: this is the data structure behind <code>tail</code>-style tools.",
   "Write <code>char *my_strdup(const char *s)</code> with <code>malloc</code>: exactly <code>strlen</code>+1 bytes, then copy. Why must the copy stop at <code>strlen(s)+1</code> bytes and not <code>sizeof s</code>? Write the answer in a comment.",
  ],
  "project": {
@@ -286,9 +286,9 @@ DATA = {
   "teaches": "Struct design, malloc/realloc growth policy, ownership (who frees what), writing a library with a clean API, testing a library.",
   "mvp": [
    "Opaque-ish struct <code>IntVec</code> holding <code>int *data; size_t len; size_t cap;</code> (typedef from ch. 10).",
-   "Functions: <code>iv_new(void)</code>, <code>iv_free(iv*)</code>, <code>iv_push(iv*, int)</code> (grow ×2 on full), <code>iv_pop(iv*)</code> (shrink at ¼ full), <code>iv_get(const iv*, size_t)</code>, <code>iv_len(const iv*)</code>.",
+   "Functions: <code>IntVec *iv_new(void)</code>, <code>void iv_free(IntVec *)</code>, <code>int iv_push(IntVec *, int)</code> (grow ×2 on full; returns 0 or -1), <code>int iv_pop(IntVec *, int *out)</code> (shrink at ¼ full), <code>int iv_get(const IntVec *, size_t, int *out)</code>, <code>size_t iv_len(const IntVec *)</code>.",
    "Growth policy lives in ONE place: a <code>static void iv_grow(IntVec *v)</code>. No other function calls <code>realloc</code>.",
-   "A <code>main.c</code> test driver: push 10,000 values, verify len and sum; pop until empty, verify; interleave pushes/pops; access out of range and confirm defined behavior (error message + exit, or documented abort).",
+   "A <code>main.c</code> test driver: push 10,000 values, verify len and sum; pop until empty, verify; interleave pushes/pops; access out of range and pop from an empty vector, and confirm both return an error instead of touching memory.",
   ],
   "extensions": [
    "<code>iv_insert(iv*, size_t pos, int val)</code> and <code>iv_remove(iv*, size_t pos)</code> with memmove.",

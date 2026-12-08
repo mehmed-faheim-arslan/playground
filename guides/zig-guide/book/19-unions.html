@@ -185,7 +185,8 @@ the hidden tag is gone, the union is 4 bytes, and reading the wrong field
 gives you whatever the bits happen to mean.</p>
 <p>You can't <code>switch</code> on a bare union, because there's no tag to switch on. So
 in practice, bare unions are for two things: matching a C union's layout (use
-<code>extern union</code> for that, chapter 29) and saving memory where something else
+<code>extern union</code>, the union counterpart of chapter 29's <code>extern struct</code>) and
+saving memory where something else
 already records which field is active. For everything else, use a tagged union.</p>
 <div class="watch">
 <p>A bare union is <strong>not</strong> a way to reinterpret bits. Writing <code>.int</code> and reading
@@ -256,7 +257,7 @@ reason.</p>
 <li><code>Result = union(enum) { ok: u32, err: []const u8 }</code> and a function <code>parseAll(inputs: []const []const u8, out: []Result) void</code>. Then explain in a comment why Zig code normally uses error unions instead.</li>
 <li>Add <code>perimeter</code> to <code>Shape</code>, and a <code>triangle</code> variant with three side lengths (area by Heron's formula). Notice which code the compiler makes you update.</li>
 <li>A <code>Command</code> union for a text editor (<code>insert: struct { pos: usize, text: []const u8 }</code>, <code>delete: struct { pos: usize, len: usize }</code>, <code>undo</code>) and a function that applies a list of commands to a fixed buffer.</li>
-<li>Extend <code>Expr</code> with <code>.variable: u8</code> (a single-letter name) and an <code>eval</code> that takes an <code>EnumArray</code> or <code>[26]i64</code> of variable values.</li>
+<li>Extend <code>Expr</code> with <code>.variable: u8</code> (a single-letter name) and an <code>eval(self: Expr, vars: *const [26]i64) i64</code> that looks variable <code>'a'</code> up at <code>vars['a' - 'a']</code>, <code>'b'</code> at index 1, and so on.</li>
 </ol>
 <h3 class="project">Project: stackvm, a tiny virtual machine</h3>
 <ul>
@@ -274,7 +275,7 @@ reason.</p>
 <li>Create the project with <code>play new zig stackvm</code> and a README with the instruction set (one line per instruction: what it pops, what it pushes) and your time estimate. <br/><span class="verify">Check: every instruction is documented.</span></li>
 <li>Declare <code>Instruction</code> and <code>Vm</code>, with <code>push(v) error{StackOverflow}!void</code> and <code>pop() error{StackUnderflow}!i64</code>. <br/><span class="verify">Check: tests for overflow at 257 pushes and underflow on an empty stack.</span></li>
 <li>Write <code>step()</code>, executing one instruction with a <code>switch</code> on the current instruction that captures payloads (<code>.push =&gt; |v| try self.push(v)</code>). <br/><span class="verify">Check: tests that <code>push 2, push 3, add</code> leaves 5 on the stack, and the same for each arithmetic instruction.</span></li>
-<li>Write <code>run()</code> as a loop over <code>step</code>, then rewrite it as a labeled switch that dispatches straight to the next instruction (chapter 8). Keep both and compare their speed on a long-running program. <br/><span class="verify">Check: a countdown loop from 1 000 000 to 0 runs, and you've recorded both timings in the README.</span></li>
+<li>Write <code>run()</code> as a loop over <code>step</code>, then rewrite it as a labeled switch that dispatches straight to the next instruction (chapter 8). Keep both (switch between them by changing one line in <code>main</code>) and compare their speed on a long-running program: build with <code>zig build-exe -O ReleaseFast src/main.zig</code> (as in chapter 5) and run each version under the shell's <code>time</code> command. <br/><span class="verify">Check: a countdown loop from 100 000 000 to 0 runs in both versions, and you've recorded both timings in the README.</span></li>
 <li>Add jumps, with <code>error.BadJump</code> for targets outside the program. <br/><span class="verify">Check: a program that prints 10 down to 1 works.</span></li>
 <li>Write the assembler: split lines, strip comments, use <code>std.meta.stringToEnum(std.meta.Tag(Instruction), word)</code> to find the instruction, and parse the operand for <code>push</code> and the jumps. Fill <code>diag.line</code> on errors. <br/><span class="verify">Check: an unknown instruction and a missing operand each report the right line number.</span></li>
 <li>Write <code>main</code>, which assembles and runs a program from a multi-line string literal (or a file, after chapter 26), printing runtime errors with the program counter and instruction (<code>{any}</code>). <br/><span class="verify">Check: a program that computes 10! prints 3628800, and one that divides by zero reports the right instruction.</span></li>

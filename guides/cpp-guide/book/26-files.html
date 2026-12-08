@@ -167,8 +167,9 @@ platform.</p>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>demo/sub/data.bin file</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>demo/hello.txt file</span></code></pre></div>
 <p><code>fs::directory_iterator</code> lists one directory; <code>fs::recursive_directory_iterator</code>
-walks the whole tree. Each <code>directory_entry</code> caches some metadata (<code>is_directory</code>,
-<code>file_size</code>), avoiding a second system call. The order is whatever the file
+walks the whole tree. Each <code>directory_entry</code> may cache metadata the directory
+read already returned (on Linux, GCC caches the file type, so <code>is_directory()</code>
+usually costs no extra system call; <code>file_size()</code> still does a <code>stat</code>). The order is whatever the file
 system returns, so sort if the output is for people.</p>
 <h3 data-number="26.3.3" id="two-error-styles"><span class="header-section-number">26.3.3</span> Two error styles</h3>
 <p>Every <code>std::filesystem</code> function that can fail comes in two versions:</p>
@@ -249,7 +250,7 @@ streams for <code>FILE*</code>, <code>read</code>/<code>write</code> or memory m
 </li>
 <li><strong>Build it step by step:</strong><ol>
 <li>Create the project with <code>play new cpp dupefind</code> with tests. Write a test helper that creates a tree of files with given contents under <code>fs::temp_directory_path()</code> and removes it afterwards (a RAII class from chapter 12). <br/><span class="verify">Check: the helper creates and removes a tree.</span></li>
-<li>Walk the tree with <code>fs::recursive_directory_iterator</code> and <code>fs::directory_options::skip_permission_denied</code>, collecting regular files and sizes with the <code>error_code</code> overloads. <br/><span class="verify">Check: counts and sizes for the test tree; symlinks skipped.</span></li>
+<li>Walk the tree with <code>fs::recursive_directory_iterator</code> and <code>fs::directory_options::skip_permission_denied</code>, collecting regular files and sizes with the <code>error_code</code> overloads. <code>entry.is_regular_file()</code> follows symbolic links, so test <code>entry.is_symlink()</code> first to skip them. <br/><span class="verify">Check: counts and sizes for the test tree; symlinks skipped.</span></li>
 <li>Group by size in <code>std::unordered_map&lt;std::uintmax_t, std::vector&lt;fs::path&gt;&gt;</code> and drop singletons. <br/><span class="verify">Check: a test tree with two equal files and one same-size different file gives one group of three.</span></li>
 <li>Write <code>std::uint64_t hash_file(const fs::path&amp;)</code> streaming in binary chunks. <br/><span class="verify">Check: the hash of a file equals the hash of the same bytes held in memory.</span></li>
 <li>Subgroup by hash, then confirm candidates with a byte-by-byte comparison (<code>std::ranges::equal</code> over two <code>std::istreambuf_iterator</code> ranges). <br/><span class="verify">Check: exactly the duplicate groups you created are found.</span></li>

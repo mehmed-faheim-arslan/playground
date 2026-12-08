@@ -60,6 +60,8 @@ pub fn main() void {
 x.Stack(u32,8)
 ```
 
+(The `x.` in the type name is the file's name: this was `x.zig`.)
+
 `Stack` is an ordinary function. It takes a type and a number, both at compile
 time, and returns a `type`: an anonymous struct whose fields and methods use
 `T` and `capacity`. `Stack(u32, 8)` calls it, and the result is used as a type
@@ -130,9 +132,9 @@ That's **duck typing at compile time**: no interface declaration, just "if
 the code compiles for this type, it works". It's how `std.debug.print` accepts
 any tuple of arguments.
 
-The drawback is the error messages. Pass `sum` a `bool` and you get an error
-about `+=` on `bool` deep inside `sum`, not a message saying what `sum`
-expects. For any `anytype` function other people will call, check the type up
+The drawback is the error messages. Pass `sum` an array of `bool` and you get
+`expected type 'bool', found 'comptime_int'` on the `= 0` line deep inside
+`sum`, not a message saying what `sum` expects. For any `anytype` function other people will call, check the type up
 front:
 
 ```zig-frag

@@ -40,21 +40,27 @@ C headers meant to be usable from C++ wrap their declarations, using the
 #define COUNTER_H
 #include <stddef.h>
 #ifdef __cplusplus
+#define COUNTER_NOEXCEPT noexcept           /* C++ callers: these never throw */
 extern "C" {
+#else
+#define COUNTER_NOEXCEPT
 #endif
 typedef struct counter counter;            /* opaque handle */
-counter* counter_new(void);
-void counter_free(counter* c);
-int counter_add(counter* c, const char* word);   /* 0 on success, -1 on error */
-size_t counter_get(const counter* c, const char* word);
+counter* counter_new(void) COUNTER_NOEXCEPT;
+void counter_free(counter* c) COUNTER_NOEXCEPT;
+int counter_add(counter* c, const char* word) COUNTER_NOEXCEPT;   /* 0 on success, -1 on error */
+size_t counter_get(const counter* c, const char* word) COUNTER_NOEXCEPT;
 #ifdef __cplusplus
 }
 #endif
 #endif
 ```
 
-Every serious C library's headers do this, which is why `#include <zlib.h>` just
-works in C++.
+Every serious C library's headers do the `extern "C"` part, which is why
+`#include <zlib.h>` just works in C++. The `COUNTER_NOEXCEPT` macro is for
+this header's own C++ implementation, later in the chapter: a definition must
+repeat the exception specification of its declaration (`noexcept` on one and
+not the other is a compile error), and C has no `noexcept`.
 
 ## Calling C libraries
 
@@ -138,18 +144,20 @@ implemented with `std::unordered_map`, usable from C:
 #include <string>
 #include <unordered_map>
 struct counter { std::unordered_map<std::string, std::size_t> counts; };
-extern "C" counter* counter_new(void) { return new (std::nothrow) counter{}; }
-extern "C" void counter_free(counter* c) { delete c; }
-extern "C" int counter_add(counter* c, const char* word)
+extern "C" counter* counter_new(void) noexcept { return new (std::nothrow) counter{}; }
+extern "C" void counter_free(counter* c) noexcept { delete c; }
+extern "C" int counter_add(counter* c, const char* word) noexcept
 {
     if (!c || !word) return -1;
     try { ++c->counts[word]; return 0; } catch (...) { return -1; }
 }
-extern "C" size_t counter_get(const counter* c, const char* word)
+extern "C" size_t counter_get(const counter* c, const char* word) noexcept
 {
     if (!c || !word) return 0;
-    auto it = c->counts.find(word);
-    return it == c->counts.end() ? 0 : it->second;
+    try {   // find(word) builds a std::string, which can throw std::bad_alloc
+        auto it = c->counts.find(word);
+        return it == c->counts.end() ? 0 : it->second;
+    } catch (...) { return 0; }
 }
 ```
 
@@ -190,8 +198,10 @@ The rules that make a C API from C++ safe:
   instead of throwing if allocation fails.
 - **No exceptions across the boundary.** C code can't catch an exception, and
   unwinding through C frames is undefined behavior. Every `extern "C"` function
-  catches everything (`catch (...)`) and converts it to an error code. Mark them
-  `noexcept` too, so a missed exception terminates instead of corrupting.
+  catches everything (`catch (...)`) and converts it to an error code, even
+  for innocent-looking work: `counter_get`'s `find(word)` allocates a
+  `std::string`. Mark them `noexcept` too (in the header as well, hence the
+  macro), so a missed exception terminates instead of corrupting.
 - **C types only in the interface**: pointers, integers, `size_t`, C strings,
   C-compatible structs. No `std::string`, references, templates or overloads.
 - **Link with the C++ driver** (`g++`, or CMake's `CXX` linker language) so the

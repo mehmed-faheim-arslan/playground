@@ -253,7 +253,7 @@ top-level handler in <code>main</code>.</p>
 <ol>
 <li>A <code>FileError</code> derived from <code>std::runtime_error</code> with a <code>path()</code> member, thrown by chapter 12's <code>File</code> class, caught in <code>main</code> with a message that names the file.</li>
 <li>A function that reads three numbers from strings and returns their sum, with tests that each kind of bad input throws the right exception type.</li>
-<li>Give a <code>Stack</code> class (chapter 11) a <code>push_many(std::span&lt;const int&gt;)</code> with the strong guarantee, and test it with an element type whose copy throws on the third copy.</li>
+<li>Give the <code>Stack</code> class from chapter 11's exercises a <code>push_many(std::span&lt;const int&gt;)</code> with the strong guarantee, where a value outside some allowed range (say negative) throws <code>std::invalid_argument</code>. Test that pushing <code>{1, 2, -3, 4}</code> throws and leaves the stack exactly as it was. (Making the element type's own copy throw needs a class template, chapter 19.)</li>
 <li>Write a top-level <code>main</code> wrapper: <code>int main() { try { return run(); } catch (const std::exception&amp; e) { std::println(stderr, "error: {}", e.what()); return 1; } }</code>, and use it in one of your projects.</li>
 <li>Benchmark: parse a million numbers, 10% of them invalid, with exceptions (<code>std::stoi</code>) and with <code>std::from_chars</code>. Record the times.</li>
 </ol>
@@ -265,7 +265,7 @@ top-level handler in <code>main</code>.</p>
 <li><strong>MVP:</strong><ul>
 <li><code>class Account</code> (validating constructor; <code>withdraw</code>/<code>deposit</code> throwing <code>InsufficientFunds</code> and <code>AccountFrozen</code>, both derived from a <code>LedgerError : std::runtime_error</code> with an account id).</li>
 <li><code>class Bank</code> with <code>transfer(from, to, amount)</code> and <code>apply_batch(transfers)</code>, both with the <strong>strong</strong> guarantee: on any exception, every balance is unchanged.</li>
-<li>A fault-injection hook (<code>std::function&lt;void()&gt;</code> called before each deposit, which tests make throw) to prove the guarantee at every step.</li>
+<li>A fault-injection hook called before each deposit, which tests make throw, to prove the guarantee at every step. Store it as a <code>std::function&lt;void()&gt;</code> member (from <code>&lt;functional&gt;</code>: a variable that holds any callable, chapter 23) and set it from a test with a lambda: <code>bank.before_deposit = [&amp;] { if (++n == k) throw std::runtime_error{"injected"}; };</code>, testing <code>if (before_deposit) before_deposit();</code> before calling it.</li>
 <li>The total of all balances never changes.</li>
 </ul>
 </li>

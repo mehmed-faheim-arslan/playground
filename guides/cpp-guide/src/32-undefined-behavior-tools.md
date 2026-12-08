@@ -39,7 +39,7 @@ finds it:
 | reading an uninitialized variable | 3 | `-Wall` (some), MSan (Clang), valgrind |
 | out-of-bounds access | 10 | ASan, hardened mode |
 | use after free, double free, dangling references | 8, 14 | ASan, `-fanalyzer` |
-| misaligned access, invalid `reinterpret_cast` | 31 | UBSan |
+| misaligned access, strict-aliasing violations through `reinterpret_cast` | 31 | UBSan (misalignment only; aliasing has no detector) |
 | deleting through a base without a virtual destructor | 25 | `-Wdelete-non-virtual-dtor`, ASan |
 | data races | 30 | TSan |
 | falling off the end of a non-void function | 7 | `-Wreturn-type` |
@@ -221,7 +221,7 @@ such as Chromium and LLVM run sanitizers and fuzzers continuously.
 - **Build it step by step:**
   1. Create the project with a `zoo/` directory and write the first five bug programs, each with a comment describing the bug and the expected detector. *Check: each compiles (with warnings allowed).*
   2. Write the script: for each program and configuration, build and run, capturing whether a diagnostic appeared (warning text at compile time, or a non-zero sanitizer exit). *Check: the script prints a grid for the first five.*
-  3. Write the remaining ten programs. *Check: every program is caught by at least one configuration; if not, find out why and note it.*
+  3. Write the remaining ten programs. *Check: every program is caught by at least one configuration, except the ones this chapter's table says GCC's tools can't see (strict aliasing; some uninitialized reads, which need Clang's MemorySanitizer or valgrind); for each miss, the README says why.*
   4. Build the same programs at `-O2` without any tools and record which ones still "work". *Check: the README lists the bugs that are invisible without tools.*
   5. For the same bugs, write the equivalent Zig (and, after the Rust book, Rust) programs and record which are compile errors, runtime panics or undetected. *Check: a three-language comparison table.*
   6. Turn the configuration matrix into CMake presets for one of your real projects. *Check: all presets run its tests cleanly.*

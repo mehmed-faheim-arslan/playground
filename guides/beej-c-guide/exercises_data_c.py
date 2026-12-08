@@ -38,7 +38,7 @@ DATA = {
   "Iterate a UTF-8 string code-point by code-point (decode the leading byte's length, mask the continuation bytes). Print each code point in <code>U+XXXX</code> form. No libraries: 30 lines, and it's the same decoding logic every JSON parser contains.",
  ],
  "exercises": [
-  "Write <code>size_t utf8_count(const char *s)</code> (count code points, validate continuation bytes, return 0 on malformed input) and <code>int utf8_encode(char *out, unsigned cp)</code> (encode one code point, 1–4 bytes). Round-trip test: encode then count, for U+0041, U+00E9, U+4E2D, U+1F600.",
+  "Write <code>size_t utf8_count(const char *s)</code> (count code points, validate continuation bytes, return <code>SIZE_MAX</code> on malformed input: 0 would be indistinguishable from the empty string) and <code>int utf8_encode(char *out, unsigned cp)</code> (encode one code point, 1–4 bytes). Round-trip test: encode then count, for U+0041, U+00E9, U+4E2D, U+1F600.",
   "Take your word-frequency histogram (ch. 21) and make it UTF-8-aware: treat multibyte sequences as single characters (use the decoder from the drill). Feed it a file with emoji and CJK and compare before/after counts.",
   "Document (README paragraph, roadmap §7 style): exactly where your contact book breaks with non-ASCII names: byte-based fgets limits, char-by-char ctype calls, fixed byte buffers. Deciding 'known limitation, documented' is a legitimate engineering decision; write the ADR.",
  ],
@@ -68,7 +68,7 @@ DATA = {
  ],
  "exercises": [
   "Add SIGINT handling to your word-frequency tool: on first Ctrl-C print 'interrupted, partial results:' and dump what it had; second Ctrl-C exits immediately (count the signals in the handler).",
-  "Set an alarm: <code>alarm(5)</code> + SIGALRM handler that longjmps… no: that needs ch. 34. Instead: handler sets flag, main's read loop times out and reports 'input timed out'. (This previews every 'should I keep waiting?' problem in network code.)",
+  "Input timeout: POSIX <code>alarm(5)</code> plus a SIGALRM handler that only sets a flag; when the flag is set, the read loop reports 'input timed out'. Install the handler with <code>sigaction</code> and <em>without</em> <code>SA_RESTART</code>, so the blocked <code>fgets</code> returns early (<code>errno == EINTR</code>); with glibc's <code>signal()</code> the read is silently restarted and the timeout never fires. Try both. (This previews every 'should I keep waiting?' problem in network code.)",
  ],
  "project": None,
  "note": "Stretch chapter. Do the volatile-flag drill, keep the rest for when a project actually needs signals (CHIP-8 sound timers, the shell's job control).",
@@ -96,7 +96,7 @@ DATA = {
  ],
  "exercises": [
   "Find the one spot in your contact book where a retry loop ('invalid input, try again') could use goto-to-retry, and deliberately DON'T. Implement it with a do-while. Note in a comment that you considered it. (Recognizing the <em>temptation</em> is the lesson.)",
-  "Read a real goto-heavy function: pick one from the Linux kernel (<code>kernel/sched/core.c</code> or similar) or sqlite source in your reference folder. Map each goto to its cleanup target. They should all be forward-only, downward-only.",
+  "Read a real goto-heavy function: pick one from the Linux kernel (<code>kernel/sched/core.c</code> or similar) or sqlite source in your reference folder. Map each goto to its target. Most should be forward jumps to cleanup labels; note any backward <code>retry:</code>-style jumps you find and why the author accepted them.",
  ],
  "project": None,
  "note": "45-minute chapter. The cleanup-goto pattern is the only thing to keep; the exercise reading real kernel code doubles as the roadmap's 'read other people's code' habit.",
@@ -120,7 +120,7 @@ DATA = {
  "optional": True,
  "drills": [
   "Const-qualify array parameters three ways: <code>const int *a</code>, <code>int *const a</code>, <code>const int *const a</code>, for each, which errors when the function body tries <code>a[i] = 5</code>? Which errors when it tries <code>a++</code>? (From ch. 16; now in the parameter context where it actually bites.)",
-  "Take <code>ARRAY_LEN</code> (ch. 16) and write <code>ARRAY_LEN_PTR</code> that refuses to compile on a pointer: use a type-checking trick (<code>sizeof(int (*)[(sizeof (a)/sizeof (a)[0])])</code>, or the simpler <code>&amp;a</code> trick). If the trick fights you, document the failure mode and move on.",
+  "Take <code>ARRAY_LEN</code> (ch. 16) and write a version that refuses to compile on a pointer. The check: <code>&amp;(a)</code> has type pointer-to-<code>typeof(&amp;(a)[0])</code> only when <code>a</code> is a pointer, so with C23 <code>typeof</code> and ch. 32's <code>_Generic</code>: <code>(sizeof (a) / sizeof (a)[0] + 0 * sizeof (struct { int dummy; static_assert(!_Generic(&amp;(a), typeof(&amp;(a)[0]) *: 1, default: 0), &quot;not an array&quot;); }))</code> (build with <code>-std=c23</code>). Test it on an array and a pointer. The Linux kernel's <code>__must_be_array</code> does the same with GCC's <code>__builtin_types_compatible_p</code>.",
  ],
  "exercises": [
   "Static-array-parameter exercise: <code>void sum(int a[static 10])</code>: compiler may assume ≥10 elements. Show the optimization hint (read the generated <code>-O2</code> code with <code>objdump -d</code> if curious), then note why you still validate sizes in library code (the caller can lie; the promise isn't checked).",
@@ -146,7 +146,7 @@ DATA = {
  "num": 35, "title": "Incomplete Types",
  "optional": True,
  "drills": [
-  "Forward-declare <code>struct vec;</code> in a header with only function declarations: the type is incomplete there and complete in the <code>.c</code>. Show <code>sizeof(struct vec)</code> fails in client code but works inside <code>vec.c</code>. This is your dynarray's final form: true information hiding.",
+  "Forward-declare <code>struct int_vec;</code> in a header with only function declarations: the type is incomplete there and complete in the <code>.c</code>. Show <code>sizeof(struct int_vec)</code> fails in client code but works inside <code>vec.c</code>. This is your dynarray's final form: true information hiding.",
   "Self-referential struct: <code>struct node { int data; struct node *next; };</code>. Explain why the pointer is legal while an embedded struct node would be infinite-size. Build a 3-node list by hand, print it, free it in a loop.",
  ],
  "exercises": [
@@ -163,7 +163,7 @@ DATA = {
   "With <code>&lt;complex.h&gt;</code>: <code>double _Complex z = 1.0 + 2.0*I;</code>. Print real/imag parts, magnitude (<code>cabs</code>), conjugate. Verify <code>z * conj(z) == cabs(z)²</code> numerically.",
  ],
  "exercises": [
-  "Quadratic solver v2: re-do your chapter-4 exercise, now handling complex roots properly with <code>csqrt</code>. Output both roots in <code>a+bi</code> form; test x²+1=0 (roots ±i) and the real-root cases.",
+  "Quadratic solver: read <code>a</code>, <code>b</code>, <code>c</code> and compute both roots of ax²+bx+c=0 with <code>csqrt</code> of the discriminant, so negative discriminants need no special case. Output both roots in <code>a+bi</code> form; test x²+1=0 (roots ±i) and the real-root cases.",
   "Mandelbrot escape-time renderer (text!): for each point c in a 60×24 grid of [-2.5,1]×[-1,1], iterate z=z²+c up to 60 times, print '#' if |z|≤2 survived. This is roadmap-interest graphics with zero dependencies, and the z² iteration is complex arithmetic in its purest form.",
  ],
  "project": None,
@@ -174,7 +174,7 @@ DATA = {
  "optional": True,
  "drills": [
   "Print <code>uint32_t</code>/<code>int64_t</code> etc. with <code>PRId64 PRIu32 PRIx8</code> macros from <code>&lt;inttypes.h&gt;</code>, no casting to <code>long</code>, which lies on Windows. Write the rule: these types exist for formats/protocols; use the macros.",
-  "Read a <code>uint32_t</code> from raw bytes little-endian vs big-endian by assembling bytes with shifts: <code>b0 | b1&lt;&lt;8 | …</code>. Show both results for bytes <code>01 02 03 04</code> (0x04030201 LE vs 0x01020304 BE). This is every binary-format parser's inner loop.",
+  "Read a <code>uint32_t</code> from raw bytes little-endian vs big-endian by assembling bytes with shifts: <code>(uint32_t)b0 | (uint32_t)b1 &lt;&lt; 8 | …</code>. Keep the casts: a <code>uint8_t</code> promotes to <code>int</code>, so <code>b3 &lt;&lt; 24</code> overflows a 32-bit <code>int</code> (undefined behavior) whenever <code>b3 &gt;= 0x80</code>. Show both results for bytes <code>01 02 03 04</code> (0x04030201 LE vs 0x01020304 BE). This is every binary-format parser's inner loop.",
  ],
  "exercises": [
   "BMP info tool: parse a real BMP file's headers (BITMAPFILEHEADER + BITMAPINFOHEADER: <code>uint16</code> magic 'BM', <code>uint32</code> file size, pixel dimensions at known offsets). Print a readable summary. Validate magic bytes, reject truncation, and dump the first 54 bytes with… your hexview (ch. 9!). Cross-check tool output against header field values.",
@@ -188,11 +188,11 @@ DATA = {
  "optional": True,
  "drills": [
   "Print now as Unix time (<code>time()</code>), broken-down UTC (<code>gmtime</code>) and local (<code>localtime</code>), then formatted with <code>strftime</code> as ISO-8601 (<code>%Y-%m-%dT%H:%M:%S</code>). Note <code>gmtime</code>/<code>localtime</code> return pointers to static storage: the reentrancy footgun.",
-  "Measure your prime sieve (ch. 6) with <code>clock()</code> and with <code>timespec_get</code>/<code>CLOCK_MONOTONIC</code>; compare wall vs CPU time and explain the difference (I/O wait shows in wall only). This is the roadmap's 'profile before optimizing' in its minimal form.",
+  "Measure your prime sieve (ch. 6) with <code>clock()</code> (CPU time) and with a monotonic wall clock: POSIX <code>clock_gettime(CLOCK_MONOTONIC, &amp;ts)</code>, or C23's <code>timespec_get(&amp;ts, TIME_MONOTONIC)</code> with <code>-std=c23</code> (C11's <code>TIME_UTC</code> works too but can jump when the clock is set); compare wall vs CPU time and explain the difference (I/O wait shows in wall only). This is the roadmap's 'profile before optimizing' in its minimal form.",
  ],
  "exercises": [
-  "File age lister: for each argv file, print name + mtime (from <code>stat</code>, ch. 37-adjacent) + age in days, sorted oldest-first (reuse your qsort comparators, ch. 23). Handle unreadable files gracefully.",
-  "Stopwatch: <code>sw_start/sw_split/sw_stop</code> over <code>timespec_get(CLOCK_MONOTONIC)</code>, printing splits as <code>mm:ss.mmm</code>. Then use it: instrument your word-frequency tool and report where the time actually goes: first profiling experience, write the surprise down.",
+  "File age lister: for each argv file, print name + mtime (from POSIX <code>stat()</code> in <code>&lt;sys/stat.h&gt;</code>: not in Beej, see <code>man 2 stat</code>) + age in days, sorted oldest-first (reuse your qsort comparators, ch. 23). Handle unreadable files gracefully.",
+  "Stopwatch: <code>sw_start/sw_split/sw_stop</code> over <code>clock_gettime(CLOCK_MONOTONIC, …)</code> (or <code>timespec_get(…, TIME_MONOTONIC)</code> in C23), printing splits as <code>mm:ss.mmm</code>. Then use it: instrument your word-frequency tool and report where the time actually goes: first profiling experience, write the surprise down.",
  ],
  "project": None,
  "note": "Quick practical chapter: the timing-instrumentation habit is the real takeaway (roadmap §8 performance).",
@@ -206,7 +206,7 @@ DATA = {
  ],
  "exercises": [
   "Parallel word count: one reader thread feeds lines through a bounded queue (fixed array + condition variables: <code>cnd_t</code>) to 2–4 worker threads that count into per-worker tables merged at join. Measure vs single-threaded on a big file. This is the roadmap's 'Threads: parallel grep' gap-drawer project in miniature.",
-  "Thread-safe wrapper exercise: make your logmsg (ch. 25) safe for concurrent use (a mutex around the fprintf; note why the format string itself is fine but the FILE* interleave wasn't).",
+  "Thread-safe wrapper exercise: make your logmsg (ch. 25) safe for concurrent use. If <code>logmsg</code> writes one message with several calls (timestamp, then level, then message), two threads interleave mid-line: show it. A single <code>fprintf</code> is already locked per <code>FILE</code> by POSIX stdio, so fix it either with a mutex around the whole message or by formatting into one buffer and writing it with one call.",
  ],
  "project": None,
  "note": "Stretch chapter: the counter drill teaches the core lesson (races are real, locks fix them, both cost). The parallel word count is the keeper exercise, directly reusable for parallel grep later.",
@@ -219,7 +219,7 @@ DATA = {
   "Show <code>atomic_flag</code> as a minimal spinlock (<code>ATOMIC_FLAG_INIT</code>, test-and-set loop with <code>atomic_flag_clear</code> release). Note when spinning beats blocking (tiny critical sections) and when it catastrophically loses (contended, oversubscribed).",
  ],
  "exercises": [
-  "Memory-order exercise: your counter with <code>memory_order_relaxed</code> vs <code>memory_order_seq_cst</code>, for a pure counter the results agree; now write the message-passing demo (flag + payload, one thread publishes, another waits on the flag) where relaxed ordering <em>can</em> show the payload unread. Read the generated code diff if curious; write the one-sentence rule ('default to seq_cst; relax only with a measured reason').",
+  "Memory-order exercise: your counter with <code>memory_order_relaxed</code> vs <code>memory_order_seq_cst</code>, for a pure counter the results agree; now write the message-passing demo (flag + payload, one thread publishes, another waits on the flag) where relaxed ordering <em>can</em> show the payload unread (rarely on x86, whose hardware orders most accesses anyway; more readily on ARM; the program is wrong on both). Read the generated code diff if curious; write the one-sentence rule ('default to seq_cst; relax only with a measured reason').",
   "Design note: could your bounded queue (ch. 39) use atomics + acquire/release instead of mutex+condvar? Sketch it, then list what you'd give up (no blocking wait → need spinning or futexes). This is the roadmap §7 'trade-off articulation' exercise in systems form.",
  ],
  "project": None,
@@ -229,7 +229,7 @@ DATA = {
  "num": 41, "title": "Function Specifiers, Alignment Specifiers/Operators",
  "optional": True,
  "drills": [
-  "Print <code>_Alignof(int)</code>, <code>_Alignof(double)</code>, <code>_Alignof(struct {char c; double d;})</code>. Then reorder that struct's fields (double first) and print the size before/after: the padding-reordering trick, measured.",
+  "Print <code>_Alignof(int)</code>, <code>_Alignof(double)</code>, <code>_Alignof(struct {char c; double d;})</code>. Then print <code>sizeof</code> of <code>struct {char a; double d; char b;}</code> and of the reordered <code>struct {double d; char a; char b;}</code> (typically 24 vs 16): the padding-reordering trick, measured. (Reordering a two-field <code>{char; double;}</code> saves nothing: trailing padding keeps it at 16. Check that too.)",
   "Use <code>_Static_assert(_Alignof(double) == 8, &quot;expected 8&quot;);</code> to fail a compile on a wrong assumption: the compile-time contract tool, applied to your BMP tool's header struct (ch. 37).",
  ],
  "exercises": [

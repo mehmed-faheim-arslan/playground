@@ -33,15 +33,18 @@ It's the command you'll use most while learning.</p>
 <p><code>zig build-exe</code> writes <code>hello</code> in the current directory. Have a look at its
 size:</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>ls<span class="w"> </span>-l<span class="w"> </span>hello</span></code></pre></div>
-<p>It's a few megabytes, because a Debug build includes safety checks, debug
+<p>It's over ten megabytes, because a Debug build includes safety checks, debug
 information and a stack-trace printer. Now build it optimized:</p>
 <div class="sourceCode" id="cb9"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>build-exe<span class="w"> </span>-O<span class="w"> </span>ReleaseSmall<span class="w"> </span>hello.zig</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>ls<span class="w"> </span>-l<span class="w"> </span>hello</span></code></pre></div>
-<p>That one is a few kilobytes. Same program, different build mode. You'll pick
-the mode deliberately from now on (the Foreword has the table).</p>
-<p>Zig keeps compiled results in a cache, <code>.zig-cache</code> in the current directory
-plus a global one in your home directory, so rebuilding an unchanged program
-is nearly instant. It's safe to delete either cache; Zig recreates them.</p>
+<p>That one is around 150 KB, almost a hundred times smaller. Same program,
+different build mode. You'll pick the mode deliberately from now on (the
+Foreword has the table).</p>
+<p>Zig keeps compiled results in a cache, a global one in your home directory
+(<code>~/.cache/zig</code> on Linux; <code>zig env</code> shows it) plus a <code>.zig-cache</code> directory
+next to <code>build.zig</code> once you use the build system (chapter 28), so rebuilding
+an unchanged program is nearly instant. It's safe to delete either cache;
+Zig recreates them.</p>
 <h2 data-number="2.4" id="the-details"><span class="header-section-number">2.4</span> The details</h2>
 <p>Let's go through the program line by line.</p>
 <h3 data-number="2.4.1" id="const-std-import-std"><span class="header-section-number">2.4.1</span> <code>const std = @import("std");</code></h3>
@@ -223,12 +226,22 @@ conventions.</p>
 <li>Print the number 3.14159 with <code>{d}</code>, <code>{d:.2}</code> and <code>{e}</code>. Predict each first.</li>
 </ul>
 <h3>Exercises</h3>
+<p>Exercises 1 and 3 and the project need a loop, which chapter 7 covers
+properly. Until then, Zig's <code>while</code> reads much like C's <code>for</code>:
+<code>var i: usize = 1; while (i &lt;= 9) : (i += 1) { ... }</code>. The part after the
+colon runs at the end of every pass, like the third clause of a C <code>for</code>
+(<code>var</code> and <code>usize</code> are explained in chapters 3 and 5). <code>if (...) { ... }
+else { ... }</code> works as in C, except that the condition must be a real
+boolean such as <code>n &gt; 0</code>, not a bare integer. For the project's word-wrap, a
+string works like a C <code>char</code> array that knows its length: <code>quote.len</code> is the
+number of bytes and <code>quote[i]</code> is the byte at index <code>i</code> (a character literal
+such as <code>' '</code> compares with it as in C).</p>
 <ol>
 <li>Print a multiplication table for 1 to 9 with columns aligned using <code>{d:&gt;3}</code>.</li>
 <li>Print the size in bytes of <code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code> and <code>usize</code> using <code>@sizeOf(u8)</code> and so on. Which one depends on your machine?</li>
 <li>Print your name inside a box of <code>*</code> characters whose width fits the name exactly (use <code>name.len</code>).</li>
 <li>Write a program that prints <code>Hello, World!</code> to stdout with <code>writeStreamingAll</code> and <code>Goodbye!</code> to stderr with <code>std.debug.print</code>. Run it with <code>2&gt;/dev/null</code> and then <code>&gt;/dev/null</code> and explain what you see.</li>
-<li>Run <code>zig build-exe -femit-asm hello.zig</code> and find your string in the generated <code>hello.s</code>.</li>
+<li>Run <code>zig build-exe -O ReleaseSmall -femit-asm hello.zig</code> and find your string in the generated <code>hello.s</code>. (Debug builds on x86-64 use Zig's own code generator, which doesn't write assembly files, so you need a release mode here.)</li>
 </ol>
 <h3 class="project">Project: fortune-zig</h3>
 <ul>
@@ -245,7 +258,7 @@ conventions.</p>
 <li>Create the project in the playground with <code>play new zig fortune</code>, and write a README with the spec above and your time estimate. <br/><span class="verify">Check: <code>play run fortune</code> prints the template's output.</span></li>
 <li>Store the quotes in <code>const quotes = [_][]const u8{ "first", "second", ... };</code> and print <code>quotes[0]</code>. <br/><span class="verify">Check: the first quote prints.</span></li>
 <li>Pick a random index. Create a generator with <code>var prng: std.Random.DefaultPrng = .init(seed);</code>, get <code>const r = prng.random();</code>, and use <code>r.uintLessThan(usize, quotes.len)</code>. Use a fixed seed for now. <br/><span class="verify">Check: the same quote prints every run.</span></li>
-<li>Read the first argument: <code>var it = init.minimal.args.iterate(); _ = it.next();</code> then <code>if (it.next()) |arg| { ... }</code>. Parse it with <code>try std.fmt.parseInt(usize, arg, 10)</code>. <br/><span class="verify">Check: <code>zig run src/zig/fortune/main.zig -- 3</code> prints quote 3.</span></li>
+<li>Read the first argument: <code>var it = init.minimal.args.iterate(); _ = it.next();</code> then <code>if (it.next()) |arg| { ... }</code>. Parse it with <code>try std.fmt.parseInt(usize, arg, 10)</code>. <br/><span class="verify">Check: <code>play run fortune -- 3</code> prints quote 3.</span></li>
 <li>Reject out-of-range numbers by printing a message with <code>std.debug.print</code> and returning <code>error.OutOfRange</code> from <code>main</code>. <br/><span class="verify">Check: an argument of 999 prints your message and the exit status (<code>echo $?</code>) is non-zero.</span></li>
 <li>Word-wrap: walk the quote, track the current column, and print a newline instead of a space when the next word would pass column 60. <br/><span class="verify">Check: no output line is longer than 60 characters (<code>awk '{ print length }'</code>).</span></li>
 <li>Finish the README: how to build and run, what you learned, estimate vs actual. <br/><span class="verify">Check: the README has no placeholder text.</span></li>

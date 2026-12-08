@@ -539,7 +539,7 @@ dropping bits is the intent.
 ### Drills
 
 - Add 1 to `std.math.maxInt(u8)` stored in a `var`. Run it in Debug, then ReleaseFast. Then use `+%` and `+|`.
-- Compute `@as(u8, 200) + @as(u8, 100)` into a `u16`. Read the panic, then fix it by widening an operand.
+- Compute `@as(u8, 200) + @as(u8, 100)` into a `u16` and read the compile error (both operands are known at compile time). Then put 200 and 100 in `u8` `var`s and read the runtime panic instead. Fix it by widening an operand.
 - Write `x / 2` for a signed `x` and read the error. Print `@divTrunc`, `@divFloor`, `@rem` and `@mod` for `-7` and `7` by `2` and `-2`, and predict each first.
 - Shift a `u32` by a `u32` and read the error. Fix it with `std.math.Log2Int(u32)`.
 - Print `@popCount`, `@clz` and `@ctz` of 1, 128 and 255 as `u8`.

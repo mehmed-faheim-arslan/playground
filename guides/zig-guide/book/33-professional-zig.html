@@ -21,7 +21,7 @@ The project takes hexview from chapter 28 and makes it ready to release.</p>
 <h2 data-number="33.2" id="zig-fmt"><span class="header-section-number">33.2</span> <code>zig fmt</code></h2>
 <div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode sh"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>fmt<span class="w"> </span>src/<span class="w">              </span><span class="c1"># format every .zig file in place</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>$<span class="w"> </span>zig<span class="w"> </span>fmt<span class="w"> </span>--check<span class="w"> </span>src/<span class="w">      </span><span class="c1"># list files that aren't formatted; exit 1 if any</span></span></code></pre></div>
-<p><code>zig fmt</code> has no options, so every Zig project is formatted the same way, and
+<p><code>zig fmt</code> has no style options, so every Zig project is formatted the same way, and
 there's nothing to argue about. Run it on save (ZLS does) and in CI with
 <code>--check</code>.</p>
 <p>You control layout in two ways. A <strong>trailing comma</strong> in a list (arguments,
@@ -129,7 +129,9 @@ as an example, so make it a readable one.</p>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>index.html<span class="w">  </span>main.js<span class="w">  </span>main.wasm<span class="w">  </span>sources.tar</span></code></pre></div>
 <p>That's a self-contained documentation site for the module: open
 <code>docs/index.html</code> through any local web server (<code>python3 -m http.server -d
-docs</code>). In a <code>build.zig</code>, a <code>docs</code> step installs it:</p>
+docs</code>). In a <code>build.zig</code>, a <code>docs</code> step installs it, where <code>lib</code> is the
+<code>b.addLibrary</code> step from chapter 28 (add one for your module if you have only
+an executable):</p>
 <div class="sourceCode" id="cb9"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kr">const</span><span class="w"> </span><span class="n">docs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">addInstallDirectory</span><span class="p">(.{</span></span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">source_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lib</span><span class="p">.</span><span class="n">getEmittedDocs</span><span class="p">(),</span></span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="p">.</span><span class="n">install_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">.</span><span class="n">prefix</span><span class="p">,</span></span>
@@ -285,9 +287,9 @@ matrix, and a package with a small public API, semantic versions and a license.<
 <h3>Exercises</h3>
 <ol>
 <li>Review one of your earlier projects against the style guide and fix every naming issue, especially repeated namespaces.</li>
-<li>Add <code>///</code> comments to every public declaration of your chapter 22 wordfreq library, stating returns, errors and ownership. Generate the docs and read them as a stranger would.</li>
-<li>Write a custom <code>logFn</code> that prefixes each message with the time since the program started and writes to a log file instead of stderr.</li>
-<li>Add a <code>docs</code> step and a <code>fmt</code> check to a project's <code>build.zig</code>, and make <code>test</code> depend on the fmt check.</li>
+<li>Add <code>///</code> comments to every public declaration of your chapter 22 wordfreq project, stating returns, errors and ownership. Generate the docs and read them as a stranger would.</li>
+<li>Write a custom <code>logFn</code> that prefixes each message with the time since the program started and writes to a log file instead of stderr. <code>logFn</code> receives no <code>io</code>, so in <code>main</code> store <code>init.io</code>, the start timestamp and the opened file in file-scope <code>var</code>s that <code>logFn</code> reads.</li>
+<li>Add a <code>docs</code> step and a <code>fmt</code> check to a project's <code>build.zig</code>, and make <code>test</code> depend on the fmt check. The check is a build step of its own: <code>b.addFmt(.{ .paths = &amp;.{ b.path("src"), b.path("build.zig") }, .check = true })</code> (see <code>lib/std/Build/Step/Fmt.zig</code>), and <code>test_step.dependOn(&amp;fmt.step)</code> attaches it.</li>
 <li>Write a CI configuration for your forge (GitHub Actions, Forgejo, GitLab) that installs your pinned Zig, checks formatting, runs the tests in two modes and cross-compiles for three targets.</li>
 </ol>
 <h3 class="project">Project: hexview 1.0, release-ready</h3>
@@ -305,7 +307,7 @@ matrix, and a package with a small public API, semantic versions and a license.<
 <li><strong>Build it step by step:</strong><ol>
 <li>Run <code>zig fmt --check</code> and fix everything it lists; then review every name against the style guide. <br/><span class="verify">Check: <code>zig fmt --check .</code> exits 0.</span></li>
 <li>Document the public API and add the doctest. Add the <code>docs</code> step. <br/><span class="verify">Check: the generated docs show every public declaration with a sentence, and the example.</span></li>
-<li>Make the fmt check and all test binaries part of <code>zig build test</code>. <br/><span class="verify">Check: introducing a formatting error makes <code>zig build test</code> fail.</span></li>
+<li>Make the fmt check (exercise 4's <code>b.addFmt</code> step) and all test binaries part of <code>zig build test</code>. <br/><span class="verify">Check: introducing a formatting error makes <code>zig build test</code> fail.</span></li>
 <li>Add a fuzz test for the argument parser or the dump formatter with <code>std.testing.fuzz</code> (read <code>lib/std/testing.zig</code> and <code>lib/std/testing/Smith.zig</code> for the current API), and run <code>zig build test --fuzz</code> for a few minutes. <br/><span class="verify">Check: either it finds nothing, or you've fixed what it found and added a regular test for it.</span></li>
 <li>Write the CI configuration and push it. <br/><span class="verify">Check: the CI run is green on a clean clone.</span></li>
 <li>Write the README, CHANGELOG and LICENSE, set the version, list them in <code>.paths</code>, and tag <code>v1.0.0</code>. <br/><span class="verify">Check: a new project can add your package with <code>zig fetch --save</code> from the tag's tarball URL and build against it.</span></li>

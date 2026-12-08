@@ -39,8 +39,10 @@ behavior. It's a warning in GCC (<code>-Wall</code>), so treat it as the error i
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="n">area</span><span class="p">(</span><span class="mf">1.0</span><span class="p">);</span><span class="w">        </span><span class="c1">// the first</span></span>
 <span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="n">area</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span><span class="w"> </span><span class="mf">3.0</span><span class="p">);</span><span class="w">   </span><span class="c1">// the second</span></span></code></pre></div>
 <p>The compiler picks the best match for the arguments (<strong>overload resolution</strong>).
-It's how <code>std::println</code> accepts any number of arguments and how <code>std::abs</code>
-works for <code>int</code>, <code>long</code> and <code>double</code> without C's <code>abs</code>/<code>labs</code>/<code>fabs</code> names.</p>
+It's how <code>std::abs</code> works for <code>int</code>, <code>long</code> and <code>double</code> without C's
+<code>abs</code>/<code>labs</code>/<code>fabs</code> names, and how <code>std::println</code> accepts either a format
+string alone or a <code>FILE*</code> (like <code>stderr</code>) first. (Taking <em>any number</em> of
+arguments is a different feature, variadic templates, in chapter 19.)</p>
 <p>When no overload is a clearly better match, it's an error:</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode numberSource cpp numberLines err"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="kt">long</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="kt">double</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span></span>
@@ -206,8 +208,8 @@ Function pointers remain the right type for C interop (chapter 29).</p>
 defined several times, which the linker rejects. Marking it <code>inline</code> says
 "identical definitions in several files are fine; keep one". It has nothing to
 do with inlining calls any more (the optimizer decides that). Functions defined
-inside a class body, templates and <code>constexpr</code> functions are implicitly
-<code>inline</code>.</p>
+inside a class body and <code>constexpr</code> functions are implicitly <code>inline</code>, and
+templates (chapter 19) follow the same rule, so all three can live in headers.</p>
 <div class="std">
 <p>Professional C++ follows the Core Guidelines' function rules: small functions
 with one purpose (F.2, F.3), <code>const T&amp;</code> for expensive inputs and by-value for
@@ -264,7 +266,7 @@ and <code>constexpr</code> where a function can be evaluated at compile time (F.
 <li><strong>Build it step by step:</strong><ol>
 <li>Create the project with <code>play new cpp stats</code>, with <code>stats.hpp</code>, <code>stats.cpp</code>, <code>main.cpp</code> and <code>tests/stats_test.cpp</code> (chapter 4). <br/><span class="verify">Check: <code>play test stats</code> runs an empty test file successfully.</span></li>
 <li>Write <code>mean</code> test-first, including the empty-vector decision (return NaN, or 0, or document a precondition and <code>assert</code>; choose and justify it). <br/><span class="verify">Check: tests pass.</span></li>
-<li>Write <code>median</code> (sort a copy: the parameter is <code>const&amp;</code>, so take a copy inside) and <code>mode</code> (which value if there's a tie? decide and test). <br/><span class="verify">Check: odd and even lengths, and ties.</span></li>
+<li>Write <code>median</code> (sort a copy: the parameter is <code>const&amp;</code>, so take a copy inside and sort it with <code>std::ranges::sort(copy);</code> from <code>&lt;algorithm&gt;</code>, explained in chapter 23) and <code>mode</code> (which value if there's a tie? decide and test). <br/><span class="verify">Check: odd and even lengths, and ties.</span></li>
 <li>Write <code>variance</code> and <code>stddev</code> (population or sample? support both with a parameter that has a default). <br/><span class="verify">Check: compare against hand-calculated values with <code>check::near</code> (or your chapter 4 extension).</span></li>
 <li>Write <code>percentile(values, p)</code> with linear interpolation. <br/><span class="verify">Check: <code>p = 0</code>, <code>50</code> and <code>100</code> agree with <code>min</code>, <code>median</code> and <code>max</code>.</span></li>
 <li>Write <code>summary</code> returning a named struct, and the <code>int</code> overloads. <br/><span class="verify">Check: a structured binding unpacks the summary at the call site.</span></li>

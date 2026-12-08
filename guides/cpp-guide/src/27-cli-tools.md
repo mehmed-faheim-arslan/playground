@@ -91,21 +91,23 @@ implements:
 
 ## Input: a file or stdin
 
-Write the processing against `std::istream&` (chapter 26), and choose the
-source in one place:
+Write the processing against `std::istream&` and `std::ostream&` (chapter 26),
+so tests can use string streams, and choose the source in one place:
 
 ```cpp-frag
 int run(const Options& opts)
 {
     if (!opts.path || *opts.path == "-") {
-        return dump(std::cin, opts);
+        dump(std::cin, std::cout, opts);
+        return 0;
     }
     std::ifstream file{*opts.path, std::ios::binary};
     if (!file) {
         std::println(stderr, "hexview: {}: {}", *opts.path, std::strerror(errno));
         return 1;
     }
-    return dump(file, opts);
+    dump(file, std::cout, opts);
+    return 0;
 }
 ```
 

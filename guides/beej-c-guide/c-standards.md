@@ -52,8 +52,10 @@ Pick one, then let a tool enforce it: `clang-format` with
 - **Prefix every public symbol of a library** (`ds_vec_push`, `hv_dump`). C
   has one global namespace, so prefixes are how libraries avoid collisions.
 - **Reserved identifiers you must not define** (CERT **DCL37-C**): names
-  starting with an underscore and an uppercase letter (`_Foo`), any name
-  containing a double underscore, and (in POSIX) names ending in `_t`. Many
+  starting with an underscore and an uppercase letter (`_Foo`) or with two
+  underscores (`__foo`), file-scope names starting with an underscore
+  (`_foo`), and (in POSIX) names ending in `_t`. (A double underscore
+  *anywhere* in a name is reserved only in C++.) Many
   codebases use `_t` for their own typedefs anyway; know that it's
   technically reserved.
 - Header guards (`#ifndef MYLIB_VEC_H` / `#define` / `#endif`) are standard;

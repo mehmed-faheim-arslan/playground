@@ -232,7 +232,9 @@ generic function rejects types it can't handle:</p>
 <span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="p">.</span><span class="n">math</span><span class="p">.</span><span class="n">add</span><span class="p">(</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">);</span></span>
 <span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
 <p>Called with <code>f32</code>, the build fails with
-<code>error: checkedAdd: expected an integer type, got f32</code>, pointing at the call.
+<code>error: checkedAdd: expected an integer type, got f32</code>, pointing at the
+<code>@compileError</code> line, followed by a <code>referenced by:</code> list whose first entry
+is your call.
 Because the <code>if</code> is comptime-known, the <code>@compileError</code> only fires for the
 copies of the function where the condition is true.</p>
 <p>For debugging compile-time code, <code>@compileLog(x)</code> prints values during
@@ -310,7 +312,7 @@ appears in the block that needs it, with a value that covers the work.</p>
 <li><strong>MVP:</strong><ul>
 <li><code>crc32(data) u32</code> using a table built at compile time, matching the standard check value: the CRC-32 of <code>"123456789"</code> is <code>0xCBF43926</code>.</li>
 <li>A <code>Crc16</code> variant (CRC-16/CCITT-FALSE, check value <code>0x29B1</code>), sharing code with the 32-bit version through a function with comptime parameters for the width, polynomial, initial value and reflection.</li>
-<li><code>crc FILE...</code> prints each file's CRC-32 in hex (with <code>@embedFile</code> until chapter 26).</li>
+<li><code>crc FILE...</code> prints each file's CRC-32 in hex. Reading files at runtime is chapter 26; until then, check your code on files included with <code>@embedFile</code>.</li>
 <li>Streaming: <code>update(state, chunk)</code> so a file can be processed in pieces, with the same result as all at once.</li>
 </ul>
 </li>
@@ -321,7 +323,7 @@ appears in the block that needs it, with a value that covers the work.</p>
 <li>Add <code>@compileError</code> when <code>T</code> isn't <code>u8</code>, <code>u16</code>, <code>u32</code> or <code>u64</code>. <br/><span class="verify">Check: <code>makeTable(f32, ...)</code> fails to compile with your message.</span></li>
 <li>Add CRC-16/CCITT-FALSE (not reflected) using the same function. <br/><span class="verify">Check: its check value test passes.</span></li>
 <li>Add streaming: <code>const Crc32 = struct { state: u32 = 0xFFFFFFFF, fn update(...), fn final(...) }</code>. <br/><span class="verify">Check: a test that hashing <code>"1234"</code> then <code>"56789"</code> gives the check value.</span></li>
-<li>Write the CLI, and compare your output with <code>crc32</code> (from the <code>perl-archive-zip</code> package) or <code>python3 -c "import zlib, sys; print(hex(zlib.crc32(open(sys.argv[1], 'rb').read())))"</code>. <br/><span class="verify">Check: identical results on several files.</span></li>
+<li>Write the CLI once you've read chapter 26 (open each file and feed it to <code>update</code> in chunks), and compare your output with <code>crc32</code> (from the <code>perl-archive-zip</code> package) or <code>python3 -c "import zlib, sys; print(hex(zlib.crc32(open(sys.argv[1], 'rb').read())))"</code>. <br/><span class="verify">Check: identical results on several files.</span></li>
 </ol>
 </li>
 <li><strong>Extensions:</strong><ul>

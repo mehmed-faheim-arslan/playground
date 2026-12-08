@@ -137,8 +137,10 @@ The `std::ranges` algorithms (in `<algorithm>`, C++20) take a whole container:
 | `binary_search`, `lower_bound`, `upper_bound`, `equal_range` | searching sorted ranges |
 | `fold_left` (C++23) | reduce to a single value |
 
-And from `<numeric>`, `std::accumulate`, `std::iota` and friends (iterator pairs,
-not yet range versions).
+And from `<numeric>`, `std::accumulate`, `std::iota` and friends, which take
+iterator pairs (`v.begin(), v.end()`, chapter 24). C++23 added range versions
+of only some of them: `std::ranges::iota(v, 1)` exists, and `fold_left`
+replaces `accumulate`.
 
 ```cpp-frag
 std::ranges::sort(v);                                    // ascending

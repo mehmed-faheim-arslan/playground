@@ -284,7 +284,7 @@ explicit control flow is clearer. Clippy suggests many iterator forms
 <li>Write <code>fn entries(text: &amp;str) -&gt; impl Iterator&lt;Item = Entry&lt;'_&gt;&gt;</code> with <code>lines().filter_map(parse_line)</code>. <br/><span class="verify">Check: the count matches <code>wc -l</code> minus malformed lines.</span></li>
 <li>Write the reports as chains: counts per level into a <code>BTreeMap</code>, top messages with the entry API and a sort, events per hour by slicing the timestamp. <br/><span class="verify">Check: tests against a small fixed log.</span></li>
 <li>Add the filters as adapters applied before the reports. <br/><span class="verify">Check: <code>--level ERROR</code> reports only errors.</span></li>
-<li>Run on a log of a few hundred megabytes in release mode, reading with <code>BufReader::lines</code> (chapter 25) instead of loading the whole file. <br/><span class="verify">Check: memory stays small; time recorded in the README.</span></li>
+<li>Run on a log of a few hundred megabytes in release mode, reading with <code>BufReader::lines</code> (chapter 25) instead of loading the whole file. Each line is now a <code>String</code> that's dropped at the end of its loop iteration, so an <code>Entry&lt;'_&gt;</code> borrowing from it can't be kept: update the counts inside the loop, and store owned copies (<code>msg.to_string()</code>) only as map keys. <br/><span class="verify">Check: memory stays small; time recorded in the README.</span></li>
 </ol>
 </li>
 <li><strong>Extensions:</strong><ul>

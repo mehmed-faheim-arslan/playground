@@ -1251,17 +1251,17 @@
 <span class="n">clock_gettime</span><span class="p">(</span><span class="n">CLOCK_MONOTONIC</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">a</span><span class="p">);</span>
 <span class="cm">/* work */</span>
 <span class="n">clock_gettime</span><span class="p">(</span><span class="n">CLOCK_MONOTONIC</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">b</span><span class="p">);</span></code></pre></div>
-<p class="practice-why">Wall-clock time can jump backwards (NTP, daylight saving); the monotonic clock can't. Use <code>gmtime_r</code>/<code>localtime_r</code> in threaded code.</p>
+<p class="practice-why">Wall-clock time can jump backwards (NTP corrections, someone setting the clock); the monotonic clock can't. (Daylight saving doesn't move <code>time_t</code>, only its local-time display.) Use <code>gmtime_r</code>/<code>localtime_r</code> in threaded code.</p>
 </div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
 <li>Print now as Unix time (<code>time()</code>), broken-down UTC (<code>gmtime</code>) and local (<code>localtime</code>), then formatted with <code>strftime</code> as ISO-8601 (<code>%Y-%m-%dT%H:%M:%S</code>). Note <code>gmtime</code>/<code>localtime</code> return pointers to static storage: the reentrancy footgun.</li>
-<li>Measure your prime sieve (ch. 6) with <code>clock()</code> and with <code>timespec_get</code>/<code>CLOCK_MONOTONIC</code>; compare wall vs CPU time and explain the difference (I/O wait shows in wall only). This is the roadmap's 'profile before optimizing' in its minimal form.</li>
+<li>Measure your prime sieve (ch. 6) with <code>clock()</code> (CPU time) and with a monotonic wall clock: POSIX <code>clock_gettime(CLOCK_MONOTONIC, &amp;ts)</code>, or C23's <code>timespec_get(&amp;ts, TIME_MONOTONIC)</code> with <code>-std=c23</code> (C11's <code>TIME_UTC</code> works too but can jump when the clock is set); compare wall vs CPU time and explain the difference (I/O wait shows in wall only). This is the roadmap's 'profile before optimizing' in its minimal form.</li>
 </ol>
 <h3 data-number="x.2" id="exercises">Exercises <small>(one sitting each)</small></h3>
 <ol>
-<li>File age lister: for each argv file, print name + mtime (from <code>stat</code>, ch. 37-adjacent) + age in days, sorted oldest-first (reuse your qsort comparators, ch. 23). Handle unreadable files gracefully.</li>
-<li>Stopwatch: <code>sw_start/sw_split/sw_stop</code> over <code>timespec_get(CLOCK_MONOTONIC)</code>, printing splits as <code>mm:ss.mmm</code>. Then use it: instrument your word-frequency tool and report where the time actually goes: first profiling experience, write the surprise down.</li>
+<li>File age lister: for each argv file, print name + mtime (from POSIX <code>stat()</code> in <code>&lt;sys/stat.h&gt;</code>: not in Beej, see <code>man 2 stat</code>) + age in days, sorted oldest-first (reuse your qsort comparators, ch. 23). Handle unreadable files gracefully.</li>
+<li>Stopwatch: <code>sw_start/sw_split/sw_stop</code> over <code>clock_gettime(CLOCK_MONOTONIC, …)</code> (or <code>timespec_get(…, TIME_MONOTONIC)</code> in C23), printing splits as <code>mm:ss.mmm</code>. Then use it: instrument your word-frequency tool and report where the time actually goes: first profiling experience, write the surprise down.</li>
 </ol>
 <h3 data-number="x.3">Note</h3><p>Quick practical chapter: the timing-instrumentation habit is the real takeaway (roadmap §8 performance).</p>
 </section>

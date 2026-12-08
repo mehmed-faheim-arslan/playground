@@ -6,12 +6,12 @@ DATA = {
  "drills": [
   "Predict, run, explain: a block that declares <code>int x = 1;</code> inside <code>if (1) { … }</code> shadows an outer <code>x = 100;</code>. Print <code>x</code> before, inside, and after the block. Shadowing is legal and usually a bug. Name a policy for yourself (roadmap ADR #1: 'never shadow on purpose').",
   "Write <code>static int next_id(void)</code> in one file, call it from <code>main</code> 5 times. Then delete the <code>static</code> and declare the same function in a second file. Read the linker error. Restore <code>static</code>; understand that it gave the function internal linkage.",
-  "Show that a <code>static</code> local variable is initialized exactly once, at program start, even if the function is never called. Demonstrate with a print in an initializer? (C has no such initializer; put a print as the first statement and call zero vs one times.)",
+  "A <code>static</code> local is initialized once, before <code>main</code> runs, so its initializer must be a constant. Try <code>static int start = next_id();</code> inside a function and read the error (<code>initializer element is not constant</code>); then fix it with <code>static int start = 0;</code> and set it on first use.",
  ],
  "exercises": [
   "Take your converter project and hunt every global variable. Convert each into either a parameter, a return value, or a <code>static</code> local with a written justification in a comment. Globals you can't justify must go.",
-  "Two functions, <code>int dice_roll(void)</code> and <code>void dice_reset(void)</code>, sharing state only via a <code>static</code> variable inside one of them (the other calls a setter). Discuss in a comment: why is this better/worse than passing state explicitly?",
-  "Write the same tiny function in two different blocks of <code>main</code> (block-scope function declarations). Confirm it compiles, then explain why you'd never do this in real code.",
+  "Two functions, <code>int dice_roll(void)</code> and <code>void dice_reset(void)</code>, in their own <code>dice.c</code>, sharing state only through a file-scope <code>static unsigned rolls;</code> that no other file can see. Discuss in a comment: why is this better/worse than passing state explicitly?",
+  "Declare (don't define: C has no nested functions) the same function inside two different blocks of <code>main</code>, with the definition at file scope. Confirm it compiles, show the name is invisible outside each block, then explain why you'd never do this in real code.",
  ],
  "project": None,
  "note": "Scope is a 'rules' chapter: the payoff is that chapter 17 (multifile projects) and chapter 35 (opaque types) now make sense instead of feeling like magic.",
@@ -26,8 +26,8 @@ DATA = {
  "exercises": [
   "Print the <code>sizeof</code> table: <code>char short int long longlong float double longdouble</code> (and their unsigned variants). One tidy columnar print, plus <code>_Bool</code>.",
   "Read a double and print it with <code>%f</code>, <code>%.10f</code>, <code>%e</code>, <code>%g</code>. Feed it 0.1 and explain the extra digits: binary can't represent 1/10 exactly, and honesty about representation is the lesson.",
-  "Count how many times you can halve 1.0 before it becomes 0.0 in a <code>float</code> (loop: <code>x /= 2</code> while <code>x &gt; 0</code>). Repeat with <code>double</code>. The ratio of the two counts should be the exponent-width difference. Verify.",
-  "Write <code>int fits_in_short(int x)</code> using only comparisons against <code>SHRT_MIN</code>/<code>SHRT_MAX</code>, no casts. Why is the cast version <code>(short)x == x</code> actually fine too, but less clear?",
+  "Count how many times you can halve 1.0 before it becomes 0.0 in a <code>float</code> (loop: <code>x /= 2</code> while <code>x &gt; 0</code>). Repeat with <code>double</code>. The counts (150 and 1075 on IEEE-754 machines) are <code>FLT_MANT_DIG - FLT_MIN_EXP + 1</code> and the <code>DBL_</code> equivalent: the normal exponent range plus the extra halvings that subnormal numbers allow. Verify with <code>&lt;float.h&gt;</code>.",
+  "Write <code>int fits_in_short(int x)</code> using only comparisons against <code>SHRT_MIN</code>/<code>SHRT_MAX</code>, no casts. Then explain why the cast version <code>(short)x == x</code> works on GCC but is not portable: converting an out-of-range value to a signed type gives an implementation-defined result (or raises a signal).",
  ],
  "project": None,
  "note": "No project, but the limits/overflow instincts here pay off in chapter 37 (fixed-width file formats) and every protocol parser you'll ever write. It's a short chapter; do all the drills.",
@@ -53,7 +53,7 @@ DATA = {
  "drills": [
   "Write all four: <code>const int *p</code>, <code>int *const p</code>, <code>const int *const p</code>, <code>int *p</code>. For each: can you change <code>*p</code>? Can you change <code>p</code>? One-line answer in comments. Read the declaration right-to-left.",
   "Try to compile a function that writes through a <code>const char *</code> parameter (cast away const with <code>(char *)</code>). It compiles, and crashes when the string literal lives in read-only memory. Sanitizers/segfaults teach the lesson; write it down.",
-  "Make a file-scope variable <code>static</code> and show it can't be seen from another translation unit (forward-declare it there without <code>static</code> and link; read the error).",
+  "Make a file-scope variable <code>static</code> and show it can't be seen from another translation unit: declare it there as <code>extern int name;</code>, use it, link, and read the <code>undefined reference</code> error. (Writing plain <code>int name;</code> instead would quietly define a second, separate variable.)",
  ],
  "exercises": [
   "Const-audit your dynarray (ch. 12): which parameters become <code>const IntVec *</code>, which stay mutable? Which return <code>const int *</code>? Do the edit; the compiler is your reviewer: every place you <em>can't</em> add const tells you about a design wart.",
@@ -67,12 +67,12 @@ DATA = {
  "num": 17, "title": "Multifile Projects",
  "drills": [
   "Take a 150-line single-file program, split into <code>.h</code>/<code>.c</code> pairs mechanically. Compile: <code>cc -std=c17 -Wall -Wextra -Wpedantic -c main.c foo.c</code> then link the <code>.o</code>s. List every step the compiler+linker did.",
-  "Remove the include guards from a header included by two <code>.c</code> files and read the 'redefinition' error. Restore guards; then do the same with <code>#pragma once</code>; note which you prefer in a comment and why (portability vs brevity).",
+  "Remove the include guards from a header that defines a struct, then include it twice in the <em>same</em> <code>.c</code> file (once directly, once via another header) and read the 'redefinition' error. (Two different <code>.c</code> files each including it once is fine: each translation unit is compiled separately.) Restore guards; then do the same with <code>#pragma once</code>; note which you prefer in a comment and why (portability vs brevity).",
   "Put a non-<code>static</code> helper function in a <code>.c</code> file <em>without</em> declaring it in the header, and call it from <code>main</code> anyway (declare it by hand there). Works! Explain why that's still wrong, then fix it.",
  ],
  "exercises": [
   "Write the playground-style Makefile for a two-file project: <code>CC</code>, <code>CFLAGS = -std=c17 -Wall -Wextra -Wpedantic -g -fsanitize=address,undefined</code>, pattern rule <code>%.o: %.c</code>, and a <code>clean</code> target. Then add <code>-MMD -MP</code> and include the generated <code>.d</code> files: header changes now rebuild correctly.",
-  "Circular-include puzzle: <code>a.h</code> includes <code>b.h</code>, <code>b.h</code> includes <code>a.h</code>. Make it compile with include guards and explain why the guard breaks the cycle (include-once semantics).",
+  "Circular-include puzzle: <code>a.h</code> includes <code>b.h</code>, <code>b.h</code> includes <code>a.h</code>. Make it compile with include guards and explain why the guard breaks the infinite recursion. Then make each header use a type from the other and see that guards aren't enough: one header is always seen first, so fix it with a forward declaration (<code>struct b;</code>) instead of the include.",
   "Build a tiny static library: <code>ar rcs libparse.a parse.o</code> from chapter 15's <code>parse.c</code>, link a test program against it with <code>-L. -lparse</code>. List the archive contents with <code>ar t</code>.",
  ],
  "project": {
@@ -119,7 +119,7 @@ DATA = {
   "Read and print three environment variables with <code>getenv</code>: <code>HOME</code>, <code>PATH</code>, and a made-up one. Distinguish 'set but empty' from 'unset' in your output.",
  ],
  "exercises": [
-  "Write <code>mycat</code>: no args → copy stdin to stdout; otherwise concatenate each named file to stdout in order. Exit 0 if all files opened, 1 (after processing the rest? no; stop and report) on first failure, with the failing name. Test: <code>./mycat</code>, <code>./mycat a.txt b.txt</code>, <code>./mycat missing.txt</code>, <code>echo hi | ./mycat</code>.",
+  "Write <code>mycat</code>: no args → copy stdin to stdout; otherwise concatenate each named file to stdout in order. A file that can't be opened gets an error on stderr naming it; carry on with the remaining files and exit 1 at the end (what real <code>cat</code> does), otherwise exit 0. Test: <code>./mycat</code>, <code>./mycat a.txt b.txt</code>, <code>./mycat missing.txt</code>, <code>echo hi | ./mycat</code>.",
   "Hand-rolled option parser: <code>-n 5</code> (value) and <code>-v</code> (flag) and bare operands, in any order. Reject unknown options and missing values with usage text. No <code>getopt</code>: feel the tedium once, so chapter 19's X-macro exercise and real <code>getopt</code> both make sense later.",
   "A program that prints <code>$COLUMNS</code>-wide rule lines (default 80): reads the env var once, validates it with your <code>parse_int</code>, falls back gracefully. Run <code>COLUMNS=40 ./rule</code> to prove it.",
  ],
@@ -131,7 +131,7 @@ DATA = {
   "mvp": [
    "Usage: <code>hexview [-c COLS] [-s SKIP] [-l LEN] [FILE]</code>; no FILE (or <code>-</code>) reads stdin.",
    "<code>-c</code> sets bytes per row (default 16, must be 1–64), <code>-s</code> skips N bytes before dumping, <code>-l</code> dumps at most N bytes.",
-   "Bad flag, bad value, or missing file → one-line message to <b>stderr</b>, usage to stderr, exit 1. Successful run exits 0. <code>-h</code> prints usage to stdout, exit 0.",
+   "Bad flag or bad value → one-line message and usage to <b>stderr</b>, exit 2 (usage error). Missing or unreadable file → message naming the file to stderr, exit 1. Successful run exits 0. <code>-h</code> prints usage to stdout, exit 0.",
   ],
   "extensions": [
    "<code>-e little|big</code> for 16-bit unit display, like <code>xxd -e</code>? (Skip if it fights you; note it as a known gap in the README.)",
@@ -176,7 +176,7 @@ DATA = {
  "num": 19, "title": "The C Preprocessor",
  "drills": [
   "Predict, run: <code>#define SQR(x) x * x</code> then <code>SQR(3+4)</code>. Expand by hand (text substitution!) and explain the wrong answer. Fix with parenthesization, and write the rule: parenthesize the macro body <em>and</em> every parameter.",
-  "Use the stringize <code>#</code> and concat <code>##</code> operators in a <code>DEBUG_PRINT(var)</code> that prints <code>var = 42</code>. Show what <code>DEBUG_PRINT(x+1)</code> does and why you still shouldn't.",
+  "Use the stringize operator <code>#</code> in a <code>DEBUG_PRINT(var)</code> that prints <code>x = 42</code> for <code>DEBUG_PRINT(x)</code>. Show what <code>DEBUG_PRINT(x+1)</code> prints. Then use the paste operator <code>##</code> in a <code>GETTER(name)</code> macro that defines a function <code>get_##name</code>, and look at both with <code>cc -E</code>.",
   "Compile with <code>-DDEBUG=1</code> vs without and use <code>#ifdef</code> / <code>#if DEBUG</code> to include a diagnostics block. Show <code>#warning</code> firing when a macro is undefined. Check your code compiles with <code>-Wpedantic -Werror</code>… at least once.",
   "Run <code>cc -E file.c | less</code> on a file with macros and includes. Read the preprocessed output. This is the single best way to 'see' the preprocessor; do it now, not when something breaks.",
  ],
@@ -184,7 +184,7 @@ DATA = {
   "Write <code>MAX(a,b)</code> as a macro using the parenthesized ternary, then explain (comment) why it double-evaluates its arguments, and rewrite as a <code>static inline</code> function. Rule for yourself: function first, macro only for names/concatenation.",
   "Header include-guard convention: define a project-wide <code>#ifndef PROJECT_PATH_FILE_H</code> style and apply it to every header in your dynarray project (they may already have them: standardize the naming).",
   "X-macro table: define a list of your hexview flags as <code>X(c, COLS) X(s, SKIP) X(l, LEN)</code> and expand it into (a) the option-string, (b) the usage text, (c) the parse switch. Feel the power, feel the debugging pain, choose wisely in real code.",
-  "Portability probe: <code>#if defined(__GNUC__)</code> vs <code>_MSC_VER</code> vs fallback. Write a tiny header that defines <code>FMT_SIZET</code> to <code>&quot;%zu&quot;</code> or <code>&quot;%Iu&quot;</code> accordingly. (You only <em>need</em> this when you port: the exercise is learning the idiom.)",
+  "Portability probe: <code>#if defined(__GNUC__)</code> vs <code>_MSC_VER</code> vs fallback. Write a tiny header that defines <code>NORETURN</code> as <code>__attribute__((noreturn))</code> (GCC/Clang), <code>__declspec(noreturn)</code> (MSVC), or nothing, and mark a <code>die()</code> function with it. (C11's <code>_Noreturn</code> and C23's <code>[[noreturn]]</code> make this particular macro unnecessary on new compilers: the exercise is learning the idiom.)",
  ],
  "project": None,
  "note": "Preprocessor mastery is mostly knowing when <em>not</em> to use it. The X-macro exercise is deliberately painful: it's the gateway to appreciating real parser code in chapter 21+.",
@@ -193,7 +193,7 @@ DATA = {
  "num": 20, "title": "Structs II: More Fun with Structs",
  "drills": [
   "Designated initializers + anonymous/nested structs: build <code>struct window { struct { int x, y; } pos, size; };</code> and initialize <code>.size.y = 480</code> directly. Print all fields.",
-  "Show <code>struct</code> assignment copying vs pointer sharing: assign <code>w2 = w1</code>, modify <code>w1.size.x</code>, print both. Then hold a <code>struct window *</code> to the same data and modify through it: <code>w2</code> must be unaffected by the first, affected-by-indirection in the second case. Write the two-sentence explanation.",
+  "Show <code>struct</code> assignment copying vs pointer sharing: assign <code>w2 = w1</code>, modify <code>w1.size.x</code>, print both: <code>w2</code> keeps the old value. Then take <code>struct window *p = &amp;w1;</code>, modify <code>p-&gt;size.x</code>, and show that <code>w1</code> changes (same object) while <code>w2</code> doesn't (a copy). Write the two-sentence explanation.",
   "Flexible array member: <code>struct packet { int len; char data[]; };</code> allocate <code>sizeof *p + n</code> bytes, fill, print. This is the exact pattern file formats and network protocols use: it returns in chapter 33/35.",
  ],
  "exercises": [
@@ -336,7 +336,7 @@ DATA = {
    "time": "1–2 weeks", "roadmap": "roadmap #10, pre-Stage-3 warm-up; then read ~/_dev/reference/cJSON as the roadmap says",
    "spec": [
     "Parse a complete JSON document into a value tree: objects, arrays, strings, numbers, <code>true</code>/<code>false</code>/<code>null</code>.",
-    "Strings: all escapes (<code>\" \\\\ \\/ \\b \\f \\n \\r \\t</code> and <code>\\uXXXX</code>); unterminated strings and bad escapes are errors with line/column positions.",
+    "Strings: all escapes (<code>\\&quot; \\\\ \\/ \\b \\f \\n \\r \\t</code> and <code>\\uXXXX</code>); unterminated strings and bad escapes are errors with line/column positions.",
     "Numbers: optional minus, integer part, optional fraction, optional exponent; reject leading zeros (<code>01</code>) and bare <code>+</code>.",
     "Whitespace between tokens only; anything after the root value is an error.",
     "Value tree is a tagged union: <code>struct json_value { enum json_type type; union { double number; char *string; struct json_pair *obj; struct json_value **arr; int boolean; } u; size_t count; }</code>. Design this on paper first (roadmap ADR).",
@@ -360,7 +360,7 @@ DATA = {
  "exercises": [
   "Bitset library v1: <code>typedef struct { unsigned char bits[N/8]; } Bitset;</code> (fixed N=256) with <code>set/clear/toggle/test</code> built on the four idioms, plus <code>count()</code> (loop the idioms, or K&amp;R's <code>n &amp;= n-1</code> trick; implement both, time them), and <code>print()</code> as 64-char rows. Unit-test every function. This exact library is Huffman's alphabet table (roadmap #7).",
   "Packing exercise: a file-system-style flags word. Define <code>FS_RDONLY = 1&lt;&lt;0</code>, <code>FS_HIDDEN = 1&lt;&lt;1</code>, <code>FS_SYSTEM = 1&lt;&lt;2</code>, <code>FS_ARCH = 1&lt;&lt;3</code>; write <code>set_flag/clear_flag/has_flag</code>, and a <code>flag_string(flags, buf)</code> producing <code>&quot;rd,h,sys&quot;</code>-style output. Compare your design against real <code>stat</code> mode bits (<code>man 2 stat</code>).",
-  "Simple checksums: implement XOR-of-all-bytes and 8-bit two's-complement additive checksum over a file; print both. Feed the same file twice (identical; flip one byte) different. (Real CRC32 arrives with the codingchallenges huffman challenge's test scripts.)",
+  "Simple checksums: implement XOR-of-all-bytes and 8-bit two's-complement additive checksum over a file; print both. Run it twice on the same file (identical results), then flip one byte and run again (both change). Then swap two bytes: the XOR and the additive sum both stay the same, which is why real formats use CRC32 instead.",
   "Bit rotation: <code>uint8_t rotl8(uint8_t x, unsigned n)</code> with correct wraparound for n &gt; 7. No loops: shifts + OR + mask. Compare against shifting by <code>n % 8</code> and explain why that's the key trick.",
  ],
  "project": None,

@@ -64,7 +64,10 @@ temporary, which leads to the dangers below.</p>
 things change.</p>
 <p><strong><code>nullptr</code></strong> is the null pointer. It has its own type (<code>std::nullptr_t</code>), so
 it can't be mistaken for the integer 0 when overloads are involved. <code>NULL</code>
-isn't even declared unless you include <code>&lt;cstddef&gt;</code>; don't use it.</p>
+is still there, a macro from the C headers (<code>&lt;cstddef&gt;</code>, <code>&lt;cstdio&gt;</code>, ...) that
+expands to an integer constant (GCC's is a builtin, <code>__null</code>), so with
+overloads <code>f(int)</code> and <code>f(int*)</code>, <code>f(NULL)</code> is ambiguous or picks the <code>int</code>
+one, never the pointer one. Don't use it.</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kt">void</span><span class="w"> </span><span class="nf">bump_if</span><span class="p">(</span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">n</span><span class="p">)</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="p">{</span></span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)</span><span class="w"> </span><span class="o">++*</span><span class="n">n</span><span class="p">;</span></span>
@@ -124,7 +127,7 @@ must remember to <code>delete</code>.</p>
 reference answers it. Core Guidelines F.60: "Prefer <code>T*</code> over <code>T&amp;</code> when 'no
 argument' is a valid option", and the converse.</p>
 </div>
-<p>The six <code>const</code> placements on pointers read right to left, as in C:</p>
+<p>The <code>const</code> placements on pointers read right to left, as in C:</p>
 <div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">p1</span><span class="p">;</span><span class="w">        </span><span class="c1">// pointer to const int: can't change *p1</span></span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">p2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">;</span><span class="w">   </span><span class="c1">// const pointer to int: can't change p2</span></span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">p3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">x</span><span class="p">;</span><span class="w">   </span><span class="c1">// neither</span></span></code></pre></div>
@@ -229,7 +232,7 @@ optional arguments), R.3 ("A raw pointer is non-owning").</p>
 <li>Return a reference to a local, then a <code>const</code> reference to a local, and compare the diagnostics.</li>
 <li>Take a reference to <code>v[0]</code>, push back until the vector grows, and run under ASan.</li>
 <li>Bind a <code>std::string_view</code> to a function's returned <code>std::string</code> and print it under ASan.</li>
-<li>Call a function taking <code>int*</code> with <code>nullptr</code> and with <code>0</code>, then with <code>NULL</code> without including <code>&lt;cstddef&gt;</code>.</li>
+<li>Overload <code>void f(int)</code> and <code>void f(int*)</code>, then call <code>f(nullptr)</code>, <code>f(0)</code> and <code>f(NULL)</code>. Which overload does each pick, and what does GCC say about the last?</li>
 </ul>
 <h3>Exercises</h3>
 <p>Test-first.</p>

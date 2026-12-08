@@ -1250,7 +1250,7 @@
 <h3 data-number="x.2" id="exercises">Exercises <small>(one sitting each)</small></h3>
 <ol>
 <li>Add SIGINT handling to your word-frequency tool: on first Ctrl-C print 'interrupted, partial results:' and dump what it had; second Ctrl-C exits immediately (count the signals in the handler).</li>
-<li>Set an alarm: <code>alarm(5)</code> + SIGALRM handler that longjmps… no: that needs ch. 34. Instead: handler sets flag, main's read loop times out and reports 'input timed out'. (This previews every 'should I keep waiting?' problem in network code.)</li>
+<li>Input timeout: POSIX <code>alarm(5)</code> plus a SIGALRM handler that only sets a flag; when the flag is set, the read loop reports 'input timed out'. Install the handler with <code>sigaction</code> and <em>without</em> <code>SA_RESTART</code>, so the blocked <code>fgets</code> returns early (<code>errno == EINTR</code>); with glibc's <code>signal()</code> the read is silently restarted and the timeout never fires. Try both. (This previews every 'should I keep waiting?' problem in network code.)</li>
 </ol>
 <h3 data-number="x.3">Note</h3><p>Stretch chapter. Do the volatile-flag drill, keep the rest for when a project actually needs signals (CHIP-8 sound timers, the shell's job control).</p>
 </section>

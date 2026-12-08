@@ -58,6 +58,7 @@ function pointers, which is how <code>std.mem.Allocator</code> and <code>std.Io.
 <span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="p">}</span></span></code></pre></div>
 <div class="sourceCode" id="cb10"><pre class="sourceCode text"><code class="sourceCode text"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>20 hi</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>x.Stack(u32,8)</span></code></pre></div>
+<p>(The <code>x.</code> in the type name is the file's name: this was <code>x.zig</code>.)</p>
 <p><code>Stack</code> is an ordinary function. It takes a type and a number, both at compile
 time, and returns a <code>type</code>: an anonymous struct whose fields and methods use
 <code>T</code> and <code>capacity</code>. <code>Stack(u32, 8)</code> calls it, and the result is used as a type
@@ -112,9 +113,9 @@ whichever operation doesn't work, inside <code>sum</code>.</p>
 <p>That's <strong>duck typing at compile time</strong>: no interface declaration, just "if
 the code compiles for this type, it works". It's how <code>std.debug.print</code> accepts
 any tuple of arguments.</p>
-<p>The drawback is the error messages. Pass <code>sum</code> a <code>bool</code> and you get an error
-about <code>+=</code> on <code>bool</code> deep inside <code>sum</code>, not a message saying what <code>sum</code>
-expects. For any <code>anytype</code> function other people will call, check the type up
+<p>The drawback is the error messages. Pass <code>sum</code> an array of <code>bool</code> and you get
+<code>expected type 'bool', found 'comptime_int'</code> on the <code>= 0</code> line deep inside
+<code>sum</code>, not a message saying what <code>sum</code> expects. For any <code>anytype</code> function other people will call, check the type up
 front:</p>
 <div class="sourceCode" id="cb7"><pre class="sourceCode zig"><code class="sourceCode zig"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="k">fn</span><span class="w"> </span><span class="n">sum</span><span class="p">(</span><span class="n">xs</span><span class="o">:</span><span class="w"> </span><span class="n">anytype</span><span class="p">)</span><span class="w"> </span><span class="nb">@TypeOf</span><span class="p">(</span><span class="n">xs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="w"> </span><span class="p">{</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="w">    </span><span class="kr">const</span><span class="w"> </span><span class="n">Elem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">@TypeOf</span><span class="p">(</span><span class="n">xs</span><span class="p">[</span><span class="mi">0</span><span class="p">]);</span></span>

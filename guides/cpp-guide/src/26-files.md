@@ -192,8 +192,9 @@ demo/hello.txt file
 ```
 
 `fs::directory_iterator` lists one directory; `fs::recursive_directory_iterator`
-walks the whole tree. Each `directory_entry` caches some metadata (`is_directory`,
-`file_size`), avoiding a second system call. The order is whatever the file
+walks the whole tree. Each `directory_entry` may cache metadata the directory
+read already returned (on Linux, GCC caches the file type, so `is_directory()`
+usually costs no extra system call; `file_size()` still does a `stat`). The order is whatever the file
 system returns, so sort if the output is for people.
 
 ### Two error styles
@@ -284,7 +285,7 @@ streams for `FILE*`, `read`/`write` or memory mapping.
   - Symbolic links aren't followed.
 - **Build it step by step:**
   1. Create the project with `play new cpp dupefind` with tests. Write a test helper that creates a tree of files with given contents under `fs::temp_directory_path()` and removes it afterwards (a RAII class from chapter 12). *Check: the helper creates and removes a tree.*
-  2. Walk the tree with `fs::recursive_directory_iterator` and `fs::directory_options::skip_permission_denied`, collecting regular files and sizes with the `error_code` overloads. *Check: counts and sizes for the test tree; symlinks skipped.*
+  2. Walk the tree with `fs::recursive_directory_iterator` and `fs::directory_options::skip_permission_denied`, collecting regular files and sizes with the `error_code` overloads. `entry.is_regular_file()` follows symbolic links, so test `entry.is_symlink()` first to skip them. *Check: counts and sizes for the test tree; symlinks skipped.*
   3. Group by size in `std::unordered_map<std::uintmax_t, std::vector<fs::path>>` and drop singletons. *Check: a test tree with two equal files and one same-size different file gives one group of three.*
   4. Write `std::uint64_t hash_file(const fs::path&)` streaming in binary chunks. *Check: the hash of a file equals the hash of the same bytes held in memory.*
   5. Subgroup by hash, then confirm candidates with a byte-by-byte comparison (`std::ranges::equal` over two `std::istreambuf_iterator` ranges). *Check: exactly the duplicate groups you created are found.*

@@ -1189,7 +1189,7 @@
 </div>
 <h3 data-number="x.1" id="drills">Drills <small>(minutes each)</small></h3>
 <ol>
-<li>For <code>char s[] = &quot;abc&quot;; char t[3] = {'a','b','c'};</code> print <code>sizeof</code> and <code>strlen</code> of each. Explain both numbers for both arrays.</li>
+<li>For <code>char s[] = &quot;abc&quot;; char t[3] = {'a','b','c'};</code> print <code>sizeof</code> of both and <code>strlen(s)</code>, and explain the numbers. Then call <code>strlen(t)</code> under <code>-fsanitize=address</code>: <code>t</code> has no terminator, so <code>strlen</code> reads past the array (undefined behavior; ASan reports a stack-buffer-overflow).</li>
 <li>Predict, run, sanitize: <code>char u[3]; strcpy(u, &quot;abc&quot;);</code>: the terminator doesn't fit. See how quiet the failure is without sanitizers and how loud with them.</li>
 <li>Write <code>size_t my_strlen(const char *s)</code> before looking at any implementation. Count characters until <code>'\0'</code>. Test on: empty string, <code>&quot;a&quot;</code>, a long string.</li>
 </ol>
@@ -1198,7 +1198,7 @@
 <li>Palindrome checker: read a line, strip spaces and ignore case, report yes/no. Test: <code>racecar</code>, <code>Was it a car or a cat I saw</code>, <code>abc</code>.</li>
 <li>Count vowels, consonants, digits, and other characters in stdin, then print the totals. Redirect a real text file into it (<code>./count &lt; file.txt</code>).</li>
 <li>Reverse a string into a <em>new</em> buffer (don't touch the original), and also reverse <em>in place</em> (same buffer, no second allocation). Two functions, two tests each.</li>
-<li>Case-swap a string in place (<code>HeLLo</code> → <code>hEllO</code>) using <code>toupper</code>/<code>tolower</code> from <code>&lt;ctype.h&gt;</code>, and verify each char with <code>isupper</code>/<code>islower</code> first, because ctype functions take/return ints with special rules.</li>
+<li>Case-swap a string in place (<code>HeLLo</code> → <code>hEllO</code>) using <code>isupper</code>/<code>islower</code>/<code>toupper</code>/<code>tolower</code> from <code>&lt;ctype.h&gt;</code>. Pass each char as <code>(unsigned char)c</code>: the ctype functions take an <code>int</code> that must be <code>EOF</code> or an <code>unsigned char</code> value, and a negative plain <code>char</code> (any non-ASCII byte) is undefined behavior.</li>
 </ol>
 <h3 data-number="x.3" id="project">Project: Word/Counter v0 (stdin edition)</h3>
 <dl>
@@ -1207,17 +1207,17 @@
 <dt>Teaches</dt><dd>EOF loops, buffers, what counts as a word, formatting results.</dd>
 </dl>
 <p><strong>MVP:</strong></p><ol>
-<li>Read stdin until EOF and count characters, lines, and words (a word = maximal run of non-whitespace; whitespace = space, <code>\t</code>, <code>\n</code>, handled via <code>isspace</code>).</li>
-<li>Also track the longest line's length and print it.</li>
-<li>Print all counts with labels. Compare against real <code>wc</code> on the same input piped to both.</li>
+<li>Read stdin until EOF and count bytes, lines, and words (a word = maximal run of non-whitespace, tested with <code>isspace((unsigned char)c)</code>). Reading input properly is chapter 9; the step-by-step build below uses <code>fgets</code> as a recipe.</li>
+<li>Print the three counts in <code>wc</code>'s order (lines, words, bytes) and format (check its spacing with <code>wc &lt; f | cat -A</code>), so the two outputs can be compared with <code>diff</code>.</li>
 </ol>
 <p><strong>Build it step by step</strong> (commit after each step; don't start the next until the check passes):</p><ol class="steps">
-<li>Read stdin line by line with <code>fgets</code> into a fixed buffer.<br/><span class="verify">Check: Echoing the lines reproduces the input exactly (<code>diff</code>).</span></li>
+<li>Read stdin line by line with <code>fgets</code> into a fixed buffer (chapter 9 explains it; <code>while (fgets(buf, sizeof buf, stdin) != NULL)</code> is the recipe).<br/><span class="verify">Check: Echoing the lines reproduces the input exactly (<code>diff</code>).</span></li>
 <li>Count lines, words (whitespace-separated) and bytes.<br/><span class="verify">Check: Counts match <code>wc</code> on several files, including one with no trailing newline.</span></li>
 <li>Handle lines longer than the buffer without splitting a word in two.<br/><span class="verify">Check: A file with a 10,000-character line gives the same counts as <code>wc</code>.</span></li>
 <li>Print the counts in <code>wc</code>'s format.<br/><span class="verify">Check: <code>diff &lt;(wc &lt; f) &lt;(./counter &lt; f)</code> is empty for five test files.</span></li>
 </ol>
 <p><strong>Extensions (pick one or more after the MVP works):</strong></p><ul>
+<li>Track the longest line's length and print it (compare with <code>wc -L</code>).</li>
 <li>Print a letter-frequency histogram (a–z, as text bars).</li>
 <li>Report the average word length to two decimals.</li>
 <li>Count words case-insensitively but keep the most common capitalized form as the display form.</li>

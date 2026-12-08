@@ -289,7 +289,7 @@ or Conan, or `FetchContent` pinned to a tag. Libraries keep public headers under
 - **Build it step by step:**
   1. Lay out the directories and move chapter 27's code in: logic into `src/` and `include/hexview/`, `main` into `src/main.cpp`. *Check: the code compiles by hand with g++ before you write any CMake.*
   2. Write `CMakeLists.txt` with the library, the executable and the warning interface target. *Check: `cmake -S . -B build && cmake --build build` builds with no warnings.*
-  3. Port the tests to GoogleTest and register them with `gtest_discover_tests`. *Check: `ctest --test-dir build` lists every test by name.*
+  3. Port the tests to GoogleTest and register them with `gtest_discover_tests`. *Check: `ctest --test-dir build -N` lists every test by name (`-N` lists without running), and `ctest --test-dir build` passes.*
   4. Add the presets and the sanitizer and `-Werror` options. *Check: `cmake --preset debug && cmake --build --preset debug && ctest --preset debug` passes under ASan and UBSan.*
   5. Add `install(TARGETS hexview)` and install to a prefix. *Check: `~/.local/bin/hexview --help` works.*
   6. Export `compile_commands.json` and run `clang-tidy -p build/debug src/*.cpp` if clang-tidy is installed (chapter 32). *Check: you've read and fixed or justified each finding.*
