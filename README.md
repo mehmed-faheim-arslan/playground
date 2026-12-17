@@ -60,16 +60,16 @@ make reads from your environment and would pass on to every compiler.
 
 | Language | Files |
 |---|---|
-| C | `main.c`, `tests/basic_test.c` |
-| C++ | `main.cpp`, `tests/basic_test.cpp` |
+| C | `main.c`, `words.c`, `words.h`, `tests/basic_test.c` |
+| C++ | `main.cpp`, `words.cpp`, `words.hpp`, `tests/basic_test.cpp` |
 | Zig | `main.zig` (with a `test` block) |
 | Rust | `Cargo.toml`, `build.rs`, `src/main.rs` (with a `#[cfg(test)]` module) |
 
 Every project also gets `constraints` and a README skeleton (spec, build
-and run, test plan, lessons learned). The starter program prints the
-project's memory budget, and the starter test checks
-`MAX_BUFFER <= MAX_MEMORY`, so a new project runs and passes from the
-start. `{{name}}` in a template is replaced with the project name;
+and run, test plan, lessons learned). The starter counts space-separated words in the
+first argument (default `"hello world"`) and prints the memory budget.
+The tests cover repeated spaces, empty input and `MAX_BUFFER <= MAX_MEMORY`.
+The generated README walks through adding tab support with a failing test. `{{name}}` in a template is replaced with the project name;
 because of that, the template folders themselves are not buildable.
 
 ## Per-language notes

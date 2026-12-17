@@ -4,7 +4,15 @@ mod constraints {
     include!(concat!(env!("OUT_DIR"), "/constraints.rs"));
 }
 
+fn count_words(text: &str) -> usize {
+    text.split(' ').filter(|word| !word.is_empty()).count()
+}
+
 fn main() {
+    let text = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "hello world".into());
+    println!("words: {}", count_words(&text));
     println!(
         "{{name}}: memory budget {} bytes, buffers up to {} bytes",
         constraints::MAX_MEMORY,
@@ -14,7 +22,15 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::constraints;
+    use super::{constraints, count_words};
+
+    #[test]
+    fn count_words_separated_by_spaces() {
+        assert_eq!(count_words("hello world"), 2);
+        assert_eq!(count_words("  one   two  three "), 3);
+        assert_eq!(count_words(""), 0);
+        assert_eq!(count_words("   "), 0);
+    }
 
     #[test]
     fn buffer_fits_in_the_memory_budget() {
