@@ -191,6 +191,7 @@ def page(book, title, body, nav_html=""):
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>{html.escape(title)} | {html.escape(book['title'])}</title>
 <link rel="stylesheet" href="../../assets/guide.css"/>
+<script defer src="../../assets/reader.js" data-book="{book.get('short', 'C')}"></script>
 <style>:root {{ --accent:{light}; }} @media (prefers-color-scheme: dark) {{ :root {{ --accent:{dark}; }} }}</style>
 </head><body class="g-page">
 {nav_html}<hr/>
@@ -268,7 +269,7 @@ def build(key):
     toc.append("</ul></nav>")
     body = f"<h1>{html.escape(book['title'])}</h1>\n<p class='meta'>{html.escape(book['blurb'])} " \
            f"<a href='../../index.html'>All guides</a> · " \
-           f"<a href='../../../Programming%20%26%20Systems%20Roadmap%20v2.md'>Roadmap</a></p>\n"
+           f"<a href='../../roadmap.html'>Roadmap</a></p>\n"
     body += render_md(intro)
     body += "\n<h2>Contents</h2>\n" + "\n".join(toc)
     body += '\n<p class="meta">After the last chapter: <a href="projects.html">Project catalog</a> ' \
@@ -312,6 +313,7 @@ def build_extra():
         if not s.exists():
             continue
         book = dict(title=title, accent=accent)
+        _BLOCK[0] = 0
         body = f'<p class="crumb">{html.escape(crumb)}</p>\n<h1>{html.escape(title)}</h1>\n'
         body += render_md(s.read_text().partition("\n")[2])     # first line is the '# Title'
         nav_html = ('<div style="text-align:center"><a href="index.html">Contents</a>'
@@ -320,8 +322,43 @@ def build_extra():
         print(f"page: {dst}")
 
 
+def build_roadmap():
+    source = ROOT.parent / "Programming & Systems Roadmap v2.md"
+    _, _, text = source.read_text().partition("\n")
+    # Use the section numbers in the document as permanent links.
+    def section_id(title, separator):
+        number = re.match(r"^(\d+)\. ", title)
+        return "section-" + number[1] if number else _slug(title)
+
+    md = markdown.Markdown(extensions=["tables", "fenced_code", "sane_lists", "toc"],
+                           extension_configs={"toc": {"slugify": section_id, "toc_depth": 2}})
+    body = md.convert(text)
+    # Replace the source's two-column contents table with the linked outline.
+    start = body.index("<table>")
+    end = body.index("</table>", start) + len("</table>")
+    body = body[:start] + '<nav id="sections" aria-label="Roadmap sections">' + md.toc + '</nav>' + body[end:]
+    (ROOT / "roadmap.html").write_text(f"""<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Study roadmap · Systems Library</title>
+<link rel="stylesheet" href="assets/guide.css">
+<link rel="stylesheet" href="assets/roadmap.css">
+</head><body class="g-page roadmap">
+<nav class="book-menu"><a href="index.html">← Library</a><a href="#sections">Sections ↓</a>
+<a href="../Programming%20%26%20Systems%20Roadmap%20v2.md">Markdown source</a></nav>
+<header><p>Programming &amp; Systems Engineering</p>
+<h1>Study <em>roadmap</em></h1>
+<div class="book-actions"><a href="#section-11">Start the path →</a>
+<a href="#section-14">Project playbooks</a></div></header>
+<main>{body}</main>
+</body></html>
+""")
+
+
 if __name__ == "__main__":
     for k in (sys.argv[1:] or BOOKS):
         build(k)
     if not sys.argv[1:]:
         build_extra()
+        build_roadmap()

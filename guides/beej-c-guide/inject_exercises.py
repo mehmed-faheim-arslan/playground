@@ -63,7 +63,7 @@ def render_chapter(slug, d):
     out.append(f'<h2 data-number="x" id="exercises-projects">Exercises &amp; Projects{opt}</h2>')
     out.append('<p><em>Locally added study companion for this chapter, not part of '
                'Beej’s guide. Aligned with '
-               '<a href="../../../Programming%20%26%20Systems%20Roadmap%20v2.md">'
+               '<a href="../../roadmap.html">'
                'Programming &amp; Systems Roadmap v2</a> (see <a href="exercises-index.html">the index</a>; '
                'industry rules for this material: <a href="c-standards.html">C standards and conventions</a>). '
                'Standard build line for everything below:</em></p>')

@@ -22,7 +22,10 @@ START, END = "<!-- guide-theme:start -->", "<!-- guide-theme:end -->"
 
 def head_block(css_href, accent):
     light, dark = ACCENTS[accent]
-    return (f'{START}\n<link rel="stylesheet" href="{css_href}"/>\n'
+    reader = '<script defer src="../../assets/reader.js" data-book="C"></script>\n' if accent == "c" else ""
+    if accent == "zig":
+        reader = '<script defer src="../assets/reader.js" data-book="Zig"></script>\n'
+    return (f'{START}\n{reader}<link rel="stylesheet" href="{css_href}"/>\n'
             f'<style>:root {{ --accent:{light}; }} '
             f'@media (prefers-color-scheme: dark) {{ :root {{ --accent:{dark}; }} }}</style>\n{END}\n')
 

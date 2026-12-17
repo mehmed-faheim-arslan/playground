@@ -19,7 +19,7 @@ Every chapter ends with a boxed **Exercises & Projects** section:
 - **Exercises:** one sitting each, test-first from chapter 4 on.
 - **⭐ Project:** several days. Has an MVP, extensions, a *done when* list, a
   time estimate, and (where it applies) a link to your
-  [roadmap](../../../Programming%20%26%20Systems%20Roadmap%20v2.md) project number.
+  [roadmap](../../roadmap.html) project number.
 
 The projects form a deliberate spiral: things you build early come back later
 with new powers. The Rust ladder in one line:

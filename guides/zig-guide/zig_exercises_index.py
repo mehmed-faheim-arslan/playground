@@ -67,6 +67,7 @@ def main():
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Exercises &amp; Projects Index | Zig 0.17.1 Language Reference (local companion)</title>
 <link rel="stylesheet" href="../assets/guide.css"/>
+<script defer src="../assets/reader.js" data-book="Zig"></script>
 <style>:root {{ --accent:#9a5f0a; }} @media (prefers-color-scheme: dark) {{ :root {{ --accent:#f5b955; }} }}</style></head><body class="g-page">
 <h1>Zig 0.17.1 Reference: Exercises &amp; Projects Index</h1>
 <p><strong>A locally added companion to the official
@@ -75,7 +76,7 @@ def main():
 Each covered section ends with an <em>“Exercises &amp; Projects”</em> block: drills,
 one-sitting exercises, and (at milestone sections) a project with MVP, extensions,
 and done-when criteria. Content follows
-<a href="../../Programming%20%26%20Systems%20Roadmap%20v2.md">Programming &amp; Systems Roadmap v2</a>
+<a href="../roadmap.html">Programming &amp; Systems Roadmap v2</a>
 (MVP first, estimate everything, “compiles” ≠ finished, README per project).</p>
 <p><strong>Reading order:</strong> start with the <a href="tutorial.html">friendly tutorial</a>
 (Beej-style prose for C programmers: motivation before every concept, confusions anticipated),

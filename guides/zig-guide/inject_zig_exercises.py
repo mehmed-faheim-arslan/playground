@@ -32,7 +32,7 @@ def render(d):
     out.append(f'<h3 id="exercises-{MARK}">Exercises &amp; Projects{opt}</h3>')
     out.append('<p><em>Locally added study companion for this section, not part of the '
                'official reference. Aligned with '
-               '<a href="../../Programming%20%26%20Systems%20Roadmap%20v2.md">'
+               '<a href="../roadmap.html">'
                'Programming &amp; Systems Roadmap v2</a> (map: '
                '<a href="exercises-index.html">exercises-index.html</a>). '
                'All code idioms in this block were compile-verified against Zig 0.17.1. '
