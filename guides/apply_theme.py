@@ -51,7 +51,11 @@ def theme_own(path, css_href, accent):
     t = path.read_text(encoding="utf-8")
     t = re.sub(re.escape(START) + r".*?" + re.escape(END) + r"\n?", "", t, flags=re.S)
     t = re.sub(r"<style>.*?</style>", "", t, count=1, flags=re.S)
-    t = t.replace("</head>", head_block(css_href, accent) + "</head>", 1)
+    # Page-specific styles must follow the shared defaults on every rebuild.
+    offset = t.find('<link rel="stylesheet"')
+    if offset == -1:
+        offset = t.index("</head>")
+    t = t[:offset] + head_block(css_href, accent) + t[offset:]
     t = set_body_class(t, "g-page")
     path.write_text(t, encoding="utf-8")
 
